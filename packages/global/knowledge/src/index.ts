@@ -3,7 +3,7 @@ import type { LlmRuntime } from '@deepseek-ai/dsh-llm'
 import Schema from '@deepseek-ai/schemastery'
 import type {} from '@werden-science/dsh-agents'
 import type { KnowledgeModelSelection, KnowledgeModelTier } from '@werden-science/dsh-contracts'
-import type {} from '@werden-science/dsh-workspace'
+import { resolveHostModelCatalog } from '@werden-science/dsh-workspace'
 import { createContributor } from './context-contributor.ts'
 import { KnowledgeLlmRunner } from './llm-runner.ts'
 import { DEFAULT_ENGINE_OPTIONS, HostDefaultModel, KnowledgeEngine } from './service.ts'
@@ -35,6 +35,7 @@ export const Config: Schema<Config> = Schema.object({
 })
 
 type CatalogHost = { modelCatalog?(): Promise<{ default?: { provider?: unknown; model?: unknown; reasoningEffort?: unknown } }> }
+type KnowledgeCatalog = { default?: { provider?: unknown; model?: unknown; reasoningEffort?: unknown } }
 
 const defaults: Config = { enabled: true, distillThreshold: 3, distillDelayMs: 4000, maxChecksPerRound: 6, maxAttempts: 3 }
 
@@ -43,7 +44,11 @@ export function apply(ctx: Context, config: Partial<Config> = {}): void {
   if (!settings.enabled) return
   const ws = ctx.werdenWorkspace
   ctx.effect(() => {
-    const hostDefault = new HostDefaultModel(async () => (ctx.get('sessionController') as CatalogHost | undefined)?.modelCatalog?.())
+    const hostDefault = new HostDefaultModel(async () => {
+      const sessionHost = ctx.get('sessionController') as CatalogHost | undefined
+      const source = resolveHostModelCatalog<KnowledgeCatalog>(ctx, sessionHost)
+      return source ? await source.read() : undefined
+    })
     const preference = (tier: KnowledgeModelTier): KnowledgeModelSelection | null | undefined =>
       ws.preferences.getPreferences()[tier === 'weak' ? 'knowledgeWeakModel' : 'knowledgeStrongModel']
     const runner = new KnowledgeLlmRunner(

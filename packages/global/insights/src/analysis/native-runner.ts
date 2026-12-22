@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { HarnessError } from '@deepseek-ai/dsh-error'
+import { resolveHostModelCatalog } from '@werden-science/dsh-workspace'
 import type { HostEvent } from '../collector.ts'
 
 export const analystPreset = 'werden-insight-analyst'
@@ -22,7 +23,7 @@ interface Host {
     setup(ctx: Context): Promise<void>
   }): Promise<{ agent: NativeAgent; dispose(): Promise<void> }> }
   workspace: { archiveSession(id: string): Promise<void> }
-  models: { modelCatalog(): Promise<{ default: { provider: string; model: string } }> }
+  models?: { modelCatalog?(): Promise<{ default: { provider: string; model: string } }> }
 }
 interface AnalystContext {
   tools?: { restrict(filter: { allow: readonly string[] }): () => void }
@@ -36,14 +37,15 @@ export async function createNativeRunner(ctx: Context) {
   const presets = ctx.get('agentPresets' as never) as Host['presets'] | undefined
   const agents = ctx.get('agents' as never) as Host['agents'] | undefined
   const workspace = ctx.get('workspaceRegistry' as never) as Host['workspace'] | undefined
-  const models = ctx.get('sessionController' as never) as Host['models'] | undefined
-  if (!presets?.register || !presets.mount || !agents?.create || !workspace?.archiveSession || !models?.modelCatalog)
+  const sessionHost = ctx.get('sessionController' as never) as Host['models'] | undefined
+  const catalogSource = () => resolveHostModelCatalog<{ default: { provider: string; model: string } }>(ctx, sessionHost)
+  if (!presets?.register || !presets.mount || !agents?.create || !workspace?.archiveSession || !catalogSource())
     throw fail('INSIGHT_HOST_UNAVAILABLE', 'Native insight review is unavailable in this host')
   const unregister = await presets.register({ id: analystPreset, plugins: [] })
   const lifetime = new AbortController()
   let active: Promise<{ text: string; tokenCost?: number }> | undefined
   async function route() {
-    const model = (await models!.modelCatalog()).default
+    const model = (await catalogSource()!.read()).default
     if (!model?.provider || !model.model) throw fail('INSIGHT_MODEL_UNAVAILABLE', 'No default model route is available')
     return model
   }

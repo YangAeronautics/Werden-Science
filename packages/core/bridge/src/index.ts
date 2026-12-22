@@ -19,7 +19,7 @@ import {
   type PaperImportRequest,
   type TextMaterialEntry,
 } from '@werden-science/dsh-contracts'
-import { buildDatasetFileTreeIndex, type ObjectStore, type WerdenWorkspaceService } from '@werden-science/dsh-workspace'
+import { buildDatasetFileTreeIndex, resolveHostModelCatalog, type ObjectStore, type WerdenWorkspaceService } from '@werden-science/dsh-workspace'
 import { composerMcp, composerUpload, composerPromptContent, manuscriptPrompt, ComposerError } from './composer.ts'
 import { computeDossierMetrics } from './dossier-metrics.ts'
 import { decisionAuthority, decisionStatus, isResearchBrowser, isSameOriginDecisionRequest, parseDecision, readDecisions, requireResearchBrowser } from './object-decisions.ts'
@@ -67,6 +67,7 @@ import {
   type BridgeModelCatalogResponse,
   testModel,
   type DefaultModelStore,
+  type HostModelCatalog,
   type ModelHost,
 } from './models.ts'
 import { readManagedResource, ResourceError } from './resources.ts'
@@ -345,6 +346,7 @@ export function apply(ctx: Context, options: BridgeOptions = {}) {
   const ws = ctx.get('werdenWorkspace') as WerdenWorkspaceService
   const agents = ctx.get('werdenAgents') as Orchestrator
   const host = ctx.get('sessionController')
+  const catalogSource = () => resolveHostModelCatalog<HostModelCatalog>(ctx, host as unknown as ModelHost | undefined)
   ctx.effect(() => () => clearPackagePreviews(ctx))
   const runtimeBootstrap = new RuntimeBootstrapController(ctx, ws, options.runtimeBootstrapRunners)
   const decisions = agents.objectDecisions
@@ -500,7 +502,8 @@ export function apply(ctx: Context, options: BridgeOptions = {}) {
       } else if (isToolProbeRoute(route)) {
         value = await handleToolProbeRoute(ctx, ws, route, req.method ?? '', () => body(req), signal, host as unknown as ModelHost)
       } else if (isIngestAndEnginesRoute(route)) {
-        value = await handleIngestAndEngines(ctx, ws, route, req.method ?? '', () => body(req), signal, (host as unknown as ModelHost | undefined)?.modelCatalog ? () => readModelCatalog(host as unknown as ModelHost) : undefined)
+        const source = catalogSource()
+        value = await handleIngestAndEngines(ctx, ws, route, req.method ?? '', () => body(req), signal, source ? () => source.read() : undefined)
       } else if (route.startsWith('figure-studio/')) {
         const subroute = route.slice('figure-studio/'.length)
         const figureService = ctx.get('werdenFigureStudio' as never)
@@ -729,7 +732,8 @@ export function apply(ctx: Context, options: BridgeOptions = {}) {
         else if (put) {
           const data = await body(req)
           signal.throwIfAborted()
-          const catalog = (host as unknown as ModelHost | undefined)?.modelCatalog ? () => readModelCatalog(host as unknown as ModelHost) : undefined
+          const source = catalogSource()
+          const catalog = source ? () => source.read() : undefined
           for (const key of ['knowledgeWeakModel', 'knowledgeStrongModel'] as const) {
             if (Object.hasOwn(data, key)) data[key] = await validateKnowledgeModel(data[key], catalog)
           }
@@ -750,7 +754,7 @@ export function apply(ctx: Context, options: BridgeOptions = {}) {
       } else if (get && route === 'dossier/metrics') {
         value = computeDossierMetrics(ws, insightsService(ctx))
       } else if (get && route === 'models') {
-        const catalog = await readModelCatalog(host as unknown as ModelHost)
+        const catalog = await readModelCatalog(host as unknown as ModelHost, ctx)
         // `default` stays the host-resolved model; `defaultPinned` is the honest "did we pin it" flag.
         const pinned = Boolean(ws.preferences?.getPreferences().defaultModel)
         value = { ...catalog, defaultPinned: pinned } satisfies BridgeModelCatalogResponse
@@ -764,6 +768,7 @@ export function apply(ctx: Context, options: BridgeOptions = {}) {
           host as unknown as ModelHost,
           ctx.get('agentDefaultModel') as DefaultModelStore | undefined,
           data,
+          ctx,
         )
         if (ws.preferences) {
           // Empty text is the single source of truth for "follow the DSH host default".
@@ -1328,6 +1333,7 @@ export function apply(ctx: Context, options: BridgeOptions = {}) {
               id,
               ws.preferences?.getPreferences().defaultModel,
               signal,
+              ctx,
             )
             signal.throwIfAborted()
           }

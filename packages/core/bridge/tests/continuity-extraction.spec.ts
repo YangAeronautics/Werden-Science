@@ -9,10 +9,20 @@ const valid = '{"summary":"可能需要调整算法，待复核。"}'
 const stop = { type: 'finish', reason: { kind: 'stop' } }
 const text = (value: string) => ({ type: 'text-delta', text: value, index: 0 })
 
-async function fixture(replies: unknown[][], run: (ctx: Context, requests: unknown[]) => Promise<void>) {
+async function fixture(
+  replies: unknown[][],
+  run: (ctx: Context, requests: unknown[]) => Promise<void>,
+  options: { catalogSource?: 'session' | 'modelController' } = {},
+) {
   const ctx = new Context(), requests: unknown[] = []
   try {
-    ctx.provide('sessionController' as never, { modelCatalog: async () => ({ default: { provider: 'fixture', model: 'tiny' } }) } as never)
+    const catalog = async () => ({ default: { provider: 'fixture', model: 'tiny' } })
+    if (options.catalogSource === 'modelController') {
+      ctx.provide('sessionController' as never, {} as never)
+      ctx.provide('modelController' as never, { catalog } as never)
+    } else {
+      ctx.provide('sessionController' as never, { modelCatalog: catalog } as never)
+    }
     ctx.provide('llm' as never, { prepareCall: async (config: Record<string, unknown>) => ({ config,
       retryPolicy: { mode: 'normal', retryableCodes: ['SERVER'], initialDelayMs: 1, maxDelayMs: 5, jitterRatio: 0 },
       async *stream(request: unknown) { requests.push(request); yield* replies.shift() ?? [] },
@@ -38,6 +48,14 @@ it('sends one scoped snippet to the host default and ignores reasoning, previous
   expect(JSON.stringify(requests[1])).not.toContain(candidate.text)
   expect(JSON.stringify(requests[1])).toContain(background.text)
 }))
+
+it('uses the official modelController.catalog default when sessionController no longer exposes modelCatalog', () => fixture([
+  [text(valid), stop],
+], async (ctx, requests) => {
+  expect(await extractContinuity(ctx, candidate, signal)).toEqual({ summary: '可能需要调整算法，待复核。', degraded: false })
+  expect(requests).toHaveLength(1)
+  expect(requests[0]).toMatchObject({ provider: 'fixture', model: 'tiny', purpose: 'werden-continuity' })
+}, { catalogSource: 'modelController' }))
 
 it('fails closed for missing finish, truncated JSON, prompt injection, excessive size, extra fields and copied material', () => fixture([
   [text(valid)], [text(valid), { type: 'finish', reason: { kind: 'max-tokens' } }], [text('not json'), stop],

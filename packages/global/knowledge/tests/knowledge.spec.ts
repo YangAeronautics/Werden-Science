@@ -86,20 +86,24 @@ const models = (picked: { weak?: KnowledgeModelSelection | null; strong?: Knowle
 const cleanup: (() => void | Promise<void>)[] = []
 afterEach(async () => { while (cleanup.length) await cleanup.pop()!() })
 
-async function host(options: { catalog?: () => Promise<unknown> } = {}) {
+async function host(options: { catalog?: () => Promise<unknown>; modelControllerCatalog?: () => Promise<unknown> } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'werden-knowledge-plugin-'))
   const ctx = new Context()
   cleanup.push(() => rmSync(root, { recursive: true, force: true }))
   cleanup.push(async () => { await ctx.fiber.dispose() })
   ctx.provide('workspaceRegistry', { create: async () => ({ id: 'knowledge-ws' }) } as never)
+  const legacyCatalog = options.catalog ?? (async () => ({ default: { provider: 'scripted', model: 'host-default' } }))
   ctx.provide('sessionController', {
     create: async (r: { sessionId: string }) => r,
     state: async () => ({ running: false }),
     prompt: async () => ({ opId: 'op' }),
     cancel: async () => ({ ok: true }),
     events: async () => ({ records: [], hasMore: false }),
-    modelCatalog: options.catalog ?? (async () => ({ default: { provider: 'scripted', model: 'host-default' } })),
+    ...(options.modelControllerCatalog ? {} : { modelCatalog: legacyCatalog }),
   } as never)
+  if (options.modelControllerCatalog) {
+    ctx.provide('modelController', { catalog: options.modelControllerCatalog } as never)
+  }
   await ctx.plugin(workspace, { dataRoot: root }).await()
   await ctx.plugin(agents).await()
   const ws = ctx.werdenWorkspace
@@ -832,6 +836,22 @@ describe('domain knowledge plugin', () => {
     expect(events.map(e => e.payload.phase).filter(Boolean)).toEqual(expect.arrayContaining(['preparing', 'distilling', 'checking', 'idle']))
     expect(engine.summary('t1')).toMatchObject({ distilling: false, distillProgress: null, insightCount: 1 })
 
+    await fiber.dispose()
+    expect(ctx.get('werdenKnowledge')).toBeUndefined()
+  })
+
+  it('reads the host default through ctx.modelController.catalog when sessionController has no modelCatalog', async () => {
+    const catalog = vi.fn(async () => ({ default: { provider: 'scripted', model: 'host-default-mc' } }))
+    const { ctx, ws } = await host({ modelControllerCatalog: catalog })
+    const llm = scriptedLlm(researchModel({}))
+    ctx.provide('llm', llm.runtime as never)
+    const p1 = seedPaper(ws, 'mc-p1', 't1', ['Classifier-free guidance improves sample fidelity.', 'FID drops from 12.1 to 8.4.'])
+    const fiber = ctx.plugin(pluginMod, { distillDelayMs: 0 })
+    await fiber.await()
+    await expect(ctx.werdenKnowledgeIngest!.condensePaper({ paperId: p1.paperId, parseId: p1.parseId, signal: new AbortController().signal }))
+      .resolves.toMatchObject({ status: 'done' })
+    expect(catalog).toHaveBeenCalled()
+    expect(llm.calls[0]).toMatchObject({ model: 'host-default-mc' })
     await fiber.dispose()
     expect(ctx.get('werdenKnowledge')).toBeUndefined()
   })

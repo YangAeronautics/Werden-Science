@@ -2,10 +2,10 @@ import type { Context } from '@deepseek-ai/cordis'
 import { credentialRef, type CredentialInfo, type CredentialRef } from '@deepseek-ai/dsh-credentials'
 import { mineruFailure, mineruReceipt, mineruSourceHint } from './mineru-settings.ts'
 import type { BridgeDiagnosticCheck, BridgeDiagnostics } from '@werden-science/dsh-contracts'
-import { SCIENCE_LAYOUT, SCIENCE_LAYOUT_VERSION, WORKSPACE_SCHEMA_VERSION, type WerdenWorkspaceService } from '@werden-science/dsh-workspace'
+import { resolveHostModelCatalog, SCIENCE_LAYOUT, SCIENCE_LAYOUT_VERSION, WORKSPACE_SCHEMA_VERSION, type WerdenWorkspaceService } from '@werden-science/dsh-workspace'
 import { accessSync, constants, existsSync, statSync } from 'node:fs'
 import { basename, isAbsolute, join, resolve } from 'node:path'
-import { findHostNativeVisionModel, readModelCatalog, type ModelHost } from './models.ts'
+import { findHostNativeVisionModel, readModelCatalog, type HostModelCatalog, type ModelHost } from './models.ts'
 
 /**
  * `GET /werden/api/diagnostics` — the single read-only source for the settings page's
@@ -163,6 +163,7 @@ async function mineruCheck(ctx: Context, ws: WerdenWorkspaceService): Promise<Br
 }
 
 async function modelCheck(
+  ctx: Context,
   host: ModelHost | undefined,
   ws: WerdenWorkspaceService,
 ): Promise<{ check: BridgeDiagnosticCheck; catalog: string | null }> {
@@ -170,7 +171,7 @@ async function modelCheck(
   let usable = 0
   let providers: string[] = []
   try {
-    const catalog = await readModelCatalog(host)
+    const catalog = await readModelCatalog(host, ctx)
     usable = catalog.groups.reduce((total, group) => total + group.models.length, 0)
     providers = catalog.groups.map(group => group.name)
     details.push(`提供方：${providers.length > 0 ? providers.join('、') : '无'}`)
@@ -201,7 +202,8 @@ async function visionCheck(ctx: Context, ws: WerdenWorkspaceService, host?: Mode
   const prefs = ws.preferences?.getPreferences()
   const credential = await presence(ctx, visionKey)
   let nativeVision: ReturnType<typeof findHostNativeVisionModel> = null
-  if (host?.modelCatalog) {
+  const catalogSource = resolveHostModelCatalog<HostModelCatalog>(ctx, host)
+  if (catalogSource) {
     try {
       const account = ctx.get('werdenAccount' as never) as {
         providerId?: string
@@ -219,7 +221,7 @@ async function visionCheck(ctx: Context, ws: WerdenWorkspaceService, host?: Mode
           excludeProviders.add(account.providerId || 'werden-cloud')
         }
       }
-      nativeVision = findHostNativeVisionModel(await readModelCatalog(host), { excludeProviders })
+      nativeVision = findHostNativeVisionModel(await catalogSource.read(), { excludeProviders })
     } catch (error) {
       void error
     }
@@ -562,7 +564,7 @@ export async function handleDiagnostics(
 ): Promise<BridgeDiagnostics> {
   signal.throwIfAborted()
   const [model, mineru, vision, digup, tavotto] = await Promise.all([
-    modelCheck(host, ws),
+    modelCheck(ctx, host, ws),
     mineruCheck(ctx, ws),
     visionCheck(ctx, ws, host),
     digupCheck(ctx, ws, signal),

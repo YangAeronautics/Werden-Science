@@ -191,3 +191,33 @@ it('repairs newly created sessions onto a routable non-cloud model when host cat
   await host.create({ cwd: '/science', sessionId: 'child-exp-1', agentPreset: 'werden-experiment' })
   expect(selected).toEqual([{ sessionId: 'child-exp-1', provider: 'relay', model: 'auto/gpt-6.3-astra' }])
 })
+
+it('uses ctx.modelController.catalog for create repair and confirmModel when sessionController has no modelCatalog', async () => {
+  const selected: Array<{ sessionId: string; provider: string; model: string }> = []
+  let defaultSelection = { provider: 'deepseek-official', model: 'deepseek-flash' }
+  const catalog = async () => ({
+    default: defaultSelection,
+    routableProviders: ['werden-cloud', 'relay'],
+    groups: [
+      { id: 'werden-cloud', models: [{ id: 'claude-sonnet-5-5' }] },
+      { id: 'relay', models: [{ id: 'auto/gpt-6.3-astra' }] },
+    ],
+  })
+  const host = createSessionHost({
+    controller: {
+      create: async request => request,
+      cancel() {},
+      selectModel: async input => {
+        selected.push(input)
+        return { selected: input }
+      },
+    },
+    registry: { create: async () => ({ id: 'root' }) },
+    context: { get: (name: string) => name === 'modelController' ? { catalog } : undefined } as never,
+  })
+  await host.create({ cwd: '/science', sessionId: 'child-exp-mc', agentPreset: 'werden-experiment' })
+  expect(selected).toEqual([{ sessionId: 'child-exp-mc', provider: 'relay', model: 'auto/gpt-6.3-astra' }])
+  defaultSelection = { provider: 'relay', model: 'auto/gpt-6.3-astra' }
+  expect(await host.confirmModel?.({ provider: 'relay', model: 'auto/gpt-6.3-astra' }, signal)).toBe(true)
+  expect(await host.confirmModel?.({ provider: 'deepseek-official', model: 'deepseek-flash' }, signal)).toBe(false)
+})

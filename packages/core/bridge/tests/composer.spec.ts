@@ -53,6 +53,20 @@ it('admits only owner uploads to active managed sessions, passes their receipts 
 })
 
 describe('composer Host contracts', () => {
+  it('reads the catalog from ctx.modelController.catalog when sessionController has no modelCatalog', async () => {
+    const ctx = new Context()
+    const catalog = { default: chosen, groups: [], failures: [] }
+    const catalogFn = vi.fn(async () => catalog)
+    try {
+      ctx.provide('sessionController' as never, {} as never)
+      ctx.provide('modelController' as never, { catalog: catalogFn } as never)
+      expect(await composerModels({}, ctx)).toBe(catalog)
+      expect(catalogFn).toHaveBeenCalledTimes(1)
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
   it('returns the unmodified model catalog including provider failures, and selects only on the addressed Session', async () => {
     const catalog = { default: chosen, groups: [], failures: [{ id: 'offline', name: 'Offline', message: 'unreachable' }] }
     const host = { modelCatalog: vi.fn(async () => catalog), selectModel: vi.fn(async () => ({ selected: chosen })) }

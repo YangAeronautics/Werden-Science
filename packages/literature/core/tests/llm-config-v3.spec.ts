@@ -35,6 +35,11 @@ function provideCatalog(ctx: Context, catalog: GlobalModelCatalogLike) {
   ctx.provide('sessionController' as never, { modelCatalog: async () => catalog } as never)
 }
 
+function provideModelControllerCatalog(ctx: Context, catalog: GlobalModelCatalogLike) {
+  ctx.provide('sessionController' as never, {} as never)
+  ctx.provide('modelController' as never, { catalog: async () => catalog } as never)
+}
+
 describe('resolveGlobalResearchLlm (V3)', () => {
   beforeEach(() => {
     for (const key of ENV_KEYS) vi.stubEnv(key, undefined)
@@ -66,6 +71,26 @@ describe('resolveGlobalResearchLlm (V3)', () => {
       supportsVision: false,
       fallbackUsed: false,
       capabilityReason: '',
+    })
+  })
+
+  it('reads the global model through official ctx.modelController.catalog when sessionController has no modelCatalog', async () => {
+    const ctx = new Context()
+    provideCredentials(ctx, { DEEPSEEK_API_KEY: 'ds-global-key' })
+    provideModelControllerCatalog(ctx, {
+      default: { provider: 'deepseek-official', model: 'deepseek-chat' },
+      routableProviders: ['deepseek-official'],
+      groups: [{ id: 'deepseek-official', models: [{ id: 'deepseek-chat' }] }],
+    })
+    const res = await resolveGlobalResearchLlm(ctx, { requiresVision: false })
+    expect(res).toMatchObject({
+      ok: true,
+      code: 'OK',
+      degraded: false,
+      provider: 'deepseek-official',
+      vendor: 'deepseek',
+      activeModel: 'deepseek-chat',
+      apiKey: 'ds-global-key',
     })
   })
 

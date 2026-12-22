@@ -1,4 +1,5 @@
 import { HarnessError } from '@deepseek-ai/dsh-error'
+import { resolveHostModelCatalog, type OptionalServiceLookup } from '@werden-science/dsh-workspace'
 import { messageIdFor, recordHolds, recordSeq, werdenMessage, type Admission } from './delivery.ts'
 import type { SessionHost } from './orchestrator.ts'
 import type { IntakeModel } from '@werden-science/dsh-contracts'
@@ -19,14 +20,15 @@ interface SessionStore {
   flush(session: LiveAgent['session']): Promise<boolean>
 }
 interface EventPage { records?: unknown[]; hasMore?: boolean }
+interface HostModelCatalog {
+  default: IntakeModel
+  routableProviders: readonly string[]
+  groups: readonly { id: string; models: readonly { id: string }[] }[]
+}
 interface HostController {
   create(input: { sessionId: string; workspaceId: string; agentPreset?: string }): Promise<{ sessionId: string; agentPreset?: string }>
   cancel(request: { sessionId: string }): unknown
-  modelCatalog?(): Promise<{
-    default: IntakeModel
-    routableProviders: readonly string[]
-    groups: readonly { id: string; models: readonly { id: string }[] }[]
-  }>
+  modelCatalog?(): Promise<HostModelCatalog>
   selectModel?(input: { sessionId: string; provider: string; model: string }): Promise<unknown>
   state?(input: { sessionId: string }, signal: AbortSignal): Promise<{ queue?: { rpcId?: string; id?: string }[] }>
   events?(input: { address: { kind: 'session'; sessionId: string }; maxMessages: number; beforeSeq?: number }, signal: AbortSignal): Promise<EventPage>
@@ -38,6 +40,7 @@ export interface SessionHostDeps {
   registry: { create(cwd: string): Promise<{ id: string }> }
   agents?: AgentRegistry
   sessions?: SessionStore
+  context?: OptionalServiceLookup | undefined
 }
 
 export interface AgentModelSelectionInput {
@@ -121,7 +124,8 @@ function inboxHas(agent: LiveAgent, requestId: string): boolean {
 
 /** Host session access for the installed DSH build: `ctx.agents` and `ctx.sessions.flush`. */
 export function createSessionHost(deps: SessionHostDeps): SessionHost {
-  const { controller, registry, agents, sessions } = deps
+  const { controller, registry, agents, sessions, context } = deps
+  const catalogSource = () => resolveHostModelCatalog<HostModelCatalog>(context, controller)
   async function resume(sessionId: string, signal: AbortSignal): Promise<LiveAgent | undefined> {
     const loaded = agents?.get?.(sessionId)
     if (loaded) return loaded
@@ -214,8 +218,9 @@ export function createSessionHost(deps: SessionHostDeps): SessionHost {
       }
       const workspace = await registry.create(cwd)
       const created = await controller.create({ sessionId, workspaceId: workspace.id, agentPreset })
-      if (typeof controller.modelCatalog === 'function' && typeof controller.selectModel === 'function') {
-        const catalog = await controller.modelCatalog()
+      const source = catalogSource()
+      if (source && typeof controller.selectModel === 'function') {
+        const catalog = await source.read()
         const def = catalog?.default
         const defRoutable = Boolean(
           def?.provider &&
@@ -242,7 +247,8 @@ export function createSessionHost(deps: SessionHostDeps): SessionHost {
     },
     async confirmModel(selection, signal) {
       signal.throwIfAborted()
-      const catalog = await controller.modelCatalog?.()
+      const source = catalogSource()
+      const catalog = source ? await source.read() : undefined
       signal.throwIfAborted()
       return catalog?.default?.provider === selection.provider && catalog.default.model === selection.model &&
         catalog.routableProviders.includes(selection.provider) && catalog.groups.some(group => group.id === selection.provider && group.models.some(model => model.id === selection.model))

@@ -10,7 +10,7 @@ import { readModelCatalog, type ModelHost } from './models.ts'
 export const isIntakeRoute = (route: string) => /^(?:intake|source-catalog|storage\/locations|topics\/[^/]+\/(?:sources|root-question))(?:\/|$)/.test(route)
 
 /** H52: a configured default by itself is not proof that this provider can route it. */
-async function defaultModel(host: ModelHost, signal: AbortSignal): Promise<IntakeModel | null> {
+async function defaultModel(ctx: Context, host: ModelHost, signal: AbortSignal): Promise<IntakeModel | null> {
   signal.throwIfAborted()
   let abort!: () => void
   const stopped = new Promise<never>((_, reject) => {
@@ -18,7 +18,7 @@ async function defaultModel(host: ModelHost, signal: AbortSignal): Promise<Intak
     signal.addEventListener('abort', abort, { once: true })
   })
   try {
-    const catalog = await Promise.race([readModelCatalog(host), stopped])
+    const catalog = await Promise.race([readModelCatalog(host, ctx), stopped])
     signal.throwIfAborted()
     const selected = catalog.default
     if (!selected || !catalog.routableProviders.includes(selected.provider) ||
@@ -51,7 +51,7 @@ async function openReserved(agents: Orchestrator, saved: IntakeResult, signal: A
 export function intakeRoutes(ctx: Context, ws: WerdenWorkspaceService, agents: Orchestrator, host: ModelHost) {
   const sources = new IntakeSources(ctx, ws)
   const capabilities = async (signal: AbortSignal): Promise<IntakeCapabilities> => {
-    const model = await defaultModel(host, signal)
+    const model = await defaultModel(ctx, host, signal)
     signal.throwIfAborted()
     const service = sources.current
     const picker = service?.picker() ?? null
@@ -153,7 +153,7 @@ export function intakeRoutes(ctx: Context, ws: WerdenWorkspaceService, agents: O
         const input = { requestId: key(data.requestId), expectedRevision: revision(data.expectedRevision), model: model(data.model) }
         if (!sources.current) fail('PLUGIN_ABSENT')
         if (!agents.intake) fail('AGENT_UNAVAILABLE')
-        const selected = await defaultModel(host, signal)
+        const selected = await defaultModel(ctx, host, signal)
         signal.throwIfAborted()
         if (!sources.current) fail('PLUGIN_ABSENT')
         if (!selected || selected.provider !== input.model.provider || selected.model !== input.model.model) fail('MODEL_UNAVAILABLE')
