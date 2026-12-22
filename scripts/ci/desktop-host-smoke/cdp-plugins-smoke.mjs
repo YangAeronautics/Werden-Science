@@ -113,17 +113,35 @@ const RENDER_EXPRESSION = `(() => {
   const text = ((body && body.innerText) || '').trim();
   const viewportValid = innerWidth >= 300 && innerHeight >= 200 && !!root && root.clientWidth > 0 && root.clientHeight > 0;
   let hasVisibleStructure = false;
+  const isRenderedVisible = (el) => {
+    if (!el || el === body || el === root) return false;
+    const s = getComputedStyle(el);
+    if (s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) === 0) return false;
+    const r = el.getBoundingClientRect();
+    return r.width >= 8 && r.height >= 8 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;
+  };
   if (body && root && viewportValid) {
-    const elements = body.querySelectorAll('*');
-    const limit = Math.min(elements.length, 800);
-    for (let i = 0; i < limit; i++) {
-      const el = elements[i];
-      const s = getComputedStyle(el);
-      if (s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) === 0) continue;
-      const r = el.getBoundingClientRect();
-      if (r.width >= 8 && r.height >= 8 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight) {
-        hasVisibleStructure = true;
-        break;
+    // Bounded viewport hit testing: independent of DOM order and not limited by a first-N node scan.
+    for (let iy = 0; iy < 4 && !hasVisibleStructure; iy++) {
+      const y = Math.min(innerHeight - 1, Math.max(0, Math.round(((iy + 0.5) * innerHeight) / 4)));
+      for (let ix = 0; ix < 5 && !hasVisibleStructure; ix++) {
+        const x = Math.min(innerWidth - 1, Math.max(0, Math.round(((ix + 0.5) * innerWidth) / 5)));
+        const el = document.elementFromPoint(x, y);
+        if (isRenderedVisible(el)) hasVisibleStructure = true;
+      }
+    }
+    if (!hasVisibleStructure) {
+      const controls = document.querySelectorAll('button, a, [role="button"], [role="menuitem"], [role="tab"]');
+      const limit = Math.min(controls.length, 120);
+      for (let i = 0; i < limit; i++) {
+        const el = controls[i];
+        if (!isRenderedVisible(el)) continue;
+        const r = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2));
+        if (hit && (hit === el || el.contains(hit))) {
+          hasVisibleStructure = true;
+          break;
+        }
       }
     }
   }
