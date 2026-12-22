@@ -75,9 +75,9 @@ describe('Production end-to-end paper import and cloud parse degradation', () =>
         JSON.stringify(ref).includes(credential) ? { value: 'test-api-key' } : undefined,
     } as never)
 
-    const options = { visionEndpoint: '', visionModel: 'deepseek-chat' }
+    const autoOptions = { visionEndpoint: '' }
     vi.stubEnv('OPENAI_BASE_URL', 'https://openai-gateway.example/v1')
-    const resolved = await literature.resolveLiteratureLlmConfig(ctx, options)
+    const resolved = await literature.resolveLiteratureLlmConfig(ctx, autoOptions)
     expect(resolved).toEqual({
       apiKey: 'test-api-key',
       endpoint: 'https://api.deepseek.com/v1',
@@ -85,7 +85,7 @@ describe('Production end-to-end paper import and cloud parse degradation', () =>
       source: 'deepseek',
     })
     vi.stubEnv('DEEPSEEK_API_BASE', 'https://deepseek-gateway.example/v1')
-    expect(await literature.resolveLiteratureLlmConfig(ctx, options)).toMatchObject({
+    expect(await literature.resolveLiteratureLlmConfig(ctx, autoOptions)).toMatchObject({
       endpoint: 'https://deepseek-gateway.example/v1',
       source: 'deepseek',
     })
@@ -93,10 +93,17 @@ describe('Production end-to-end paper import and cloud parse degradation', () =>
     vi.stubEnv('OPENAI_BASE_URL', undefined)
 
     credential = 'OPENAI_API_KEY'
-    expect(await literature.resolveLiteratureLlmConfig(ctx, options)).toEqual({
+    expect(await literature.resolveLiteratureLlmConfig(ctx, autoOptions)).toEqual({
       apiKey: 'test-api-key',
       endpoint: 'https://api.openai.com/v1',
       model: 'gpt-4o-mini',
+      source: 'openai',
+    })
+    // An explicit model is the caller's choice; provider auto-selection must not replace it.
+    expect(await literature.resolveLiteratureLlmConfig(ctx, { visionEndpoint: '', visionModel: 'deepseek-chat' })).toEqual({
+      apiKey: 'test-api-key',
+      endpoint: 'https://api.openai.com/v1',
+      model: 'deepseek-chat',
       source: 'openai',
     })
 
