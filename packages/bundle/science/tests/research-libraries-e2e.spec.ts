@@ -177,18 +177,26 @@ async function mountIntegratedHost(opts: { visionKey?: string; visionModel?: str
   const effectiveVisionModel = opts.visionModel ?? 'deepseek-vl'
   let mineruVersion: 1 | 2 = 1
   const visionEndpointsCalled: string[] = []
+  const visionRequests: { model?: string; hasImageUrl: boolean; userContentTypes: string[] }[] = []
 
   const mockFetch: typeof fetch = async (input, init) => {
     const url = String(input)
     if (url.includes('vision.e2e.local')) {
       visionEndpointsCalled.push(url)
       const bodyObj = JSON.parse(String(init?.body ?? '{}')) as {
+        model?: string
         messages?: { role: string; content: unknown }[]
       }
       const systemContent = bodyObj.messages?.find(m => m.role === 'system')?.content
       const sysText = typeof systemContent === 'string' ? systemContent : ''
       const userContent = bodyObj.messages?.find(m => m.role === 'user')?.content
       const promptText = typeof userContent === 'string' ? userContent : JSON.stringify(userContent ?? '')
+      const userParts = Array.isArray(userContent) ? userContent as { type?: unknown }[] : []
+      visionRequests.push({
+        model: bodyObj.model,
+        hasImageUrl: userParts.some(part => part.type === 'image_url'),
+        userContentTypes: Array.isArray(userContent) ? userParts.map(part => String(part.type ?? '')) : ['string'],
+      })
       if (sysText.includes('科研术语') || promptText.includes('englishFullName')) {
         return Response.json({
           choices: [{
@@ -395,6 +403,7 @@ async function mountIntegratedHost(opts: { visionKey?: string; visionModel?: str
       mineruVersion = v
     },
     visionEndpointsCalled,
+    visionRequests,
     dispose: async () => {
       await ctx.fiber.dispose()
       server.closeAllConnections()
@@ -1023,12 +1032,24 @@ describe('Science bundle end-to-end acceptance (R1 Figure, R2 Text, R3 Experimen
 
       // 5. V3 paper-wide cross-figure dialogue persisted across turns
       const mats = (await (await host.get(`materials?paperId=${encodeURIComponent(paper.paperId)}`)).json()) as {
-        materials: { materialId: string }[]
+        materials: { materialId: string; kind: string; paperId: string; parseId: string; caption?: string; imageName?: string }[]
       }
-      const firstFigId = mats.materials[0]?.materialId
-      expect(firstFigId).toBeTruthy()
+      // The list is ordered by updated_at DESC (here the table can be newer than the figure).
+      // Select this paper's and parse's target figure explicitly instead of assuming row 0.
+      const targetFigure = mats.materials.find(material =>
+        material.paperId === paper.paperId && material.parseId === extracted.parseId &&
+        material.kind === 'figure' && material.caption?.includes('Fig. 1'))
+      expect(targetFigure).toBeDefined()
+      expect(targetFigure?.imageName).toBeTruthy()
+      const targetFigureId = targetFigure!.materialId
+      const figureImageRes = await host.get(`materials/${targetFigureId}/image`)
+      expect(figureImageRes.status).toBe(200)
+      expect(figureImageRes.headers.get('content-type')).toBe('image/png')
+      expect(Buffer.from(await figureImageRes.arrayBuffer()).byteLength).toBeGreaterThan(0)
+
+      host.visionRequests.length = 0
       const dlgRes = await host.sendJson('POST', `materials/papers/${paper.paperId}/dialogue`, {
-        materialId: firstFigId,
+        materialId: targetFigureId,
         figureLabel: 'Fig. 1',
         question: '请说明图 1 的双线程协方差正则机制',
       })
@@ -1036,11 +1057,31 @@ describe('Science bundle end-to-end acceptance (R1 Figure, R2 Text, R3 Experimen
       const dlgPost = (await dlgRes.json()) as { answer: string; degraded: boolean }
       expect(dlgPost.degraded).toBe(false)
       expect(dlgPost.answer).toContain('协方差正则')
+      expect(host.visionRequests).toHaveLength(1)
+      expect(host.visionRequests[0]).toMatchObject({ hasImageUrl: true })
 
       const dlgHistRes = await host.get(`materials/papers/${paper.paperId}/dialogue`)
       expect(dlgHistRes.status).toBe(200)
       const dlgHist = (await dlgHistRes.json()) as { turns: { role: string }[] }
       expect(dlgHist.turns.length).toBeGreaterThanOrEqual(2)
+
+      // A table has no image bytes: the same endpoint must degrade explicitly without image_url.
+      const table = mats.materials.find(material =>
+        material.paperId === paper.paperId && material.parseId === extracted.parseId && material.kind === 'table')
+      expect(table).toBeDefined()
+      host.visionRequests.length = 0
+      const textOnlyRes = await host.sendJson('POST', `materials/papers/${paper.paperId}/dialogue`, {
+        materialId: table!.materialId,
+        figureLabel: 'Table 1',
+        question: '请说明表 1 的结果',
+      })
+      expect(textOnlyRes.status).toBe(200)
+      const textOnly = (await textOnlyRes.json()) as { answer: string; degraded: boolean; reason?: string }
+      expect(textOnly.degraded).toBe(true)
+      expect(textOnly.reason).toBe('TEXT_ONLY_QA')
+      expect(textOnly.answer.length).toBeGreaterThan(0)
+      expect(host.visionRequests).toHaveLength(1)
+      expect(host.visionRequests[0]?.hasImageUrl).toBe(false)
     } finally {
       await host.dispose()
     }
