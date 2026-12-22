@@ -350,6 +350,11 @@ async function mountIntegratedHost(opts: { visionKey?: string; visionModel?: str
   await ctx.plugin(agents).await()
   const litFiber = ctx.plugin(literature, {
     importDirectory: root,
+    // This e2e drives explicit parse/enrich paths and asserts stable material IDs.
+    // The default background auto-organizer can publish a second parse while an explicit
+    // parse is still running, and its newer material rows replace the first parse's IDs
+    // in materialGallery.listForRetrieval (latest parse per paper only). Keep it off here.
+    autoOrganize: false,
     allowCloudUpload: true,
     fetch: mockFetch,
     fetchImpl: mockFetch,
