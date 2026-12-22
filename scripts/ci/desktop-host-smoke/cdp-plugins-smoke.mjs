@@ -1,8 +1,7 @@
 // Local-only CDP smoke for the official Desktop renderer.
 // Uses only Node built-ins and the local pure policy module; talks only to own 127.0.0.1 CDP.
-// Prints one safe JSON line with whitelisted booleans, failure codes, or known status only.
+// Prints one safe JSON line with whitelisted booleans, enums, failure codes, or known status only.
 // Never prints target URLs, websocket URLs, DOM text, labels, window titles, cookies, or paths.
-import zlib from 'node:zlib';
 import {
   PLUGINS_NAV_LABELS,
   ADD_PLUGIN_LABELS,
@@ -11,10 +10,41 @@ import {
   selectOfficialPageTarget,
   isAllowedCdpListUrl,
   isAllowedCdpListResponse,
+  analyzePngBase64,
+  comparePngBase64,
+  evaluateRenderPhase,
+  evaluatePluginTransition,
 } from './cdp-pure.mjs';
 
 const port = Number(process.argv[2] ?? 9225);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const SAFE_VISIBILITY = new Set(['visible', 'hidden', 'prerender', 'unknown', 'not_observed']);
+const SAFE_PNG_STATUS = new Set([
+  'OK',
+  'INPUT_INVALID',
+  'BASE64_INVALID',
+  'TRUNCATED',
+  'SIGNATURE_INVALID',
+  'CHUNK_INVALID',
+  'CRC_INVALID',
+  'IHDR_INVALID',
+  'UNSUPPORTED_FORMAT',
+  'IDAT_MISSING',
+  'INFLATE_FAILED',
+  'RAW_LENGTH_INVALID',
+  'FILTER_INVALID',
+  'MISSING_IEND',
+  'NOT_CAPTURED',
+  'NOT_OBSERVED',
+]);
+const SAFE_COLOR_CLASS = new Set([
+  'NOT_DECODED',
+  'SINGLE_COLOR',
+  'FEW_COLORS',
+  'MANY_COLORS',
+  'NOT_OBSERVED',
+]);
 
 class SafeFailure extends Error {
   constructor(code) {
@@ -27,6 +57,10 @@ function safeCode(value) {
   return typeof value === 'string' && /^[A-Z0-9_]+$/.test(value) ? value : 'CDP_UNEXPECTED';
 }
 
+function safeEnum(value, allowed, fallback) {
+  return typeof value === 'string' && allowed.has(value) ? value : fallback;
+}
+
 function finish(payload) {
   process.stdout.write(JSON.stringify(payload) + '\n', () => process.exit(0));
 }
@@ -35,10 +69,61 @@ function fail(code) {
   finish({ ok: false, failureCode: safeCode(code) });
 }
 
+function newUiResult() {
+  return {
+    ok: false,
+    renderNonBlank: false,
+    initialDialogPresent: false,
+    pluginsPageOpened: false,
+    bringToFrontOk: false,
+    initialPluginsPageOpen: false,
+    clickSent: false,
+    beforeVisibilityState: 'not_observed',
+    afterVisibilityState: 'not_observed',
+    beforeHasBody: false,
+    afterHasBody: false,
+    beforeHasText: false,
+    afterHasText: false,
+    beforeHasVisibleStructure: false,
+    afterHasVisibleStructure: false,
+    beforeScreenshotAttempted: false,
+    afterScreenshotAttempted: false,
+    beforeScreenshotCaptured: false,
+    afterScreenshotCaptured: false,
+    beforePngDecoded: false,
+    afterPngDecoded: false,
+    beforePngStatus: 'NOT_OBSERVED',
+    afterPngStatus: 'NOT_OBSERVED',
+    beforeColorClass: 'NOT_OBSERVED',
+    afterColorClass: 'NOT_OBSERVED',
+    beforeRenderNonBlank: false,
+    afterRenderNonBlank: false,
+    beforePaintStable: false,
+    afterPaintStable: false,
+    renderChanged: false,
+    failureCode: null,
+  };
+}
+
+function applyPhaseFields(target, prefix, phase) {
+  const value = phase && typeof phase === 'object' ? phase : null;
+  target[`${prefix}VisibilityState`] = value ? value.visibility : 'not_observed';
+  target[`${prefix}HasBody`] = value ? value.hasBody === true : false;
+  target[`${prefix}HasText`] = value ? value.hasText === true : false;
+  target[`${prefix}HasVisibleStructure`] = value ? value.hasVisibleStructure === true : false;
+  target[`${prefix}ScreenshotAttempted`] = value ? value.screenshotAttempted === true : false;
+  target[`${prefix}ScreenshotCaptured`] = value ? value.screenshotCaptured === true : false;
+  target[`${prefix}PngDecoded`] = value ? value.pngDecoded === true : false;
+  target[`${prefix}PngStatus`] = value ? value.pngStatus : 'NOT_OBSERVED';
+  target[`${prefix}ColorClass`] = value ? value.colorClass : 'NOT_OBSERVED';
+  target[`${prefix}RenderNonBlank`] = value ? value.nonBlank === true : false;
+  target[`${prefix}PaintStable`] = value ? value.paintStable === true : false;
+}
+
 function finishUi(result) {
-  const renderNonBlank = Boolean(result.renderNonBlank);
-  const initialDialogPresent = Boolean(result.initialDialogPresent);
-  const pluginsPageOpened = Boolean(result.pluginsPageOpened);
+  const renderNonBlank = result.renderNonBlank === true;
+  const initialDialogPresent = result.initialDialogPresent === true;
+  const pluginsPageOpened = result.pluginsPageOpened === true;
   const failureCode = result.failureCode ?? null;
   const ok = failureCode === null && renderNonBlank && pluginsPageOpened && !initialDialogPresent;
   let code = failureCode;
@@ -52,113 +137,35 @@ function finishUi(result) {
     renderNonBlank,
     initialDialogPresent,
     pluginsPageOpened,
+    bringToFrontOk: result.bringToFrontOk === true,
+    initialPluginsPageOpen: result.initialPluginsPageOpen === true,
+    clickSent: result.clickSent === true,
+    beforeVisibilityState: safeEnum(result.beforeVisibilityState, SAFE_VISIBILITY, 'not_observed'),
+    afterVisibilityState: safeEnum(result.afterVisibilityState, SAFE_VISIBILITY, 'not_observed'),
+    beforeHasBody: result.beforeHasBody === true,
+    afterHasBody: result.afterHasBody === true,
+    beforeHasText: result.beforeHasText === true,
+    afterHasText: result.afterHasText === true,
+    beforeHasVisibleStructure: result.beforeHasVisibleStructure === true,
+    afterHasVisibleStructure: result.afterHasVisibleStructure === true,
+    beforeScreenshotAttempted: result.beforeScreenshotAttempted === true,
+    afterScreenshotAttempted: result.afterScreenshotAttempted === true,
+    beforeScreenshotCaptured: result.beforeScreenshotCaptured === true,
+    afterScreenshotCaptured: result.afterScreenshotCaptured === true,
+    beforePngDecoded: result.beforePngDecoded === true,
+    afterPngDecoded: result.afterPngDecoded === true,
+    beforePngStatus: safeEnum(result.beforePngStatus, SAFE_PNG_STATUS, 'NOT_OBSERVED'),
+    afterPngStatus: safeEnum(result.afterPngStatus, SAFE_PNG_STATUS, 'NOT_OBSERVED'),
+    beforeColorClass: safeEnum(result.beforeColorClass, SAFE_COLOR_CLASS, 'NOT_OBSERVED'),
+    afterColorClass: safeEnum(result.afterColorClass, SAFE_COLOR_CLASS, 'NOT_OBSERVED'),
+    beforeRenderNonBlank: result.beforeRenderNonBlank === true,
+    afterRenderNonBlank: result.afterRenderNonBlank === true,
+    beforePaintStable: result.beforePaintStable === true,
+    afterPaintStable: result.afterPaintStable === true,
+    renderChanged: result.renderChanged === true,
   };
   if (!ok) payload.failureCode = safeCode(code);
   finish(payload);
-}
-
-function pngIsNonBlank(base64) {
-  if (typeof base64 !== 'string' || base64.length < 128) return false;
-  let buf;
-  try {
-    buf = Buffer.from(base64, 'base64');
-  } catch {
-    return false;
-  }
-  const sig = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-  if (buf.length < 33 || !buf.subarray(0, 8).equals(sig)) return false;
-
-  let offset = 8;
-  let width = 0;
-  let height = 0;
-  let bitDepth = 0;
-  let colorType = 0;
-  let interlace = 0;
-  const idat = [];
-  while (offset + 12 <= buf.length) {
-    const length = buf.readUInt32BE(offset);
-    if (length > buf.length || offset + 12 + length > buf.length) return false;
-    const type = buf.toString('ascii', offset + 4, offset + 8);
-    const data = buf.subarray(offset + 8, offset + 8 + length);
-    offset += 12 + length;
-    if (type === 'IHDR') {
-      if (data.length < 13) return false;
-      width = data.readUInt32BE(0);
-      height = data.readUInt32BE(4);
-      bitDepth = data[8];
-      colorType = data[9];
-      interlace = data[12];
-    } else if (type === 'IDAT') {
-      idat.push(data);
-    } else if (type === 'IEND') {
-      break;
-    }
-  }
-  if (!width || !height || width > 16384 || height > 16384) return false;
-  if (bitDepth !== 8 || interlace !== 0) return false;
-  const bpp = { 0: 1, 2: 3, 4: 2, 6: 4 }[colorType];
-  if (!bpp) return false;
-  const stride = width * bpp;
-  if (idat.length === 0) return false;
-
-  let raw;
-  try {
-    raw = zlib.inflateSync(Buffer.concat(idat));
-  } catch {
-    return false;
-  }
-  if (raw.length < height * (stride + 1)) return false;
-
-  const prev = Buffer.alloc(stride);
-  const cur = Buffer.alloc(stride);
-  const colors = new Set();
-  let minLuma = 255;
-  let maxLuma = 0;
-  for (let y = 0; y < height; y++) {
-    const rowStart = y * (stride + 1);
-    const filter = raw[rowStart];
-    for (let i = 0; i < stride; i++) {
-      const x = raw[rowStart + 1 + i];
-      const a = i >= bpp ? cur[i - bpp] : 0;
-      const b = prev[i];
-      const c = i >= bpp ? prev[i - bpp] : 0;
-      let v;
-      if (filter === 0) v = x;
-      else if (filter === 1) v = x + a;
-      else if (filter === 2) v = x + b;
-      else if (filter === 3) v = x + Math.floor((a + b) / 2);
-      else if (filter === 4) {
-        const p = a + b - c;
-        const pa = Math.abs(p - a);
-        const pb = Math.abs(p - b);
-        const pc = Math.abs(p - c);
-        const predictor = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
-        v = x + predictor;
-      } else {
-        return false;
-      }
-      cur[i] = v & 0xff;
-    }
-    for (let px = 0; px < width; px += 8) {
-      const i = px * bpp;
-      let r;
-      let g;
-      let bl;
-      if (bpp >= 3) {
-        r = cur[i];
-        g = cur[i + 1];
-        bl = cur[i + 2];
-      } else {
-        r = g = bl = cur[i];
-      }
-      colors.add((r << 16) | (g << 8) | bl);
-      const luma = (r * 299 + g * 587 + bl * 114) / 1000;
-      if (luma < minLuma) minLuma = luma;
-      if (luma > maxLuma) maxLuma = luma;
-    }
-    prev.set(cur);
-  }
-  return colors.size > 1 || maxLuma - minLuma > 2;
 }
 
 async function waitForTarget(timeoutMs) {
@@ -320,13 +327,44 @@ async function run() {
     return { dialogOpen, pluginPageOpen, navCandidate: navCandidates[0] || null, navBlocked };
   })()`;
 
-  const renderExpression = `(() => ({
-    visibility: document.visibilityState,
-    hasBody: !!document.body,
-    hasText: ((document.body && document.body.innerText) || '').trim().length > 0
-  }))()`;
+  const renderExpression = `(() => {
+    const body = document.body;
+    const root = document.documentElement;
+    const text = ((body && body.innerText) || '').trim();
+    let hasVisibleStructure = false;
+    if (body && root && root.clientWidth > 0 && root.clientHeight > 0) {
+      const elements = body.querySelectorAll('*');
+      const limit = Math.min(elements.length, 800);
+      for (let i = 0; i < limit; i++) {
+        const el = elements[i];
+        const s = getComputedStyle(el);
+        if (s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) === 0) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width >= 8 && r.height >= 8 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight) {
+          hasVisibleStructure = true;
+          break;
+        }
+      }
+    }
+    return {
+      visibility: document.visibilityState,
+      hasBody: !!body,
+      hasText: text.length > 0,
+      hasVisibleStructure
+    };
+  })()`;
+
+  const result = newUiResult();
 
   try {
+    try {
+      await send('Page.bringToFront');
+      result.bringToFrontOk = true;
+    } catch (error) {
+      if (error instanceof SafeFailure && error.code === 'CDP_DISCONNECTED') throw error;
+      result.bringToFrontOk = false;
+    }
+
     const uiReady = await waitFor(
       async () =>
         (await evaluate(`(() => !!(document.readyState === 'complete' && document.body))()`)) === true,
@@ -334,11 +372,63 @@ async function run() {
     );
     if (!uiReady) throw new SafeFailure('UI_NOT_READY');
 
-    const captureRenderNonBlank = async () => {
-      const view = await evaluate(renderExpression);
-      if (!view || view.visibility !== 'visible' || !view.hasBody || !view.hasText) return false;
-      const shot = await send('Page.captureScreenshot', { format: 'png' });
-      return !!(shot && typeof shot.data === 'string' && pngIsNonBlank(shot.data));
+    const samplePhase = async () => {
+      const maxSamples = 6;
+      const intervalMs = 400;
+      let last = null;
+      let previousShot = null;
+      let stableSeen = false;
+      for (let index = 0; index < maxSamples; index++) {
+        const view = await evaluate(renderExpression);
+        const screenshotAttempted = true;
+        let screenshotCaptured = false;
+        let shotData = null;
+        let analysis = {
+          decoded: false,
+          nonBlank: false,
+          status: 'NOT_CAPTURED',
+          colorClass: 'NOT_DECODED',
+        };
+        let captureFailed = false;
+        try {
+          const shot = await send('Page.captureScreenshot', { format: 'png' });
+          if (shot && typeof shot.data === 'string') {
+            screenshotCaptured = true;
+            shotData = shot.data;
+            analysis = analyzePngBase64(shot.data);
+          }
+        } catch (error) {
+          captureFailed = true;
+          if (error instanceof SafeFailure && error.code === 'CDP_DISCONNECTED') throw error;
+          analysis = {
+            decoded: false,
+            nonBlank: false,
+            status: 'NOT_CAPTURED',
+            colorClass: 'NOT_DECODED',
+          };
+        }
+        if (shotData !== null && previousShot !== null && shotData === previousShot) stableSeen = true;
+        if (shotData !== null) previousShot = shotData;
+        last = {
+          visibility: view && typeof view.visibility === 'string' ? view.visibility : 'unknown',
+          hasBody: view?.hasBody === true,
+          hasText: view?.hasText === true,
+          hasVisibleStructure: view?.hasVisibleStructure === true,
+          screenshotAttempted,
+          screenshotCaptured,
+          pngDecoded: analysis.decoded === true,
+          pngStatus: analysis.status,
+          colorClass: analysis.colorClass,
+          nonBlank: analysis.nonBlank === true,
+          paintStable: false,
+          shotData,
+        };
+        if (captureFailed) break;
+        if (stableSeen && last.nonBlank) break;
+        if (index < maxSamples - 1) await sleep(intervalMs);
+      }
+      if (last) last.paintStable = stableSeen;
+      return last;
     };
 
     let initialState = null;
@@ -350,34 +440,45 @@ async function run() {
       await sleep(400);
     }
     if (!initialState || (!initialState.dialogOpen && !initialState.pluginPageOpen && !initialState.navCandidate)) {
-      const renderNonBlank = await captureRenderNonBlank();
-      return {
-        renderNonBlank,
-        initialDialogPresent: false,
-        pluginsPageOpened: false,
-        failureCode: initialState?.navBlocked ? 'UI_BLOCKED_BY_OVERLAY' : 'PLUGINS_ENTRY_NOT_FOUND',
-      };
+      const before = await samplePhase();
+      applyPhaseFields(result, 'before', before);
+      result.renderNonBlank = before?.nonBlank === true;
+      result.failureCode = initialState?.navBlocked ? 'UI_BLOCKED_BY_OVERLAY' : 'PLUGINS_ENTRY_NOT_FOUND';
+      return result;
     }
     if (initialState.dialogOpen) {
-      const renderNonBlank = await captureRenderNonBlank();
-      return {
-        renderNonBlank,
-        initialDialogPresent: true,
-        pluginsPageOpened: false,
-        failureCode: 'DIALOG_BLOCKED',
-      };
+      const before = await samplePhase();
+      applyPhaseFields(result, 'before', before);
+      result.renderNonBlank = before?.nonBlank === true;
+      result.initialDialogPresent = true;
+      result.failureCode = 'DIALOG_BLOCKED';
+      return result;
     }
     if (initialState.pluginPageOpen) {
-      const renderNonBlank = await captureRenderNonBlank();
-      return {
-        renderNonBlank,
-        initialDialogPresent: false,
-        pluginsPageOpened: true,
-        failureCode: 'PLUGINS_PAGE_ALREADY_OPEN',
-      };
+      const before = await samplePhase();
+      applyPhaseFields(result, 'before', before);
+      result.renderNonBlank = before?.nonBlank === true;
+      result.pluginsPageOpened = true;
+      result.initialPluginsPageOpen = true;
+      const outcome = evaluatePluginTransition({
+        initialPluginsPageOpen: true,
+        clickSent: false,
+        afterDialogPresent: false,
+        afterPluginsPageOpen: false,
+        initialRenderFailureCode: null,
+        afterRenderFailureCode: null,
+        renderChanged: false,
+      });
+      result.ok = outcome.ok;
+      result.failureCode = outcome.failureCode;
+      return result;
     }
 
+    const before = await samplePhase();
+    applyPhaseFields(result, 'before', before);
+
     const nav = initialState.navCandidate;
+    let clickSent = false;
     try {
       await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: nav.x, y: nav.y });
       await send('Input.dispatchMouseEvent', {
@@ -396,9 +497,13 @@ async function run() {
         buttons: 0,
         clickCount: 1,
       });
+      clickSent = true;
     } catch {
-      throw new SafeFailure('CLICK_FAILED');
+      result.clickSent = false;
+      result.failureCode = 'CLICK_FAILED';
+      return result;
     }
+    result.clickSent = clickSent;
 
     let afterState = null;
     const afterDeadline = Date.now() + 60000;
@@ -408,31 +513,28 @@ async function run() {
       if (state && (state.dialogOpen || state.pluginPageOpen)) break;
       await sleep(400);
     }
-    if (afterState?.dialogOpen) {
-      const renderNonBlank = await captureRenderNonBlank();
-      return {
-        renderNonBlank,
-        initialDialogPresent: false,
-        pluginsPageOpened: false,
-        failureCode: 'DIALOG_BLOCKED',
-      };
-    }
-    if (!afterState?.pluginPageOpen) {
-      const renderNonBlank = await captureRenderNonBlank();
-      return {
-        renderNonBlank,
-        initialDialogPresent: false,
-        pluginsPageOpened: false,
-        failureCode: 'PLUGINS_PAGE_NOT_OPENED',
-      };
-    }
-    const renderNonBlank = await captureRenderNonBlank();
-    return {
-      renderNonBlank,
-      initialDialogPresent: false,
-      pluginsPageOpened: true,
-      failureCode: renderNonBlank ? null : 'RENDER_BLANK',
-    };
+    const after = await samplePhase();
+    applyPhaseFields(result, 'after', after);
+    const afterDialogPresent = afterState?.dialogOpen === true;
+    const afterPluginsPageOpen = afterState?.pluginPageOpen === true;
+    result.pluginsPageOpened = afterPluginsPageOpen;
+    result.renderNonBlank = after?.nonBlank === true;
+    result.renderChanged =
+      comparePngBase64(before?.shotData ?? null, after?.shotData ?? null) === 'DIFFERENT';
+    const initialRenderFailure = evaluateRenderPhase(before);
+    const afterRenderFailure = evaluateRenderPhase(after);
+    const outcome = evaluatePluginTransition({
+      initialPluginsPageOpen: false,
+      clickSent,
+      afterDialogPresent,
+      afterPluginsPageOpen,
+      initialRenderFailureCode: initialRenderFailure ? 'INITIAL_' + initialRenderFailure : null,
+      afterRenderFailureCode: afterRenderFailure,
+      renderChanged: result.renderChanged,
+    });
+    result.ok = outcome.ok;
+    result.failureCode = outcome.failureCode;
+    return result;
   } finally {
     try {
       ws.close();

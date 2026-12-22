@@ -76,6 +76,34 @@ function Test-SmokeRootDeletionAllowed {
     }
 }
 
+function Get-HostSmokeCdpField {
+    [CmdletBinding()]
+    param(
+        [AllowNull()][object]$Cdp,
+        [Parameter(Mandatory = $true)][string]$Name
+    )
+    if ($null -eq $Cdp) { return $null }
+    foreach ($property in $Cdp.PSObject.Properties) {
+        if ($property.Name -ceq $Name) { return $property.Value }
+    }
+    return $null
+}
+
+function Select-HostSmokeSafeEnum {
+    [CmdletBinding()]
+    param(
+        [AllowNull()][object]$Value,
+        [Parameter(Mandatory = $true)][string[]]$Allowed,
+        [Parameter(Mandatory = $true)][string]$Default
+    )
+    if ($null -eq $Value) { return $Default }
+    $text = [string]$Value
+    foreach ($item in $Allowed) {
+        if ($text -ceq $item) { return $item }
+    }
+    return $Default
+}
+
 function Get-HostSmokeVerdict {
     [CmdletBinding()]
     param(
@@ -102,9 +130,6 @@ function Get-HostSmokeVerdict {
     if (-not $WindowStationVisible) {
         return [pscustomobject]@{ Passed = $false; FailureCode = 'WINDOW_STATION_NOT_VISIBLE' }
     }
-    if (-not $RenderNonBlank) {
-        return [pscustomobject]@{ Passed = $false; FailureCode = 'RENDER_BLANK' }
-    }
     if ($InitialDialogPresent) {
         return [pscustomobject]@{ Passed = $false; FailureCode = 'DIALOG_BLOCKED' }
     }
@@ -114,6 +139,9 @@ function Get-HostSmokeVerdict {
             return [pscustomobject]@{ Passed = $false; FailureCode = $observed }
         }
         return [pscustomobject]@{ Passed = $false; FailureCode = 'PLUGINS_PAGE_NOT_OPENED' }
+    }
+    if (-not $RenderNonBlank) {
+        return [pscustomobject]@{ Passed = $false; FailureCode = 'RENDER_BLANK' }
     }
     if (-not $PluginsPageOpened) {
         return [pscustomobject]@{ Passed = $false; FailureCode = 'PLUGINS_PAGE_NOT_OPENED' }
