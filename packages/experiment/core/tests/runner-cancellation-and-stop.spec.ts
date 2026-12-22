@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import vm from 'node:vm'
 import { Context } from '@deepseek-ai/cordis'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type {
   ComputeLaunchContext,
   ComputeRunner,
@@ -289,10 +289,17 @@ describe('resolveVanishedRun', () => {
 })
 
 describe('LocalComputeRunner stop against a status file', () => {
+  // Prepare real dead child PIDs once, outside the per-case 5s budget: each deadPid spawn waited
+  // serially inside the two timed-out cases under full-suite load.
+  let deadPids: number[] = []
+  beforeAll(async () => {
+    deadPids = await Promise.all([deadPid(), deadPid(), deadPid()])
+  })
+
   it('reports the run\'s own exit facts when it already finished', async () => {
     const runDir = tempRoot()
     writeFileSync(join(runDir, 'status.json'), JSON.stringify({
-      state: 'failed', pid: await deadPid(), supervisorPid: await deadPid(), processToken: 'tok', exitCode: 3, errorTail: '脚本断言失败', finishedAt: 77,
+      state: 'failed', pid: deadPids[0]!, supervisorPid: deadPids[1]!, processToken: 'tok', exitCode: 3, errorTail: '脚本断言失败', finishedAt: 77,
     }), 'utf8')
     const outcome = await new LocalComputeRunner().stop(localTarget(runDir), localHandle(runDir, 'tok'))
     expect(outcome).toEqual({ stopped: true, state: 'failed', exitCode: 3, errorTail: '脚本断言失败', finishedAt: 77 })
@@ -329,10 +336,10 @@ describe('LocalComputeRunner stop against a status file', () => {
     expect(isPidAlive(foreign)).toBe(true)
   })
 
-  it('marks a run whose processes are gone lost, and leaves another run\'s record untouched', async () => {
+  it('marks a run whose processes are gone lost', async () => {
     const runDir = tempRoot()
     const statusPath = join(runDir, 'status.json')
-    const [childPid, supervisorPid] = [await deadPid(), await deadPid()]
+    const [childPid, supervisorPid] = [deadPids[0]!, deadPids[1]!]
     const runner = new LocalComputeRunner()
     const target = localTarget(runDir)
     const handle = localHandle(runDir, 'tok')
@@ -341,8 +348,16 @@ describe('LocalComputeRunner stop against a status file', () => {
     const lost = await runner.stop(target, handle)
     expect(lost).toMatchObject({ stopped: false, state: 'lost' })
     expect(JSON.parse(readFileSync(statusPath, 'utf8'))).toMatchObject({ state: 'lost', pid: childPid, supervisorPid })
+  })
 
-    const foreign = { state: 'running', pid: await deadPid(), processToken: 'other' }
+  it('leaves another run\'s record untouched', async () => {
+    const runDir = tempRoot()
+    const statusPath = join(runDir, 'status.json')
+    const runner = new LocalComputeRunner()
+    const target = localTarget(runDir)
+    const handle = localHandle(runDir, 'tok')
+
+    const foreign = { state: 'running', pid: deadPids[2]!, processToken: 'other' }
     writeFileSync(statusPath, JSON.stringify(foreign), 'utf8')
     const refused = await runner.stop(target, handle)
     expect(refused).toMatchObject({ stopped: false, state: 'lost' })

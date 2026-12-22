@@ -201,19 +201,26 @@ describe('werden_paper_whale native literature tool', () => {
     const s = await setupImportBudgetScenario()
     try {
       seedArxivCache(s.runDir, s.ids, 420, buildPaperWhaleQuery(s.termGroups))
-      const run = await s.execute('run')
-      const receipts = run.importResults
-      const members = s.catalog()
+      // Prepare the same real raw retrieval artifact with search only; the real run/enrich
+      // assertions stay in their own 30s cases so a full-suite slowdown cannot stack both.
+      const search = await s.execute('search', 200)
+      expect(search.importedCount).toBe(0)
+      expect(s.catalog()).toEqual([])
       s.queueFulltext.mockRejectedValueOnce(new Error('queue unavailable'))
       const enriched = await s.execute('enrich')
       expect(enriched).toMatchObject({ degraded: true, fulltextJobId: '', fulltextQueuedCount: 0 })
       expect(enriched.reason).toContain('FULLTEXT_QUEUE_FAILED')
       expect(enriched).toMatchObject({ fulltextQueueStatus: 'failed', fulltextQueueReason: 'FULLTEXT_QUEUE_FAILED' })
       expect(enriched.reason).not.toContain('queue unavailable')
-      expect(enriched).toHaveProperty('importResults', receipts)
-      expect(enriched.importedPaperIds).toEqual(run.importedPaperIds)
+      const receipts = enriched.importResults
+      expect(receipts).toHaveLength(200)
+      expect(receipts.map(row => row.paperId)).toEqual(enriched.importedPaperIds)
+      expect(receipts.at(-1)?.sourceId).toContain(s.ids[199]!)
       expect(enriched.importedCount).toBe(200)
-      expect(s.catalog()).toHaveLength(200)
+      const members = s.catalog()
+      expect(members).toHaveLength(200)
+      const byPaper = new Map(members.map(paper => [paper.paperId, paper.arxiv]))
+      expect(enriched.importedPaperIds.map(id => byPaper.get(id))).toEqual(s.ids.slice(0, 200))
       expect(members.some(paper => existsSync(join(s.ws.pathFor('librarySourcePapers'), paper.paperId, 'source.pdf')))).toBe(false)
       await s.fiber.dispose()
       expect(s.ctx.werdenAgents.listDomains().some(domain => domain.presetId === 'werden-literature')).toBe(false)

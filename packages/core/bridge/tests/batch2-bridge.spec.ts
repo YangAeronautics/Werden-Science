@@ -880,11 +880,56 @@ describe('Batch 2 bridge black-box acceptance', () => {
     expect(enabled.journalLayouts).toHaveLength(15)
   })
 
-  it('projects table nodes, experiment->table derives edges, hybrid 2/3-level subtypes, and metaLabels in projectCanvas', async () => {
+  const setupProjectionTopic = async () => {
     const f = await createBridgeFixture()
     cleanups.push(() => f.close())
-
     f.ws.upsertTopic({ id: 'alpha', slug: 'alpha', title: 'Alpha', phase: 'writing', updatedAt: 0 })
+    return f
+  }
+
+  const projectionViews = async (f: Awaited<ReturnType<typeof createBridgeFixture>>) => {
+    const shells = await f.store.list('alpha')
+    const bodies = new Map(shells.map(shell => [shell.id, shell.body]))
+    const projected = projectCanvas(f.ws, 'alpha', bodies)
+    const snapshot = await f.ok<ReturnType<typeof projectCanvas>>('GET', 'snapshot?topicId=alpha')
+    return [projected, snapshot]
+  }
+
+  it('projects table nodes and experiment->table derives edges in projectCanvas', async () => {
+    const f = await setupProjectionTopic()
+
+    const table = await f.store.create('table', 'alpha', null, { title: 'Table 1' })
+    await f.store.writeStructuredDoc(table.id, 'table', makeManualTableDoc({ slotLabel: 'Tab. 1' }), 0)
+
+    const exp = await f.store.create('experiment', 'alpha', null, { title: 'Experiment' })
+    await f.store.writeStructuredDoc(exp.id, 'experiment', makeExperimentDoc(table.id), 0)
+
+    f.ws.upsertObjectEdge({
+      id: 'exp-table-derives',
+      fromObjectId: exp.id,
+      toObjectId: table.id,
+      relation: 'derives',
+      createdInTopicId: 'alpha',
+    })
+
+    for (const view of await projectionViews(f)) {
+      const byId = new Map(view.nodes.map(n => [n.objectId, n]))
+
+      // Table projected as node + experiment -> table derives edge
+      expect(byId.get(table.id)).toMatchObject({ kind: 'table', metaLabel: 'Tab. 1' })
+      expect(view.edges).toContainEqual(
+        expect.objectContaining({
+          fromObjectId: exp.id,
+          toObjectId: table.id,
+          relation: 'derives',
+          crossTopic: false,
+        }),
+      )
+    }
+  })
+
+  it('projects hybrid 2/3-level subtypes and figure metaLabels in projectCanvas', async () => {
+    const f = await setupProjectionTopic()
 
     const survey = await f.store.create('survey', 'alpha', null, { title: 'Survey' })
     await f.store.writeStructuredDoc(survey.id, 'survey', makeSurveyDoc('whale'), 0)
@@ -905,6 +950,24 @@ describe('Batch 2 bridge black-box acceptance', () => {
       makeFigureDoc({ renderMode: 'microscopy_panel', slotLabel: 'Fig. 2' }),
       0,
     )
+
+    for (const view of await projectionViews(f)) {
+      const byId = new Map(view.nodes.map(n => [n.objectId, n]))
+
+      // 3-level kinds carry subtype
+      expect(byId.get(survey.id)?.subtype).toBe('whale')
+      expect(byId.get(idea.id)?.subtype).toBe('exploration')
+      expect(byId.get(exp.id)?.subtype).toBe('ablation')
+      expect(byId.get(fig.id)?.subtype).toBe('实拍图像拼版')
+      expect(byId.get(fig.id)?.metaLabel).toBe('Fig. 2')
+    }
+  })
+
+  it('omits subtypes for 2-level kinds and projects metaLabels in projectCanvas', async () => {
+    const f = await setupProjectionTopic()
+
+    const table = await f.store.create('table', 'alpha', null, { title: 'Table 1' })
+    await f.store.writeStructuredDoc(table.id, 'table', makeManualTableDoc({ slotLabel: 'Tab. 1' }), 0)
 
     const ds = await f.store.create('dataset', 'alpha', null, { title: 'Dataset' })
     await f.store.writeStructuredDoc(
@@ -929,39 +992,8 @@ describe('Batch 2 bridge black-box acceptance', () => {
       0,
     )
 
-    f.ws.upsertObjectEdge({
-      id: 'exp-table-derives',
-      fromObjectId: exp.id,
-      toObjectId: table.id,
-      relation: 'derives',
-      createdInTopicId: 'alpha',
-    })
-
-    const shells = await f.store.list('alpha')
-    const bodies = new Map(shells.map(shell => [shell.id, shell.body]))
-    const projected = projectCanvas(f.ws, 'alpha', bodies)
-    const snapshot = await f.ok<ReturnType<typeof projectCanvas>>('GET', 'snapshot?topicId=alpha')
-
-    for (const view of [projected, snapshot]) {
+    for (const view of await projectionViews(f)) {
       const byId = new Map(view.nodes.map(n => [n.objectId, n]))
-
-      // Table projected as node + experiment -> table derives edge
-      expect(byId.get(table.id)).toMatchObject({ kind: 'table', metaLabel: 'Tab. 1' })
-      expect(view.edges).toContainEqual(
-        expect.objectContaining({
-          fromObjectId: exp.id,
-          toObjectId: table.id,
-          relation: 'derives',
-          crossTopic: false,
-        }),
-      )
-
-      // 3-level kinds carry subtype
-      expect(byId.get(survey.id)?.subtype).toBe('whale')
-      expect(byId.get(idea.id)?.subtype).toBe('exploration')
-      expect(byId.get(exp.id)?.subtype).toBe('ablation')
-      expect(byId.get(fig.id)?.subtype).toBe('实拍图像拼版')
-      expect(byId.get(fig.id)?.metaLabel).toBe('Fig. 2')
 
       // 2-level kinds omit subtype and carry metaLabel
       for (const id of [table.id, ds.id, ms.id]) {
