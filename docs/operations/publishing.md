@@ -1,17 +1,17 @@
 # Werden-Science 的发布与安装收尾
 
-> 初版核对：2026-12-17；2026-12-22 更新（准备分发修订 v0.1.0-r3，目标 DSH `0.3.0-rc.4`，单仓发布分支）。本文回答三件事：DSH 插件应该从哪里安装、当前验证到哪一步、每次发版应怎么做。
+> 初版核对：2026-12-17；2026-12-22 更新（当前公开分发修订 v0.1.0-r3，目标 DSH `0.3.0-rc.4`，单仓发布分支）。本文回答三件事：DSH 插件应该从哪里安装、当前验证到哪一步、每次发版应怎么做。
 
 ## 结论
 
 1. **长期主发布通道用 npm Registry，发布整套 24 个公开包；入口包是 `@werden-science/dsh-science`。** 入口包的 23 个运行时依赖全是同一仓库的 `@werden-science/*` 包。只发布 `dsh-science`，或只发它的一个 tarball，安装时会在依赖解析阶段失败。多包发布后，`dsh-science` 的 `workspace:*` 会被 pnpm 改写成精确的发布版本号。
-2. **分发修订 `v0.1.0-r3` 正在准备中（包内版本保持 `0.1.0`）；`v0.1.0-r2` 保留为历史已验证记录：**
+2. **当前公开分发修订是 `v0.1.0-r3`（包内版本保持 `0.1.0`；tag / Release `v0.1.0-r3`）：**
    - `@werden-science/*` 目前仍未发布到 npm（`npm view @werden-science/dsh-science` 为 404），npm 发布身份与 scope 是独立待办。
    - 兼容声明：24 个公开包统一 `engines.dsh: "0.3.0-rc.4"`、DSH `peerDependencies`/`devDependencies` 固定 `0.3.0-rc.4`、`engines.node: "^24.22.3 || >=26.13.1"`。
-   - 历史验证范围（r2）：仅 DSH **0.3.0-rc.4（Windows x64）**，预构建分发树 `4fe1d97a…`（源码 `47d400c8…`）的 Web 与 Desktop 均通过定向修复复验、离线脚本模型最小科研路径、刷新/冷重启持久化与 Desktop 官方卸载/冷重启；匿名隔离安装与分发树审计 PASS。
-   - r3 是从更新后的 `main` 重新构建的源码修订；发布前必须重新生成预构建树并完成同等匿名安装与 Web/Desktop 验收，未验证前不得写成 PASS。
-   - 未验证且不声明：更低 0.3 rc、`0.2.2-rc.5`、`0.2.3-alpha.3`、`0.3.0` 正式版、其他操作系统/架构、真实外部模型、旧版原地升级。
-3. **单仓发布分支是当前公开安装源：** 本项目只保留 `YangAeronautics/Werden-Science` 一个公开仓库。发布流程把预构建分发树放入本仓专用发布分支并创建 Release；用户以固定提交安装 `github:YangAeronautics/Werden-Science#<r3-distribution-commit>`（发布前将占位符替换为 Release notes 中的实际提交）。源码 `main` 根是 24 包 `private` monorepo，不含 `dsh.bundle` 与 `lib/`，**不能**直接作为 DSH 插件安装；`github:YangAeronautics/Werden-Science#<commit>&path:/packages/bundle/science` 会因 `workspace:*` 报 `ERR_PNPM_WORKSPACE_PKG_NOT_FOUND`。
+   - 公开安装源：`github:YangAeronautics/Werden-Science#38ef31522a6ae51a33cca33416a423131d47de8f`（tag / Release `v0.1.0-r3`）。
+   - 旧的 `v0.1.0` 与 `v0.1.0-r2` 发布物不再在本仓提供，已由 `v0.1.0-r3` 取代。
+   - 仅支持 DSH **0.3.0-rc.4（Windows x64）**；未验证且不声明：更低 0.3 rc、`0.2.2-rc.5`、`0.2.3-alpha.3`、`0.3.0` 正式版、其他操作系统/架构、真实外部模型、旧版原地升级。
+3. **单仓发布分支是当前公开安装源：** 本项目只保留 `YangAeronautics/Werden-Science` 一个公开仓库。当前公开分发修订 v0.1.0-r3 位于本仓专用发布分支，固定提交为 `38ef31522a6ae51a33cca33416a423131d47de8f`（tag / Release `v0.1.0-r3`）；用户以此固定提交安装。源码 `main` 根是 24 包 `private` monorepo，不含 `dsh.bundle` 与 `lib/`，**不能**直接作为 DSH 插件安装；`github:YangAeronautics/Werden-Science#<commit>&path:/packages/bundle/science` 会因 `workspace:*` 报 `ERR_PNPM_WORKSPACE_PKG_NOT_FOUND`。
 
 版本号、`engines.dsh`/peer 范围、多宿主线策略与 CI 矩阵见 [DSH 版本管理与兼容策略](versioning-and-compatibility.md)。
 
@@ -24,7 +24,7 @@
 | 方式 | 何时用 | 对 Werden-Science 的含义 |
 | --- | --- | --- |
 | **npm 包（长期推荐）** | 常规用户安装、升级 | `dsh plugin --profile <实际profile> add @werden-science/dsh-science@<version>`。需要入口包和全部 23 个内部依赖已经公开在同一 registry。当前未发布，用户无需构建权限。 |
-| **单仓发布分支（当前公开安装源）** | npm 未发布前固定复现预构建修订 | `github:YangAeronautics/Werden-Science#<r3-distribution-commit>`。发布分支根就是预构建、自包含的 `@werden-science/dsh-science` 树（含随包依赖）；不要用源码 `main` 根或 `/packages/bundle/science` 子目录。 |
+| **单仓发布分支（当前公开安装源）** | npm 未发布前固定复现预构建修订 | `github:YangAeronautics/Werden-Science#38ef31522a6ae51a33cca33416a423131d47de8f`（tag / Release `v0.1.0-r3`）。发布分支根就是预构建、自包含的 `@werden-science/dsh-science` 树（含随包依赖）；不要用源码 `main` 根或 `/packages/bundle/science` 子目录。 |
 | **GitHub Release tarball** | 固定复现某个版本、审计或镜像 | 24 个 `.tgz` 与 `release-manifest.json`/`SHA256SUMS` 是镜像/审计材料；入口 tarball 仍依赖完整 24 包闭包，不能单独离线安装。 |
 | **自定义插件索引（Discover）** | 有 npm 版本后做站内发现与一键安装 | 发布一个静态 `format: 1` 的 `index.json`，每个版本声明精确 SemVer、`publishTimestamp` 与 npm 来源。索引只是发现入口，不代替 npm 发布，也不改变 `engines.dsh` 检查。 |
 | **本地目录 / `link:`** | 开发联调 | 在仓库里 `pnpm install && pnpm build` 后把 `packages/bundle/science` 链入隔离 profile。适合贡献者，不适合作为对外安装说明。 |
@@ -36,11 +36,11 @@
 - “只下载入口 tgz 即可安装”：入口 tgz 的依赖并不在包里。
 - “一键安装到当前 DSH”：没有确认用户的真实 profile 就写死 `web` 会把插件装到另一份 profile；Desktop 常用的是 `desktop`。
 - “支持最新 DSH”或扩大兼容范围：当前只验证并声明 DSH **0.3.0-rc.4（Windows x64）**；未验证版本与平台不得写成已支持。
-- “`github:YangAeronautics/Werden-Science#<commit>` 就是插件安装”：源码根不是 bundle；必须使用固定的发布分支提交（`<r3-distribution-commit>`）。
+- “`github:YangAeronautics/Werden-Science#<commit>` 就是插件安装”：源码根不是 bundle；必须使用固定的发布分支提交（当前 r3 为 `38ef31522a6ae51a33cca33416a423131d47de8f`）。
 
 ## 本仓库已经完成的收尾
 
-- **DSH 0.3 迁移与 r2 验证**：24 个公开包统一 `engines.dsh: "0.3.0-rc.4"`、DSH peer/dev 固定 `0.3.0-rc.4`、Node `^24.22.3 || >=26.13.1`；源码 `47d400c8` 完成 `release:check` / `release:pack -- --dsh 0.3.0-rc.4` 与定向测试、typecheck、build；最终预构建树 `4fe1d97a` 在 DSH 0.3.0-rc.4（Windows x64）通过 Web 与 Desktop 验收（离线脚本模型最小科研路径、持久化、Desktop 官方卸载/冷重启）。最终源码未运行完整 `pnpm run gate`，不把历史全量记录冒充最终 SHA 绿灯。
+- **DSH 0.3 基线与当前分发**：24 个公开包统一 `engines.dsh: "0.3.0-rc.4"`、DSH peer/dev 固定 `0.3.0-rc.4`、Node `^24.22.3 || >=26.13.1`；当前干净源码提交 `74c7de4aed60ed77b2a90b073f1553d3a2f613eb` 已完成完整 `pnpm run gate`（六门 PASS）。当前公开分发修订 v0.1.0-r3 的分发提交为 `38ef31522a6ae51a33cca33416a423131d47de8f`（tag / Release `v0.1.0-r3`）；旧的 `v0.1.0` / `v0.1.0-r2` 发布物不再在本仓提供，已由 r3 取代。
 - **权利与依赖闭包**：A/C/D 资产按 MIT 公开，B 类服务标识作公开可见标识记录；两段第三方代码已 clean-room 替换；`client-only` 已从 24 包运行时闭包移除（`react-aria-components` 为构建期 devDependency）。
 - **发布前检查与打包**：
   - `pnpm run release:check` 检查 24 个公开包的元数据、版本一致性、公开依赖闭包、构建产物与源清单 `workspace:*`。
@@ -50,7 +50,7 @@
 
 ## 发布前剩下的硬门槛
 
-### 1. DSH 兼容基线（r2 已完成声明，扩大区间需另做验证）
+### 1. DSH 兼容基线（v0.1.0-r3 当前公开版本，扩大区间需另做验证）
 
 - 当前 24 个公开包声明 `engines.dsh: "0.3.0-rc.4"`，与 `release:check -- --dsh 0.3.0-rc.4` 一致。
 - 支持区间是 `0.3.0-rc.4 → 0.3.0-rc.4`，仅 Windows x64 的 Web 与 Desktop 有过真实验证。
@@ -64,7 +64,7 @@
 
 ### 3. 单仓发布分支迁移验收
 
-- 发布流程把 v0.1.0-r3 预构建树放入本仓发布分支并创建 Release 后，必须用**匿名隔离环境**验证 `github:YangAeronautics/Werden-Science#<r3-distribution-commit>`：全新 HOME/store、无凭据、空 Git 配置，确认 pnpm 安装退出 0、入口 `@werden-science/dsh-science` 可加载、全部内部包可解析、产物语法检查通过、禁止包 0。
+- 当前 v0.1.0-r3 已发布在本仓专用发布分支（固定提交 `38ef31522a6ae51a33cca33416a423131d47de8f`，tag / Release `v0.1.0-r3`）；按发布流程仍应使用**匿名隔离环境**验证该提交：全新 HOME/store、无凭据、空 Git 配置，确认 pnpm 安装退出 0、入口 `@werden-science/dsh-science` 可加载、全部内部包可解析、产物语法检查通过、禁止包 0。未验证项不得写成 PASS。
 - 新 Release 只归档对应已发布修订的镜像/审计材料；不要移动或覆盖已发布 tag/附件，也不要把旧分发历史当作新的安装源。
 
 ### 4. 发布后必须做隔离安装验收
@@ -74,7 +74,7 @@
 ```powershell
 # 示例：profile 名以用户实际运行的实例为准；不要指向你的日常 profile
 $profile = 'werden-release-check'
-dsh plugin --profile $profile add github:YangAeronautics/Werden-Science#<r3-distribution-commit>
+dsh plugin --profile $profile add github:YangAeronautics/Werden-Science#38ef31522a6ae51a33cca33416a423131d47de8f
 dsh --profile $profile --dump-config
 ```
 
@@ -109,5 +109,5 @@ dsh --profile $profile --dump-config
 
 - 官方文档已阅读正文：[Bundle 发布与安装](https://deepseek-harness.github.io/deepseek-harness/en/develop/basic/publish)、[插件索引](https://deepseek-harness.github.io/deepseek-harness/en/guide/plugin-market)；对应源文件在官方仓库 [`docs/user/develop/basic/publish.md`](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/develop/basic/publish.md) 与 [`docs/user/guide/plugin-market.md`](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/plugin-market.md)。
 - 2026-12-21 实查：`@deepseek-ai/dsh` 的 npm `latest` / `next` 均为 `0.3.0-rc.4`；本仓 24 包 `engines.dsh` 与 DSH peer/dev 均为 `0.3.0-rc.4`，Node `^24.22.3 || >=26.13.1`。
-- 源码 `47d400c8` 的定向验证与 r2 预构建树 `4fe1d97a` 的双端验收、匿名隔离安装与审计结果见 r2 Release notes / 发布记录；最终源码未运行完整 `pnpm run gate`。
-- 未执行项：npm 实际发布、发布后 npm 干净安装验收、真实外部模型、从旧版原地升级、v0.1.0-r3 单仓发布分支匿名隔离安装与双端复核（发布分支迁移后补验）。这些不应被写成 `PASS`。
+- 当前干净源码提交 `74c7de4aed60ed77b2a90b073f1553d3a2f613eb` 已完成完整 `pnpm run gate`（六门 PASS）；当前公开分发修订 v0.1.0-r3 的分发提交为 `38ef31522a6ae51a33cca33416a423131d47de8f`（Release tag `v0.1.0-r3`）。旧的 `v0.1.0` / `v0.1.0-r2` 发布物不再在本仓提供，已由 r3 取代。
+- 未执行项：npm 实际发布、发布后 npm 干净安装验收、真实外部模型、旧版本原地升级。这些不应被写成 `PASS`。

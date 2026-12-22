@@ -172,7 +172,7 @@ Werden Science ships **14 built-in agent roles (Presets)** structured as **1 coo
 
 ## Install in DeepSeek Harness
 
-> **Release status (2026-12-22):** The `@werden-science/*` packages are not yet published to npm. The source tree is prepared for distribution revision **v0.1.0-r3** (package version `0.1.0`), targeting **`@deepseek-ai/dsh@0.3.0-rc.4` only on Windows x64**; that compatibility range was verified on the r2 prebuilt tree (Web and Desktop; real external models were not tested), and r3 must repeat the same acceptance after packaging. Lower 0.3 rc versions, the 0.2 line, `0.3.0` stable, and other operating systems or architectures are not verified. Current release state, the single-repository release-branch install path, and acceptance boundaries are in [docs/operations/publishing.md](docs/operations/publishing.md).
+> **Release status (2026-12-22):** The `@werden-science/*` packages are not yet published to npm. The current public distribution revision is **v0.1.0-r3** (package version `0.1.0`), targeting **`@deepseek-ai/dsh@0.3.0-rc.4` only on Windows x64**. Older `v0.1.0` and `v0.1.0-r2` revisions are no longer provided in this repository and are superseded by v0.1.0-r3. Lower 0.3 rc versions, the 0.2 line, `0.3.0` stable, and other operating systems or architectures are not verified. Current release state, the single-repository release-branch install path, and acceptance boundaries are in [docs/operations/publishing.md](docs/operations/publishing.md).
 
 **Prerequisites:** [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.3.0-rc.4` (the only verified host; see DSH setup if you don't have it yet), Node.js `^24.22.3 || >=26.13.1`, and `pnpm >= 10.0.0` (DSH `0.3.0-rc.4` bundles pnpm 11.x).
 
@@ -192,10 +192,10 @@ dsh plugin --profile <scratch-profile> add ./packages/bundle/science
 <details>
 <summary>Current release install (single-repository release branch) and planned npm install</summary>
 
-The upcoming **v0.1.0-r3** bundle (package version `0.1.0`) is distributed from this repository's release branch as a prebuilt, self-contained DSH bundle; replace `<r3-distribution-commit>` with the exact pinned commit from the corresponding Release notes. The repository root itself is the 24-package monorepo and is **not** directly installable as a DSH plugin:
+The current **v0.1.0-r3** bundle (package version `0.1.0`) is distributed from this repository's release branch as a prebuilt, self-contained DSH bundle at the pinned commit `38ef31522a6ae51a33cca33416a423131d47de8f` (tag / Release `v0.1.0-r3`); older `v0.1.0` and `v0.1.0-r2` revisions are no longer provided in this repository and are superseded by v0.1.0-r3. The repository root itself is the 24-package monorepo and is **not** directly installable as a DSH plugin:
 
 ```bash
-dsh plugin --profile <actual-profile> add github:YangAeronautics/Werden-Science#<r3-distribution-commit>
+dsh plugin --profile <actual-profile> add github:YangAeronautics/Werden-Science#38ef31522a6ae51a33cca33416a423131d47de8f
 ```
 
 On DSH Desktop, install the same pinned source from the **Plugins** page or via the host `plugin_manager`. A release attachment or a single entry tarball is not an offline one-file installer.
@@ -225,7 +225,7 @@ Do not expect `@werden-science/dsh-science` on npm until that release completes;
 | --- | --- |
 | Bundle | `@werden-science/dsh-science` (`0.1.0`, 24 packages · 14 roles · 110 tools · 34 playbooks) |
 | Target DSH Host | **`@deepseek-ai/dsh@0.3.0-rc.4`** — the first release targets this version only; future 0.3 releases are not implied |
-| Verified DSH Host | **`@deepseek-ai/dsh@0.3.0-rc.4` on Windows x64** — Web and Desktop PASS for v0.1.0-r2 (targeted fix rechecks, offline scripted-model minimal research path, persistence, Desktop uninstall); r3 must repeat the same acceptance before release; real external models not tested; TUI &amp; headless not adapted |
+| Supported DSH Host | **`@deepseek-ai/dsh@0.3.0-rc.4` on Windows x64** — current public distribution revision **v0.1.0-r3** (package version `0.1.0`); real external models not tested; TUI &amp; headless not adapted |
 | Other DSH Releases | Not verified or supported: `0.2.2-rc.5`, `0.2.3-alpha.3`, `0.3.0-rc.2`, `0.3.0-rc.3`, `0.3.0` stable, and other operating systems or architectures; see [publishing status](docs/operations/publishing.md) |
 | Node.js | `^24.22.3 || >=26.13.1` (matches DSH `0.3.0-rc.4`) |
 

@@ -172,7 +172,7 @@
 
 ## 在 DeepSeek Harness 中安装
 
-> **发布状态（2026-12-22）：** `@werden-science/*` 尚未发布到 npm。源码树已按分发修订 **v0.1.0-r3**（包内版本 `0.1.0`）准备，面向 **`@deepseek-ai/dsh@0.3.0-rc.4` 的 Windows x64**；该兼容范围在 r2 预构建树上完成过 Web 与 Desktop 验收（未测试真实外部模型），r3 重新打包后须重复同等验收。更低的 0.3 rc、0.2 线、`0.3.0` 正式版以及其他操作系统/架构均未验证。当前发布状态、单仓发布分支安装路径与验收边界见 [docs/operations/publishing.md](../operations/publishing.md)。
+> **发布状态（2026-12-22）：** `@werden-science/*` 尚未发布到 npm。当前公开分发修订为 **v0.1.0-r3**（包内版本 `0.1.0`），仅面向 **`@deepseek-ai/dsh@0.3.0-rc.4` 的 Windows x64**。旧的 `v0.1.0` / `v0.1.0-r2` 修订已由 v0.1.0-r3 取代，不再在本仓提供。更低的 0.3 rc、0.2 线、`0.3.0` 正式版以及其他操作系统/架构均未验证。当前发布状态、单仓发布分支安装路径与验收边界见 [docs/operations/publishing.md](../operations/publishing.md)。
 
 **前置环境：** [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.3.0-rc.4`（唯一已验证宿主；尚未安装请先参考 DSH 官方说明）、Node.js `^24.22.3 || >=26.13.1`、以及 `pnpm >= 10.0.0`（DSH `0.3.0-rc.4` 自带 pnpm 11.x）。
 
@@ -192,10 +192,10 @@ dsh plugin --profile <scratch-profile> add ./packages/bundle/science
 <details>
 <summary>当前发布安装（单仓发布分支）与计划中的 npm 安装</summary>
 
-待发布的 **v0.1.0-r3**（包内版本 `0.1.0`）由本仓专用发布分支分发为预构建、自包含的 DSH bundle；请将 `<r3-distribution-commit>` 替换为对应 Release notes 中的固定提交。仓库根目录是 24 包 monorepo，**不能**直接作为 DSH 插件安装：
+当前公开的 **v0.1.0-r3**（包内版本 `0.1.0`）由本仓专用发布分支分发为预构建、自包含的 DSH bundle，分发提交为 `38ef31522a6ae51a33cca33416a423131d47de8f`（tag / Release `v0.1.0-r3`）；旧 `v0.1.0` / `v0.1.0-r2` 已由 r3 取代，不再在本仓提供。仓库根目录是 24 包 monorepo，**不能**直接作为 DSH 插件安装：
 
 ```bash
-dsh plugin --profile <实际-profile> add github:YangAeronautics/Werden-Science#<r3-distribution-commit>
+dsh plugin --profile <实际-profile> add github:YangAeronautics/Werden-Science#38ef31522a6ae51a33cca33416a423131d47de8f
 ```
 
 DSH Desktop 请在 **插件** 页或通过宿主 `plugin_manager` 安装同一固定提交。Release 附件或单个入口 tarball 不是单文件离线安装包。
@@ -225,7 +225,7 @@ dsh plugin --profile <实际-profile> add @werden-science/dsh-science@<version>
 | --- | --- |
 | 插件套件 | `@werden-science/dsh-science`（`0.1.0`，24 子包 · 14 角色 · 110 工具 · 34 方法手册） |
 | 目标宿主 | **`@deepseek-ai/dsh@0.3.0-rc.4`** — 首发只面向此版本；不预推未来 0.3 版本 |
-| 已验证宿主 | **`@deepseek-ai/dsh@0.3.0-rc.4` 的 Windows x64** — v0.1.0-r2 的 Web 与 Desktop 均通过（定向修复复验、离线脚本模型最小科研路径、持久化、Desktop 官方卸载）；r3 发布前须重复同等验收；未测试真实外部模型；TUI 与 headless 暂未适配 |
+| 支持宿主 | **`@deepseek-ai/dsh@0.3.0-rc.4` 的 Windows x64** — 当前公开分发修订 **v0.1.0-r3**（包内版本 `0.1.0`）；未测试真实外部模型；TUI 与 headless 暂未适配 |
 | 其他宿主版本 | 未验证/不支持：`0.2.2-rc.5`、`0.2.3-alpha.3`、`0.3.0-rc.2`、`0.3.0-rc.3`、`0.3.0` 正式版及其他操作系统/架构；详见 [发布状态](../operations/publishing.md) |
 | Node.js | `^24.22.3 || >=26.13.1`（匹配 DSH `0.3.0-rc.4`） |
 

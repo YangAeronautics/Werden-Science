@@ -2,31 +2,31 @@
 
 > 核对：2026-12-21。参照 [DeepSeek-Balance-Whale-Widget 的安装章节](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget#安装)。
 >
-> **当前状态：本文的 Web/Desktop npm 提示词仍是 npm 发布后模板，当前不能对用户宣称已可从 npm 安装。** 事实是 `@werden-science/*` 尚未发布到 npm（`npm view @werden-science/dsh-science` 为 404），但 **v0.1.0-r2 已在 DSH `0.3.0-rc.4`（Windows x64）的 Web 与 Desktop 真实验收 PASS**；下一分发修订 v0.1.0-r3 正在准备中，公开安装源为本仓发布分支的固定提交占位 `<r3-distribution-commit>`（发布前替换并做匿名安装确认）。旧的 `0.2.2-rc.5` 隔离 Web smoke 仅作历史记录，不再属于当前支持范围。状态与阻断见 [publishing.md](publishing.md)，版本策略见 [versioning-and-compatibility.md](versioning-and-compatibility.md)。
+> **当前状态：本文的 Web/Desktop npm 提示词仍是 npm 发布后模板，当前不能对用户宣称已可从 npm 安装。** 事实是 `@werden-science/*` 尚未发布到 npm（`npm view @werden-science/dsh-science` 为 404）；当前公开分发修订为 **v0.1.0-r3**（包内版本 `0.1.0`），安装源为本仓发布分支固定提交 `github:YangAeronautics/Werden-Science#38ef31522a6ae51a33cca33416a423131d47de8f`（tag / Release `v0.1.0-r3`），仅支持 DSH `0.3.0-rc.4`（Windows x64）。旧的 `v0.1.0` / `v0.1.0-r2` 不再在本仓提供，已由 r3 取代；旧的 `0.2.2-rc.5` 隔离 Web smoke 仅作历史记录，不再属于当前支持范围。状态与阻断见 [publishing.md](publishing.md)，版本策略见 [versioning-and-compatibility.md](versioning-and-compatibility.md)。
 
-## 一、当前事实与可用性（2026-12-21）
+## 一、当前事实与可用性（2026-12-22）
 
 在写任何安装文案或提示词前，先接受以下事实，不要把计划写成现状：
 
 - **包结构**：本仓是 24 个公开包的 workspace，入口包为 `@werden-science/dsh-science@0.1.0`（`packages/bundle/science`，声明 `dsh.bundle.patch: ./cordis.patch.yml`）。入口包依赖 23 个同仓 `@werden-science/*` 包（外加 `@deepseek-ai/schemastery`），源码还需构建；根目录 `package.json` **不是** bundle，也没有自包含 `prepare`。
 - **npm**：`@werden-science/*` 尚无任何已发布版本（入口包为 404）。npm 一行安装、Desktop 从 registry 安装、Discover 列出的 npm 来源，**现在都不可用**。
-- **已验证宿主**：**`@deepseek-ai/dsh@0.3.0-rc.4` 的 Windows x64** 已完成 v0.1.0-r2 的 Web 与 Desktop 真实验收（离线脚本模型最小科研路径、持久化、Desktop 官方卸载）；真实外部模型与原地升级未测试。`0.2.2-rc.5`、`0.2.3-alpha.3`、`0.3.0-rc.2`、`0.3.0-rc.3`、`0.3.0` 正式版及其他 OS/架构均不支持或未验证。
+- **支持宿主与当前分发**：**`@deepseek-ai/dsh@0.3.0-rc.4` 的 Windows x64**，当前公开分发修订 `v0.1.0-r3`（包内版本 `0.1.0`，分发提交 `38ef31522a6ae51a33cca33416a423131d47de8f`，tag / Release `v0.1.0-r3`）；仅声明该宿主与平台，旧 `v0.1.0` / `v0.1.0-r2` 不再在本仓提供。真实外部模型与原地升级未测试。`0.2.2-rc.5`、`0.2.3-alpha.3`、`0.3.0-rc.2`、`0.3.0-rc.3`、`0.3.0` 正式版及其他 OS/架构均不支持或未验证。
 - **DSH 版本链**：根与全部 24 个公开包统一声明 `engines.dsh: "0.3.0-rc.4"`、`engines.node: "^24.22.3 || >=26.13.1"`；DSH `peerDependencies` 与 `devDependencies` 同为精确 `0.3.0-rc.4`，不保留未发布的 0.2 线，也不预先承诺未来 0.3 版本。不能在安装时放宽声明或申请版本豁免。
 - **打包产物**：`pnpm run release:pack` 可生成本地 `dist/release/0.1.0/`（24 个 `.tgz`、`release-manifest.json`、`SHA256SUMS`）；仓库当前仍无 `CHANGELOG.md` 与自动化 npm 发布流程。入口 tarball 的 23 个内部依赖仍从 npm 解析，且当前内部包均未发布。
-- **单仓发布分支**：本项目只保留 `YangAeronautics/Werden-Science` 一个公开仓库；发布流程把 v0.1.0-r3 预构建树迁入本仓专用发布分支并建 Release。源码根 `github:` 只能装到 monorepo 根包，子目录 `#path:/packages/bundle/science` 会因 `workspace:*` 失败；只有发布分支上的预构建树可作为固定提交安装源，安装地址使用占位 `github:YangAeronautics/Werden-Science#<r3-distribution-commit>`。
+- **单仓发布分支**：本项目只保留 `YangAeronautics/Werden-Science` 一个公开仓库；当前 v0.1.0-r3 预构建树在本仓专用发布分支的固定提交 `38ef31522a6ae51a33cca33416a423131d47de8f`（tag / Release `v0.1.0-r3`）。源码根 `github:` 只能装到 monorepo 根包，子目录 `#path:/packages/bundle/science` 会因 `workspace:*` 失败；只有发布分支上的预构建树可作为固定提交安装源，安装地址为 `github:YangAeronautics/Werden-Science#38ef31522a6ae51a33cca33416a423131d47de8f`。
 
 ## 二、安装方式总览
 
 | 用户与场景 | 路径 | 当前状态 | 边界与正确用法 |
 | --- | --- | --- | --- |
-| 体验/贡献者隔离试用 | `pnpm install && pnpm run build && pnpm run smoke:science-host` | 目标脚本为 `0.3.0-rc.4`；r2 双端验收已 PASS（需 Node `^24.22.3 \|\| >=26.13.1`） | 使用隔离的临时 DSH 安装与临时 profile，不触碰日常 profile；UI 需本机 Chromium/Edge，`--backend-only --scripted-model` 无需模型密钥；细节见 [science-host-smoke.md](../agents/science-host-smoke.md)。 |
-| 单仓发布分支（当前公开安装源） | `github:YangAeronautics/Werden-Science#<r3-distribution-commit>` | **r3 准备中；新发布分支待迁移并做匿名安装确认** | 发布分支根是预构建、自包含的 `@werden-science/dsh-science`，含随包依赖；源码 `main` 根和 `/packages/bundle/science` 子目录都不是可直装入口（子目录会因 `workspace:*` 失败）。 |
+| 体验/贡献者隔离试用 | `pnpm install && pnpm run build && pnpm run smoke:science-host` | 目标脚本为 `0.3.0-rc.4`；当前公开分发 v0.1.0-r3（需 Node `^24.22.3 \|\| >=26.13.1`） | 使用隔离的临时 DSH 安装与临时 profile，不触碰日常 profile；UI 需本机 Chromium/Edge，`--backend-only --scripted-model` 无需模型密钥；细节见 [science-host-smoke.md](../agents/science-host-smoke.md)。 |
+| 单仓发布分支（当前公开安装源） | `github:YangAeronautics/Werden-Science#38ef31522a6ae51a33cca33416a423131d47de8f` | **当前公开分发修订 v0.1.0-r3（tag / Release v0.1.0-r3）** | 发布分支根是预构建、自包含的 `@werden-science/dsh-science`，含随包依赖；源码 `main` 根和 `/packages/bundle/science` 子目录都不是可直装入口（子目录会因 `workspace:*` 失败）。 |
 | 贡献者本地联调 | 在仓库根目录运行 `pnpm install && pnpm run build`，再执行 `dsh plugin --profile <scratch-profile> add ./packages/bundle/science` | 贡献者路径；仅面向 `0.3.0-rc.4` 目标，不作公开安装 | 安装目标是**构建后的 bundle 子目录**，不是仓库根；`link:`/本地目录保留 checkout 自身的 `node_modules`，移动目录后需重新 add；受 24 包 workspace 与 `engines.dsh` 限制。不能包装成普通用户安装法。 |
-| Web 普通用户 | npm 精确版本：`dsh plugin --profile <实际-profile> add @werden-science/dsh-science@<version>` | **发布后启用**；阻塞于 24 包 npm 发布（r2 双端验收已 PASS） | 面向普通用户的唯一 Web 一线命令。`dsh plugin` 将参数转发给 pnpm，`pnpm` 必须在 PATH 上；npm CLI 按 `--profile` 操作，profile 必须与正在运行的实例一致（`dsh web` 默认使用内置 `web` profile，自定义启动时不是）。运行中的 profile 在 add/remove/update bundle 后需要重启才改变 bundle 集合。 |
-| Desktop 普通用户 | 当前桌面端的 **插件页（Plugins）/ 内置 `plugin_manager` 工具**安装同一 npm 包 | **发布后启用**；r2 已在 Desktop（DSH 0.3.0-rc.4 Windows x64）验收 PASS，npm 待发布 | Desktop 使用共享 Web Plugin Manager 与**宿主自带 pnpm**，包操作不要求 PATH 上有 pnpm；目标是 Electron 独占的 `desktop` profile（`$DSH_HOME/profiles/desktop`）。绝不能改用 `--profile web` 顶替 Desktop。`plugin_manager` 只在 Standard、PTC、Creator 预设启用，其他预设不可用时停下并告诉用户去插件页，不另找安装道路。npm 安装的 `dsh` CLI 不能启动、dump-config 或管理 `desktop` profile；Desktop 自带的 dsh 命令（Manage dsh Command）可以在桌面应用退出时用它自己的运行时管理其插件，但不能绕过宿主自动操作。 |
+| Web 普通用户 | npm 精确版本：`dsh plugin --profile <实际-profile> add @werden-science/dsh-science@<version>` | **发布后启用**；阻塞于 24 包 npm 发布（当前公开分发为 v0.1.0-r3 固定提交） | 面向普通用户的唯一 Web 一线命令。`dsh plugin` 将参数转发给 pnpm，`pnpm` 必须在 PATH 上；npm CLI 按 `--profile` 操作，profile 必须与正在运行的实例一致（`dsh web` 默认使用内置 `web` profile，自定义启动时不是）。运行中的 profile 在 add/remove/update bundle 后需要重启才改变 bundle 集合。 |
+| Desktop 普通用户 | 当前桌面端的 **插件页（Plugins）/ 内置 `plugin_manager` 工具**安装同一 npm 包 | **发布后启用**；当前分发 v0.1.0-r3 仅支持 DSH 0.3.0-rc.4（Windows x64），npm 待发布 | Desktop 使用共享 Web Plugin Manager 与**宿主自带 pnpm**，包操作不要求 PATH 上有 pnpm；目标是 Electron 独占的 `desktop` profile（`$DSH_HOME/profiles/desktop`）。绝不能改用 `--profile web` 顶替 Desktop。`plugin_manager` 只在 Standard、PTC、Creator 预设启用，其他预设不可用时停下并告诉用户去插件页，不另找安装道路。npm 安装的 `dsh` CLI 不能启动、dump-config 或管理 `desktop` profile；Desktop 自带的 dsh 命令（Manage dsh Command）可以在桌面应用退出时用它自己的运行时管理其插件，但不能绕过宿主自动操作。 |
 | GitHub 源码直装（根包或子目录） | 不作为公开方式 | **未提供** | 根 `package.json` 没有 `dsh.bundle`、`lib/` 或运行时依赖；`#path:/packages/bundle/science` 因 `workspace:*` 报 `ERR_PNPM_WORKSPACE_PKG_NOT_FOUND`；多包源码需要构建，不能照抄鲸鱼的 `github:` 一行命令。 |
 | 本地 zip / 完整资源包 | 暂不提供成“把 zip 拖进去装” | **未提供** | DSH/pnpm 没有直接安装 zip 的路径：zip 需先解压成目录，再按本地目录（仍需已构建的 bundle 目录）或 `pnpm pack` 产物处理。Werden 的源码 zip 仍然需要构建，且不是 bundle 根。 |
-| GitHub Release tarball / 本地 `release:pack` 产物 | 归档、审计、镜像或验证用 | r2 有发布记录；**v0.1.0-r3 的单仓 Release 在发布分支迁移后创建** | 入口 tarball 的 23 个内部依赖仍从 npm 解析，不是单文件离线安装包；只有全部 24 包发布（并满足版本兼容）后才可能对用户有意义。本地 release:pack 产物不能写成 GitHub Release。 |
+| GitHub Release tarball / 本地 `release:pack` 产物 | 归档、审计、镜像或验证用 | 当前公开分发修订 v0.1.0-r3 对应 tag / Release `v0.1.0-r3`；旧 v0.1.0 / v0.1.0-r2 不再在本仓提供 | 入口 tarball 的 23 个内部依赖仍从 npm 解析，不是单文件离线安装包；只有全部 24 包发布（并满足版本兼容）后才可能对用户有意义。本地 release:pack 产物不能写成 GitHub Release。 |
 | 自定义插件索引 / Discover | 有正式 npm 版本后作为发现与一键安装入口 | **以后接入** | 不是第三条安装命令，只是让用户不用记包名。需用户在插件页 Experimental 中**显式开启 Custom plugin indexes**，在 Discover 添加索引源 URL（DSH 默认不带索引源）；索引为 `format: 1` 的 JSON，版本包含精确 `version`、`publishTimestamp`、`source` 与可选 `engines.dsh`；DSH 只校验格式，安装仍需确认并走正常兼容性/registry 检查。 |
 
 ### 本地路径与归档的区别
@@ -38,7 +38,7 @@
 | `pnpm pack` 生成的 `.tgz`（如 `dsh plugin --profile <p> add ./pkg-0.1.0.tgz`） | 安装打包后的单个包归档；不依赖源目录路径 | 入口 tarball 仍从 registry 解析 23 个内部包；当前内部包 404，且 `release:pack` 产物是局部的，未发布到 GitHub Release，不能离线独立安装。 |
 | zip | 无 DSH 原生安装语义 | 必须先解压成目录；若目录是已构建 bundle，再按本地目录安装；Web/Desktop 普通用户路径不提供 zip。 |
 
-**结论：npm 未发布前，对外安装只给“单仓发布分支的固定提交”；r2 的 DSH 0.3.0-rc.4（Windows x64）双端验收已通过，但 npm 命令要等 24 包发布后才启用。** 不要把源码根 GitHub 直装、zip、单入口 tarball 或 Discover 写成现成可用路线；源码 smoke 与贡献者本地联调只放在 Contributing。
+**结论：npm 未发布前，对外安装只给“单仓发布分支的固定提交”（当前 r3 为 `38ef31522a6ae51a33cca33416a423131d47de8f`）；仅支持 DSH 0.3.0-rc.4（Windows x64）；旧的 v0.1.0 / v0.1.0-r2 不再在本仓提供；npm 命令要等 24 包发布后才启用。** 不要把源码根 GitHub 直装、zip、单入口 tarball 或 Discover 写成现成可用路线；源码 smoke 与贡献者本地联调只放在 Contributing。
 
 ### 面向用户的页面结构
 
@@ -60,11 +60,11 @@
 
 **两类豁免都要明确禁止**：Web CLI 的 `dsh plugin --profile <p> allow-version <package@version> --dsh-version <runtime> --accept-risk`（以及 `version-exemptions` / `revoke-version`），和 Desktop/`plugin_manager` 的 `set_version_exemption`（需 `acceptRisk: true`）。提示词必须同时禁止 CLI 与 tool 两条路径，不允许修改 `engines`/`peerDependencies` 来绕过版本检查。
 
-**未发布/未验证时的统一停止规则**：提示词先只读确认目标版本是否已公开发布并列出已验证宿主与 Web/Desktop 结果。v0.1.0-r2 已验证 DSH `0.3.0-rc.4`（Windows x64）的 Web 与 Desktop，v0.1.0-r3 仍待发布验证，npm 仍为 404，因此 **npm 安装提示词必须立即停止、不做任何写操作**（用户显式要求单仓发布分支时，只允许使用 Release notes 中固定的提交 `<r3-distribution-commit>`）；禁止回退到源码 clone/build、`link:`、单入口 tarball、Discover、旧内测 zip 或任何版本豁免；报告运行形态、DSH 版本（未知写未知）、profile（未确认写未确认）、原因、已做更改=无、下一步。若用户要求按源码安装，说明那是贡献者路径，不接管构建；若当前 DSH 不在 Release Notes 的已验证区间（含 `0.2.2-rc.5`、`0.2.3-alpha.3`、`0.3.0-rc.2/.3`、`0.3.0` 正式版及其他 OS/架构）则停止；Desktop 无 `plugin_manager` 时停止并引导去插件页，不另找安装道路；已有安装只读报告并询问，不自动卸载/覆盖/升级。
+**未发布/未验证时的统一停止规则**：提示词先只读确认目标版本是否已公开发布并列出支持的宿主范围与发布状态。当前公开分发修订 v0.1.0-r3 仅面向 DSH `0.3.0-rc.4`（Windows x64），npm 仍为 404，因此 **npm 安装提示词必须立即停止、不做任何写操作**（用户显式要求单仓发布分支时，只允许使用已发布 Release 中的固定提交 `38ef31522a6ae51a33cca33416a423131d47de8f`）；禁止回退到源码 clone/build、`link:`、单入口 tarball、Discover、旧内测 zip 或任何版本豁免；报告运行形态、DSH 版本（未知写未知）、profile（未确认写未确认）、原因、已做更改=无、下一步。若用户要求按源码安装，说明那是贡献者路径，不接管构建；若当前 DSH 不在 Release Notes 的已验证区间（含 `0.2.2-rc.5`、`0.2.3-alpha.3`、`0.3.0-rc.2/.3`、`0.3.0` 正式版及其他 OS/架构）则停止；Desktop 无 `plugin_manager` 时停止并引导去插件页，不另找安装道路；已有安装只读报告并询问，不自动卸载/覆盖/升级。
 
 ### 3.1 Desktop 提示词（发布后模板；在 DSH Desktop 会话里使用）
 
-> 当前 `@werden-science/*` 尚未发布到 npm，此 npm 模板在 24 包发布完成前不能执行或宣传（r2 已通过 DSH 0.3.0-rc.4 Windows x64 Desktop 验收）。复制按钮应预填真实的精确版本号。
+> 当前 `@werden-science/*` 尚未发布到 npm，此 npm 模板在 24 包发布完成前不能执行或宣传（当前公开分发 v0.1.0-r3 由固定提交提供，支持 DSH 0.3.0-rc.4 Windows x64）。复制按钮应预填真实的精确版本号。
 
 ```text
 请在当前 DeepSeek Harness 桌面端中，使用宿主内置的 plugin_manager 或插件页（Plugins），
@@ -118,7 +118,7 @@
 
 ### 3.2 Web 提示词（发布后模板；供有本机命令执行能力的编码 Agent 使用）
 
-> 当前 `@werden-science/*` 尚未发布到 npm，此 npm 模板在 24 包发布完成前不能执行或宣传（r2 已通过 DSH 0.3.0-rc.4 Windows x64 Web 验收）。复制按钮应预填真实的精确版本号；profile 名由 Agent 在预检时确认。
+> 当前 `@werden-science/*` 尚未发布到 npm，此 npm 模板在 24 包发布完成前不能执行或宣传（当前公开分发 v0.1.0-r3 由固定提交提供，支持 DSH 0.3.0-rc.4 Windows x64）。复制按钮应预填真实的精确版本号；profile 名由 Agent 在预检时确认。
 
 ```text
 请在我的 DSH Web 实例中安装 Werden-Science 科研套件：
@@ -197,7 +197,7 @@
 
 ## 五、现在的建议顺序
 
-1. DSH 0.3 迁移与 r2 双端验收已完成；正在准备分发修订 v0.1.0-r3，下一步完成单仓发布分支迁移与匿名安装确认，并推进 24 包 npm 发布；npm 未发布前安装页只给发布分支固定提交占位 `<r3-distribution-commit>`，不启用 npm 命令。
+1. DSH 0.3 迁移已完成；当前公开分发修订 v0.1.0-r3 已发布在本仓发布分支固定提交 `38ef31522a6ae51a33cca33416a423131d47de8f`（tag / Release `v0.1.0-r3`）。下一步推进 24 包 npm 发布；npm 未发布前安装页只给该固定提交，不启用 npm 命令；旧 v0.1.0 / v0.1.0-r2 不再在本仓提供。
 2. 补齐带 `Supported DSH` 的 Release notes 与发布流程（当前无 `CHANGELOG.md` 与自动化 npm 发布流程）；在仓库保留本文件的两套自包含模板，按运行时形态分别提供复制按钮，预填精确版本和已验证的 DSH 支持范围。
 3. 用上面的验收用例实际运行 Web/Desktop 两套提示词，记录“Agent 是否执行了禁止动作、是否把未验证写成成功”。提示词不发散成自由发挥的说明，而是像命令行接口一样迭代版本。
 4. 等源码/GitHub/离线安装路径有真实可验证方案后，再分别补独立提示词；不要把尚不可用的方式混进普通用户提示词。Discover 索引、GitHub Release tarball 与离线路径都只在对应发布前提满足后再写进用户文档。
