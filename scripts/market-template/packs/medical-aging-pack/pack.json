@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "medical-aging-pack",
+  "name": "医学老年公共队列科研旗舰包",
+  "version": "1.1.0",
+  "author": "Werden Science",
+  "license": "MIT",
+  "category": "医学·公共卫生",
+  "summary": "7大老年公共队列字典与控制CLI、强分工L1总控+4专职L2子智能体团队（构想/试跑/建模/只读审计）及带CLI参数速查表的医学专图/统计/审计/STROBE写作技能。",
+  "tags": ["medical", "cohort", "epidemiology", "strobe"]
+}

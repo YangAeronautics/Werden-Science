@@ -1,0 +1,26 @@
+{
+  "id": "medical-aging-cohorts",
+  "name": "全球七大老年公共健康追踪队列知识与控制库",
+  "category": "医学·公共卫生",
+  "sizeLabel": "字典包 <5MB（外部原始队列按需只读绑定，不随包分发微数据）",
+  "license": "MIT (字典与CLI) / 各队列官方 DUA 授权",
+  "containsHumanOrPrivateData": true,
+  "fakeOrCopyOfRealData": false,
+  "summary": "覆盖 CHARLS、HRS、ELSA、SHARE、KLoSA、LASI、MHAS 七大纵向老年队列的五层变量字典、标准疾病表型配方、跨国可比矩阵与隐私安全控制 CLI。",
+  "cohorts": ["CHARLS", "HRS", "ELSA", "SHARE", "KLoSA", "LASI", "MHAS"],
+  "dataPolicy": "本库只保存元数据、变量字典、表型定义配方、跨国可比性矩阵与脱敏控制脚本，不内置或再分发任何个体级原始微数据（.dta/.sav/.sas7bdat/.xpt 等均禁止入库）；原始数据须由研究者通过各队列官方入口自行申请授权后，使用 CLI 本地只读绑定。",
+  "entryFiles": {
+    "cohorts_manifest": "files/cohorts_manifest.yaml",
+    "core_codebook": "files/codebooks/aging_core_variables.csv",
+    "codebook_notes": "files/codebooks/aging_core_variables_notes.json",
+    "phenotypes": "files/phenotypes/core_phenotypes.yaml",
+    "harmonization_matrix": "files/harmonization_matrix.csv",
+    "cli": "cli/aging_cohort_cli.py"
+  },
+  "cli": {
+    "entry": "cli/aging_cohort_cli.py",
+    "runtime": "python3 标准库（可选 pyreadstat 读取 .dta/.sav）",
+    "subcommands": ["bind", "search", "lock-holdout", "extract"]
+  },
+  "tags": ["aging", "cohort", "epidemiology", "harmonization", "strobe", "privacy", "charls", "hrs", "elsa", "share", "klosa", "lasi", "mhas"]
+}

@@ -1,0 +1,25 @@
+variable_name,display_name,field_group,concept,description,value_type,coding_scheme,unit,recommended_roles,special_missing_notes,reference_index
+patient_id,患者唯一标识,标识与设计,identity_link,跨随访稳定的患者唯一编号（脱敏后的研究编号，不得使用真实姓名/身份证号）,string,研究编号,,identifier;join_key,缺失即无效记录，不得填补；严禁写入个人身份信息,1
+visit_id,就诊/随访编号,标识与设计,design,患者每次就诊或随访的唯一编号，用于连接同一患者的多次辨证记录,string,研究编号,,design;join_key,缺失表示未登记就诊记录,2
+visit_date,就诊日期,标识与设计,design,实际就诊/辨证日期（yyyy-mm-dd），用于计算病程与随访间隔,date,yyyy-mm-dd,,design;time,缺失时不得推算病程，记录为缺失,3
+visit_type,就诊类型,标识与设计,design,初诊/复诊/随访/转诊等就诊场景,string,初诊;复诊;随访;转诊;其他,,design,1=初诊 2=复诊 3=随访 4=转诊 5=其他；缺失为未记录,4
+age_years,年龄,人口学,demographics,就诊时年龄（岁）,int,0..120 岁,岁,covariate,缺失为未采集；不得用 0 填充,5
+sex,性别,人口学,demographics,生理性别,int,1=男 2=女,,covariate;baseline,缺失为未记录；不参与证候编码,6
+tcm_diagnosis,中医病名,辨证,diagnosis,中医病名（如 胃脘痛、消渴、失眠、中风、胸痹等）,string,GB/T 中医病证分类与代码体系文本,,outcome;design,缺失为未明确诊断；不得当“无病”,7
+main_syndrome,主证候,辨证,syndrome,采用标准证候名称（见本字典 syndrome_name 列表），可多证并列时以主证优先,int,1=有该证候 0=无 或 证候编码,,exposure;baseline,缺失为未辨证(-8)或拒填(-2)；不得默认为“无证候”,8
+syndrome_code,证候编码,辨证,syndrome,标准证候编码（对应本字典 syndrome_* 编码体系，如 ZXGZ-001）,string,编码表,,design;outcome,缺失表示未辨证；不得与“正常/无证”混淆,9
+syndrome_definite,证候是否明确判定,辨证,syndrome,本次就诊是否形成明确证候结论,int,1=明确 2=待定 3=未辨证,,outcome;design,3=未辨证属结构性未判定；不得归入阴性组,10
+tongue_color,舌色,四诊-望诊,inspection,望舌所见舌色,int,1=淡白 2=淡红 3=红 4=绛 5=青紫 6=其他,,exposure;covariate,-1 未采集；-2 拒填；-8 不适用于无舌诊记录,11
+tongue_coating,舌苔,四诊-望诊,inspection,望舌所见舌苔质地与颜色,int,1=薄白 2=白厚 3=黄腻 4=少苔 5=剥苔 6=其他,,exposure;covariate,-1 未采集；-8 不适用,12
+tongue_shape,舌形,四诊-望诊,inspection,望舌所见舌体形态（胖大/齿痕/裂纹/少津等）,int,1=胖大齿痕 2=瘦薄 3=裂纹 4=歪斜 5=正常 6=其他,,exposure;covariate,-1 未采集；-8 不适用,13
+pulse_type,脉象,四诊-切诊,palpation,切脉所得主脉象,int,1=浮 2=沉 3=迟 4=数 5=弦 6=滑 7=细 8=弱 9=其他,,exposure;covariate,-1 未采集；-8 不适用,14
+voice_breath,闻诊-声音呼吸,四诊-闻诊,listening,声音高低、呼吸气息、咳喘痰鸣等闻诊所见,int,1=正常 2=气短 3=语声低微 4=痰鸣 5=其他,,exposure;covariate,-1 未采集；-8 不适用,15
+inquiry_symptoms,问诊-主诉与兼症,四诊-问诊,interrogation,问诊所得主诉、寒热、汗出、食欲、二便等关键症状汇总编码,int,0=无 1..N 症状条目编码,,exposure;covariate,-1 未采集；-2 拒答；不得将拒答当“无症状”,16
+symptom_count,兼症条目数,四诊-问诊,interrogation,问诊中记录的兼症条数（计数变量）,int,0..N 条,条,covariate,缺失为未采集；不得以 0 代替未知,17
+wuxing_pattern,五行/脏腑定位,辨证,syndrome,证候的脏腑/五行归属（如肝、脾、心、肺、肾、胃等）,string,脏腑名,,baseline;design,缺失为未定位；不参与证候计数,18
+outcome_scale_score,疗效评分,临床评价,efficacy,治疗前后主要疗效量表/证候积分（如中医证候积分、SF-36、VAS）,float,0..100,分,outcome,缺失为未评估；不得当 0 分（0 分本身是有效极值）,19
+outcome_improved,疗效二分类,临床评价,efficacy,治疗后的疗效判定（有效/无效或临床痊愈/显效/有效/无效）,int,1=有效 0=无效,,outcome,1=有效 0=无效；未评估=缺失，不得归入无效组,20
+follow_up_months,随访月数,临床评价,design,自基线至结局评估的随访时长（月）,float,>=0,月,design;time,缺失不得补 0；用于疗效时间关联分析,21
+treatment_group,治疗组别,临床评价,design,中医治疗方案/方剂组别或对照分组,string,组别编码,,exposure;design,缺失为未分组；不得当对照组,22
+serious_adverse_event,严重不良事件,安全性,safety,治疗后是否报告严重不良事件,int,1=是 0=否,,outcome;safety,缺失为未记录；不得以 0 代替未随访,23
+syndrome_change,证候转归,辨证,syndrome,治疗前后证候变化（消失/好转/不变/加重）,int,1=消失 2=好转 3=不变 4=加重,,outcome,未复评=缺失；不得归入“不变”,24

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "tcm-clinical-pack",
+  "name": "中医临床辨证队列科研样板包",
+  "version": "1.0.0",
+  "author": "Werden Science",
+  "license": "MIT",
+  "category": "中医学·临床评价",
+  "summary": "标准证候与四诊字段字典 + <5 脱敏统计 CLI、1 队长 + 1 统计员 + 1 独立只读审计员的辨证疗效研究团队，以及中医证候队列统计技能。",
+  "tags": ["tcm", "syndrome", "cohort", "clinical-evaluation", "privacy"]
+}

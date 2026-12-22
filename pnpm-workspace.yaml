@@ -1,0 +1,10 @@
+packages:
+  - 'packages/*/*'
+
+# pnpm 11 reads `allowBuilds`; pnpm 10 reads `onlyBuiltDependencies`.
+# Keep both so either major version installs without ERR_PNPM_IGNORED_BUILDS.
+allowBuilds:
+  esbuild: true
+
+onlyBuiltDependencies:
+  - esbuild

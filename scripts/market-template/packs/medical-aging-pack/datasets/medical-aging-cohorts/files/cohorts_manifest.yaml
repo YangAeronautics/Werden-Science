@@ -1,0 +1,232 @@
+# 全球七大老年公共健康追踪队列清单（cohorts_manifest.yaml）
+# 用途：登记每个队列的国家/地区、基线至最新波次年份、个人/家庭抽样权重字段、官方申请入口
+# 说明：本文件只登记元数据与访问入口，不含任何个体级微数据；raw_dir 路径由研究者本地通过
+#       `python cli/aging_cohort_cli.py bind` 只读登记（绝不把真实数据或本机绝对路径写入本文件）。
+
+schema: aging-cohorts-manifest
+version: "1.0.0"
+lastVerified: "2025-06-01"
+licenseNote: "以下各队列均受其官方数据使用协议（DUA）约束；本包 MIT 许可仅覆盖字典、表型配方与 CLI 代码。"
+
+cohorts:
+
+  - id: CHARLS
+    name: "China Health and Retirement Longitudinal Study"
+    nameZh: "中国健康与养老追踪调查"
+    country: "中国"
+    region: "东亚"
+    institution: "北京大学国家发展研究院（National School of Development, Peking University）"
+    waves:
+      - {wave: 1, year: 2011, label: "2011 基线全国调查"}
+      - {wave: 2, year: 2013, label: "2013 追踪"}
+      - {wave: 3, year: 2015, label: "2015 追踪"}
+      - {wave: 4, year: 2018, label: "2018 追踪"}
+      - {wave: 5, year: 2020, label: "2020 追踪（新冠疫情期）"}
+    baselineYear: 2011
+    latestYear: 2020
+    latestWave: 5
+    ageEligible: "45 岁及以上（含配偶）"
+    sampleDesign: "多阶段分层整群概率抽样，覆盖 28 个省级单位"
+    weights:
+      person: "INDV_ID 个人横截面权重（2011/2013/2015/2018 各波提供；变量名以官方 codebook 与 wgt 文件为准）"
+      household: "HOUSEHOLD_ID 家庭权重"
+      longitudinal: "个人纵向/追踪权重（2013 起各波提供）"
+    idFields:
+      person: "ID（CHARLS 2011 人编码，跨波次稳定）"
+      household: "householdID"
+      spouse: "配偶 ID 由家庭户内成员编号派生"
+    officialAccess:
+      portal: "https://charls.pku.edu.cn/"
+      application: "https://charls.pku.edu.cn/ （注册账号后在线提交数据使用申请，经伦理与用途审核后下载）"
+      contact: "CHARLS 数据管理团队（官网申请页）"
+    notes: "中国 45+ 代表队列；2015 年血清肌酐与 2011 年握力/血压等生物标志物子样本需按波次核对可用性。"
+
+  - id: HRS
+    name: "Health and Retirement Study"
+    nameZh: "美国健康与退休研究"
+    country: "美国"
+    region: "北美"
+    institution: "University of Michigan（Institute for Social Research）"
+    waves:
+      - {wave: 1, year: 1992, label: "1992 基线（War Baby 出生队列）"}
+      - {wave: 5, year: 2000, label: "2000 追踪"}
+      - {wave: 8, year: 2006, label: "2006 追踪"}
+      - {wave: 10, year: 2010, label: "2010 追踪"}
+      - {wave: 13, year: 2016, label: "2016 追踪"}
+      - {wave: 15, year: 2020, label: "2020 追踪（COVID-19 特别波）"}
+    baselineYear: 1992
+    latestYear: 2020
+    latestWave: 15
+    ageEligible: "50 岁及以上（及配偶）"
+    sampleDesign: "分层多阶段概率抽样，含少数族裔过抽样"
+    weights:
+      person: "RESPWT 个人分析权重（按波次/子样本对应不同权重变量，如 RESPWT.R 统一生成）"
+      household: "HOUSEWT 家庭权重"
+      longitudinal: "跨波次纵向权重（由 RAND 协调文件提供）"
+    idFields:
+      person: "hhidpn（Household ID + Person Number，跨波稳定）"
+      household: "hhid"
+      spouse: "pn 与 hhid 组合派生配偶 ID"
+    officialAccess:
+      portal: "https://hrs.isr.umich.edu/"
+      application: "https://hrs.isr.umich.edu/data-products/restricted-data （公开数据注册即下；受限生物标志物/地理数据需单独申请）"
+      contact: "HRS Help Desk（hrsquestions@isr.umich.edu）"
+    notes: "生物标志物子样本（Venous Blood Study）覆盖部分波次；RAND 协调文件提供跨国可比衍生变量。"
+
+  - id: ELSA
+    name: "English Longitudinal Study of Ageing"
+    nameZh: "英国老年追踪研究"
+    country: "英国"
+    region: "欧洲"
+    institution: "University College London（UCL）等联合团队"
+    waves:
+      - {wave: 1, year: 2002, label: "2002-2003 基线"}
+      - {wave: 4, year: 2008, label: "2008-2009 追踪"}
+      - {wave: 6, year: 2012, label: "2012-2013 追踪"}
+      - {wave: 8, year: 2016, label: "2016-2017 追踪"}
+      - {wave: 9, year: 2018, label: "2018-2019 追踪"}
+    baselineYear: 2002
+    latestYear: 2018
+    latestWave: 9
+    ageEligible: "50 岁及以上"
+    sampleDesign: "基于 HSE 抽样的分层整群设计"
+    weights:
+      person: "个人横截面权重（如 wave 1 的 W1INDWGT；各波以官方权重文件为准）"
+      household: "家庭/户权重"
+      longitudinal: "纵向权重（各波提供）"
+    idFields:
+      person: "idauniq（个人唯一 ID）"
+      household: "idauniq 配对 hh 编号派生家庭 ID"
+      spouse: "配偶 ID 由同户成员关系派生"
+    officialAccess:
+      portal: "https://www.elsa-project.ac.uk/"
+      application: "https://www.elsa-project.ac.uk/accessing-elsa-data （UK Data Service 注册后申请）"
+      contact: "ELSA 数据访问团队"
+    notes: "第 6 波（2012）含护士访视与血液生物标志物（肌酐、胱抑素 C 等）。"
+
+  - id: SHARE
+    name: "Survey of Health, Ageing and Retirement in Europe"
+    nameZh: "欧洲健康、老龄与退休调查"
+    country: "欧洲多国（20+ 国家）"
+    region: "欧洲"
+    institution: "SHARE-ERIC（Munich Center for the Economics of Aging 等）"
+    waves:
+      - {wave: 1, year: 2004, label: "2004 基线（wave 1）"}
+      - {wave: 4, year: 2011, label: "2011 追踪（wave 4）"}
+      - {wave: 6, year: 2015, label: "2015 追踪（wave 6）"}
+      - {wave: 8, year: 2019, label: "2019-2020 追踪（wave 8）"}
+    baselineYear: 2004
+    latestYear: 2019
+    latestWave: 8
+    ageEligible: "50 岁及以上（及配偶）"
+    sampleDesign: "各国分层概率抽样，含跨国可比设计"
+    weights:
+      person: "个人横截面权重（各波 cross-sectional weight，变量名以官方 release 为准）"
+      household: "家庭权重"
+      longitudinal: "纵向权重（各波提供）"
+    idFields:
+      person: "mergeid（跨波稳定个人 ID）"
+      household: "hhid / 合并户编号"
+      spouse: "配偶 ID 由 mergeid 与户内关系派生"
+    officialAccess:
+      portal: "https://www.share-datadocutool.org/"
+      application: "https://www.share-project.org/data-access.html （注册后下载；含管理/临床变量需单独 DUA）"
+      contact: "SHARE 数据访问团队"
+    notes: "SHARE 生物标志物（肌酐、胱抑素 C、握力）在部分波次与子样本（如 2010-2011 子样本）采集。"
+
+  - id: KLoSA
+    name: "Korean Longitudinal Study of Ageing"
+    nameZh: "韩国老年追踪调查"
+    country: "韩国"
+    region: "东亚"
+    institution: "Korea Employment Information Service（KEIS）"
+    waves:
+      - {wave: 1, year: 2006, label: "2006 基线"}
+      - {wave: 3, year: 2010, label: "2010 追踪"}
+      - {wave: 5, year: 2014, label: "2014 追踪"}
+      - {wave: 7, year: 2018, label: "2018 追踪"}
+      - {wave: 8, year: 2020, label: "2020 追踪"}
+    baselineYear: 2006
+    latestYear: 2020
+    latestWave: 8
+    ageEligible: "45 岁及以上（及配偶）"
+    sampleDesign: "分层整群概率抽样"
+    weights:
+      person: "个人权重（各波提供，变量名以官方 codebook 为准）"
+      household: "家庭权重"
+      longitudinal: "纵向权重（各波提供）"
+    idFields:
+      person: "个人唯一 ID（跨波稳定，官方编码）"
+      household: "家庭户 ID"
+      spouse: "配偶 ID 由户内关系派生"
+    officialAccess:
+      portal: "https://survey.keis.or.kr/"
+      application: "https://survey.keis.or.kr/ （官网注册后申请下载，含英文版）"
+      contact: "KEIS KLoSA 调查团队"
+    notes: "问卷结构与 HRS 系族高度对齐，适合与 CHARLS/SHARE 做东亚-欧洲对照。"
+
+  - id: LASI
+    name: "Longitudinal Aging Study in India"
+    nameZh: "印度老年纵向研究"
+    country: "印度"
+    region: "南亚"
+    institution: "International Institute for Population Sciences（IIPS）与 Harvard TH Chan 合作"
+    waves:
+      - {wave: 1, year: 2017, label: "2017-2018 基线（wave 1）"}
+      - {wave: 2, year: 2021, label: "2021-2022 追踪（wave 2）"}
+    baselineYear: 2017
+    latestYear: 2021
+    latestWave: 2
+    ageEligible: "45 岁及以上（及配偶）"
+    sampleDesign: "多阶段分层概率抽样，覆盖 28 个邦与 8 个联邦属地"
+    weights:
+      person: "个人横截面权重（各波提供，变量名以官方 release 为准）"
+      household: "家庭权重"
+      longitudinal: "纵向权重（wave 2 提供）"
+    idFields:
+      person: "个人唯一 ID（跨波稳定）"
+      household: "家庭户 ID"
+      spouse: "配偶 ID 由户内关系派生"
+    officialAccess:
+      portal: "https://www.iipsindia.ac.in/content/lasi-wave-i"
+      application: "https://lasi.hsph.harvard.edu/ 与 IIPS 申请页（注册后申请数据）"
+      contact: "IIPS LASI 团队 / Harvard LASI 团队"
+    notes: "问卷与 HRS 系族兼容；生物标志物（干血/血样）覆盖子样本与部分波次。"
+
+  - id: MHAS
+    name: "Mexican Health and Aging Study"
+    nameZh: "墨西哥健康与老龄研究"
+    country: "墨西哥"
+    region: "北美/拉美"
+    institution: "Universidad Autónoma Metropolitana（UAM）等联合团队"
+    waves:
+      - {wave: 1, year: 2001, label: "2001 基线（Rural）"}
+      - {wave: 3, year: 2012, label: "2012 追踪"}
+      - {wave: 4, year: 2015, label: "2015 追踪"}
+      - {wave: 5, year: 2018, label: "2018 追踪"}
+      - {wave: 6, year: 2021, label: "2021 追踪"}
+    baselineYear: 2001
+    latestYear: 2021
+    latestWave: 6
+    ageEligible: "50 岁及以上（及配偶）"
+    sampleDesign: "城乡分层概率抽样，2001 城市样本 2003 扩入"
+    weights:
+      person: "个人横截面权重（各波提供，变量名以官方 codebook 为准）"
+      household: "家庭权重"
+      longitudinal: "纵向权重（各波提供）"
+    idFields:
+      person: "个人唯一 ID（跨波稳定，官方编码）"
+      household: "家庭户 ID"
+      spouse: "配偶 ID 由户内关系派生"
+    officialAccess:
+      portal: "https://www.mhasweb.org/"
+      application: "https://www.mhasweb.org/DataDownload.aspx （注册后申请下载）"
+      contact: "MHAS 数据管理团队"
+    notes: "2001 年基线含体检与生物标志物；问卷与 HRS 系族对齐。"
+
+# 统一说明
+unifiedNotes:
+  - "七库均遵循 HRS 系族（Gateway to Global Aging Data）的问卷模块化设计，便于跨库可比。"
+  - "个人/家庭抽样权重字段名各库各波不完全相同，正式分析前请以对应波次官方 codebook 与 Gateway 协调文件为准。"
+  - "死亡状态与死亡年份通常由随访模块与死亡记录（exit/after-death）联合判定，与一般缺失编码（-1/-2/-8/-9）严格区分，详见 aging_core_variables.csv 与 README。"
+  - "跨国本研究前必须核对 files/harmonization_matrix.csv 的可比性等级（exact/approximate/incompatible/unverified）。"

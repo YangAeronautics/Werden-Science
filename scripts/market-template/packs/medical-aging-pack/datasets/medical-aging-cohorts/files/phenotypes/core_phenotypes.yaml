@@ -1,0 +1,94 @@
+# 核心老年表型配方（core_phenotypes.yaml）
+# 每个表型给出：主定义（primary）+ 敏感性分析替代定义（sensitivity）+ 参考文献说明
+# 字段名引用 files/codebooks/aging_core_variables.csv；缺失码 -1/-2/-8/-9 与死亡结局严格区分
+
+schema: aging-core-phenotypes
+version: "1.0.0"
+
+phenotypes:
+
+  - id: childhood_adversity
+    name: "童年逆境评分"
+    nameEn: "Childhood Adversity Score (Retrospective)"
+    source_fields: ["childhood_adversity_score"]
+    primary:
+      rule: "将童年期（<18 岁）逆境回顾条目（父母健康状况、父母是否酗酒/精神问题、童年贫困、父母情感/言语虐待、父母离异、兄弟姐妹死亡等）逐项编码为 0/1，加总得到 childhood_adversity_score；仅纳入无缺失的受访者。"
+      coding: "连续分（0..N）；二分阳性用 >= 高分段（如 >=3 或按队列中位数）"
+      exposure_window: "回顾性，基线波采集"
+    sensitivity:
+      - rule: "用童年逆境二分类（>=3 vs <3）作为暴露分箱对照主连续分。"
+      - rule: "以标准化 z 分进入模型，检验量纲一致性。"
+      - rule: "缺失属未采集（-1）而非 0；做完整案例分析与多重插补对照。"
+    references:
+      - "CHARLS/HRS/Gateway to Global Aging Data 关于 childhood adversity 回顾模块的官方编码说明。"
+      - "Hughes et al., Nature Aging 2024（童年逆境与中老年健康轨迹的跨国回顾分析）。"
+      - "Havari & Peracchi, etc.（欧洲 SHARE 童年逆境回顾项文献）"
+
+  - id: adl_disability
+    name: "ADL 失能（6 项）"
+    nameEn: "ADL Disability (6 items)"
+    source_fields: ["adl_disability", "iadl_disability"]
+    primary:
+      rule: "基于 6 项日常生活活动（穿衣、洗澡、进食、上下床、如厕、控制大小便）中至少 1 项受限（依赖帮助）即判定 adl_disability = 1，否则 0；缺失项按缺失处理，不参与 0 组。"
+      coding: "二分类 1=失能 0=不失能"
+      exposure_window: "各波随访测量"
+    sensitivity:
+      - rule: "以失能项数（连续 0-6）作为替代结局。"
+      - rule: "采用 IADL 失能（iadl_disability）作为敏感性结局。"
+      - rule: ">=2 项失能的严格定义作为敏感性分析。"
+    references:
+      - "Katz S. et al., JAMA 1963（ADL 指数原始定义）。"
+      - "Lawton & Brody, Gerontologist 1969（IADL 量表）。"
+      - "CHARLS / HRS 官方 ADL 编码说明。"
+
+  - id: multimorbidity
+    name: "慢病多病共存（>=2 种）"
+    nameEn: "Multimorbidity (>=2 chronic diseases)"
+    source_fields: ["chronic_disease_count", "multimorbidity"]
+    primary:
+      rule: "从 7 种慢病（高血压、糖尿病、血脂异常、心脏病、中风/脑血管病、关节炎、认知障碍/痴呆）中按自报或体检确诊计数得 chronic_disease_count；>=2 种则 multimorbidity = 1，否则 0。"
+      coding: "二分类 1=多病共存 0=非"
+      exposure_window: "各波随访测量"
+    sensitivity:
+      - rule: "改用 >=3 种慢病（重度多病共存）阈值。"
+      - rule: "改用连续 chronic_disease_count（0-7）作为结局。"
+      - rule: "改用体检/客观标志物确诊（忽略自报）的定义作为敏感性分析。"
+    references:
+      - "Barnett K. et al., Lancet 2012（多病共存概念与患病率）。"
+      - "Johnston M.C. et al., BMC Geriatrics 2019（CHARLS 多病共存定义）。"
+      - "World Health Organization（WHO）多病共存指南。"
+
+  - id: kidney_function_decline
+    name: "肾功能下降（eGFR < 60）"
+    nameEn: "Kidney Function Decline (eGFR < 60)"
+    source_fields: ["creatinine_serum", "cystatin_c", "egfr_ml_min"]
+    primary:
+      rule: "由血清肌酐按 CKD-EPI 2012 肌酐方程计算 egfr_ml_min；egfr_ml_min < 60 ml/min/1.73m2 判定肾功能下降（kidney_disease_chronic 为伴随临床确诊字段）。"
+      coding: "二分类 1=eGFR<60 0=否；连续 egfr_ml_min 保留"
+      exposure_window: "血液生物标志物子样本波次"
+    sensitivity:
+      - rule: "改用 CKD-EPI 2021 肌酐-胱抑素 C 联合方程重算 eGFR。"
+      - rule: "改用 eGFR < 45（CKD 3b 及以上）作为严格阈值。"
+      - rule: "改用自报 kidney_disease_chronic 作为替代定义。"
+      - rule: "限制在采血子样本内做完整案例分析。"
+    references:
+      - "Inker L.A. et al., NEJM 2012（CKD-EPI 2012 肌酐方程）。"
+      - "Inker L.A. et al., NEJM 2021（CKD-EPI 2021 肌酐-胱抑素 C 方程）。"
+      - "KDIGO 2021 Clinical Practice Guideline for CKD。"
+
+  - id: frailty_index
+    name: "衰弱指数（Frailty Index）"
+    nameEn: "Deficit-Accumulation Frailty Index"
+    source_fields: ["frailty_index"]
+    primary:
+      rule: "由 30+ 健康缺陷条目（慢病、失能、认知、抑郁、感觉、活动能力等）累加缺陷比例构成 frailty_index（0..1 连续）；缺陷条目缺失按有效条目计算比例。"
+      coding: "连续比例 0..1；常以 >0.21 或 >0.25 判定衰弱"
+      exposure_window: "各波随访测量"
+    sensitivity:
+      - rule: "以衰弱指数二分（>0.21 vs <=0.21）作为敏感性结局。"
+      - rule: "改用 Fried 物理衰弱表型（握力 + 步速 + 体重下降等）作为替代。"
+      - rule: "改用 40+ 缺陷条目的扩展衰弱指数，检验条目敏感性。"
+    references:
+      - "Searle S.D. et al., BMC Geriatrics 2008（缺陷累积衰弱指数）。"
+      - "Rockwood K. & Mitnitski A., Age 2011（衰弱指数方法学）。"
+      - "Fried L.P. et al., J Gerontol 2001（物理衰弱表型）。"

@@ -1,0 +1,2241 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Werden-Science · 子智能体上下文与 Skill 透视台</title>
+  <style>
+    :root {
+      --bg: #f8f8f6;
+      --bg-elev: #ffffff;
+      --bg-subtle: #f1f1ed;
+      --bg-code: #f4f4f0;
+      --border: #e4e4df;
+      --border-strong: #d0d0c8;
+      --text: #18181b;
+      --text-secondary: #52525b;
+      --text-muted: #71717a;
+      --accent: #0f766e;
+      --accent-soft: #e6f4f1;
+      --accent-text: #0d5c56;
+      --blue: #2563eb;
+      --blue-soft: #eff6ff;
+      --amber: #b45309;
+      --amber-soft: #fef3c7;
+      --red: #b91c1c;
+      --red-soft: #fee2e2;
+      --purple: #6d28d9;
+      --purple-soft: #f3e8ff;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+      --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.09);
+      --radius: 10px;
+      --radius-sm: 6px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+      --font-mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, Menlo, monospace;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #111214;
+      --bg-elev: #181a1e;
+      --bg-subtle: #202328;
+      --bg-code: #141619;
+      --border: #2a2e35;
+      --border-strong: #3b414c;
+      --text: #eceef2;
+      --text-secondary: #a1a8b5;
+      --text-muted: #78808f;
+      --accent: #2dd4bf;
+      --accent-soft: rgba(45, 212, 191, 0.12);
+      --accent-text: #5eead4;
+      --blue: #60a5fa;
+      --blue-soft: rgba(96, 165, 250, 0.14);
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.14);
+      --red: #f87171;
+      --red-soft: rgba(248, 113, 113, 0.15);
+      --purple: #c084fc;
+      --purple-soft: rgba(192, 132, 252, 0.14);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--accent-text); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    button {
+      font-family: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--text);
+      border-radius: var(--radius-sm);
+      padding: 5px 10px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+    button:hover { background: var(--bg-subtle); border-color: var(--border-strong); }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    html[data-theme="dark"] button.primary { color: #0a1414; font-weight: 600; }
+    button.primary:hover { opacity: 0.92; }
+    button.ghost { border-color: transparent; background: transparent; }
+    button.ghost:hover { background: var(--bg-subtle); }
+    button.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-text);
+      font-weight: 600;
+    }
+
+    /* Layout Shell */
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 16px;
+      background: var(--bg-elev);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      z-index: 20;
+      overflow-x: auto;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-shrink: 0;
+    }
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      display: grid;
+      place-items: center;
+      letter-spacing: -0.02em;
+      flex-shrink: 0;
+    }
+    html[data-theme="dark"] .brand-mark { color: #091312; }
+    .brand-title {
+      font-weight: 700;
+      font-size: 14.5px;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+    .brand-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .nav-tabs {
+      display: flex;
+      gap: 3px;
+      background: var(--bg-subtle);
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .nav-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .nav-tab:hover { color: var(--text); background: transparent; }
+    .nav-tab.active {
+      background: var(--bg-elev);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+      font-weight: 600;
+    }
+    .nav-count {
+      font-size: 11px;
+      padding: 0 6px;
+      border-radius: 99px;
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+    .nav-tab.active .nav-count {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+    }
+
+    .spacer { flex: 1; }
+
+    .search-wrap {
+      position: relative;
+      width: 220px;
+      min-width: 150px;
+      flex: 0 1 220px;
+    }
+    .search-input {
+      width: 100%;
+      padding: 6px 32px 6px 11px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--accent); background: var(--bg-elev); }
+    .search-kbd {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0 5px;
+      pointer-events: none;
+    }
+    .search-results {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      width: 540px;
+      max-width: 90vw;
+      max-height: 70vh;
+      overflow-y: auto;
+      background: var(--bg-elev);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-md);
+      z-index: 60;
+      display: none;
+    }
+    .search-results.open { display: block; }
+    .search-item {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .search-item:last-child { border-bottom: none; }
+    .search-item:hover { background: var(--bg-subtle); }
+    .search-item-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    .search-snippet {
+      margin-top: 3px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    mark {
+      background: var(--amber-soft);
+      color: var(--text);
+      padding: 0 2px;
+      border-radius: 3px;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: 99px;
+      font-size: 11.5px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #16a34a;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
+    }
+    .live-dot.offline { background: var(--amber); box-shadow: none; }
+
+    /* Main Content Area */
+    .main {
+      flex: 1;
+      overflow: hidden;
+      display: flex;
+      min-height: 0;
+    }
+
+    .scroll-view {
+      flex: 1;
+      overflow-y: auto;
+      padding: 22px 26px 48px;
+    }
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+    }
+
+    /* Split Pane (Agents / Skills) */
+    .split {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .sidebar {
+      width: 295px;
+      flex-shrink: 0;
+      border-right: 1px solid var(--border);
+      background: var(--bg-elev);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .sidebar-head {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .sidebar-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+    }
+    .sidebar-group-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      padding: 10px 8px 4px;
+    }
+    .list-item {
+      padding: 8px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      border: 1px solid transparent;
+      margin-bottom: 2px;
+    }
+    .list-item:hover { background: var(--bg-subtle); }
+    .list-item.active {
+      background: var(--accent-soft);
+      border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+    }
+    .list-item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .list-item-title {
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .list-item-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .detail-pane {
+      flex: 1;
+      overflow-y: auto;
+      padding: 22px 28px 56px;
+      min-width: 0;
+    }
+    .detail-inner {
+      max-width: 980px;
+      margin: 0 auto;
+    }
+
+    /* Badges & Chips */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .badge.accent { background: var(--accent-soft); color: var(--accent-text); border-color: transparent; }
+    .badge.blue { background: var(--blue-soft); color: var(--blue); border-color: transparent; }
+    .badge.amber { background: var(--amber-soft); color: var(--amber); border-color: transparent; }
+    .badge.red { background: var(--red-soft); color: var(--red); border-color: transparent; }
+    .badge.purple { background: var(--purple-soft); color: var(--purple); border-color: transparent; }
+    .badge.clickable { cursor: pointer; }
+    .badge.clickable:hover { filter: brightness(0.95); }
+
+    /* Cards & Grids */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .kpi-card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .kpi-label { font-size: 12px; color: var(--text-muted); }
+    .kpi-val {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-top: 2px;
+      font-family: var(--font-mono);
+    }
+    .kpi-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 24px 0 12px;
+    }
+    .section-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      margin: 0;
+    }
+    .section-desc { font-size: 12.5px; color: var(--text-muted); margin: 0; }
+
+    .card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+    .card-head {
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: color-mix(in srgb, var(--bg-subtle) 45%, var(--bg-elev));
+    }
+    .card-body { padding: 15px 16px; }
+
+    /* Pipeline Timeline */
+    .pipeline-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 10px;
+    }
+    .pipe-step {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      cursor: pointer;
+      min-width: 0;
+      overflow: hidden;
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+    .pipe-step:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .pipe-order {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .pipe-badge-clip {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: inline-block;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th {
+      text-align: left;
+      padding: 9px 12px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    tr:last-child td { border-bottom: none; }
+    tbody tr.clickable-row { cursor: pointer; }
+    tbody tr.clickable-row:hover td { background: color-mix(in srgb, var(--accent-soft) 40%, var(--bg-elev)); }
+
+    /* Sub-tabs */
+    .subtabs {
+      display: flex;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      margin: 16px 0 18px;
+      flex-wrap: wrap;
+    }
+    .subtab {
+      border: none;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      background: transparent;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+    .subtab:hover { color: var(--text); background: transparent; }
+    .subtab.active {
+      color: var(--accent-text);
+      border-bottom-color: var(--accent);
+      font-weight: 600;
+      background: transparent;
+    }
+
+    /* Prompt / Markdown Prose */
+    .prose {
+      font-size: 14px;
+      line-height: 1.72;
+      color: var(--text);
+      word-break: break-word;
+    }
+    .prose h1, .prose h2, .prose h3, .prose h4 {
+      margin: 1.15em 0 0.45em;
+      line-height: 1.35;
+      letter-spacing: -0.01em;
+    }
+    .prose h1 { font-size: 18px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+    .prose h2 { font-size: 15.5px; }
+    .prose h3 { font-size: 14px; }
+    .prose p { margin: 0.55em 0; }
+    .prose ul, .prose ol { margin: 0.5em 0; padding-left: 22px; }
+    .prose li { margin: 0.25em 0; }
+    .prose code {
+      font-family: var(--font-mono);
+      font-size: 12.2px;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    .prose pre {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 11px 13px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 12.2px;
+      line-height: 1.55;
+      margin: 0.8em 0;
+    }
+    .prose pre code { border: none; background: transparent; padding: 0; font-size: inherit; }
+    .prose blockquote {
+      margin: 0.7em 0;
+      padding: 4px 12px;
+      border-left: 3px solid var(--accent);
+      color: var(--text-secondary);
+      background: var(--bg-subtle);
+      border-radius: 0 5px 5px 0;
+    }
+    .prose table { margin: 0.8em 0; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+
+    .raw-block {
+      margin: 0;
+      padding: 14px 16px;
+      background: var(--bg-code);
+      font-family: var(--font-mono);
+      font-size: 12.3px;
+      line-height: 1.62;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-x: auto;
+      color: var(--text);
+    }
+
+    /* Source Path Pill */
+    .src-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 5px;
+    }
+    .src-link button {
+      border: none;
+      background: transparent;
+      padding: 0 3px;
+      font-size: 11px;
+      color: var(--accent-text);
+    }
+    .src-link button:hover { background: var(--accent-soft); }
+
+    /* Token Bar */
+    .token-bar {
+      display: flex;
+      height: 8px;
+      border-radius: 99px;
+      overflow: hidden;
+      background: var(--bg-subtle);
+      margin-top: 8px;
+    }
+    .token-seg-persona { background: #0f766e; }
+    .token-seg-domain { background: #2563eb; }
+    .token-seg-catalog { background: #d97706; }
+
+    /* Diagnostics */
+    .diag-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .diag-item:last-child { border-bottom: none; }
+    .diag-item:hover { background: var(--bg-subtle); }
+
+    /* Coverage Matrix */
+    .matrix-wrap {
+      overflow: auto;
+      max-height: calc(100vh - 200px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg-elev);
+    }
+    .matrix-table th.sticky-col,
+    .matrix-table td.sticky-col {
+      position: sticky;
+      left: 0;
+      background: var(--bg-elev);
+      z-index: 2;
+      border-right: 1px solid var(--border);
+    }
+    .matrix-table th { position: sticky; top: 0; z-index: 3; }
+    .matrix-table th.sticky-col { z-index: 4; background: var(--bg-subtle); }
+    .matrix-cell {
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      min-width: 52px;
+      padding: 6px 4px;
+    }
+    .dot-bundled { color: var(--accent-text); font-weight: 700; }
+    .dot-allowlist { color: var(--blue); font-weight: 700; }
+    .dot-runtime { color: var(--purple); font-weight: 700; }
+
+    /* Compare columns */
+    .compare-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 980px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .compare-grid { grid-template-columns: 1fr; }
+      .sidebar { width: 240px; }
+    }
+
+    /* Drawer Modal for Viewing Any Repo Source File */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.42);
+      z-index: 90;
+      display: none;
+      justify-content: flex-end;
+    }
+    .drawer-backdrop.open { display: flex; }
+    .drawer {
+      width: min(820px, 94vw);
+      height: 100%;
+      background: var(--bg-elev);
+      border-left: 1px solid var(--border-strong);
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-md);
+    }
+    .drawer-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .drawer-body {
+      flex: 1;
+      overflow: auto;
+      padding: 0;
+      background: var(--bg-code);
+    }
+    .code-lines {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.55;
+      margin: 0;
+      padding: 12px 0;
+      counter-reset: line;
+    }
+    .code-line {
+      display: flex;
+      padding: 0 14px;
+    }
+    .code-line.hl {
+      background: color-mix(in srgb, var(--accent-soft) 75%, transparent);
+    }
+    .code-ln {
+      width: 48px;
+      flex-shrink: 0;
+      user-select: none;
+      text-align: right;
+      padding-right: 14px;
+      color: var(--text-muted);
+    }
+    .code-txt {
+      white-space: pre-wrap;
+      word-break: break-all;
+      flex: 1;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      background: var(--text);
+      color: var(--bg-elev);
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 120;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    details.fold > summary {
+      cursor: pointer;
+      list-style: none;
+      user-select: none;
+    }
+    details.fold > summary::-webkit-details-marker { display: none; }
+    .fold-arrow {
+      display: inline-block;
+      transition: transform 0.15s ease;
+      margin-right: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    details.fold[open] > summary .fold-arrow { transform: rotate(90deg); }
+
+    .filter-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    select {
+      font-family: inherit;
+      font-size: 12.5px;
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg);
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">W</div>
+        <div>
+          <div class="brand-title">Werden Context</div>
+          <div class="brand-sub" id="repoSub">直读源文件 · 零硬编码</div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" id="mainNav">
+        <button class="nav-tab active" data-view="overview">总览</button>
+        <button class="nav-tab" data-view="agents">子智能体 <span class="nav-count" id="navAgentsCount">-</span></button>
+        <button class="nav-tab" data-view="skills">Skill 库 <span class="nav-count" id="navSkillsCount">-</span></button>
+        <button class="nav-tab" data-view="matrix">矩阵与对比</button>
+        <button class="nav-tab" data-view="pipeline">动态层</button>
+      </nav>
+
+      <div class="spacer"></div>
+
+      <div class="search-wrap">
+        <input class="search-input" id="globalSearch" type="search" placeholder="搜索提示词、Skill 正文、工具名…" autocomplete="off" />
+        <span class="search-kbd">/</span>
+        <div class="search-results" id="searchResults"></div>
+      </div>
+
+      <span class="live-pill" id="livePill" title="监听源文件改动自动热重载">
+        <span class="live-dot" id="liveDot"></span>
+        <span id="liveText">连接中…</span>
+      </span>
+
+      <button id="refreshBtn" title="立刻重新扫描源文件">刷新</button>
+      <button id="themeBtn" title="切换明暗主题">暗色</button>
+    </header>
+
+    <main class="main" id="mainRoot">
+      <div class="scroll-view"><div class="container">正在从源文件实时采集数据…</div></div>
+    </main>
+  </div>
+
+  <!-- Source File Viewer Drawer -->
+  <div class="drawer-backdrop" id="sourceDrawer">
+    <div class="drawer">
+      <div class="drawer-head">
+        <div style="min-width:0;">
+          <div id="drawerTitle" style="font-weight:700;font-family:var(--font-mono);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
+          <div id="drawerMeta" style="font-size:11.5px;color:var(--text-muted);"></div>
+        </div>
+        <div style="display:flex;gap:6px;flex-shrink:0;">
+          <a id="drawerVscode" href="#" style="display:inline-flex;align-items:center;"><button type="button">在 VS Code 打开</button></a>
+          <button type="button" id="drawerCopy">复制全文</button>
+          <button type="button" id="drawerClose">关闭</button>
+        </div>
+      </div>
+      <div class="drawer-body" id="drawerBody"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <!--__STATIC_SNAPSHOT_PLACEHOLDER__-->
+
+  <script>
+    (function () {
+      const state = {
+        data: null,
+        view: 'overview',
+        selectedAgentId: 'werden-supervisor',
+        agentTab: 'assembled',
+        selectedSkillId: null,
+        skillGroupFilter: 'all',
+        skillSort: 'group',
+        skillOnlyFlagged: false,
+        skillRawMode: false,
+        assembledRawMode: false,
+        diagFilter: 'all',
+        compareA: 'werden-literature',
+        compareB: 'werden-manuscript',
+        matrixMode: 'coverage', // 'coverage' | 'compare'
+        drawerContent: '',
+      }
+
+      const $ = id => document.getElementById(id)
+
+      function esc(str) {
+        return String(str ?? '')
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#39;')
+      }
+
+      function showToast(msg) {
+        const el = $('toast')
+        el.textContent = msg
+        el.classList.add('show')
+        clearTimeout(showToast._t)
+        showToast._t = setTimeout(() => el.classList.remove('show'), 2400)
+      }
+
+      async function copyText(text, label = '已复制到剪贴板') {
+        try {
+          await navigator.clipboard.writeText(text)
+          showToast(label)
+        } catch {
+          const ta = document.createElement('textarea')
+          ta.value = text
+          document.body.appendChild(ta)
+          ta.select()
+          document.execCommand('copy')
+          ta.remove()
+          showToast(label)
+        }
+      }
+
+      function vscodeHref(relPath, line) {
+        if (!state.data?.repoRoot || !relPath) return '#'
+        const full = `${state.data.repoRoot.replace(/\/$/, '')}/${relPath.replace(/^\//, '')}`
+        return `vscode://file/${encodeURI(full)}${line ? `:${line}` : ''}`
+      }
+
+      function srcPillHtml(file, startLine, endLine) {
+        if (!file) return ''
+        const span = startLine ? (endLine && endLine !== startLine ? `:${startLine}-${endLine}` : `:${startLine}`) : ''
+        const label = `${file}${span}`
+        return `<span class="src-link">
+          <span>${esc(label)}</span>
+          <button type="button" data-open-file="${esc(file)}" data-start="${startLine || ''}" data-end="${endLine || ''}">查看源码</button>
+          <button type="button" data-copy-path="${esc(label)}">复制</button>
+          <a href="${esc(vscodeHref(file, startLine))}" title="在 VS Code 中打开" style="font-size:11px;padding:0 3px;">IDE↗</a>
+        </span>`
+      }
+
+      /* Lightweight zero-dependency Markdown renderer (safe HTML escaping first) */
+      function renderMarkdown(md) {
+        if (!md) return ''
+        const lines = String(md).replace(/\r\n/g, '\n').split('\n')
+        const out = []
+        let i = 0
+
+        const inline = raw => {
+          let s = esc(raw)
+          // inline code first (protect content)
+          const codes = []
+          s = s.replace(/`([^`]+)`/g, (_, c) => {
+            codes.push(`<code>${c}</code>`)
+            return `\u0000CODE${codes.length - 1}\u0000`
+          })
+          // links [text](url)
+          s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, t, u) => {
+            const safeUrl = /^https?:\/\//i.test(u) ? u : '#'
+            const extra = safeUrl === '#' ? ` data-md-ref="${u}"` : ` target="_blank" rel="noreferrer"`
+            return `<a href="${safeUrl}"${extra}>${t}</a>`
+          })
+          // bold & italic
+          s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+          s = s.replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, '$1<em>$2</em>')
+          // restore code
+          s = s.replace(/\u0000CODE(\d+)\u0000/g, (_, idx) => codes[Number(idx)])
+          return s
+        }
+
+        while (i < lines.length) {
+          const line = lines[i]
+
+          // Fenced code block
+          const fence = /^(`{3,}|~{3,})(.*)$/.exec(line)
+          if (fence) {
+            const marker = fence[1]
+            const buf = []
+            i++
+            while (i < lines.length && !lines[i].startsWith(marker)) {
+              buf.push(lines[i])
+              i++
+            }
+            i++
+            out.push(`<pre><code>${esc(buf.join('\n'))}</code></pre>`)
+            continue
+          }
+
+          // Blank line
+          if (!line.trim()) { i++; continue }
+
+          // Heading
+          const h = /^(#{1,4})\s+(.*)$/.exec(line)
+          if (h) {
+            const lvl = h[1].length
+            out.push(`<h${lvl}>${inline(h[2])}</h${lvl}>`)
+            i++
+            continue
+          }
+
+          // HR
+          if (/^---+$/.test(line.trim())) {
+            out.push('<hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />')
+            i++
+            continue
+          }
+
+          // Blockquote
+          if (line.startsWith('>')) {
+            const buf = []
+            while (i < lines.length && lines[i].startsWith('>')) {
+              buf.push(lines[i].replace(/^>\s?/, ''))
+              i++
+            }
+            out.push(`<blockquote>${buf.map(inline).join('<br/>')}</blockquote>`)
+            continue
+          }
+
+          // Pipe table
+          if (line.includes('|') && i + 1 < lines.length && /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])) {
+            const splitRow = r => r.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim())
+            const headers = splitRow(line)
+            i += 2
+            const rows = []
+            while (i < lines.length && lines[i].includes('|') && lines[i].trim()) {
+              rows.push(splitRow(lines[i]))
+              i++
+            }
+            out.push(
+              `<table><thead><tr>${headers.map(c => `<th>${inline(c)}</th>`).join('')}</tr></thead>` +
+              `<tbody>${rows.map(r => `<tr>${headers.map((_, ci) => `<td>${inline(r[ci] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+            )
+            continue
+          }
+
+          // Unordered list
+          if (/^\s*[-*]\s+/.test(line)) {
+            const items = []
+            while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
+              items.push(lines[i].replace(/^\s*[-*]\s+/, ''))
+              i++
+            }
+            out.push(`<ul>${items.map(it => `<li>${inline(it)}</li>`).join('')}</ul>`)
+            continue
+          }
+
+          // Ordered list
+          if (/^\s*\d+\.\s+/.test(line)) {
+            const items = []
+            while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+              items.push(lines[i].replace(/^\s*\d+\.\s+/, ''))
+              i++
+            }
+            out.push(`<ol>${items.map(it => `<li>${inline(it)}</li>`).join('')}</ol>`)
+            continue
+          }
+
+          // Paragraph
+          const p = []
+          while (
+            i < lines.length &&
+            lines[i].trim() &&
+            !/^(#{1,4}\s|`{3,}|~{3,}|>|\s*[-*]\s+|\s*\d+\.\s+|---+$)/.test(lines[i])
+          ) {
+            p.push(lines[i])
+            i++
+          }
+          out.push(`<p>${inline(p.join(' '))}</p>`)
+        }
+        return `<div class="prose">${out.join('\n')}</div>`
+      }
+
+      function tierBadge(tier) {
+        const map = {
+          L0: ['accent', 'L0 总控'],
+          L1: ['blue', 'L1 专业分身'],
+          L2: ['purple', 'L2 域内子分身'],
+          internal: ['amber', '内部任务'],
+        }
+        const [cls, text] = map[tier] ?? ['', tier]
+        return `<span class="badge ${cls}">${text}</span>`
+      }
+
+      function sevBadge(sev) {
+        const map = { error: ['red', 'ERROR'], warn: ['amber', 'WARN'], info: ['blue', 'INFO'] }
+        const [cls, text] = map[sev] ?? ['', sev]
+        return `<span class="badge ${cls}">${text}</span>`
+      }
+
+      function skillById(id) {
+        return state.data.skills.find(s => s.id === id)
+      }
+
+      function agentById(id) {
+        return state.data.presets.find(p => p.id === id)
+      }
+
+      function diagnosticsFor(targetType, targetId) {
+        return state.data.diagnostics.filter(d => d.targetType === targetType && d.targetId === targetId)
+      }
+
+      /* ============ VIEWS ============ */
+
+      function renderOverview() {
+        const d = state.data
+        const diags = state.diagFilter === 'all' ? d.diagnostics : d.diagnostics.filter(x => x.severity === state.diagFilter)
+
+        return `<div class="scroll-view"><div class="container">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">内置子智能体 Presets</div>
+              <div class="kpi-val">${d.counts.presets}</div>
+              <div class="kpi-sub">L0 总控 · L1 分身 · L2 评委/探索 · Intake</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">全部 Skills（实时扫描）</div>
+              <div class="kpi-val">${d.counts.totalSkills}</div>
+              <div class="kpi-sub">${d.counts.bundledSkills} Bundled + ${d.counts.runtimeSkills} Runtime (+ Office/User)</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">领域注入 &amp; 上下文层</div>
+              <div class="kpi-val">${d.counts.domains} / ${d.counts.pipelineLayers}</div>
+              <div class="kpi-sub">SpecialistDomain / SystemPrompt 管线层</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">实时自动诊断</div>
+              <div class="kpi-val" style="color:${d.counts.diagnosticsErrors ? 'var(--red)' : 'var(--amber)'}">${d.counts.diagnostics}</div>
+              <div class="kpi-sub">${d.counts.diagnosticsErrors} Error · ${d.counts.diagnosticsWarns} Warn · 改源码后自动重算</div>
+            </div>
+          </div>
+
+          <div class="section-head">
+            <div>
+              <h2 class="section-title">单次会话上下文拼装管线（按 order 顺序）</h2>
+              <p class="section-desc">实时扫描 decorate.ts 与各插件 ContextContributor 生成，点击卡片直接查看源码</p>
+            </div>
+            <button type="button" data-goto-view="pipeline">展开全部层源码 →</button>
+          </div>
+          <div class="pipeline-grid">
+            ${d.pipelineLayers.map(layer => `
+              <div class="pipe-step" data-open-file="${esc(layer.file)}" data-start="${layer.startLine}" data-end="${layer.endLine}">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;">
+                  <span class="pipe-order">order ${layer.order}</span>
+                  ${layer.budget ? `<span class="badge amber pipe-badge-clip" title="${esc(layer.budget)}">${esc(layer.budget.replace(/\s*\([^)]+\)/, ''))}</span>` : `<span class="badge pipe-badge-clip">${esc(layer.kind)}</span>`}
+                </div>
+                <div style="font-weight:700;font-size:13.5px;">${esc(layer.label)}</div>
+                <div style="font-family:var(--font-mono);font-size:11.5px;color:var(--text-muted);">${esc(layer.id)}</div>
+                <div style="font-family:var(--font-mono);font-size:11px;color:var(--accent-text);margin-top:auto;">${esc(layer.file)}:${layer.startLine}</div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="section-head">
+            <div>
+              <h2 class="section-title">实时自动健康诊断（Live Diagnostics）</h2>
+              <p class="section-desc">完全基于当前磁盘源文件动态计算，修复后端文件后告警自动消失</p>
+            </div>
+            <div class="filter-row">
+              ${['all', 'error', 'warn', 'info'].map(f => `<button type="button" class="${state.diagFilter === f ? 'active' : ''}" data-diag-filter="${f}">${f === 'all' ? `全部 (${d.diagnostics.length})` : f.toUpperCase()}</button>`).join('')}
+            </div>
+          </div>
+          <div class="card">
+            ${diags.length === 0 ? `<div class="card-body" style="color:var(--text-muted);">当前筛选下无告警。</div>` : diags.map(item => `
+              <div class="diag-item" data-jump-type="${esc(item.targetType)}" data-jump-id="${esc(item.targetId)}">
+                ${sevBadge(item.severity)}
+                <div style="flex:1;min-width:0;">
+                  <div style="font-weight:600;font-size:13.5px;">${esc(item.title)}</div>
+                  <div style="font-size:12.5px;color:var(--text-secondary);margin-top:2px;">${esc(item.detail)}</div>
+                </div>
+                <span class="badge">${esc(item.category)}</span>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="section-head">
+            <div>
+              <h2 class="section-title">全部子智能体上下文配置矩阵</h2>
+              <p class="section-desc">点击任意行进入该分身的完整拼装上下文与系统提示词视图</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Preset ID / 名称</th>
+                  <th>层级</th>
+                  <th>FS 写权限</th>
+                  <th>Skill 分组 / 数量</th>
+                  <th>Domain 注入</th>
+                  <th>静态基线估算</th>
+                  <th>诊断</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${d.presets.map(p => {
+                  const pDiags = diagnosticsFor('agent', p.id)
+                  const fsLabel = !p.fsConfig ? '无 FS' : (p.fsConfig.write ? '读写' : '只读')
+                  const fsCls = !p.fsConfig ? '' : (p.fsConfig.write ? 'amber' : 'accent')
+                  const groups = p.skillsConfig ? `[${p.skillsConfig.groups.join(', ')}]${p.skillsConfig.skills ? ' (白名单)' : ''}` : '无'
+                  return `<tr class="clickable-row" data-select-agent="${esc(p.id)}">
+                    <td>
+                      <div style="font-weight:700;">${esc(p.name)}</div>
+                      <div style="font-family:var(--font-mono);font-size:11.5px;color:var(--text-muted);">${esc(p.id)}</div>
+                    </td>
+                    <td>${tierBadge(p.tier)}${p.parents ? `<div style="font-size:11px;color:var(--text-muted);margin-top:3px;">← ${esc(p.parents.join(', '))}</div>` : ''}</td>
+                    <td><span class="badge ${fsCls}">${fsLabel}</span>${p.hasShell ? ` <span class="badge">shell</span>` : ''}</td>
+                    <td>
+                      <div style="font-family:var(--font-mono);font-size:12px;">${esc(groups)}</div>
+                      <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">${p.mountedSkillIds.length} Skills${p.hasOfficeSkill ? ' + Office' : ''}</div>
+                    </td>
+                    <td>
+                      ${p.domains.length ? p.domains.map(dm => `<span class="badge ${dm.extendsPreset ? 'purple' : 'blue'}" style="margin:0 4px 4px 0;">${esc(dm.presetId)}</span>`).join('') : '<span style="color:var(--text-muted);font-size:12px;">—</span>'}
+                    </td>
+                    <td style="font-family:var(--font-mono);font-size:12px;">
+                      <div>~${p.stats.staticBaselineTokens.toLocaleString()} tok</div>
+                      <div style="font-size:11px;color:var(--text-muted);">P:${p.stats.personaTokens} D:${p.stats.domainPromptTokens} S:${p.stats.skillCatalogTokens}</div>
+                    </td>
+                    <td>
+                      ${pDiags.length ? pDiags.map(x => sevBadge(x.severity)).join(' ') : '<span style="color:var(--text-muted);font-size:12px;">OK</span>'}
+                    </td>
+                  </tr>`
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div></div>`
+      }
+
+      function renderAgentsView() {
+        const d = state.data
+        const agent = agentById(state.selectedAgentId) ?? d.presets[0]
+        if (!agent) return '<div class="scroll-view">未找到 Preset</div>'
+        state.selectedAgentId = agent.id
+
+        const groups = [
+          { key: 'L0', title: 'L0 · 课题总控' },
+          { key: 'L1', title: 'L1 · 顶层专业分身' },
+          { key: 'L2', title: 'L2 · 域内子分身与独立评委' },
+          { key: 'internal', title: '内部隔离任务' },
+        ]
+
+        const mountedSkills = agent.mountedSkillIds.map(skillById).filter(Boolean)
+        const agentDiags = diagnosticsFor('agent', agent.id)
+        const totalTok = Math.max(1, agent.stats.staticBaselineTokens)
+        const pPct = (agent.stats.personaTokens / totalTok) * 100
+        const dPct = (agent.stats.domainPromptTokens / totalTok) * 100
+        const sPct = (agent.stats.skillCatalogTokens / totalTok) * 100
+
+        let tabHtml = ''
+        if (state.agentTab === 'assembled') {
+          const isIntake = agent.id === d.contractsMeta.intakePreset
+          const layersHtml = []
+
+          // Order 0: Persona
+          layersHtml.push(`
+            <div class="card">
+              <div class="card-head">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span class="pipe-order">order 0</span>
+                  <strong>静态系统提示词（deployment:persona-prefix）</strong>
+                  <span class="badge">~${agent.stats.personaTokens} tok · ${agent.stats.personaChars} chars</span>
+                </div>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  ${agent.roleSegment ? srcPillHtml(agent.roleSegment.file, agent.roleSegment.startLine, agent.roleSegment.endLine) : ''}
+                  <button type="button" data-copy-agent-persona="${esc(agent.id)}">复制完整 Persona</button>
+                </div>
+              </div>
+              <div class="card-body">
+                ${agent.hasTeamEthos && d.sharedPrompts.teamEthos ? `
+                  <details class="fold" style="margin-bottom:12px;border:1px solid var(--border);border-radius:7px;padding:8px 12px;background:var(--bg);">
+                    <summary style="font-weight:600;font-size:12.5px;color:var(--text-secondary);">
+                      <span class="fold-arrow">▶</span>公共前缀：WERDEN_TEAM_ETHOS（全员共享，点击展开/收起）
+                    </summary>
+                    <div style="margin-top:10px;">
+                      ${state.assembledRawMode ? `<pre class="raw-block">${esc(d.sharedPrompts.teamEthos.text)}</pre>` : renderMarkdown(d.sharedPrompts.teamEthos.text)}
+                    </div>
+                  </details>
+                ` : ''}
+
+                <div style="margin-bottom:12px;">
+                  <div style="font-size:11.5px;font-weight:700;color:var(--accent-text);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.04em;">
+                    ${isIntake ? '独立任务提示词' : '角色专属正文（personas.ts）'}
+                  </div>
+                  ${state.assembledRawMode
+                    ? `<pre class="raw-block">${esc(agent.roleSegment?.text ?? agent.patchPersona)}</pre>`
+                    : renderMarkdown(agent.roleSegment?.text ?? agent.patchPersona)}
+                </div>
+
+                ${agent.hasObjectMilestones && d.sharedPrompts.objectMilestones ? `
+                  <details class="fold" style="border:1px solid var(--border);border-radius:7px;padding:8px 12px;background:var(--bg);">
+                    <summary style="font-weight:600;font-size:12.5px;color:var(--text-secondary);">
+                      <span class="fold-arrow">▶</span>公共尾缀：OBJECT_MILESTONES（12 个非总控分身共享）
+                    </summary>
+                    <div style="margin-top:10px;">
+                      <pre class="raw-block">${esc(d.sharedPrompts.objectMilestones.text)}</pre>
+                    </div>
+                  </details>
+                ` : ''}
+              </div>
+            </div>
+          `)
+
+          if (!isIntake) {
+            // Dynamic context layers applicable to this preset
+            const dynLayers = d.pipelineLayers.filter(l => {
+              if (l.order === 0 || l.order === 3200) return false
+              if (l.contributorId === 'werden-topic-root' && agent.id !== 'werden-supervisor') return false
+              if (l.contributorId === 'werden-experiment-assets-and-runs' && agent.id !== 'werden-supervisor' && agent.id !== 'werden-experiment') return false
+              return true
+            })
+            layersHtml.push(`
+              <div class="card">
+                <div class="card-head">
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <span class="pipe-order">order 300–600</span>
+                    <strong>运行时动态上下文层（每轮按需重算注入，共 ${dynLayers.length} 层）</strong>
+                  </div>
+                  <button type="button" data-goto-view="pipeline">查看全部源码模板 →</button>
+                </div>
+                <div class="card-body" style="display:grid;gap:8px;">
+                  ${dynLayers.map(l => `
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:7px;background:var(--bg);">
+                      <div>
+                        <span class="badge accent" style="margin-right:6px;">${l.order}</span>
+                        <strong style="font-size:13px;">${esc(l.label)}</strong>
+                        <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--text-muted);margin-left:6px;">${esc(l.id)}</span>
+                        ${l.budget ? `<span class="badge amber" style="margin-left:6px;">${esc(l.budget)}</span>` : ''}
+                      </div>
+                      ${srcPillHtml(l.file, l.startLine, l.endLine)}
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `)
+
+            // Order 3200: Domain promptSections
+            layersHtml.push(`
+              <div class="card">
+                <div class="card-head">
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <span class="pipe-order">order 3200</span>
+                    <strong>领域工具说明（werden:domain-tools）</strong>
+                    <span class="badge blue">~${agent.stats.domainPromptTokens} tok · ${agent.domains.length} 个域</span>
+                  </div>
+                </div>
+                <div class="card-body">
+                  ${agent.domains.length === 0
+                    ? `<div style="color:var(--text-muted);">该 Preset 未绑定 SpecialistDomain（无 order 3200 领域注入）。</div>`
+                    : agent.domains.map(dm => `
+                        <div style="margin-bottom:14px;padding-bottom:14px;border-bottom:1px dashed var(--border);">
+                          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                            <div>
+                              <span class="badge ${dm.extendsPreset ? 'purple' : 'blue'}">${esc(dm.presetId)}${dm.extendsPreset ? ' (扩展域)' : ' (主域)'}</span>
+                              ${dm.nodeKind ? `<span class="badge" style="margin-left:4px;">nodeKind: ${esc(dm.nodeKind)}</span>` : ''}
+                              ${dm.delegatablePresets.length ? `<span class="badge accent" style="margin-left:4px;">可派发: ${esc(dm.delegatablePresets.join(', '))}</span>` : ''}
+                            </div>
+                            ${srcPillHtml(dm.file, dm.startLine, dm.endLine)}
+                          </div>
+                          ${state.assembledRawMode ? `<pre class="raw-block">${esc(dm.promptSection)}</pre>` : renderMarkdown(dm.promptSection)}
+                        </div>
+                      `).join('')}
+                </div>
+              </div>
+            `)
+
+            // Skill Catalog injected to this preset
+            layersHtml.push(`
+              <div class="card">
+                <div class="card-head">
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <span class="pipe-order">skill catalog</span>
+                    <strong>可见技能目录（按需经 tool-skill 加载正文）</strong>
+                    <span class="badge amber">${mountedSkills.length} 个技能 · 目录 ~${agent.stats.skillCatalogTokens} tok / 正文总计 ~${agent.stats.mountedSkillsTotalTokens} tok</span>
+                  </div>
+                </div>
+                <div class="card-body">
+                  ${mountedSkills.length === 0 ? '<div style="color:var(--text-muted);">无 Bundled/Runtime 技能。</div>' : `
+                    <div style="display:grid;gap:8px;">
+                      ${mountedSkills.map(sk => `
+                        <div style="padding:9px 12px;border:1px solid var(--border);border-radius:7px;background:var(--bg);display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
+                          <div style="min-width:0;">
+                            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                              <strong style="font-family:var(--font-mono);font-size:13px;">${esc(sk.name)}</strong>
+                              <span class="badge ${sk.sourceKind === 'runtime' ? 'purple' : ''}">${esc(sk.group)}</span>
+                              <span class="badge">${(sk.bytes / 1024).toFixed(1)} KB · ~${sk.tokens} tok</span>
+                            </div>
+                            <div style="font-size:12.5px;color:var(--text-secondary);margin-top:4px;">${esc(sk.description)}</div>
+                          </div>
+                          <button type="button" data-select-skill="${esc(sk.id)}" style="flex-shrink:0;">看全文 →</button>
+                        </div>
+                      `).join('')}
+                    </div>
+                  `}
+                  ${agent.hasOfficeSkill ? `<div style="margin-top:10px;"><span class="badge blue">+ @deepseek-ai/dsh-skill-office</span> <span style="font-size:12px;color:var(--text-muted);">宿主内置 Office 技能插件</span></div>` : ''}
+                  <div style="margin-top:10px;font-size:12px;color:var(--text-muted);">+ 工作区自定义技能（<code>werden-user-skills</code>, rank 400） · 宿主全局层异源技能已被 <code>werden-skill-isolation</code> (rank 900) 屏蔽。</div>
+                </div>
+              </div>
+            `)
+          }
+
+          tabHtml = `
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+              <div style="font-size:12.5px;color:var(--text-muted);">按真实运行时 <code>order</code> 顺序展示该子智能体收到的各层提示词与目录</div>
+              <div class="filter-row">
+                <button type="button" class="${!state.assembledRawMode ? 'active' : ''}" data-assembled-mode="pretty">排版视图</button>
+                <button type="button" class="${state.assembledRawMode ? 'active' : ''}" data-assembled-mode="raw">纯文本源码</button>
+              </div>
+            </div>
+            ${layersHtml.join('')}
+          `
+        } else if (state.agentTab === 'prompts') {
+          tabHtml = `
+            <div class="card">
+              <div class="card-head">
+                <strong>cordis.patch.yml 静态 Persona 完整原文（实际生效文本）</strong>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  ${srcPillHtml(agent.patchLocation.file, agent.patchLocation.startLine, agent.patchLocation.endLine)}
+                  <button type="button" data-copy-agent-persona="${esc(agent.id)}">复制全文</button>
+                </div>
+              </div>
+              <pre class="raw-block">${esc(agent.patchPersona)}</pre>
+            </div>
+            ${agent.domains.map(dm => `
+              <div class="card">
+                <div class="card-head">
+                  <div>
+                    <strong>Domain promptSection · ${esc(dm.presetId)}</strong>
+                    ${dm.extendsPreset ? '<span class="badge purple" style="margin-left:6px;">extendsPreset</span>' : ''}
+                  </div>
+                  ${srcPillHtml(dm.file, dm.startLine, dm.endLine)}
+                </div>
+                <pre class="raw-block">${esc(dm.promptSection)}</pre>
+              </div>
+            `).join('')}
+          `
+        } else if (state.agentTab === 'skills') {
+          tabHtml = mountedSkills.length === 0
+            ? `<div class="card"><div class="card-body" style="color:var(--text-muted);">该 Preset 未挂载任何 Bundled 或 Runtime Skill。</div></div>`
+            : mountedSkills.map(sk => `
+                <details class="card fold">
+                  <summary class="card-head">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                      <span class="fold-arrow">▶</span>
+                      <strong style="font-family:var(--font-mono);">${esc(sk.name)}</strong>
+                      <span class="badge ${sk.sourceKind === 'runtime' ? 'purple' : 'accent'}">${esc(sk.group)}</span>
+                      <span class="badge">${sk.lines} 行 · ${(sk.bytes / 1024).toFixed(1)} KB · ~${sk.tokens} tok</span>
+                    </div>
+                    <div style="display:flex;gap:6px;align-items:center;">
+                      <button type="button" data-select-skill="${esc(sk.id)}">在 Skill 库打开</button>
+                    </div>
+                  </summary>
+                  <div class="card-body">
+                    <div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                      <span style="font-size:12.5px;color:var(--text-secondary);">${esc(sk.description)}</span>
+                      ${srcPillHtml(sk.file, sk.startLine, sk.endLine)}
+                    </div>
+                    ${renderMarkdown(sk.body)}
+                  </div>
+                </details>
+              `).join('')
+        } else if (state.agentTab === 'tools') {
+          tabHtml = `
+            <div class="card">
+              <div class="card-head"><strong>宿主工具与插件配置（cordis.patch.yml）</strong>${srcPillHtml(agent.patchLocation.file, agent.patchLocation.startLine, agent.patchLocation.endLine)}</div>
+              <div class="card-body">
+                <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
+                  ${agent.hostPlugins.map(hp => `<span class="badge blue">${esc(hp.id)} (${esc(hp.name)})</span>`).join('') || '<span style="color:var(--text-muted);">无默认宿主插件</span>'}
+                </div>
+                <div style="font-size:12.5px;color:var(--text-secondary);margin-bottom:8px;">
+                  <strong>文件系统 (tool-fs)</strong>：<code>${esc(JSON.stringify(agent.fsConfig))}</code>
+                </div>
+                <div style="font-size:12.5px;color:var(--text-secondary);">
+                  <strong>共享只读检索工具（role-tools.ts）</strong>：${d.roleTools.sharedReadNames.map(t => `<code style="margin-right:4px;">${esc(t)}</code>`).join('')}
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><strong>cordis.patch.yml 原始声明片段</strong></div>
+              <pre class="raw-block">${esc(agent.rawYaml)}</pre>
+            </div>
+          `
+        }
+
+        return `<div class="split">
+          <aside class="sidebar">
+            <div class="sidebar-head">
+              <div style="font-weight:700;font-size:13px;">内置子智能体 (${d.presets.length})</div>
+              <div style="font-size:11.5px;color:var(--text-muted);">来自 cordis.patch.yml &amp; personas.ts</div>
+            </div>
+            <div class="sidebar-list">
+              ${groups.map(g => {
+                const items = d.presets.filter(p => p.tier === g.key)
+                if (!items.length) return ''
+                return `<div class="sidebar-group-title">${g.title}</div>` + items.map(p => {
+                  const pDiags = diagnosticsFor('agent', p.id)
+                  const hasErr = pDiags.some(x => x.severity === 'error')
+                  const hasWarn = pDiags.some(x => x.severity === 'warn')
+                  return `<div class="list-item ${p.id === agent.id ? 'active' : ''}" data-select-agent="${esc(p.id)}">
+                    <div class="list-item-row">
+                      <span class="list-item-title">${esc(p.name)}</span>
+                      ${hasErr ? '<span class="badge red">!</span>' : hasWarn ? '<span class="badge amber">!</span>' : `<span style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);">${p.mountedSkillIds.length}sk</span>`}
+                    </div>
+                    <div class="list-item-sub">${esc(p.id)} · ~${p.stats.staticBaselineTokens} tok</div>
+                  </div>`
+                }).join('')
+              }).join('')}
+            </div>
+          </aside>
+
+          <section class="detail-pane">
+            <div class="detail-inner">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;">
+                <div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <h1 style="margin:0;font-size:21px;letter-spacing:-0.02em;">${esc(agent.name)}</h1>
+                    ${tierBadge(agent.tier)}
+                    <span class="badge">${esc(agent.id)}</span>
+                    <span class="badge">order ${agent.order}</span>
+                  </div>
+                  <p style="margin:6px 0 0;color:var(--text-secondary);font-size:13.5px;">${esc(agent.roleDescription || agent.capabilities || '内置科研智能体 Preset')}</p>
+                  ${agent.summary?.produces?.length ? `<div style="margin-top:6px;font-size:12px;color:var(--text-muted);">负责产出对象：${agent.summary.produces.map(o => `<span class="badge accent" style="margin-right:4px;">${esc(o)}</span>`).join('')}</div>` : ''}
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="primary" data-copy-agent-all="${esc(agent.id)}">复制 Persona + Domain 全文</button>
+                </div>
+              </div>
+
+              <div class="card" style="margin-top:14px;padding:12px 15px;">
+                <div style="display:flex;justify-content:space-between;font-size:12px;flex-wrap:wrap;gap:8px;">
+                  <span><strong>静态基线估算：~${agent.stats.staticBaselineTokens.toLocaleString()} tokens</strong>（不含每轮动态 Knowledge 1600 + WorkingDocs 1600 + Continuity）</span>
+                  <span style="font-family:var(--font-mono);color:var(--text-muted);">
+                    <span style="color:#0f766e;">■</span> Persona ${agent.stats.personaTokens}
+                    · <span style="color:#2563eb;">■</span> Domain ${agent.stats.domainPromptTokens}
+                    · <span style="color:#d97706;">■</span> Skill目录 ${agent.stats.skillCatalogTokens}
+                  </span>
+                </div>
+                <div class="token-bar">
+                  <div class="token-seg-persona" style="width:${pPct.toFixed(1)}%"></div>
+                  <div class="token-seg-domain" style="width:${dPct.toFixed(1)}%"></div>
+                  <div class="token-seg-catalog" style="width:${sPct.toFixed(1)}%"></div>
+                </div>
+              </div>
+
+              ${agentDiags.length ? `
+                <div class="card">
+                  ${agentDiags.map(x => `
+                    <div class="diag-item" style="cursor:default;">
+                      ${sevBadge(x.severity)}
+                      <div>
+                        <div style="font-weight:600;font-size:13px;">${esc(x.title)}</div>
+                        <div style="font-size:12px;color:var(--text-secondary);">${esc(x.detail)}</div>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
+
+              <div class="subtabs">
+                <button type="button" class="subtab ${state.agentTab === 'assembled' ? 'active' : ''}" data-agent-tab="assembled">完整拼装视图</button>
+                <button type="button" class="subtab ${state.agentTab === 'prompts' ? 'active' : ''}" data-agent-tab="prompts">提示词原文 (Raw)</button>
+                <button type="button" class="subtab ${state.agentTab === 'skills' ? 'active' : ''}" data-agent-tab="skills">挂载的 Skills (${mountedSkills.length})</button>
+                <button type="button" class="subtab ${state.agentTab === 'tools' ? 'active' : ''}" data-agent-tab="tools">工具与 YAML 配置</button>
+              </div>
+
+              ${tabHtml}
+            </div>
+          </section>
+        </div>`
+      }
+
+      function renderSkillsView() {
+        const d = state.data
+        let list = d.skills.slice()
+        if (state.skillGroupFilter !== 'all') {
+          list = list.filter(s => s.group === state.skillGroupFilter)
+        }
+        if (state.skillOnlyFlagged) {
+          list = list.filter(s => diagnosticsFor('skill', s.id).length > 0)
+        }
+        if (state.skillSort === 'size') list.sort((a, b) => b.bytes - a.bytes)
+        else if (state.skillSort === 'mounts') list.sort((a, b) => b.mountedBy.length - a.mountedBy.length || a.name.localeCompare(b.name))
+        else list.sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name))
+
+        let selected = list.find(s => s.id === state.selectedSkillId) ?? list[0] ?? d.skills[0]
+        if (selected) state.selectedSkillId = selected.id
+        const skDiags = selected ? diagnosticsFor('skill', selected.id) : []
+
+        return `<div class="split">
+          <aside class="sidebar">
+            <div class="sidebar-head">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <span style="font-weight:700;font-size:13px;">Skills (${list.length}/${d.skills.length})</span>
+                <label style="font-size:11.5px;display:inline-flex;align-items:center;gap:4px;color:var(--text-secondary);cursor:pointer;">
+                  <input type="checkbox" id="skillFlaggedToggle" ${state.skillOnlyFlagged ? 'checked' : ''} /> 仅告警
+                </label>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <select id="skillGroupSelect" style="flex:1;">
+                  <option value="all" ${state.skillGroupFilter === 'all' ? 'selected' : ''}>全部分组 (${d.skills.length})</option>
+                  ${d.skillGroups.map(g => {
+                    const cnt = d.skills.filter(s => s.group === g).length
+                    return `<option value="${esc(g)}" ${state.skillGroupFilter === g ? 'selected' : ''}>${esc(g)} (${cnt})</option>`
+                  }).join('')}
+                </select>
+                <select id="skillSortSelect">
+                  <option value="group" ${state.skillSort === 'group' ? 'selected' : ''}>按组</option>
+                  <option value="size" ${state.skillSort === 'size' ? 'selected' : ''}>按体积</option>
+                  <option value="mounts" ${state.skillSort === 'mounts' ? 'selected' : ''}>按挂载数</option>
+                </select>
+              </div>
+            </div>
+            <div class="sidebar-list">
+              ${list.map(sk => {
+                const sd = diagnosticsFor('skill', sk.id)
+                return `<div class="list-item ${selected && sk.id === selected.id ? 'active' : ''}" data-select-skill="${esc(sk.id)}">
+                  <div class="list-item-row">
+                    <span class="list-item-title" style="font-family:var(--font-mono);">${esc(sk.name)}</span>
+                    ${sd.length ? `<span class="badge ${sd.some(x => x.severity === 'warn') ? 'amber' : 'blue'}">${sd.length}</span>` : ''}
+                  </div>
+                  <div class="list-item-sub">${esc(sk.group)} · ${(sk.bytes / 1024).toFixed(1)}KB · ${sk.mountedBy.length} agents</div>
+                </div>`
+              }).join('')}
+            </div>
+          </aside>
+
+          <section class="detail-pane">
+            ${!selected ? `<div class="detail-inner" style="color:var(--text-muted);">无匹配的 Skill。</div>` : `
+              <div class="detail-inner">
+                <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                      <h1 style="margin:0;font-size:21px;font-family:var(--font-mono);">${esc(selected.name)}</h1>
+                      <span class="badge ${selected.sourceKind === 'runtime' ? 'purple' : 'accent'}">${esc(selected.group)}</span>
+                      <span class="badge">${selected.lines} 行 · ${(selected.bytes / 1024).toFixed(1)} KB · ~${selected.tokens} tok</span>
+                    </div>
+                    <div style="margin-top:8px;">${srcPillHtml(selected.file, selected.startLine, selected.endLine)}</div>
+                  </div>
+                  <div class="filter-row">
+                    <button type="button" class="${!state.skillRawMode ? 'active' : ''}" data-skill-mode="pretty">排版视图</button>
+                    <button type="button" class="${state.skillRawMode ? 'active' : ''}" data-skill-mode="raw">纯文本源码</button>
+                    <button type="button" class="primary" data-copy-skill="${esc(selected.id)}">复制全文</button>
+                  </div>
+                </div>
+
+                <div class="card" style="margin-top:14px;">
+                  <div class="card-body" style="display:grid;gap:10px;">
+                    <div>
+                      <div style="font-size:11.5px;font-weight:700;color:var(--text-muted);margin-bottom:3px;">DESCRIPTION（进入模型 Skill 目录）</div>
+                      <div style="font-size:13.5px;">${esc(selected.description || '（无描述）')}</div>
+                    </div>
+                    <div>
+                      <div style="font-size:11.5px;font-weight:700;color:var(--text-muted);margin-bottom:5px;">挂载到的子智能体（${selected.mountedBy.length} 个）</div>
+                      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                        ${selected.mountedBy.length
+                          ? selected.mountedBy.map(pid => `<span class="badge accent clickable" data-select-agent="${esc(pid)}">${esc(pid)}</span>`).join('')
+                          : '<span style="color:var(--text-muted);font-size:12px;">当前未被任何内置 Preset 默认挂载</span>'}
+                      </div>
+                    </div>
+                    ${selected.signals.allowedTools.length ? `
+                      <div>
+                        <div style="font-size:11.5px;font-weight:700;color:var(--text-muted);margin-bottom:4px;">FRONTMATTER ALLOWED-TOOLS</div>
+                        <div style="display:flex;flex-wrap:wrap;gap:5px;">
+                          ${selected.signals.allowedTools.map(t => `<span class="badge amber">${esc(t)}</span>`).join('')}
+                        </div>
+                      </div>
+                    ` : ''}
+                  </div>
+                </div>
+
+                ${skDiags.length ? `
+                  <div class="card">
+                    ${skDiags.map(x => `
+                      <div class="diag-item" style="cursor:default;">
+                        ${sevBadge(x.severity)}
+                        <div>
+                          <div style="font-weight:600;font-size:13px;">${esc(x.title)}</div>
+                          <div style="font-size:12px;color:var(--text-secondary);">${esc(x.detail)}</div>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : ''}
+
+                <div class="card">
+                  <div class="card-head">
+                    <strong>SKILL.md 完整正文（100% 原文直读）</strong>
+                    <span style="font-size:12px;color:var(--text-muted);">${selected.sourceKind === 'runtime' ? '运行时常量注册' : 'YAML Frontmatter + Markdown 正文'}</span>
+                  </div>
+                  ${state.skillRawMode
+                    ? `<pre class="raw-block">${esc(selected.raw)}</pre>`
+                    : `<div class="card-body">${renderMarkdown(selected.body)}</div>`}
+                </div>
+
+                ${selected.supportFiles.length ? `
+                  <div class="card">
+                    <div class="card-head">
+                      <strong>同目录附属资源文件（${selected.supportFiles.length} 个）</strong>
+                      <span style="font-size:12px;color:var(--text-muted);">点击实时读取磁盘源码</span>
+                    </div>
+                    <div class="card-body" style="display:flex;flex-wrap:wrap;gap:6px;">
+                      ${selected.supportFiles.map(f => `
+                        <button type="button" data-open-file="${esc(f.repoPath)}" style="font-family:var(--font-mono);font-size:12px;">
+                          ${esc(f.relPath)} <span style="color:var(--text-muted);">(${(f.size / 1024).toFixed(1)}K)</span>
+                        </button>
+                      `).join('')}
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+            `}
+          </section>
+        </div>`
+      }
+
+      function renderMatrixView() {
+        const d = state.data
+        const activePresets = d.presets.filter(p => p.id !== d.contractsMeta.intakePreset)
+
+        let bodyHtml = ''
+        if (state.matrixMode === 'coverage') {
+          bodyHtml = `
+            <div style="display:flex;gap:14px;font-size:12px;color:var(--text-secondary);margin-bottom:10px;flex-wrap:wrap;">
+              <span><strong class="dot-bundled">●</strong> 按组挂载 (Bundled)</span>
+              <span><strong class="dot-allowlist">◆</strong> 白名单挂载 (Explicit)</span>
+              <span><strong class="dot-runtime">★</strong> 运行时领域注入 (Runtime)</span>
+              <span style="color:var(--text-muted);">点击行名看 Skill 全文，点击列名看 Agent 详情</span>
+            </div>
+            <div class="matrix-wrap">
+              <table class="matrix-table">
+                <thead>
+                  <tr>
+                    <th class="sticky-col" style="min-width:210px;">Skill (按分组)</th>
+                    ${activePresets.map(p => `<th style="text-align:center;cursor:pointer;" data-select-agent="${esc(p.id)}" title="${esc(p.name)}">${esc(p.id.replace('werden-', ''))}</th>`).join('')}
+                  </tr>
+                </thead>
+                <tbody>
+                  ${d.skills.map(sk => `
+                    <tr>
+                      <td class="sticky-col" style="cursor:pointer;" data-select-skill="${esc(sk.id)}">
+                        <div style="font-family:var(--font-mono);font-weight:600;font-size:12.5px;">${esc(sk.name)}</div>
+                        <div style="font-size:11px;color:var(--text-muted);">${esc(sk.group)} · ${(sk.bytes / 1024).toFixed(1)}KB</div>
+                      </td>
+                      ${activePresets.map(p => {
+                        const mounted = p.mountedSkillIds.includes(sk.id)
+                        if (!mounted) return `<td class="matrix-cell" style="color:var(--border-strong);">·</td>`
+                        if (sk.sourceKind === 'runtime') return `<td class="matrix-cell dot-runtime" title="Runtime 注入">★</td>`
+                        if (p.skillsConfig?.skills) return `<td class="matrix-cell dot-allowlist" title="白名单挂载">◆</td>`
+                        return `<td class="matrix-cell dot-bundled" title="按组 [${esc(sk.group)}] 挂载">●</td>`
+                      }).join('')}
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `
+        } else {
+          const a = agentById(state.compareA) ?? d.presets[0]
+          const b = agentById(state.compareB) ?? d.presets[1]
+          const setA = new Set(a.mountedSkillIds)
+          const setB = new Set(b.mountedSkillIds)
+          const shared = a.mountedSkillIds.filter(id => setB.has(id))
+          const onlyA = a.mountedSkillIds.filter(id => !setB.has(id))
+          const onlyB = b.mountedSkillIds.filter(id => !setA.has(id))
+
+          const renderCol = (p, uniqueIds) => `
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <strong>${esc(p.name)}</strong>
+                  <span class="badge" style="margin-left:6px;">${esc(p.id)}</span>
+                </div>
+                <span class="badge accent">~${p.stats.staticBaselineTokens} tok</span>
+              </div>
+              <div class="card-body">
+                <div style="margin-bottom:10px;">
+                  <div style="font-size:11.5px;font-weight:700;color:var(--text-muted);margin-bottom:4px;">独有 Skills (${uniqueIds.length})</div>
+                  <div style="display:flex;flex-wrap:wrap;gap:5px;">
+                    ${uniqueIds.length ? uniqueIds.map(id => `<span class="badge blue clickable" data-select-skill="${esc(id)}">${esc(skillById(id)?.name ?? id)}</span>`).join('') : '<span style="color:var(--text-muted);font-size:12px;">无</span>'}
+                  </div>
+                </div>
+                <div style="margin-bottom:10px;">
+                  <div style="font-size:11.5px;font-weight:700;color:var(--text-muted);margin-bottom:4px;">宿主插件 &amp; FS</div>
+                  <div style="font-size:12px;font-family:var(--font-mono);color:var(--text-secondary);">
+                    FS: ${esc(JSON.stringify(p.fsConfig))} · ${p.hostPlugins.map(h => h.id).join(', ')}
+                  </div>
+                </div>
+                <div style="margin-bottom:12px;">
+                  <div style="font-size:11.5px;font-weight:700;color:var(--text-muted);margin-bottom:4px;">角色专属提示词（personas.ts）</div>
+                  <pre class="raw-block" style="border:1px solid var(--border);border-radius:6px;">${esc(p.roleSegment?.text ?? p.patchPersona)}</pre>
+                </div>
+                <div>
+                  <div style="font-size:11.5px;font-weight:700;color:var(--text-muted);margin-bottom:4px;">Domain promptSection (${p.domains.length})</div>
+                  ${p.domains.length
+                    ? p.domains.map(dm => `<pre class="raw-block" style="border:1px solid var(--border);border-radius:6px;margin-bottom:6px;">[${esc(dm.presetId)}]\n${esc(dm.promptSection)}</pre>`).join('')
+                    : '<div style="color:var(--text-muted);font-size:12px;">无</div>'}
+                </div>
+              </div>
+            </div>
+          `
+
+          bodyHtml = `
+            <div class="card" style="padding:12px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+              <div class="filter-row">
+                <span style="font-weight:600;font-size:13px;">对比 A：</span>
+                <select id="compareSelectA">
+                  ${d.presets.map(p => `<option value="${esc(p.id)}" ${p.id === a.id ? 'selected' : ''}>${esc(p.name)} (${esc(p.id)})</option>`).join('')}
+                </select>
+                <span style="font-weight:600;font-size:13px;margin-left:8px;">对比 B：</span>
+                <select id="compareSelectB">
+                  ${d.presets.map(p => `<option value="${esc(p.id)}" ${p.id === b.id ? 'selected' : ''}>${esc(p.name)} (${esc(p.id)})</option>`).join('')}
+                </select>
+              </div>
+              <div style="font-size:12.5px;color:var(--text-secondary);">
+                共同 Skills (${shared.length})：${shared.map(id => `<span class="badge accent" style="margin-left:4px;">${esc(skillById(id)?.name ?? id)}</span>`).join('') || '无'}
+              </div>
+            </div>
+            <div class="compare-grid">
+              ${renderCol(a, onlyA)}
+              ${renderCol(b, onlyB)}
+            </div>
+          `
+        }
+
+        return `<div class="scroll-view"><div class="container">
+          <div class="section-head" style="margin-top:0;">
+            <div>
+              <h2 class="section-title">覆盖矩阵与双分身对比</h2>
+              <p class="section-desc">全局审视 Skill 分配盲区，或并排对比两个子智能体的提示词与能力边界</p>
+            </div>
+            <div class="filter-row">
+              <button type="button" class="${state.matrixMode === 'coverage' ? 'active' : ''}" data-matrix-mode="coverage">Preset × Skill 矩阵</button>
+              <button type="button" class="${state.matrixMode === 'compare' ? 'active' : ''}" data-matrix-mode="compare">双分身并排对比</button>
+            </div>
+          </div>
+          ${bodyHtml}
+        </div></div>`
+      }
+
+      function renderPipelineView() {
+        const d = state.data
+        return `<div class="scroll-view"><div class="container">
+          <div class="section-head" style="margin-top:0;">
+            <div>
+              <h2 class="section-title">动态上下文拼装层与 Context Contributors 源码</h2>
+              <p class="section-desc">实时扫描自 decorate.ts 与全部 registerContextContributor 实现，点击任意文件可展开完整源码</p>
+            </div>
+          </div>
+
+          ${d.pipelineLayers.map(layer => `
+            <div class="card">
+              <div class="card-head">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span class="pipe-order">order ${layer.order}</span>
+                  <strong>${esc(layer.label)}</strong>
+                  <span class="badge">${esc(layer.id)}</span>
+                  <span class="badge blue">${esc(layer.kind)}</span>
+                  ${layer.budget ? `<span class="badge amber">预算: ${esc(layer.budget)}</span>` : ''}
+                </div>
+                ${srcPillHtml(layer.file, layer.startLine, layer.endLine)}
+              </div>
+              <pre class="raw-block">${esc(layer.codeSnippet)}</pre>
+            </div>
+          `).join('')}
+
+          <div class="section-head">
+            <div>
+              <h2 class="section-title">共享提示词模板与权限规则常量</h2>
+              <p class="section-desc">提取自 personas.ts、decorate.ts、role-tools.ts 与 contracts/index.ts</p>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><strong>5 档语气预设（decorate.ts）</strong></div>
+            <div class="card-body">
+              <ol style="margin:0;padding-left:20px;">
+                ${d.sharedPrompts.tones.map(t => `<li>${esc(t)}</li>`).join('')}
+              </ol>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><strong>默认需人工审批的里程碑工具（DEFAULT_APPROVAL_TOOLS）</strong></div>
+            <div class="card-body" style="display:flex;flex-wrap:wrap;gap:6px;">
+              ${d.contractsMeta.defaultApprovalTools.map(t => `<span class="badge amber">${esc(t)}</span>`).join('')}
+            </div>
+          </div>
+        </div></div>`
+      }
+
+      /* ============ RENDER & EVENTS ============ */
+
+      function render() {
+        if (!state.data) return
+        $('navAgentsCount').textContent = state.data.counts.presets
+        $('navSkillsCount').textContent = state.data.counts.totalSkills
+        $('repoSub').textContent = `直读源码 · ${state.data.collectMs}ms`
+
+        for (const btn of document.querySelectorAll('#mainNav .nav-tab')) {
+          btn.classList.toggle('active', btn.dataset.view === state.view)
+        }
+
+        const root = $('mainRoot')
+        if (state.view === 'overview') root.innerHTML = renderOverview()
+        else if (state.view === 'agents') root.innerHTML = renderAgentsView()
+        else if (state.view === 'skills') root.innerHTML = renderSkillsView()
+        else if (state.view === 'matrix') root.innerHTML = renderMatrixView()
+        else if (state.view === 'pipeline') root.innerHTML = renderPipelineView()
+      }
+
+      async function openSourceDrawer(file, startLine, endLine) {
+        const s = Number(startLine) || 0
+        const e = Number(endLine) || s
+        $('drawerTitle').textContent = file + (s ? `:${s}${e && e !== s ? `-${e}` : ''}` : '')
+        $('drawerMeta').textContent = '正在读取实时源码…'
+        $('drawerVscode').href = vscodeHref(file, s || undefined)
+        $('drawerBody').innerHTML = '<div style="padding:18px;color:var(--text-muted);">加载中…</div>'
+        $('sourceDrawer').classList.add('open')
+
+        if (window.__STATIC_SNAPSHOT__) {
+          $('drawerMeta').textContent = '离线静态快照模式不支持按需读取任意源码，请运行 pnpm run inspect:context 实时查看'
+          $('drawerBody').innerHTML = ''
+          return
+        }
+
+        try {
+          const resp = await fetch(`/api/file?path=${encodeURIComponent(file)}`)
+          const json = await resp.json()
+          if (!resp.ok) throw new Error(json.error || resp.statusText)
+          state.drawerContent = json.content
+          const lines = json.content.split(/\r?\n/)
+          $('drawerMeta').textContent = `${lines.length} 行 · ${(json.size / 1024).toFixed(1)} KB · 实时磁盘内容`
+          $('drawerBody').innerHTML = `<div class="code-lines">${lines.map((line, idx) => {
+            const ln = idx + 1
+            const hl = s > 0 && ln >= s && ln <= e ? ' hl' : ''
+            return `<div class="code-line${hl}" id="dl-${ln}"><span class="code-ln">${ln}</span><span class="code-txt">${esc(line)}</span></div>`
+          }).join('')}</div>`
+          if (s > 0) {
+            const target = document.getElementById(`dl-${Math.max(1, s - 3)}`)
+            if (target) target.scrollIntoView({ block: 'start' })
+          }
+        } catch (err) {
+          $('drawerMeta').textContent = `读取失败：${err.message}`
+          $('drawerBody').innerHTML = ''
+        }
+      }
+
+      /* Global Search */
+      function runGlobalSearch(rawQuery) {
+        const box = $('searchResults')
+        const q = rawQuery.trim()
+        if (!q || !state.data) {
+          box.classList.remove('open')
+          box.innerHTML = ''
+          return
+        }
+        const ql = q.toLowerCase()
+        const hits = []
+
+        const excerpt = (text, max = 140) => {
+          const idx = text.toLowerCase().indexOf(ql)
+          if (idx < 0) return ''
+          const from = Math.max(0, idx - 40)
+          const slice = text.slice(from, Math.min(text.length, idx + q.length + 80)).replace(/\s+/g, ' ')
+          const escaped = esc(slice)
+          const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')
+          return (from > 0 ? '…' : '') + escaped.replace(re, m => `<mark>${m}</mark>`) + (from + 120 < text.length ? '…' : '')
+        }
+
+        for (const p of state.data.presets) {
+          const hay = `${p.id} ${p.name} ${p.patchPersona} ${p.domains.map(d => d.promptSection).join(' ')}`
+          if (hay.toLowerCase().includes(ql)) {
+            hits.push({
+              type: 'agent',
+              id: p.id,
+              title: `${p.name} (${p.id})`,
+              badge: 'Agent',
+              snippet: excerpt(p.patchPersona) || excerpt(p.domains.map(d => d.promptSection).join(' ')) || esc(p.roleDescription),
+            })
+          }
+        }
+
+        for (const sk of state.data.skills) {
+          const hay = `${sk.name} ${sk.group} ${sk.description} ${sk.raw}`
+          if (hay.toLowerCase().includes(ql)) {
+            hits.push({
+              type: 'skill',
+              id: sk.id,
+              title: `${sk.name} (${sk.group})`,
+              badge: 'Skill',
+              snippet: excerpt(sk.raw) || esc(sk.description),
+            })
+          }
+        }
+
+        box.innerHTML = hits.length === 0
+          ? `<div style="padding:14px;color:var(--text-muted);font-size:13px;">未找到包含「${esc(q)}」的内容</div>`
+          : hits.slice(0, 24).map(h => `
+              <div class="search-item" data-jump-type="${esc(h.type)}" data-jump-id="${esc(h.id)}">
+                <div class="search-item-head">
+                  <span class="badge ${h.type === 'agent' ? 'blue' : 'accent'}">${h.badge}</span>
+                  <span>${esc(h.title)}</span>
+                </div>
+                <div class="search-snippet">${h.snippet}</div>
+              </div>
+            `).join('')
+        box.classList.add('open')
+      }
+
+      /* Event Delegation */
+      document.addEventListener('click', ev => {
+        const btn = ev.target.closest('[data-view], [data-goto-view], [data-select-agent], [data-select-skill], [data-agent-tab], [data-diag-filter], [data-skill-mode], [data-assembled-mode], [data-matrix-mode], [data-open-file], [data-copy-path], [data-copy-agent-persona], [data-copy-agent-all], [data-copy-skill], [data-jump-type]')
+        if (!btn) {
+          if (!ev.target.closest('.search-wrap')) $('searchResults').classList.remove('open')
+          return
+        }
+
+        if (btn.dataset.openFile) {
+          ev.stopPropagation()
+          openSourceDrawer(btn.dataset.openFile, btn.dataset.start, btn.dataset.end)
+          return
+        }
+        if (btn.dataset.copyPath) {
+          ev.stopPropagation()
+          copyText(btn.dataset.copyPath, `已复制路径：${btn.dataset.copyPath}`)
+          return
+        }
+        if (btn.dataset.copyAgentPersona) {
+          const p = agentById(btn.dataset.copyAgentPersona)
+          if (p) copyText(p.patchPersona, `已复制 ${p.name} 的静态系统提示词`)
+          return
+        }
+        if (btn.dataset.copyAgentAll) {
+          const p = agentById(btn.dataset.copyAgentAll)
+          if (p) {
+            const full = [p.patchPersona, ...p.domains.map(d => `\n\n--- [Domain: ${d.presetId}] ---\n${d.promptSection}`)].join('')
+            copyText(full, `已复制 ${p.name} 的 Persona + Domain 全文`)
+          }
+          return
+        }
+        if (btn.dataset.copySkill) {
+          const sk = skillById(btn.dataset.copySkill)
+          if (sk) copyText(sk.raw, `已复制 ${sk.name} 的完整 SKILL.md 原文`)
+          return
+        }
+        if (btn.dataset.view) {
+          state.view = btn.dataset.view
+          render()
+          return
+        }
+        if (btn.dataset.gotoView) {
+          state.view = btn.dataset.gotoView
+          render()
+          return
+        }
+        if (btn.dataset.jumpType) {
+          $('searchResults').classList.remove('open')
+          if (btn.dataset.jumpType === 'agent') {
+            state.selectedAgentId = btn.dataset.jumpId
+            state.view = 'agents'
+          } else if (btn.dataset.jumpType === 'skill') {
+            state.selectedSkillId = btn.dataset.jumpId
+            state.skillGroupFilter = 'all'
+            state.skillOnlyFlagged = false
+            state.view = 'skills'
+          }
+          render()
+          return
+        }
+        if (btn.dataset.selectAgent) {
+          state.selectedAgentId = btn.dataset.selectAgent
+          state.view = 'agents'
+          render()
+          return
+        }
+        if (btn.dataset.selectSkill) {
+          state.selectedSkillId = btn.dataset.selectSkill
+          state.skillGroupFilter = 'all'
+          state.skillOnlyFlagged = false
+          state.view = 'skills'
+          render()
+          return
+        }
+        if (btn.dataset.agentTab) {
+          state.agentTab = btn.dataset.agentTab
+          render()
+          return
+        }
+        if (btn.dataset.diagFilter) {
+          state.diagFilter = btn.dataset.diagFilter
+          render()
+          return
+        }
+        if (btn.dataset.skillMode) {
+          state.skillRawMode = btn.dataset.skillMode === 'raw'
+          render()
+          return
+        }
+        if (btn.dataset.assembledMode) {
+          state.assembledRawMode = btn.dataset.assembledMode === 'raw'
+          render()
+          return
+        }
+        if (btn.dataset.matrixMode) {
+          state.matrixMode = btn.dataset.matrixMode
+          render()
+          return
+        }
+      })
+
+      document.addEventListener('change', ev => {
+        if (ev.target.id === 'skillGroupSelect') {
+          state.skillGroupFilter = ev.target.value
+          render()
+        } else if (ev.target.id === 'skillSortSelect') {
+          state.skillSort = ev.target.value
+          render()
+        } else if (ev.target.id === 'skillFlaggedToggle') {
+          state.skillOnlyFlagged = ev.target.checked
+          render()
+        } else if (ev.target.id === 'compareSelectA') {
+          state.compareA = ev.target.value
+          render()
+        } else if (ev.target.id === 'compareSelectB') {
+          state.compareB = ev.target.value
+          render()
+        }
+      })
+
+      $('globalSearch').addEventListener('input', ev => runGlobalSearch(ev.target.value))
+      $('globalSearch').addEventListener('focus', ev => { if (ev.target.value.trim()) runGlobalSearch(ev.target.value) })
+
+      document.addEventListener('keydown', ev => {
+        if (ev.key === '/' && document.activeElement !== $('globalSearch') && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
+          ev.preventDefault()
+          $('globalSearch').focus()
+        } else if (ev.key === 'Escape') {
+          $('sourceDrawer').classList.remove('open')
+          $('searchResults').classList.remove('open')
+        }
+      })
+
+      $('drawerClose').addEventListener('click', () => $('sourceDrawer').classList.remove('open'))
+      $('sourceDrawer').addEventListener('click', ev => { if (ev.target === $('sourceDrawer')) $('sourceDrawer').classList.remove('open') })
+      $('drawerCopy').addEventListener('click', () => copyText(state.drawerContent, '已复制文件全文'))
+
+      $('themeBtn').addEventListener('click', () => {
+        const html = document.documentElement
+        const next = html.dataset.theme === 'dark' ? 'light' : 'dark'
+        html.dataset.theme = next
+        $('themeBtn').textContent = next === 'dark' ? '浅色' : '暗色'
+        localStorage.setItem('werden-ctx-theme', next)
+      })
+      const savedTheme = localStorage.getItem('werden-ctx-theme')
+      if (savedTheme === 'dark' || savedTheme === 'light') {
+        document.documentElement.dataset.theme = savedTheme
+        $('themeBtn').textContent = savedTheme === 'dark' ? '浅色' : '暗色'
+      }
+
+      async function loadData(reason) {
+        if (window.__STATIC_SNAPSHOT__) {
+          state.data = window.__STATIC_SNAPSHOT__
+          $('liveDot').classList.add('offline')
+          $('liveText').textContent = '静态快照'
+          render()
+          return
+        }
+        try {
+          const resp = await fetch('/api/data', { cache: 'no-store' })
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
+          state.data = await resp.json()
+          render()
+          if (reason) showToast(reason)
+        } catch (err) {
+          $('liveDot').classList.add('offline')
+          $('liveText').textContent = '读取失败'
+          showToast(`刷新失败：${err.message}`)
+        }
+      }
+
+      $('refreshBtn').addEventListener('click', () => loadData('已重新扫描全部源文件'))
+
+      function connectSse() {
+        if (window.__STATIC_SNAPSHOT__) return
+        const es = new EventSource('/api/events')
+        es.onopen = () => {
+          $('liveDot').classList.remove('offline')
+          $('liveText').textContent = '实时监听中'
+        }
+        es.onmessage = ev => {
+          try {
+            const msg = JSON.parse(ev.data)
+            if (msg.type === 'reload') {
+              const label = msg.file ? `检测到 ${msg.file} 变动，已自动同步` : '检测到源文件变动，已自动同步'
+              loadData(label)
+            }
+          } catch { /* ignore */ }
+        }
+        es.onerror = () => {
+          $('liveDot').classList.add('offline')
+          $('liveText').textContent = '等待重连…'
+        }
+      }
+
+      loadData()
+      connectSse()
+    })()
+  </script>
+</body>
+</html>

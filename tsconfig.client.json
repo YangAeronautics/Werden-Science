@@ -1,0 +1,14 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "./packages/client/insights-view"
+    },
+    {
+      "path": "./packages/client/ui-kit"
+    },
+    {
+      "path": "./packages/client/workbench"
+    }
+  ]
+}

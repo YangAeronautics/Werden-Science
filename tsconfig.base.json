@@ -1,0 +1,92 @@
+{
+  "compilerOptions": {
+    "target": "es2024",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "declaration": true,
+    "sourceMap": true,
+    "declarationMap": true,
+    "composite": true,
+    "incremental": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
+    "verbatimModuleSyntax": false,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "types": [
+      "node"
+    ],
+    "paths": {
+      "@werden-science/dsh-skills": [
+        "./packages/core/skills/src/index.ts"
+      ],
+      "@werden-science/dsh-agents": [
+        "./packages/core/agents/src/index.ts"
+      ],
+      "@werden-science/dsh-bridge": [
+        "./packages/core/bridge/src/index.ts"
+      ],
+      "@werden-science/dsh-literature": [
+        "./packages/literature/core/src/index.ts"
+      ],
+      "@werden-science/dsh-math": [
+        "./packages/math/core/src/index.ts"
+      ],
+      "@werden-science/dsh-science": [
+        "./packages/bundle/science/src/index.ts"
+      ],
+      "@werden-science/dsh-ui-kit": [
+        "./packages/client/ui-kit/src/index.ts"
+      ],
+      "@werden-science/dsh-ui-kit/client": [
+        "./packages/client/ui-kit/src/client/index.ts"
+      ],
+      "@werden-science/dsh-workbench": [
+        "./packages/client/workbench/src/index.ts"
+      ],
+      "@werden-science/dsh-workbench/client": [
+        "./packages/client/workbench/src/client/index.ts"
+      ],
+      "@werden-science/dsh-workspace": [
+        "./packages/core/workspace/src/index.ts"
+      ],
+      "@werden-science/dsh-contracts": [
+        "./packages/core/contracts/src/index.ts"
+      ],
+      "@werden-science/dsh-figure-studio": [
+        "./packages/experiment/figure-studio/src/index.ts"
+      ],
+      "@werden-science/dsh-retrieval-digup": [
+        "./packages/retrieval/digup/src/index.ts"
+      ],
+      "@werden-science/dsh-account": [
+        "./packages/account/core/src/index.ts"
+      ],
+      "@werden-science/dsh-insights": [
+        "./packages/global/insights/src/index.ts"
+      ],
+      "@werden-science/dsh-insights-view": [
+        "./packages/client/insights-view/src/index.ts"
+      ],
+      "@werden-science/dsh-calc": [
+        "./packages/global/calc/src/index.ts"
+      ],
+      "@werden-science/dsh-resume-session": [
+        "./packages/core/resume-session/src/index.ts"
+      ],
+      "@werden-science/dsh-knowledge": [
+        "./packages/global/knowledge/src/index.ts"
+      ],
+      "@werden-science/dsh-topic-sources": [
+        "./packages/core/topic-sources/src/index.ts"
+      ]
+    }
+  }
+}

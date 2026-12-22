@@ -1,0 +1,76 @@
+{
+  "name": "@werden-science/dsh-science",
+  "version": "0.1.0",
+  "description": "Composable scientific research Super-Agent plugin bundle for DeepSeek Harness.",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YangAeronautics/Werden-Science.git",
+    "directory": "packages/bundle/science"
+  },
+  "type": "module",
+  "main": "lib/index.js",
+  "types": "lib/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/types/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "locale/en.json",
+    "locale/zh.json",
+    "lib/index.js",
+    "cordis.patch.yml",
+    "lib/types/**/*.d.ts",
+    "lib/types/**/*.d.ts.map",
+    "lib/**/*.js.map",
+    "src"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "dsh": "0.3.0-rc.4",
+    "node": "^24.22.3 || >=26.13.1"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@deepseek-ai/schemastery": "^3.20.1",
+    "@werden-science/dsh-account": "workspace:*",
+    "@werden-science/dsh-agents": "workspace:*",
+    "@werden-science/dsh-topic-sources": "workspace:*",
+    "@werden-science/dsh-bridge": "workspace:*",
+    "@werden-science/dsh-calc": "workspace:*",
+    "@werden-science/dsh-contracts": "workspace:*",
+    "@werden-science/dsh-compute-ssh": "workspace:*",
+    "@werden-science/dsh-experiment": "workspace:*",
+    "@werden-science/dsh-figure-studio": "workspace:*",
+    "@werden-science/dsh-insights": "workspace:*",
+    "@werden-science/dsh-insights-view": "workspace:*",
+    "@werden-science/dsh-ideation": "workspace:*",
+    "@werden-science/dsh-knowledge": "workspace:*",
+    "@werden-science/dsh-literature": "workspace:*",
+    "@werden-science/dsh-scansci": "workspace:*",
+    "@werden-science/dsh-math": "workspace:*",
+    "@werden-science/dsh-manuscript": "workspace:*",
+    "@werden-science/dsh-resume-session": "workspace:*",
+    "@werden-science/dsh-retrieval-digup": "workspace:*",
+    "@werden-science/dsh-skills": "workspace:*",
+    "@werden-science/dsh-ui-kit": "workspace:*",
+    "@werden-science/dsh-workbench": "workspace:*",
+    "@werden-science/dsh-workspace": "workspace:*"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.2.1"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "~4.2.1"
+  }
+}

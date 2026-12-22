@@ -1,0 +1,46 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build & TypeScript outputs
+# Scope to package-level build directories only: the synced Agent-UI sources
+# under `packages/client/*/src/**/lib/` are tracked source, never build output.
+packages/*/*/lib/
+dist/
+*.tsbuildinfo
+*.tgz
+
+# Test & coverage artifacts
+coverage/
+.vitest/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# Local DSH / runtime / scratch directories
+.dsh-home/
+.werden-preview/
+.plugin-market-cache/
+tmp/
+.tmp/
+
+# Secrets & local credentials (NEVER commit)
+.env
+.env.*
+!.env.example
+*credentials*.json
+*.pem
+*.key
+*.p12
+
+# OS & Editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# Local scratch output
+deliverables/

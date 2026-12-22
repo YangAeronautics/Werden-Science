@@ -1,0 +1,29 @@
+variable_name,display_name,layer,concept,description,value_type,coding_scheme,unit,source_cohorts,recommended_roles,sensitivity_only,special_missing_notes,reference_index
+person_id,个人唯一 ID,identity,identity_link,跨波次稳定的个人唯一标识（CHARLS ID / HRS hhidpn / ELSA idauniq / SHARE mergeid / KLoSA·LASI·MHAS 官方个人 ID）,string,标识符,,all,join_key;identifier,no,缺失表示未抽样或无 ID；不得用缺失填充或参与回归,1
+household_id,家庭户 ID,identity,identity_link,家庭/户标识；用于合并家庭资产、家庭消费与户内成员,string,标识符,,all,join_key;identifier,no,缺失表示未登记户信息,2
+spouse_id,配偶 ID,identity,identity_link,户内配偶/伴侣标识；用于配偶对分析（couple-level）,string,标识符,,all,join_key;identifier,no,未婚/丧偶/无配偶时为空，属结构性缺失而非拒答,3
+wave,波次,identity,design,调查波次序号（从 1 开始整数）；跨库对齐基本单位,int,1..N 正整数,,all,design,no,波次缺失意味着记录未入该波，不得填 0,4
+interview_year,访谈年份,identity,design,实际访谈年份（4 位年份）；用于计算年龄与随访时间,int,yyyy 年份,,all,design,no,缺失时需回退到该波次计划年份，不得用于差值计算,5
+sample_weight,抽样权重,design,design,个人/家庭横截面或纵向抽样权重；用于加权估计与方差估计,float,>=0 连续,,all,weight;design,no,权重缺失样本不计入加权估计；不能补 1,6
+childhood_adversity_score,童年逆境回顾评分,exposure,socioeconomic,童年期（<18 岁）逆境回顾项综合分（父母健康、贫困、父母情感虐待等条目加总或标准化）,float,0..N 加总或标准化,,CHARLS;HRS;ELSA;SHARE;KLoSA;LASI;MHAS,exposure,no,仅回顾性子样本/部分波采集；未采集记为 -1，不得当作 0,10
+cesd_score,CES-D 抑郁量表评分,exposure,mental_health,抑郁量表（CES-D / Euro-D）原始总分或标准化分,float,加总或标准化,,CHARLS;HRS;ELSA;SHARE;KLoSA;LASI;MHAS,exposure;cognition,no,部分波为 Euro-D 或 CES-D-8/10 子集，跨库须用 harmonization_matrix 检查,11
+cesd_cutoff_depressed,抑郁量表阳性切点（敏感性）,exposure,mental_health,CES-D>=10（或 Euro-D>=4）的阳性二分类；作为量化量表的敏感性伴随定义,int,1=是 0=否,,all,exposure;sensitivity,yes,切点随量表版本变化，主分析用连续分,12
+adl_disability,ADL/IADL 失能（6 项）,outcome,disability,6 项日常生活活动（ADL）与工具性活动（IADL）失能标记：任一/若干项受限,int,1=失能 0=不失能,,all,outcome,no,未采集 -1；失访 -9，不得与失能 0 混同,11
+iadl_disability,IADL 失能,outcome,disability,工具性日常生活活动（IADL）受限（购物/做饭/服药/财务管理等）,int,1=失能 0=不失能,,all,outcome;sensitivity,no,-9 失访与 -1 未采集须视作缺失，不进入 0 组,12
+chronic_disease_count,慢病共病计数,outcome,multimorbidity,7 种慢病（高血压、糖尿病、血脂异常、心脏病、中风/脑血管、关节炎、认知障碍等）中确诊数加总,int,0..7,,all,outcome,no,未采集 -1；-8 不适用（如未满对应筛查年龄）,13
+multimorbidity,多病共存（>=2 种慢病）,outcome,multimorbidity,chronic_disease_count >= 2 的二分类结局,int,1=多病共存 0=非,,all,outcome,no,主定义为 >=2；敏感性用 >=3（见 phenotypes）,14
+grip_strength_kg,握力（kg）,exposure,physical_function,优势手握力最大值（kg）；肌少症与衰弱物理指标,float,>=0 连续 kg,,CHARLS;HRS;ELSA;SHARE;KLoSA;LASI;MHAS,exposure,no,测量子样本缺失较多；-1/-9 均作缺失，不可填 0,15
+creatinine_serum,血清肌酐（mg/dL）,biomarker,kidney_function,血清肌酐浓度（mg/dL）；用于 eGFR 与肾功能下降判定,float,>=0 连续 mg/dL,,CHARLS;HRS;ELSA;SHARE;KLoSA;LASI;MHAS,biomarker,no,未采血子样本记 -1；-8 不适用（如已透析）,16
+cystatin_c,血清胱抑素 C（mg/L）,biomarker,kidney_function,血清胱抑素 C 浓度（mg/L）；用于非肌酐依赖 eGFR,float,>=0 连续 mg/L,,部分队列,biomarker;sensitivity,no,仅部分波次/子样本；缺失记 -1,17
+egfr_ml_min,估算肾小球滤过率（eGFR）,biomarker,kidney_function,血清肌酐/胱抑素 C 计算的 eGFR（CKD-EPI 2012 或 2021 方程），单位 ml/min/1.73m2,float,连续 >=0 ml/min/1.73m2,,all,biomarker,no,需记录所用方程；下降定义 eGFR<60,18
+kidney_disease_chronic,慢性肾病确诊,outcome,kidney_function,自报或体检确诊慢性肾病（CKD）二分类,int,1=是 0=否,,all,outcome;sensitivity,no,部分波为自报，须与实验室 eGFR 区分,19
+cognition_memory_score,情景记忆评分,cognition,cognitive_function,即时/延迟回忆等记忆测试标准化分（0-1 或 z 分）,float,连续 标准化 0-1 或 z,,all,outcome;cognition,no,各库量表条目数不同（10 词 vs 3 词），跨库比较须标准化,20
+cognition_tics_score,认知功能总分（TICS/MMSE 类）,cognition,cognitive_function,认知功能综合分（TICS-10 或 MMSE 等）总分,int,连续 整数 points,,all,outcome;cognition,no,-9 失访不可当 0 分,21
+vital_status,生命状态,outcome,mortality,随访截止时生命状况：1=存活 2=死亡 3=退出/拒访,int,1=alive 2=dead 3=withdrawn,,all,outcome;vital,no,死亡是竞争结局，绝不等同任何缺失码（-1/-2/-8/-9）,22
+death_year,死亡年份,outcome,mortality,死亡发生年份（4 位整数）；用于生存时间计算,int,yyyy 年份,,all,outcome;vital,no,缺失表示未死亡或年份未确定；与 -9 失访不同,23
+death_event,死亡事件标记,outcome,mortality,随访期间死亡事件二分类（时间到事件分析用）,int,1=死亡 0=删失,,all,outcome;vital,no,退出/拒访为删失而非死亡,24
+frailty_index,衰弱指数（Frailty Index）,outcome,geriatric_syndrome,缺陷累积衰弱指数（deficit accumulation），由 30+ 健康缺陷条目比例构成,float,0..1 连续比例,,all,outcome;sensitivity,no,主分析用连续比例；缺失条目按规则处理，不得用 0 填,25
+childhood_education_years,受教育年限,confounder,socioeconomic,正规教育年限（年）；用于协变量与人群特征,float,>=0 年份,,all,confounder;covariate,no,缺失时用公开 imputation 标记，不可默认 0,26
+smoking_status,吸烟状态,confounder,lifestyle,当前/既往/从不吸烟 三分类,int,1=当前 2=既往 3=从不,,all,confounder;covariate,no,缺失用 -1/-2 区分，不可归入从不,27
+body_mass_index,BMI,confounder,anthropometry,体重(kg)/身高(m)^2；缺失用 -1,float,连续 >=0 kg/m2,,all,confounder;covariate,no,未测身高时记 -1，不得填 0,28
+age_years,年龄（岁）,confounder,demographic,访视时年龄（岁）；用于混杂调整与年龄-时代-队列分析,float,连续 岁,,all,confounder;covariate,no,需与 interview_year 一致；缺失由出生年推算,29

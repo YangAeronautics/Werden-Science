@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 1,
+  "repo": "YangAeronautics/werden-science-agents",
+  "generatedAt": "2026-12-18T14:17:56.598Z",
+  "packs": [
+    {
+      "packId": "medical-aging-pack",
+      "name": "医学老年公共队列科研旗舰包",
+      "version": "1.1.0",
+      "author": "Werden Science",
+      "license": "MIT",
+      "category": "医学·公共卫生",
+      "summary": "7大老年公共队列字典与控制CLI、强分工L1总控+4专职L2子智能体团队（构想/试跑/建模/只读审计）及带CLI参数速查表的医学专图/统计/审计/STROBE写作技能。",
+      "tags": [
+        "medical",
+        "cohort",
+        "epidemiology",
+        "strobe"
+      ],
+      "manifestSha256": "3e76c51779768dc1eab8c9b6478ab207aef52a28faa73ba5fbef24dc2e7f894d",
+      "datasets": [
+        {
+          "id": "medical-aging-cohorts",
+          "name": "全球七大老年公共健康追踪队列知识与控制库",
+          "category": "医学·公共卫生",
+          "sizeLabel": "字典包 <5MB（外部原始队列按需只读绑定，不随包分发微数据）",
+          "license": "MIT (字典与CLI) / 各队列官方 DUA 授权",
+          "containsHumanOrPrivateData": true,
+          "summary": "覆盖 CHARLS、HRS、ELSA、SHARE、KLoSA、LASI、MHAS 七大纵向老年队列的五层变量字典、标准疾病表型配方、跨国可比矩阵与隐私安全控制 CLI。",
+          "fileCount": 8,
+          "cliCount": 1
+        }
+      ],
+      "agents": [
+        {
+          "id": "medical-auditor",
+          "name": "医学科研独立质量审计官",
+          "role": "只读隔离会话：执行代码级数据连接、时间线、留出集防泄漏检查，独立复算 n_total/n_events/hr/rd_per_100 并提交 audit 裁决",
+          "depthHint": "L1",
+          "readOnlyAuditor": true
+        },
+        {
+          "id": "medical-cohort-lead",
+          "name": "医学队列研究总控",
+          "role": "统筹老年公共队列选题构想、MVP 分层试跑、SAP 冻结与正式纵向统计，并强制串联独立质量审计",
+          "depthHint": "L1",
+          "readOnlyAuditor": false
+        },
+        {
+          "id": "medical-experimenter",
+          "name": "医学队列正式实验员",
+          "role": "在已冻结 SAP 下运行正式纵向/跨队列统计建模（主模型+竞争风险+非线性+外部验证），产出可复算结果与脱敏三线表",
+          "depthHint": "L1",
+          "readOnlyAuditor": false
+        },
+        {
+          "id": "medical-ideator",
+          "name": "医学 Idea 构想研究员",
+          "role": "基于文献 PECO 对比矩阵与真实变量字典，按 8 类老年队列范式产出 10-20 个可证伪候选研究问题并写入 idea 对象",
+          "depthHint": "L1",
+          "readOnlyAuditor": false
+        },
+        {
+          "id": "medical-mvp-pilot",
+          "name": "医学 MVP 分层试跑研究员",
+          "role": "在锁定留出验证集的前提下，对候选研究问题执行 T0-T3 四级递进试跑、BH-FDR 多重检验校正与阴性全留痕，产出六维《选题建议书》",
+          "depthHint": "L1",
+          "readOnlyAuditor": false
+        }
+      ],
+      "skills": [
+        {
+          "id": "medical-cohort-plotting",
+          "name": "medical-cohort-plotting",
+          "description": "医学老年队列专图技能：调用 werden-figures 的医学队列模板（timeline.cohort_waves、flow.strobe_consort、curve.rcs_dose_response）与森林图（interval.forest），从分析底表/纳排日志/formal_results.json 一键生成 Table 1 基线特征表、跨波次时间轴、STROBE 纳排流程图、HR 森林图 + 每百人绝对风险差 RD 双栏效应图，并把图表强制登记为画布可见的 figure/table 对象、在对话流内联展示主图；源数据必须绑定冻结实验结果、严禁手填数字。"
+        },
+        {
+          "id": "medical-epi-stats",
+          "name": "medical-epi-stats",
+          "description": "医学老年队列正式纵向/跨队列统计建模引擎：SAP 冻结校验、离散时间风险 cloglog/Cox 主模型、绝对风险差 rd_per_100 含 95%CI、死亡竞争风险敏感性分析、非线性剂量反应、替代截断值、跨队列外部验证与逆方差加权合并 I2、脱敏三线表输出。"
+        },
+        {
+          "id": "medical-ideation",
+          "name": "medical-ideation",
+          "description": "医学老年队列选题构想方法：PubMed/Europe PMC/ClinicalTrials.gov 近邻文献 PECO 对比矩阵、aging_cohort_cli search 字段真实性核验、8 类老年队列研究范式发散与可证伪候选写入 idea 对象。"
+        },
+        {
+          "id": "medical-independent-audit",
+          "name": "medical-independent-audit",
+          "description": "独立只读医学科研质量审计：7 项致命错误码硬核查（UNKNOWN_VARIABLE、JOIN_ROW_INFLATION、TIME_REVERSAL_OR_PREVALENT_CASE、HOLDOUT_LEAKAGE、ZERO_EVENT_UNESTIMABLE、NUMBER_MISMATCH、CAUSAL_OVERCLAIM/PRIVACY_CELL_LT5），独立重算法验证 formal-json 与表图正文一致性并输出 werden_team_audit_submit 对齐裁决。"
+        },
+        {
+          "id": "medical-mvp-pilot",
+          "name": "medical-mvp-pilot",
+          "description": "医学队列 T0-T3 四级递进试跑、留出验证集硬锁、BH-FDR 多重检验校正、阴性全留痕与六维《选题建议书》规范。"
+        },
+        {
+          "id": "medical-strobe-manuscript",
+          "name": "medical-strobe-manuscript",
+          "description": "医学 IMRaD 成文与 STROBE 投稿打包：导入 medical-imrad 模板撰写 Title/Structured Abstract/Introduction/Methods/Results/Discussion/Limitations，规定关联性表述、werden_manuscript_check_evidence_map 与 medical_audit_cli.py 三方对账、22 项 STROBE 核对表，以及按 layout medical-01-08 导出 01-研究方案 至 08-投稿材料 八分册干净交付包（物理剥离原始微数据与 working 内部记录）。"
+        }
+      ]
+    },
+    {
+      "packId": "tcm-clinical-pack",
+      "name": "中医临床辨证队列科研样板包",
+      "version": "1.0.0",
+      "author": "Werden Science",
+      "license": "MIT",
+      "category": "中医学·临床评价",
+      "summary": "标准证候与四诊字段字典 + <5 脱敏统计 CLI、1 队长 + 1 统计员 + 1 独立只读审计员的辨证疗效研究团队，以及中医证候队列统计技能。",
+      "tags": [
+        "tcm",
+        "syndrome",
+        "cohort",
+        "clinical-evaluation",
+        "privacy"
+      ],
+      "manifestSha256": "20e67e8f1c4cad4f31428decfb6ae8681d97d2dd2fc4d7274ae68f9cc7a20e7a",
+      "datasets": [
+        {
+          "id": "tcm-syndrome-cohort",
+          "name": "中医临床辨证队列标准证候与四诊字段库",
+          "category": "中医学·临床评价",
+          "sizeLabel": "字段字典包 <2MB（个体级临床数据由研究者本地只读绑定，不随包分发）",
+          "license": "MIT (字典与CLI) / 原始临床数据依各医疗机构伦理与数据使用协议",
+          "containsHumanOrPrivateData": true,
+          "summary": "标准化中医证候分类（GB/T 16751.2 体系参考）、四诊（望闻问切）字段字典、缺失/未辨证编码规范，以及支持检索与 0<n<5 自动脱敏统计的纯 Python CLI。",
+          "fileCount": 4,
+          "cliCount": 1
+        }
+      ],
+      "agents": [
+        {
+          "id": "tcm-auditor",
+          "name": "中医证候统计独立审计官",
+          "role": "只读隔离会话：运行确定性核查脚本，独立复算样本量/有效率/分组人数并核查 5 项硬性错误码后提交审计裁决",
+          "depthHint": "L1",
+          "readOnlyAuditor": true
+        },
+        {
+          "id": "tcm-experimenter",
+          "name": "中医辨证疗效统计员",
+          "role": "在已确认方案下运行中医证候分组与疗效统计（<5 脱敏、缺失码处理、疗效比较），产出可复算结果与统计表",
+          "depthHint": "L1",
+          "readOnlyAuditor": false
+        },
+        {
+          "id": "tcm-study-lead",
+          "name": "中医辨证队列研究总控",
+          "role": "统筹中医临床辨证队列选题、统计方案确认与辨证疗效评价，并强制串联独立只读审计",
+          "depthHint": "L1",
+          "readOnlyAuditor": false
+        }
+      ],
+      "skills": [
+        {
+          "id": "tcm-syndrome-stats",
+          "name": "tcm-syndrome-stats",
+          "description": "中医辨证队列证候分组与疗效统计（0<n<5 自动脱敏、缺失码处理、率与均值差含 95%CI）、确定性只读独立复算审计与 5 项硬性错误码核查规范。"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+domain,concept,concept_zh,harmonized_variable,CHARLS,HRS,ELSA,SHARE,KLoSA,LASI,MHAS,comparability_level,notes
+identity,person_id,个人唯一 ID,person_id,exact,exact,exact,exact,exact,exact,exact,exact,标识符本身可比；各库原始 ID 名不同（CHARLS ID / HRS hhidpn / ELSA idauniq / SHARE mergeid），已由 dict 字段 person_id 统一
+identity,wave,波次,wave,exact,exact,exact,exact,exact,exact,exact,exact,波次序号需按各库基线重新对齐（以 manifest 的 baselineYear 为准）
+design,sample_weight,抽样权重,sample_weight,approximate,approximate,exact,approximate,exact,exact,exact,approximate,横截面权重普遍可得；纵向权重与权重口径各库不完全一致，需核对官方 codebook
+design,interview_year,访谈年份,interview_year,exact,exact,exact,exact,exact,exact,exact,exact,均来自回访日期字段；个别波缺年需回退计划年
+exposure,childhood_adversity,童年逆境评分,childhood_adversity_score,approximate,approximate,approximate,approximate,approximate,approximate,approximate,approximate,回顾性子样本且条目数/措辞跨库不同；需以 Gateway 协调文件做条目对齐后比较
+exposure,depression_scale,抑郁量表(CES-D/Euro-D),cesd_score,approximate,exact,exact,approximate,approximate,approximate,approximate,approximate,CES-D 各库版本（8/10/20 项）与 Euro-D 混用；Euro-D 与 CES-D 不可直接相加
+exposure,grip_strength,握力(kg),grip_strength_kg,exact,exact,exact,exact,approximate,exact,exact,approximate,握力测量子样本覆盖不同；KLoSA 以握力子样本与设备差异需注意
+outcome,adl_disability,ADL 失能(6 项),adl_disability,exact,exact,exact,exact,exact,exact,exact,exact,六项 ADL 结构与 HRS 系族一致；直接可比
+outcome,iadl_disability,IADL 失能,iadl_disability,exact,exact,exact,exact,approximate,exact,exact,approximate,KLoSA IADL 条目略少，需核对条目集合
+outcome,chronic_disease_count,慢病共病计数,chronic_disease_count,exact,exact,exact,exact,exact,exact,exact,exact,七种慢病清单为 HRS 系族标准清单
+outcome,multimorbidity,多病共存(>=2),multimorbidity,exact,exact,exact,exact,exact,exact,exact,exact,由 chronic_disease_count>=2 派生，阈值统一
+biomarker,serum_creatinine,血清肌酐,creatinine_serum,approximate,exact,exact,approximate,approximate,approximate,approximate,approximate,生物标志物覆盖子样本与波次不同；部分库仅部分波采集
+biomarker,cystatin_c,血清胱抑素 C,cystatin_c,unverified,approximate,approximate,approximate,unverified,unverified,unverified,unverified,仅部分队列/波次含胱抑素 C；缺失记 -1，不可跨库补算
+biomarker,egfr,估算肾小球滤过率,egfr_ml_min,approximate,exact,exact,approximate,approximate,approximate,approximate,approximate,须统一使用 CKD-EPI 2012 或 2021 方程；不同方程结果不可直接混用
+outcome,kidney_disease_chronic,慢性肾病确诊,kidney_disease_chronic,approximate,approximate,approximate,approximate,approximate,approximate,approximate,approximate,自报为主，各库筛查方式与自报措辞不同
+cognition,memory_score,情景记忆评分,cognition_memory_score,approximate,exact,exact,approximate,approximate,approximate,approximate,approximate,记忆词表条目数不同（10 词 vs 3 词）；需标准化
+cognition,tics_score,认知功能总分,cognition_tics_score,approximate,approximate,approximate,approximate,approximate,approximate,approximate,approximate,各库认知测验组合不同；跨库须用协调后标准化分
+outcome,vital_status,生命状态,vital_status,exact,exact,exact,exact,approximate,approximate,approximate,approximate,死亡与退出判定字段各库略有差异；LASI/KLoSA/MHAS 死亡随访机制待核
+outcome,death_year,死亡年份,death_year,approximate,exact,exact,approximate,approximate,approximate,approximate,approximate,死亡年份由出口访谈与死亡记录联合判定；不同库精度不同
+outcome,death_event,死亡事件标记,death_event,approximate,exact,exact,approximate,approximate,approximate,approximate,approximate,由 vital_status 与死亡记录派生；删失定义须一致
+outcome,frailty_index,衰弱指数,frailty_index,approximate,approximate,approximate,approximate,approximate,approximate,approximate,approximate,缺陷条目集合跨库略有不同；条目数 30-40+ 需统一
+confounder,education_years,受教育年限,childhood_education_years,exact,exact,exact,exact,approximate,approximate,approximate,approximate,部分库教育分类与年限换算规则需核对
+confounder,smoking,吸烟状态,smoking_status,exact,exact,exact,exact,exact,approximate,exact,approximate,三分类定义一致；LASI 需核对问卷版本
+confounder,bmi,BMI,body_mass_index,exact,exact,exact,exact,exact,exact,exact,exact,身高体重客观测量派生
+confounder,age,年龄(岁),age_years,exact,exact,exact,exact,exact,exact,exact,exact,由出生年与访谈年推算；跨库可比

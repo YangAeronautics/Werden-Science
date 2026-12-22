@@ -1,0 +1,68 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "./packages/account/core"
+    },
+    {
+      "path": "./packages/bundle/science"
+    },
+    {
+      "path": "./packages/core/agents"
+    },
+    {
+      "path": "./packages/core/bridge"
+    },
+    {
+      "path": "./packages/core/contracts"
+    },
+    {
+      "path": "./packages/core/resume-session"
+    },
+    {
+      "path": "./packages/core/skills"
+    },
+    {
+      "path": "./packages/core/topic-sources"
+    },
+    {
+      "path": "./packages/core/workspace"
+    },
+    {
+      "path": "./packages/experiment/core"
+    },
+    {
+      "path": "./packages/experiment/compute-ssh"
+    },
+    {
+      "path": "./packages/experiment/figure-studio"
+    },
+    {
+      "path": "./packages/global/calc"
+    },
+    {
+      "path": "./packages/global/insights"
+    },
+    {
+      "path": "./packages/global/knowledge"
+    },
+    {
+      "path": "./packages/ideation/core"
+    },
+    {
+      "path": "./packages/literature/core"
+    },
+    {
+      "path": "./packages/literature/scansci"
+    },
+    {
+      "path": "./packages/manuscript/core"
+    },
+    {
+      "path": "./packages/math/core"
+    },
+    {
+      "path": "./packages/retrieval/digup"
+    }
+  ]
+}

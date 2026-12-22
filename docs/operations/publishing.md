@@ -1,0 +1,113 @@
+# Werden-Science 的发布与安装收尾
+
+> 初版核对：2026-12-17；2026-12-22 更新（准备分发修订 v0.1.0-r3，目标 DSH `0.3.0-rc.4`，单仓发布分支）。本文回答三件事：DSH 插件应该从哪里安装、当前验证到哪一步、每次发版应怎么做。
+
+## 结论
+
+1. **长期主发布通道用 npm Registry，发布整套 24 个公开包；入口包是 `@werden-science/dsh-science`。** 入口包的 23 个运行时依赖全是同一仓库的 `@werden-science/*` 包。只发布 `dsh-science`，或只发它的一个 tarball，安装时会在依赖解析阶段失败。多包发布后，`dsh-science` 的 `workspace:*` 会被 pnpm 改写成精确的发布版本号。
+2. **分发修订 `v0.1.0-r3` 正在准备中（包内版本保持 `0.1.0`）；`v0.1.0-r2` 保留为历史已验证记录：**
+   - `@werden-science/*` 目前仍未发布到 npm（`npm view @werden-science/dsh-science` 为 404），npm 发布身份与 scope 是独立待办。
+   - 兼容声明：24 个公开包统一 `engines.dsh: "0.3.0-rc.4"`、DSH `peerDependencies`/`devDependencies` 固定 `0.3.0-rc.4`、`engines.node: "^24.22.3 || >=26.13.1"`。
+   - 历史验证范围（r2）：仅 DSH **0.3.0-rc.4（Windows x64）**，预构建分发树 `4fe1d97a…`（源码 `47d400c8…`）的 Web 与 Desktop 均通过定向修复复验、离线脚本模型最小科研路径、刷新/冷重启持久化与 Desktop 官方卸载/冷重启；匿名隔离安装与分发树审计 PASS。
+   - r3 是从更新后的 `main` 重新构建的源码修订；发布前必须重新生成预构建树并完成同等匿名安装与 Web/Desktop 验收，未验证前不得写成 PASS。
+   - 未验证且不声明：更低 0.3 rc、`0.2.2-rc.5`、`0.2.3-alpha.3`、`0.3.0` 正式版、其他操作系统/架构、真实外部模型、旧版原地升级。
+3. **单仓发布分支是当前公开安装源：** 本项目只保留 `YangAeronautics/Werden-Science` 一个公开仓库。发布流程把预构建分发树放入本仓专用发布分支并创建 Release；用户以固定提交安装 `github:YangAeronautics/Werden-Science#<r3-distribution-commit>`（发布前将占位符替换为 Release notes 中的实际提交）。源码 `main` 根是 24 包 `private` monorepo，不含 `dsh.bundle` 与 `lib/`，**不能**直接作为 DSH 插件安装；`github:YangAeronautics/Werden-Science#<commit>&path:/packages/bundle/science` 会因 `workspace:*` 报 `ERR_PNPM_WORKSPACE_PKG_NOT_FOUND`。
+
+版本号、`engines.dsh`/peer 范围、多宿主线策略与 CI 矩阵见 [DSH 版本管理与兼容策略](versioning-and-compatibility.md)。
+
+安装方式矩阵与给 Agent 的安装提示词草案见 [安装方式与提示词安装设计](install-prompt-design.md)。
+
+## DSH 的几种安装方式怎么选
+
+官方说明见 [Package and install a plugin](https://deepseek-harness.github.io/deepseek-harness/en/develop/basic/publish) 与 [Plugin indexes](https://deepseek-harness.github.io/deepseek-harness/en/guide/plugin-market)。
+
+| 方式 | 何时用 | 对 Werden-Science 的含义 |
+| --- | --- | --- |
+| **npm 包（长期推荐）** | 常规用户安装、升级 | `dsh plugin --profile <实际profile> add @werden-science/dsh-science@<version>`。需要入口包和全部 23 个内部依赖已经公开在同一 registry。当前未发布，用户无需构建权限。 |
+| **单仓发布分支（当前公开安装源）** | npm 未发布前固定复现预构建修订 | `github:YangAeronautics/Werden-Science#<r3-distribution-commit>`。发布分支根就是预构建、自包含的 `@werden-science/dsh-science` 树（含随包依赖）；不要用源码 `main` 根或 `/packages/bundle/science` 子目录。 |
+| **GitHub Release tarball** | 固定复现某个版本、审计或镜像 | 24 个 `.tgz` 与 `release-manifest.json`/`SHA256SUMS` 是镜像/审计材料；入口 tarball 仍依赖完整 24 包闭包，不能单独离线安装。 |
+| **自定义插件索引（Discover）** | 有 npm 版本后做站内发现与一键安装 | 发布一个静态 `format: 1` 的 `index.json`，每个版本声明精确 SemVer、`publishTimestamp` 与 npm 来源。索引只是发现入口，不代替 npm 发布，也不改变 `engines.dsh` 检查。 |
+| **本地目录 / `link:`** | 开发联调 | 在仓库里 `pnpm install && pnpm build` 后把 `packages/bundle/science` 链入隔离 profile。适合贡献者，不适合作为对外安装说明。 |
+| **Git 源码直装（monorepo 根或子目录）** | 不适合 | 根 `github:` 只装到 `werden-science` 根包（无 `dsh`/`main`/`exports`/`lib`，无运行时依赖）；子目录 `#path:` 因 `workspace:*` 失败。源码仓库需要先构建，只有专用发布分支上的预构建树可直装。 |
+
+### 不要把这些说法写进用户文档
+
+- “在 Discover 搜 `@werden-science/dsh-science` 就能装”：需要先有可访问的索引与已发布的 npm 版本。
+- “只下载入口 tgz 即可安装”：入口 tgz 的依赖并不在包里。
+- “一键安装到当前 DSH”：没有确认用户的真实 profile 就写死 `web` 会把插件装到另一份 profile；Desktop 常用的是 `desktop`。
+- “支持最新 DSH”或扩大兼容范围：当前只验证并声明 DSH **0.3.0-rc.4（Windows x64）**；未验证版本与平台不得写成已支持。
+- “`github:YangAeronautics/Werden-Science#<commit>` 就是插件安装”：源码根不是 bundle；必须使用固定的发布分支提交（`<r3-distribution-commit>`）。
+
+## 本仓库已经完成的收尾
+
+- **DSH 0.3 迁移与 r2 验证**：24 个公开包统一 `engines.dsh: "0.3.0-rc.4"`、DSH peer/dev 固定 `0.3.0-rc.4`、Node `^24.22.3 || >=26.13.1`；源码 `47d400c8` 完成 `release:check` / `release:pack -- --dsh 0.3.0-rc.4` 与定向测试、typecheck、build；最终预构建树 `4fe1d97a` 在 DSH 0.3.0-rc.4（Windows x64）通过 Web 与 Desktop 验收（离线脚本模型最小科研路径、持久化、Desktop 官方卸载/冷重启）。最终源码未运行完整 `pnpm run gate`，不把历史全量记录冒充最终 SHA 绿灯。
+- **权利与依赖闭包**：A/C/D 资产按 MIT 公开，B 类服务标识作公开可见标识记录；两段第三方代码已 clean-room 替换；`client-only` 已从 24 包运行时闭包移除（`react-aria-components` 为构建期 devDependency）。
+- **发布前检查与打包**：
+  - `pnpm run release:check` 检查 24 个公开包的元数据、版本一致性、公开依赖闭包、构建产物与源清单 `workspace:*`。
+  - `pnpm run release:pack` 对每个包执行真实 `pnpm pack`，重新读取 tarball 内 `package.json`、`files`、`exports`、`cordis.patch.yml` 与依赖范围，生成 `dist/release/<version>/`、带 SHA-256 的 `release-manifest.json` 与 `SHA256SUMS`。
+  - `--dsh <version>` 按 DSH 规则模拟安装时的兼容性判断；它只做 manifest 准入，不能证明宿主能启动。
+  - 实际 tarball 校验包含 `package/LICENSE` 与仓库 MIT 全文逐字节一致、拒绝 `__pycache__`/`.pyc`、必需文件/导出/依赖闭包检查；相关测试在 `scripts/tests/release-preflight.spec.ts`。
+
+## 发布前剩下的硬门槛
+
+### 1. DSH 兼容基线（r2 已完成声明，扩大区间需另做验证）
+
+- 当前 24 个公开包声明 `engines.dsh: "0.3.0-rc.4"`，与 `release:check -- --dsh 0.3.0-rc.4` 一致。
+- 支持区间是 `0.3.0-rc.4 → 0.3.0-rc.4`，仅 Windows x64 的 Web 与 Desktop 有过真实验证。
+- 扩大区间必须从目标版本开始逐版本做真实 Web/Desktop 安装、启动、插件行激活、最小科研路径与卸载验证；遇到首个不兼容版本即停止。不能只放宽 `engines.dsh` 或 peer 范围。
+
+### 2. npm 发布身份与 scope
+
+- 需要一个能发布 `@werden-science/*` 的 npm 账号/组织身份，并给所有 24 个包授权。当前尚未配置 npm 发布身份；在没有明确授权前不要实际执行 publish。
+- 公开 release 可以手工 `npm login` 后用 `pnpm -r publish`，或在 GitHub Actions 里用受保护的 npm token / OIDC trusted publishing。不要把 token 写进仓库。
+- 首发前先在仓库根运行 `pnpm run release:pack -- --dsh 0.3.0-rc.4`，确认 tarball 检查通过；不能靠“本地 `pnpm build` 成功”替代发布清单验证。
+
+### 3. 单仓发布分支迁移验收
+
+- 发布流程把 v0.1.0-r3 预构建树放入本仓发布分支并创建 Release 后，必须用**匿名隔离环境**验证 `github:YangAeronautics/Werden-Science#<r3-distribution-commit>`：全新 HOME/store、无凭据、空 Git 配置，确认 pnpm 安装退出 0、入口 `@werden-science/dsh-science` 可加载、全部内部包可解析、产物语法检查通过、禁止包 0。
+- 新 Release 只归档对应已发布修订的镜像/审计材料；不要移动或覆盖已发布 tag/附件，也不要把旧分发历史当作新的安装源。
+
+### 4. 发布后必须做隔离安装验收
+
+发布是对外的不可逆动作，发布后至少从干净环境执行一次真实安装并保存结果：
+
+```powershell
+# 示例：profile 名以用户实际运行的实例为准；不要指向你的日常 profile
+$profile = 'werden-release-check'
+dsh plugin --profile $profile add github:YangAeronautics/Werden-Science#<r3-distribution-commit>
+dsh --profile $profile --dump-config
+```
+
+- `--dump-config` 必须出现 bundle 层；仅“pnpm 安装成功”不算通过。
+- 在声明支持的 DSH 0.3.0-rc.4（Windows x64）上，确认插件行没有因 `engines.dsh`/peer 范围被拒绝，并走一次真实宿主 smoke。
+- 当前 npm 尚未发布；本条对 npm 渠道是 `EXTERNAL_REQUIRED`，不是通过。
+
+## 每次发版的操作顺序
+
+1. 更新版本：根与全部子包保持同一个版本（门禁会检查）；更新 release notes（当前仓库尚无 `CHANGELOG.md`）。
+2. `pnpm install --frozen-lockfile`，按改动范围运行定向测试/typecheck/build；需要全链路准入时再运行 `pnpm run gate`。
+3. `pnpm run release:check -- --dsh 0.3.0-rc.4`；必须为 0。
+4. `pnpm run release:pack -- --dsh 0.3.0-rc.4`；拿到 `dist/release/<version>/`、24 个 `.tgz` 与 `release-manifest.json`。
+5. 检查 `release-manifest.json` 的版本、依赖改写、SHA-256，以及 bundle tarball 里确有 `cordis.patch.yml`、locale、`lib/index.js` 与全部运行时资源。
+6. 在专用发布分支放入预构建分发树并固定提交；在干净隔离前缀/profile 执行匿名安装与模块加载验收。
+7. 使用有权限的 npm 身份发布全部公开包（待 npm 身份就绪后）；pnpm 递归发布会按依赖拓扑处理内部包，并把 `workspace:*` 改写为实际版本；如果中途失败，先比较 registry 上已有的 tarball 与本地哈希，再续发，不要用 `--force` 覆盖已发布的不可变版本。
+8. 创建与版本一致的 Git tag / GitHub Release，附上 tarball 与 manifest；发布说明给出精确安装命令（固定发布分支提交）、已声明的 DSH 连续区间、平台与未验证项。已发布 tag/附件保持不可变。
+9. 在干净隔离 profile 执行上面的安装验收；如果当前环境没有 npm 发布权限，至少把等待中的上线验收写进 release notes 并如实标 `EXTERNAL_REQUIRED`。
+
+## 参考：成熟 DSH 插件仓库的做法
+
+| 仓库 | 发布入口与验证方式 | 对 Werden-Science 的启发 |
+| --- | --- | --- |
+| [`dsh-market/dsh-market`](https://github.com/dsh-market/dsh-market) | npm 包 `dshmarket`；`release.yml` 由 tag 触发，先跑 check/test/preflight，再发布并把 tarball 挂到 GitHub Release；使用 npm trusted publishing，严格区分 prerelease 的 dist-tag。 | 发布前必须编译/检查；`latest` 不要被预发布自动覆盖；Release 附 tarball 是便捷路径，不是替代 npm。 |
+| [`ZSeven-W/dsh-openpencil`](https://github.com/ZSeven-W/dsh-openpencil) | 根包 + 6 个平台包，`release:publish` 脚本保证“先平台包、后根包”，跳过已发布且 tarball 相同的版本，并在干净环境做选择性安装验证。 | 多包仓库不能只发入口包；需要哈希一致的幂等续发与真实安装验收。我们现在的 24 包 workspace 更接近这一情形。 |
+| [`sixtysevenlf/dsh-blender-plugin`](https://github.com/sixtysevenlf/dsh-blender-plugin) | npm 是 README 的第一安装路径；手动 CD 先门禁/打包，再发布 draft release、附校验和，显式阀门控制 npm 发布。 | “可发布产物”和“真正发布”分两步；对外文档需说明外部运行时前置条件。 |
+| [`ZSeven-W/dsh-android`](https://github.com/ZSeven-W/dsh-android) | README 只给 npm 精确版本安装；有 `check.yml`/`release.yml`；包内自带客户端与 runtime assets。 | 用户首先看到的是“一句安装命令”；前提是单包内自带所有运行资源。 |
+| [`dshplugin/dsh-plugin-hub`](https://github.com/dshplugin/dsh-plugin-hub) | npm 包、`prepublishOnly`/`prepack` 检查、CI 跑 typecheck/test/build。 | 发布校验应自动绑定在产物生成之前，而不是发布者记忆。 |
+| [`iJetLi/dsh-providers-hub`](https://github.com/iJetLi/dsh-providers-hub) | 因未发 npm，README 主路径是 git 安装，需让用户先失败获取包名、写入 `allowBuilds`、再重装，且用 commit/tag 固定。 | 这就是为什么首装应优先 npm/预构建产物；git 安装不应是普通用户默认路径。 |
+
+## 证据与边界
+
+- 官方文档已阅读正文：[Bundle 发布与安装](https://deepseek-harness.github.io/deepseek-harness/en/develop/basic/publish)、[插件索引](https://deepseek-harness.github.io/deepseek-harness/en/guide/plugin-market)；对应源文件在官方仓库 [`docs/user/develop/basic/publish.md`](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/develop/basic/publish.md) 与 [`docs/user/guide/plugin-market.md`](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/plugin-market.md)。
+- 2026-12-21 实查：`@deepseek-ai/dsh` 的 npm `latest` / `next` 均为 `0.3.0-rc.4`；本仓 24 包 `engines.dsh` 与 DSH peer/dev 均为 `0.3.0-rc.4`，Node `^24.22.3 || >=26.13.1`。
+- 源码 `47d400c8` 的定向验证与 r2 预构建树 `4fe1d97a` 的双端验收、匿名隔离安装与审计结果见 r2 Release notes / 发布记录；最终源码未运行完整 `pnpm run gate`。
+- 未执行项：npm 实际发布、发布后 npm 干净安装验收、真实外部模型、从旧版原地升级、v0.1.0-r3 单仓发布分支匿名隔离安装与双端复核（发布分支迁移后补验）。这些不应被写成 `PASS`。

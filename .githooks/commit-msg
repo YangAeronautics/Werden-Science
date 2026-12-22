@@ -1,0 +1,2 @@
+#!/usr/bin/env sh
+node scripts/dsh-gate.mjs git-check --commit-msg-file "$1"

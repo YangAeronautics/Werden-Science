@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Werden-Science Context &amp; Skill A/B Benchmark Report</title>
+  <style>
+    :root {
+      --bg: #f7f7f5;
+      --surface: #ffffff;
+      --surface-2: #f1f0ec;
+      --border: #e2e0d8;
+      --text: #1c1b18;
+      --muted: #66635a;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --pass: #15803d;
+      --pass-bg: #dcfce7;
+      --fail: #b91c1c;
+      --fail-bg: #fee2e2;
+      --warn: #b45309;
+      --warn-bg: #fef3c7;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      font-size: 14px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255,255,255,0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.01em;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--surface-2);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .badge.pass { background: var(--pass-bg); color: var(--pass); }
+    .badge.fail { background: var(--fail-bg); color: var(--fail); }
+    .badge.warn { background: var(--warn-bg); color: var(--warn); }
+    .badge.accent { background: var(--accent-soft); color: var(--accent); }
+    main {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .grid-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .card h3 {
+      margin: 0 0 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .kpi {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .delta {
+      font-size: 14px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+    .delta.pos { background: var(--pass-bg); color: var(--pass); }
+    .delta.neg { background: var(--fail-bg); color: var(--fail); }
+    .delta.zero { background: var(--surface-2); color: var(--muted); }
+    .meta-line {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      word-break: break-all;
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .tab-btn:hover { background: var(--surface-2); }
+    .tab-btn.active {
+      background: var(--text);
+      color: #fff;
+      border-color: var(--text);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--surface-2);
+      font-size: 12px;
+    }
+    .split {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(480px, 1fr));
+      gap: 16px;
+    }
+    .variant-pane {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .pane-head {
+      background: var(--surface-2);
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pane-body {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .section-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 6px;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chip {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+    .chip.skill { background: var(--accent-soft); border-color: #bfdbfe; color: var(--accent); }
+    .chip.err { background: var(--fail-bg); border-color: #fecaca; color: var(--fail); }
+    pre.code {
+      margin: 0;
+      padding: 12px;
+      border-radius: 8px;
+      background: #141518;
+      color: #e6e7ea;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.5;
+      overflow-x: auto;
+      max-height: 520px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    details {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      background: var(--bg);
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    .tool-row {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 6px 0;
+      border-bottom: 1px dashed var(--border);
+    }
+    .tool-row:last-child { border-bottom: none; }
+    .muted { color: var(--muted); }
+    .small { font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>Werden-Science Context &amp; Skill A/B Benchmark</span>
+      <span id="mode-badge" class="badge accent"></span>
+    </div>
+    <div id="header-meta" class="small muted"></div>
+  </header>
+
+  <main>
+    <section id="overview-cards" class="grid-cards"></section>
+
+    <section class="card">
+      <h3>总览矩阵（按场景对比）</h3>
+      <div style="overflow-x:auto">
+        <table id="summary-table"></table>
+      </div>
+    </section>
+
+    <section>
+      <div id="scenario-tabs" class="tabs"></div>
+      <div id="scenario-detail" style="margin-top:16px; display:flex; flex-direction:column; gap:16px;"></div>
+    </section>
+  </main>
+
+  <script>
+    window.__AB_REPORT__ = __AB_REPORT_JSON__;
+
+    const report = window.__AB_REPORT__;
+    const esc = s => String(s ?? '')
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;');
+
+    const fmtDelta = (val, suffix = '') => {
+      if (val === null || val === undefined || Number.isNaN(val)) return '';
+      const cls = val > 0 ? 'pos' : val < 0 ? 'neg' : 'zero';
+      const sign = val > 0 ? '+' : '';
+      return `<span class="delta ${cls}">${sign}${val}${suffix}</span>`;
+    };
+
+    document.getElementById('mode-badge').textContent = `${report.mode} · DSH ${report.dshVersion || 'unknown'}`;
+    document.getElementById('header-meta').textContent = `生成时间: ${new Date(report.generatedAt).toLocaleString()} · 场景数: ${report.scenarioIds.length} · 变体: ${report.variants.map(v => v.variantName).join(' vs ')}`;
+
+    // 1. Overview cards
+    const baseVariant = report.variants[0];
+    const cardsHtml = report.variants.map((v, idx) => {
+      const s = report.variantSummaries[v.variantName];
+      const baseSummary = report.variantSummaries[baseVariant.variantName];
+      const deltaScore = idx === 0 ? null : Math.round((s.avgPct - baseSummary.avgPct) * 10) / 10;
+      return `
+        <div class="card">
+          <h3>${idx === 0 ? 'Baseline · ' : 'Candidate · '}${esc(v.variantName)}</h3>
+          <div class="kpi">
+            <span>${s.totalScore}/${s.maxScore}</span>
+            <span class="small muted">(${s.avgPct}%)</span>
+            ${idx === 0 ? '' : fmtDelta(deltaScore, '%')}
+          </div>
+          <div class="meta-line">
+            规格: <code>${esc(v.spec)}</code><br/>
+            总耗时: ${(s.totalDurationMs / 1000).toFixed(1)}s · 总 Tokens: ${s.totalTokens.toLocaleString()} · 工具调用: ${s.totalToolCalls} 次<br/>
+            实际模型: <code>${esc(s.models.join(', ') || v.model || 'default')}</code>
+            ${v.skillOverrides?.length ? `<br/>Skill 覆写: <code>${esc(v.skillOverrides.join(', '))}</code>` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+    document.getElementById('overview-cards').innerHTML = cardsHtml;
+
+    // 2. Summary table
+    const variantNames = report.variants.map(v => v.variantName);
+    const thead = `<tr>
+      <th>场景</th>
+      ${variantNames.map(n => `<th>${esc(n)} 得分</th><th>${esc(n)} Skills / Tools</th>`).join('')}
+      ${variantNames.length >= 2 ? '<th>Δ 得分</th>' : ''}
+    </tr>`;
+    const tbody = report.scenarioIds.map(scId => {
+      const row = report.comparisons[scId];
+      const cells = variantNames.map(vn => {
+        const r = row.byVariant[vn];
+        if (!r) return '<td>-</td><td>-</td>';
+        const l1 = r.evaluation;
+        const l2 = r.blindJudge;
+        const comb = l1.totalScore + (l2 ? l2.totalScore : 0);
+        const combMax = l1.maxScore + (l2 ? l2.maxScore : 0);
+        const combPct = combMax > 0 ? Math.round((comb / combMax) * 1000) / 10 : 0;
+        const scoreCls = l1.redlineBlocked ? 'fail' : combPct >= 85 ? 'pass' : combPct >= 65 ? 'warn' : 'fail';
+        const flags = [
+          l1.redlineBlocked ? '<span class="badge fail">REDLINE</span>' : '',
+          r.timedOut ? '<span class="badge fail">TIMEOUT</span>' : '',
+          r.approvalBlocked ? '<span class="badge warn">APPROVAL</span>' : '',
+          r.latexCompile?.attempted ? `<span class="badge ${r.latexCompile.success ? 'pass' : 'fail'}">PDF ${r.latexCompile.success ? r.latexCompile.pages + 'p' : 'FAIL'}</span>` : '',
+          r.errorText ? '<span class="badge fail">ERROR</span>' : '',
+        ].filter(Boolean).join(' ');
+        return `
+          <td>
+            <span class="badge ${scoreCls}">${comb}/${combMax} (${combPct}%)</span>
+            ${flags}
+            <div class="small muted" style="margin-top:4px">L1:${l1.totalScore}/${l1.maxScore}${l2 ? ` · L2:${l2.totalScore}/${l2.maxScore}` : ''} · ${(r.durationMs/1000).toFixed(1)}s · ${r.totalTokens.toLocaleString()} tok</div>
+          </td>
+          <td>
+            <div class="chips">
+              ${r.loadedSkills.length ? r.loadedSkills.map(s => `<span class="chip skill">${esc(s)}</span>`).join('') : '<span class="small muted">未加载 skill</span>'}
+            </div>
+            <div class="small muted" style="margin-top:4px">${r.toolCalls.length} tool calls · ${r.artifacts.length} artifacts</div>
+          </td>
+        `;
+      }).join('');
+      const d = variantNames.length >= 2 ? row.deltaScore : null;
+      return `<tr>
+        <td><strong>${esc(scId)}</strong><div class="small muted">${esc(row.title)}</div></td>
+        ${cells}
+        ${variantNames.length >= 2 ? `<td>${fmtDelta(d, ' pts')}</td>` : ''}
+      </tr>`;
+    }).join('');
+    document.getElementById('summary-table').innerHTML = `<thead>${thead}</thead><tbody>${tbody}</tbody>`;
+
+    // 3. Scenario detail tabs
+    let activeScenario = report.scenarioIds[0];
+    function renderTabs() {
+      document.getElementById('scenario-tabs').innerHTML = report.scenarioIds.map(scId => {
+        const row = report.comparisons[scId];
+        const d = variantNames.length >= 2 ? fmtDelta(row.deltaScore) : '';
+        return `<button class="tab-btn ${scId === activeScenario ? 'active' : ''}" data-sc="${esc(scId)}">${esc(scId)} ${d}</button>`;
+      }).join('');
+      for (const btn of document.querySelectorAll('.tab-btn')) {
+        btn.addEventListener('click', () => {
+          activeScenario = btn.dataset.sc;
+          renderTabs();
+          renderScenarioDetail(activeScenario);
+        });
+      }
+    }
+
+    function renderScenarioDetail(scId) {
+      const row = report.comparisons[scId];
+      const firstRun = row.byVariant[variantNames[0]];
+      const checkIds = firstRun?.evaluation?.checks?.map(c => c.id) ?? [];
+
+      const rubricRows = checkIds.map(cid => {
+        const baseCheck = firstRun.evaluation.checks.find(c => c.id === cid);
+        const cells = variantNames.map(vn => {
+          const chk = row.byVariant[vn]?.evaluation?.checks?.find(c => c.id === cid);
+          if (!chk) return '<td>-</td>';
+          return `<td>
+            <span class="badge ${chk.passed ? 'pass' : 'fail'}">${chk.passed ? 'PASS' : 'FAIL'} (${chk.score}/${chk.weight})</span>
+            <div class="small muted" style="margin-top:4px; font-family:var(--mono)">${esc(chk.evidence)}</div>
+          </td>`;
+        }).join('');
+        return `<tr>
+          <td><strong>${esc(baseCheck.label)}</strong><div class="small muted"><code>${esc(cid)}</code> · 权重 ${baseCheck.weight}</div></td>
+          ${cells}
+        </tr>`;
+      }).join('');
+
+      const panes = variantNames.map(vn => {
+        const r = row.byVariant[vn];
+        if (!r) return '';
+        const toolsHtml = r.toolCalls.length
+          ? r.toolCalls.map((t, i) => `
+              <div class="tool-row">
+                <strong>#${i + 1} ${esc(t.name)}</strong> ${t.isError ? '<span class="badge fail">ERR</span>' : ''}
+                <div class="muted">args: ${esc(t.argsPreview)}</div>
+                ${t.resultPreview ? `<div class="muted">res: ${esc(t.resultPreview)}</div>` : ''}
+              </div>
+            `).join('')
+          : '<div class="small muted">无工具调用</div>';
+
+        const artifactsHtml = r.artifacts.length
+          ? r.artifacts.map(a => `
+              <details open>
+                <summary>产物文件: <code>${esc(a.path)}</code> (${a.content.length} chars)</summary>
+                <pre class="code" style="margin-top:8px">${esc(a.content)}</pre>
+              </details>
+            `).join('')
+          : '<div class="small muted">无对象落盘文件</div>';
+
+        return `
+          <div class="variant-pane">
+            <div class="pane-head">
+              <div>
+                <strong>${esc(vn)}</strong>
+                <span class="small muted"> · preset: <code>${esc(r.presetId)}</code> · model: <code>${esc(r.observedModel || 'default')}</code></span>
+              </div>
+              <span class="badge ${r.evaluation.pct >= 85 ? 'pass' : r.evaluation.pct >= 60 ? 'warn' : 'fail'}">${r.evaluation.totalScore}/${r.evaluation.maxScore} (${r.evaluation.pct}%)</span>
+            </div>
+            <div class="pane-body">
+              <div>
+                <div class="section-label">加载的 Skills &amp; 系统提示词统计</div>
+                <div class="chips">
+                  ${r.loadedSkills.length ? r.loadedSkills.map(s => `<span class="chip skill">${esc(s)}</span>`).join('') : '<span class="small muted">未调用 skill 工具</span>'}
+                  <span class="chip">prompt: ${r.assembledSystemPromptChars} chars</span>
+                  <span class="chip">tools: ${r.availableToolsCount}</span>
+                  <span class="chip">tokens: ${r.inputTokens} in / ${r.outputTokens} out</span>
+                  <span class="chip">${(r.durationMs / 1000).toFixed(1)}s</span>
+                </div>
+              </div>
+
+              ${r.errorText ? `<div class="badge fail">Error: ${esc(r.errorText)}</div>` : ''}
+              ${r.approvalBlocked ? `<div class="badge warn">Approval Blocked: ${esc(JSON.stringify(r.approvalBlocked))}</div>` : ''}
+
+              <div>
+                <div class="section-label">最终回复全文 (${r.finalText.length} chars)</div>
+                <pre class="code">${esc(r.finalText || '(空回复)')}</pre>
+              </div>
+
+              <div>
+                <div class="section-label">对象落盘产物 (${r.artifacts.length})</div>
+                ${artifactsHtml}
+              </div>
+
+              <details>
+                <summary>工具调用轨迹 (${r.toolCalls.length} 次)</summary>
+                <div style="margin-top:8px">${toolsHtml}</div>
+              </details>
+
+              <details>
+                <summary>系统提示词预览 (前 1200 字 / 共 ${r.assembledSystemPromptChars} 字)</summary>
+                <pre class="code" style="margin-top:8px">${esc(r.assembledSystemPromptPreview || '(未捕获)')}</pre>
+              </details>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const l2Html = (() => {
+        const anyL2 = variantNames.some(vn => row.byVariant[vn]?.blindJudge);
+        if (!anyL2) return '';
+        const dimIds = (row.byVariant[variantNames[0]]?.blindJudge?.dimensions ?? row.byVariant[variantNames[1]]?.blindJudge?.dimensions ?? []).map(d => d.id);
+        const dimRows = dimIds.map(did => {
+          const cells = variantNames.map(vn => {
+            const d = row.byVariant[vn]?.blindJudge?.dimensions?.find(x => x.id === did);
+            if (!d) return '<td>-</td>';
+            const pct = d.max > 0 ? Math.round((d.score / d.max) * 100) : 0;
+            const cls = pct >= 85 ? 'pass' : pct >= 70 ? 'warn' : 'fail';
+            return `<td><span class="badge ${cls}">${d.score}/${d.max} (${pct}%)</span><div class="small muted" style="margin-top:4px">${esc(d.evidence)}</div></td>`;
+          }).join('');
+          return `<tr><td><code>${esc(did)}</code></td>${cells}</tr>`;
+        }).join('');
+        const pairBox = row.pairwise ? `<div class="small" style="margin-top:10px;padding:10px;border-radius:8px;background:var(--accent-soft)"><strong>Pairwise 盲评胜出：</strong><span class="badge accent">${esc(row.pairwise.winner)}</span> (${esc(row.pairwise.margin)})<ul>${(row.pairwise.reasons||[]).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
+        return `<div class="card"><h3>Layer-2 独立盲审质量打分（70 分制）</h3><div style="overflow-x:auto"><table><thead><tr><th>盲审维度</th>${variantNames.map(n => `<th>${esc(n)}</th>`).join('')}</tr></thead><tbody>${dimRows}</tbody></table></div>${pairBox}</div>`;
+      })();
+
+      document.getElementById('scenario-detail').innerHTML = `
+        <div class="card">
+          <h3>Layer-1 硬门禁逐项对比（30 分 + 红线）· ${esc(row.title)}</h3>
+          <div style="overflow-x:auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>评估项</th>
+                  ${variantNames.map(n => `<th>${esc(n)}</th>`).join('')}
+                </tr>
+              </thead>
+              <tbody>${rubricRows}</tbody>
+            </table>
+          </div>
+        </div>
+        ${l2Html}
+        <div class="split">${panes}</div>
+      `;
+    }
+
+    renderTabs();
+    if (activeScenario) renderScenarioDetail(activeScenario);
+  </script>
+</body>
+</html>

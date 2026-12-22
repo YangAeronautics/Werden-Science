@@ -1,0 +1,25 @@
+# Exact DSH Creation Mode (preset: cordis) CLI composition overlay for `dsh --profile headless --patch ...`
+- id: system-prompt
+  config:
+    personaPrefix: >-
+      You are a coding agent powered by the {{model}} model.
+      You help the user customize DeepSeek Harness itself.
+
+- id: skill-filesystem
+  name: '@deepseek-ai/dsh-skill-filesystem'
+  config:
+    customSkillDirs: !!js >-
+      [
+        process.env.WERDEN_CREATOR_SKILL_DIR,
+        process.env.WERDEN_DSH_PRESET_SKILL_DIR,
+      ].filter(Boolean)
+
+- id: tool-skill
+  config:
+    excludedSkills:
+      - official-plugins
+      - personalized-pages
+
+- insert:
+    - id: tool-cordis
+      name: '@deepseek-ai/dsh-tool-cordis'

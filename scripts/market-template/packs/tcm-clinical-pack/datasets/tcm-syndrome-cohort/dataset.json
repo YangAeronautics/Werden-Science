@@ -1,0 +1,22 @@
+{
+  "id": "tcm-syndrome-cohort",
+  "name": "中医临床辨证队列标准证候与四诊字段库",
+  "category": "中医学·临床评价",
+  "sizeLabel": "字段字典包 <2MB（个体级临床数据由研究者本地只读绑定，不随包分发）",
+  "license": "MIT (字典与CLI) / 原始临床数据依各医疗机构伦理与数据使用协议",
+  "containsHumanOrPrivateData": true,
+  "fakeOrCopyOfRealData": false,
+  "summary": "标准化中医证候分类（GB/T 16751.2 体系参考）、四诊（望闻问切）字段字典、缺失/未辨证编码规范，以及支持检索与 0<n<5 自动脱敏统计的纯 Python CLI。",
+  "syndromeSystems": ["GB/T 16751.2-2021 参考体系", "脏腑辨证", "八纲辨证", "病性证素"],
+  "dataPolicy": "本库只保存元数据、标准证候分类、四诊字段字典与脱敏统计 CLI，不内置或再分发任何个体级原始临床微数据（.dta/.sav/.sas7bdat/.xpt 等禁止入库）；个体级数据由研究者经机构伦理审批后本地只读使用。",
+  "entryFiles": {
+    "syndrome_dictionary": "files/tcm_syndrome_dictionary.csv",
+    "cli": "cli/tcm_cohort_cli.py"
+  },
+  "cli": {
+    "entry": "cli/tcm_cohort_cli.py",
+    "runtime": "python3 标准库",
+    "subcommands": ["search", "stats"]
+  },
+  "tags": ["tcm", "syndrome", "four-diagnoses", "cohort", "clinical-evaluation", "privacy", "de-identification"]
+}

@@ -1,0 +1,11 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib/types"
+  },
+  "references": [{"path":"../contracts"}, {"path":"../workspace"}],
+  "include": [
+    "src"
+  ]
+}
