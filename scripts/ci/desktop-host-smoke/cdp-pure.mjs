@@ -1,6 +1,8 @@
 // Pure, side-effect-free CDP policy, PNG analysis, and outcome helpers.
 // No network, filesystem, process, or logging access.
 import zlib from 'node:zlib';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export const PLUGINS_NAV_LABELS = Object.freeze(['插件', 'Plugins']);
 export const ADD_PLUGIN_LABELS = Object.freeze(['添加插件', 'Add plugin']);
@@ -195,6 +197,7 @@ export function comparePngBase64(base64A, base64B) {
 export function evaluateRenderPhase(phase) {
   if (!phase || typeof phase !== 'object') return 'RENDER_NOT_OBSERVED';
   if (phase.visibility !== 'visible') return 'RENDER_VIEW_HIDDEN';
+  if (phase.viewportValid !== true) return 'RENDER_VIEWPORT_INVALID';
   if (phase.hasBody !== true) return 'RENDER_NO_BODY';
   if (phase.hasText !== true) return 'RENDER_NO_TEXT';
   if (phase.hasVisibleStructure !== true) return 'RENDER_NO_VISIBLE_STRUCTURE';
@@ -202,6 +205,7 @@ export function evaluateRenderPhase(phase) {
   if (phase.screenshotCaptured !== true) return 'RENDER_SCREENSHOT_FAILED';
   if (phase.pngDecoded !== true) return 'RENDER_PNG_DECODE_FAILED';
   if (phase.nonBlank !== true) return 'RENDER_MONOCHROME';
+  if (phase.paintStable !== true) return 'RENDER_UNSTABLE';
   return null;
 }
 
@@ -225,9 +229,92 @@ export function evaluatePluginTransition(input) {
   if (typeof value.afterRenderFailureCode === 'string' && value.afterRenderFailureCode) {
     return { ok: false, failureCode: value.afterRenderFailureCode };
   }
+  if (value.renderComparison === 'NOT_COMPARABLE') {
+    return { ok: false, failureCode: 'RENDER_NOT_COMPARABLE' };
+  }
   if (value.renderChanged !== true) {
     return { ok: false, failureCode: 'RENDER_UNCHANGED' };
   }
+  return { ok: true, failureCode: null };
+}
+
+export function isAbsoluteLocalPath(value, platform = 'win32') {
+  if (typeof value !== 'string' || value.length === 0 || value.includes('\0')) return false;
+  return platform === 'win32' ? path.win32.isAbsolute(value) : path.posix.isAbsolute(value);
+}
+
+export function isExpectedWelcomeFileUrl(url, expectedWelcomePath, platform = 'win32') {
+  if (typeof url !== 'string' || !isAbsoluteLocalPath(expectedWelcomePath, platform)) return false;
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'file:') return false;
+  if (parsed.hostname !== '') return false;
+  if (parsed.username !== '' || parsed.password !== '' || parsed.search !== '' || parsed.hash !== '') {
+    return false;
+  }
+  let actualPath;
+  try {
+    actualPath = fileURLToPath(parsed);
+  } catch {
+    return false;
+  }
+  const expected = platform === 'win32' ? path.win32.resolve(expectedWelcomePath) : path.posix.resolve(expectedWelcomePath);
+  const actual = platform === 'win32' ? path.win32.resolve(actualPath) : path.posix.resolve(actualPath);
+  if (platform === 'win32') return actual.toLowerCase() === expected.toLowerCase();
+  return actual === expected;
+}
+
+export function classifyCdpTargets(items, port, expectedWelcomePath, platform = 'win32') {
+  if (!Array.isArray(items)) {
+    return { valid: false, welcomeTargets: [], appTargets: [], unknownCount: 0 };
+  }
+  const welcomeTargets = [];
+  const appTargets = [];
+  let unknownCount = 0;
+  for (const item of items) {
+    if (!item || item.type !== 'page') continue;
+    if (!isOwnLoopbackWsUrl(item.webSocketDebuggerUrl, port)) {
+      unknownCount++;
+      continue;
+    }
+    if (isExactAppPageUrl(item.url)) {
+      appTargets.push(item);
+      continue;
+    }
+    if (isExpectedWelcomeFileUrl(item.url, expectedWelcomePath, platform)) {
+      welcomeTargets.push(item);
+      continue;
+    }
+    unknownCount++;
+  }
+  return { valid: true, welcomeTargets, appTargets, unknownCount };
+}
+
+export function evaluateTargetSet(classified) {
+  if (!classified || classified.valid !== true) return 'CDP_LIST_INVALID';
+  if (classified.unknownCount > 0) return 'UNKNOWN_WINDOW_TARGET';
+  if (classified.welcomeTargets.length > 1) return 'AMBIGUOUS_WELCOME_TARGET';
+  if (classified.appTargets.length > 1) return 'AMBIGUOUS_APP_TARGET';
+  return null;
+}
+
+export function evaluateWelcomeOutcome(input) {
+  const value = input && typeof input === 'object' ? input : {};
+  const targetIssue = evaluateTargetSet(value.classification);
+  if (targetIssue) return { ok: false, failureCode: targetIssue };
+  const welcomeCount = value.classification.welcomeTargets.length;
+  const appCount = value.classification.appTargets.length;
+  if (welcomeCount === 1) {
+    if (value.skipActionSent !== true) return { ok: false, failureCode: 'WELCOME_SKIP_ACTION_MISSING' };
+    if (value.welcomeClosed !== true) return { ok: false, failureCode: 'WELCOME_NOT_CLOSED' };
+  } else if (welcomeCount === 0) {
+    if (value.mainAlreadyVisible !== true) return { ok: false, failureCode: 'WELCOME_TARGET_MISSING' };
+  }
+  if (appCount !== 1) return { ok: false, failureCode: 'APP_TARGET_UNAVAILABLE' };
   return { ok: true, failureCode: null };
 }
 

@@ -136,6 +136,10 @@ $afterRenderNonBlank = $false
 $beforePaintStable = $false
 $afterPaintStable = $false
 $renderChanged = $false
+$renderComparison = 'NOT_OBSERVED'
+$welcomeWindowDetected = $false
+$welcomeSkipActionSent = $false
+$welcomeWindowClosed = $false
 $smokeLeaf = $null
 $smokeRootCreatedByThisRun = $false
 $cleanupIssues = @()
@@ -285,6 +289,19 @@ try {
     $nodeVersionText = if ($nodeVersionRaw.Count -gt 0) { ([string]$nodeVersionRaw[0]).Trim() } else { '' }
     if ($nodeVersionExit -ne 0 -or $nodeVersionText -ne ('v' + $ExpectedRuntimeNode)) { Fail 'BUNDLED_NODE_VERSION_MISMATCH' }
 
+    $appAsarPath = Join-Path $exe.Directory.FullName 'resources\app.asar'
+    if (-not (Test-Path -LiteralPath $appAsarPath -PathType Leaf)) { Fail 'APP_ASAR_MISSING' }
+    try {
+        $appAsarItem = Get-Item -LiteralPath $appAsarPath -Force -ErrorAction Stop
+    } catch {
+        Fail 'APP_ASAR_MISSING'
+    }
+    if ($appAsarItem.PSIsContainer -or $appAsarItem.Length -le 0) { Fail 'APP_ASAR_INVALID' }
+    if (($appAsarItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { Fail 'APP_ASAR_UNSAFE' }
+    $appAsarFull = [System.IO.Path]::GetFullPath($appAsarItem.FullName)
+    if (-not $appAsarFull.StartsWith($payloadPrefix, [System.StringComparison]::OrdinalIgnoreCase)) { Fail 'APP_ASAR_UNSAFE' }
+    $expectedWelcomePath = Join-Path $appAsarFull 'renderer\welcome.html'
+
     if (-not ('HostSmokeWin32' -as [type])) {
         Add-Type -TypeDefinition @'
 using System;
@@ -426,7 +443,7 @@ public static class HostSmokeWin32 {
 
     if ($usableFound -and $windowStationVisible) {
         $cdpScript = Join-Path $PSScriptRoot 'cdp-plugins-smoke.mjs'
-        $nodeOutput = @(& $nodeRealFull $cdpScript $RemoteDebugPort 2>$null)
+        $nodeOutput = @(& $nodeRealFull $cdpScript $RemoteDebugPort $expectedWelcomePath 2>$null)
         $nodeExit = $LASTEXITCODE
         if ($nodeExit -ne 0) { Fail 'CDP_FAILED' }
         $nodeLine = @($nodeOutput | Where-Object { $_ -is [string] -and $_.Trim().StartsWith('{') }) | Select-Object -Last 1
@@ -471,6 +488,11 @@ public static class HostSmokeWin32 {
             $beforePaintStable = [bool](Get-HostSmokeCdpField -Cdp $cdp -Name 'beforePaintStable')
             $afterPaintStable = [bool](Get-HostSmokeCdpField -Cdp $cdp -Name 'afterPaintStable')
             $renderChanged = [bool](Get-HostSmokeCdpField -Cdp $cdp -Name 'renderChanged')
+            $allowedRenderComparisons = @('DIFFERENT', 'SAME', 'NOT_COMPARABLE', 'NOT_OBSERVED')
+            $renderComparison = Select-HostSmokeSafeEnum -Value (Get-HostSmokeCdpField -Cdp $cdp -Name 'renderComparison') -Allowed $allowedRenderComparisons -Default 'NOT_OBSERVED'
+            $welcomeWindowDetected = [bool](Get-HostSmokeCdpField -Cdp $cdp -Name 'welcomeWindowDetected')
+            $welcomeSkipActionSent = [bool](Get-HostSmokeCdpField -Cdp $cdp -Name 'welcomeSkipActionSent')
+            $welcomeWindowClosed = [bool](Get-HostSmokeCdpField -Cdp $cdp -Name 'welcomeWindowClosed')
             if ($cdp.ok -eq $true) {
                 $observedFailureCode = 'OK'
             } elseif ($cdp.failureCode) {
@@ -485,6 +507,45 @@ public static class HostSmokeWin32 {
             Fail $safeCode
         }
     }
+
+    $postVisibleFound = $false
+    $postMinimizedState = $false
+    $postUsableFound = $false
+    $postWindowDeadline = (Get-Date).AddSeconds(10)
+    while ((Get-Date) -lt $postWindowDeadline) {
+        if ($proc.HasExited) { break }
+        $postCandidates = @()
+        try {
+            $postCandidates = @(Get-Process -Name 'DeepSeek Harness' -ErrorAction SilentlyContinue | Where-Object {
+                try { $_.Path -eq $exe.FullName } catch { $false }
+            })
+        } catch {
+            $postCandidates = @()
+        }
+        foreach ($candidate in $postCandidates) {
+            try {
+                $candidate.Refresh()
+            } catch {
+                $observationRefreshFailures++
+            }
+            $handle = $candidate.MainWindowHandle
+            if ($handle -eq [IntPtr]::Zero) { continue }
+            $visibleNow = [HostSmokeWin32]::IsWindowVisible($handle)
+            $minimizedNow = [HostSmokeWin32]::IsIconic($handle)
+            if (-not $visibleNow) { continue }
+            $postVisibleFound = $true
+            $postMinimizedState = [bool]$minimizedNow
+            if (-not $minimizedNow -and [HostSmokeWin32]::HasUsableSize($handle)) {
+                $postUsableFound = $true
+                break
+            }
+        }
+        if ($postUsableFound) { break }
+        Start-Sleep -Milliseconds 500
+    }
+    $windowVisible = $postVisibleFound -and ($postUsableFound -or $postMinimizedState)
+    $windowMinimized = $postMinimizedState
+    $windowStationVisible = [HostSmokeWin32]::WindowStationVisible()
 
     try {
         $proc.Refresh()
@@ -673,6 +734,10 @@ if ($failureCode) {
         $safeFailure.beforePaintStable = $beforePaintStable
         $safeFailure.afterPaintStable = $afterPaintStable
         $safeFailure.renderChanged = $renderChanged
+        $safeFailure.renderComparison = $renderComparison
+        $safeFailure.welcomeWindowDetected = $welcomeWindowDetected
+        $safeFailure.welcomeSkipActionSent = $welcomeSkipActionSent
+        $safeFailure.welcomeWindowClosed = $welcomeWindowClosed
     }
     if ($observationRefreshFailures -gt 0) { $safeFailure.refreshFailures = $observationRefreshFailures }
     $safeFailure.cleanupFailed = $cleanupFailed
@@ -718,6 +783,10 @@ $safeSuccess = [ordered]@{
     beforePaintStable = $beforePaintStable
     afterPaintStable = $afterPaintStable
     renderChanged = $renderChanged
+    renderComparison = $renderComparison
+    welcomeWindowDetected = $welcomeWindowDetected
+    welcomeSkipActionSent = $welcomeSkipActionSent
+    welcomeWindowClosed = $welcomeWindowClosed
 }
 Write-Output ('HOST_SMOKE_RESULT ' + ($safeSuccess | ConvertTo-Json -Compress))
 exit 0

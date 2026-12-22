@@ -7,13 +7,16 @@ import {
   ADD_PLUGIN_LABELS,
   PLUGIN_PAGE_TITLE_LABELS,
   PLUGIN_PAGE_INTRO_LABELS,
-  selectOfficialPageTarget,
   isAllowedCdpListUrl,
   isAllowedCdpListResponse,
   analyzePngBase64,
   comparePngBase64,
   evaluateRenderPhase,
   evaluatePluginTransition,
+  isAbsoluteLocalPath,
+  classifyCdpTargets,
+  evaluateTargetSet,
+  evaluateWelcomeOutcome,
 } from './cdp-pure.mjs';
 
 const port = Number(process.argv[2] ?? 9225);
@@ -45,6 +48,166 @@ const SAFE_COLOR_CLASS = new Set([
   'MANY_COLORS',
   'NOT_OBSERVED',
 ]);
+const SAFE_RENDER_COMPARISON = new Set(['DIFFERENT', 'SAME', 'NOT_COMPARABLE', 'NOT_OBSERVED']);
+
+const labelsJson = JSON.stringify({
+  nav: PLUGINS_NAV_LABELS,
+  add: ADD_PLUGIN_LABELS,
+  title: PLUGIN_PAGE_TITLE_LABELS,
+  intro: PLUGIN_PAGE_INTRO_LABELS,
+});
+
+const INSPECT_EXPRESSION = `(() => {
+  const labels = ${labelsJson};
+  const isVisible = (el) => {
+    if (!el) return false;
+    const s = getComputedStyle(el);
+    if (s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) === 0) return false;
+    const r = el.getBoundingClientRect();
+    return r.width >= 8 && r.height >= 8 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;
+  };
+  const fieldExact = (value, allowed) => typeof value === 'string' && allowed.includes(value.trim());
+  const elementMatches = (el, allowed) => fieldExact(el.innerText || '', allowed) || fieldExact(el.getAttribute('aria-label') || '', allowed);
+  const dialogOpen = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog[open]')].some(isVisible);
+  const pageBody = document.querySelector('[data-plugin-body]');
+  const title = document.querySelector('[data-plugin-header-part="title"]');
+  const introPart = document.querySelector('[data-plugin-header-part="intro"]');
+  const introSpan = introPart ? introPart.querySelector('span') : null;
+  const addGroup = [...document.querySelectorAll('[role="group"]')].some((el) => isVisible(el) && fieldExact(el.getAttribute('aria-label') || '', labels.add));
+  const addButton = [...document.querySelectorAll('button, [role="button"]')].some((el) => isVisible(el) && elementMatches(el, labels.add));
+  const pluginPageOpen = !!(pageBody && isVisible(pageBody) && title && isVisible(title) && fieldExact(title.innerText || '', labels.title) && introSpan && isVisible(introSpan) && fieldExact(introSpan.innerText || '', labels.intro) && (addGroup || addButton));
+  const navCandidates = [];
+  let navBlocked = false;
+  const navElements = [...document.querySelectorAll('button, a, [role="button"], [role="menuitem"], [role="tab"]')];
+  for (const el of navElements) {
+    if (el.disabled) continue;
+    if ((el.getAttribute('aria-disabled') || '').toLowerCase() === 'true') continue;
+    if (!isVisible(el)) continue;
+    if (!elementMatches(el, labels.nav)) continue;
+    const r = el.getBoundingClientRect();
+    const x = Math.round(r.left + r.width / 2);
+    const y = Math.round(r.top + r.height / 2);
+    const hit = document.elementFromPoint(x, y);
+    if (!hit || !(hit === el || el.contains(hit))) {
+      navBlocked = true;
+      continue;
+    }
+    navCandidates.push({ x, y, area: r.width * r.height });
+  }
+  navCandidates.sort((a, b) => a.area - b.area);
+  const root = document.documentElement;
+  const viewportValid = innerWidth >= 300 && innerHeight >= 200 && !!root && root.clientWidth > 0 && root.clientHeight > 0;
+  return {
+    visibility: document.visibilityState,
+    viewportValid,
+    dialogOpen,
+    pluginPageOpen,
+    navCandidate: navCandidates[0] || null,
+    navBlocked
+  };
+})()`;
+
+const RENDER_EXPRESSION = `(() => {
+  const body = document.body;
+  const root = document.documentElement;
+  const text = ((body && body.innerText) || '').trim();
+  const viewportValid = innerWidth >= 300 && innerHeight >= 200 && !!root && root.clientWidth > 0 && root.clientHeight > 0;
+  let hasVisibleStructure = false;
+  if (body && root && viewportValid) {
+    const elements = body.querySelectorAll('*');
+    const limit = Math.min(elements.length, 800);
+    for (let i = 0; i < limit; i++) {
+      const el = elements[i];
+      const s = getComputedStyle(el);
+      if (s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) === 0) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width >= 8 && r.height >= 8 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight) {
+        hasVisibleStructure = true;
+        break;
+      }
+    }
+  }
+  return {
+    visibility: document.visibilityState,
+    viewportValid,
+    hasBody: !!body,
+    hasText: text.length > 0,
+    hasVisibleStructure
+  };
+})()`;
+
+const WELCOME_INSPECT_EXPRESSION = `(() => {
+  const isVisible = (el) => {
+    if (!el) return false;
+    const s = getComputedStyle(el);
+    if (s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) === 0) return false;
+    const r = el.getBoundingClientRect();
+    return r.width >= 8 && r.height >= 8 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;
+  };
+  const fieldExact = (el, allowed) => {
+    if (!el) return false;
+    const text = (el.innerText || '').trim();
+    const aria = (el.getAttribute('aria-label') || '').trim();
+    return allowed.includes(text) || allowed.includes(aria);
+  };
+  const hitPoint = (el) => {
+    if (!el || !isVisible(el) || el.disabled) return null;
+    const r = el.getBoundingClientRect();
+    const x = Math.round(r.left + r.width / 2);
+    const y = Math.round(r.top + r.height / 2);
+    const hit = document.elementFromPoint(x, y);
+    if (!hit || !(hit === el || el.contains(hit))) return null;
+    return { x, y };
+  };
+  const promptVisible = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog[open], [role="alert"]')].some(isVisible);
+  const header = document.querySelector('main.welcome');
+  const brand = document.querySelector('img.brand');
+  const welcomeHeading = document.getElementById('welcome-heading');
+  const entryActions = document.getElementById('entry-actions');
+  const keyForm = document.getElementById('key-form');
+  const keyActions = document.getElementById('key-actions');
+  const keyTitle = document.getElementById('key-title');
+  const keyInput = document.getElementById('key-input');
+  const authPage = document.getElementById('auth-page');
+  const apiKeyButton = document.getElementById('api-key');
+  const signInButton = document.getElementById('sign-in');
+  const skipButton = document.getElementById('skip-key');
+  const labels = {
+    apiKey: ['添加 API Key', 'Add API Key'],
+    signIn: ['登录', 'Sign in'],
+    keyTitle: ['添加一个 API Key 开始使用', 'Add an API key to get started'],
+    skip: ['稍后配置', 'Set up later']
+  };
+  const entryReady = !!(
+    header && isVisible(header) &&
+    brand && isVisible(brand) &&
+    welcomeHeading && isVisible(welcomeHeading) &&
+    entryActions && !entryActions.hidden && isVisible(entryActions) &&
+    apiKeyButton && hitPoint(apiKeyButton) && fieldExact(apiKeyButton, labels.apiKey) &&
+    signInButton && isVisible(signInButton) && fieldExact(signInButton, labels.signIn)
+  );
+  const keyReady = !!(
+    keyForm && !keyForm.hidden && isVisible(keyForm) &&
+    keyActions && !keyActions.hidden && isVisible(keyActions) &&
+    keyTitle && isVisible(keyTitle) && fieldExact(keyTitle, labels.keyTitle) &&
+    skipButton && hitPoint(skipButton) && fieldExact(skipButton, labels.skip) &&
+    keyInput && keyInput.value === '' &&
+    (!authPage || authPage.hidden)
+  );
+  const authPageVisible = !!(authPage && !authPage.hidden && isVisible(authPage));
+  const root = document.documentElement;
+  const viewportValid = innerWidth >= 300 && innerHeight >= 200 && !!root && root.clientWidth > 0 && root.clientHeight > 0;
+  return {
+    visibility: document.visibilityState,
+    viewportValid,
+    promptVisible,
+    entryReady,
+    keyReady,
+    authPageVisible,
+    apiKeyPoint: entryReady ? hitPoint(apiKeyButton) : null,
+    skipPoint: keyReady ? hitPoint(skipButton) : null
+  };
+})()`;
 
 class SafeFailure extends Error {
   constructor(code) {
@@ -101,6 +264,10 @@ function newUiResult() {
     beforePaintStable: false,
     afterPaintStable: false,
     renderChanged: false,
+    renderComparison: 'NOT_OBSERVED',
+    welcomeWindowDetected: false,
+    welcomeSkipActionSent: false,
+    welcomeWindowClosed: false,
     failureCode: null,
   };
 }
@@ -163,45 +330,16 @@ function finishUi(result) {
     beforePaintStable: result.beforePaintStable === true,
     afterPaintStable: result.afterPaintStable === true,
     renderChanged: result.renderChanged === true,
+    renderComparison: safeEnum(result.renderComparison, SAFE_RENDER_COMPARISON, 'NOT_OBSERVED'),
+    welcomeWindowDetected: result.welcomeWindowDetected === true,
+    welcomeSkipActionSent: result.welcomeSkipActionSent === true,
+    welcomeWindowClosed: result.welcomeWindowClosed === true,
   };
   if (!ok) payload.failureCode = safeCode(code);
   finish(payload);
 }
 
-async function waitForTarget(timeoutMs) {
-  const listUrl = `http://127.0.0.1:${port}/json/list`;
-  if (!isAllowedCdpListUrl(listUrl, port)) throw new SafeFailure('INVALID_PORT');
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    try {
-      const response = await fetch(listUrl, {
-        redirect: 'error',
-        signal: AbortSignal.timeout(2000),
-      });
-      if (isAllowedCdpListResponse(response, port)) {
-        const list = await response.json();
-        const target = selectOfficialPageTarget(list, port);
-        if (target) return target;
-      }
-    } catch {
-      // Keep polling until the timeout; never print transport or redirect details.
-    }
-    await sleep(400);
-  }
-  return null;
-}
-
-async function run() {
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new SafeFailure('INVALID_PORT');
-  }
-  if (typeof fetch !== 'function' || typeof WebSocket !== 'function') {
-    throw new SafeFailure('NODE_RUNTIME_UNSUPPORTED');
-  }
-
-  const target = await waitForTarget(60000);
-  if (!target) throw new SafeFailure('NO_PAGE_TARGET');
-
+function createConnection(target) {
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   let sequence = 0;
   const pending = new Map();
@@ -231,7 +369,7 @@ async function run() {
       }
     });
 
-  await new Promise((resolve, reject) => {
+  const ready = new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new SafeFailure('CDP_CONNECT_FAILED')), 15000);
     ws.addEventListener(
       'open',
@@ -280,161 +418,368 @@ async function run() {
     return result?.result?.value;
   };
 
-  const labelsJson = JSON.stringify({
-    nav: PLUGINS_NAV_LABELS,
-    add: ADD_PLUGIN_LABELS,
-    title: PLUGIN_PAGE_TITLE_LABELS,
-    intro: PLUGIN_PAGE_INTRO_LABELS,
-  });
-  const inspectExpression = `(() => {
-    const labels = ${labelsJson};
-    const isVisible = (el) => {
-      if (!el) return false;
-      const s = getComputedStyle(el);
-      if (s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) === 0) return false;
-      const r = el.getBoundingClientRect();
-      return r.width >= 8 && r.height >= 8 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;
-    };
-    const fieldExact = (value, allowed) => typeof value === 'string' && allowed.includes(value.trim());
-    const elementMatches = (el, allowed) => fieldExact(el.innerText || '', allowed) || fieldExact(el.getAttribute('aria-label') || '', allowed);
-    const dialogOpen = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog[open]')].some(isVisible);
-    const pageBody = document.querySelector('[data-plugin-body]');
-    const title = document.querySelector('[data-plugin-header-part="title"]');
-    const introPart = document.querySelector('[data-plugin-header-part="intro"]');
-    const introSpan = introPart ? introPart.querySelector('span') : null;
-    const addGroup = [...document.querySelectorAll('[role="group"]')].some((el) => isVisible(el) && fieldExact(el.getAttribute('aria-label') || '', labels.add));
-    const addButton = [...document.querySelectorAll('button, [role="button"]')].some((el) => isVisible(el) && elementMatches(el, labels.add));
-    const pluginPageOpen = !!(pageBody && isVisible(pageBody) && title && isVisible(title) && fieldExact(title.innerText || '', labels.title) && introSpan && isVisible(introSpan) && fieldExact(introSpan.innerText || '', labels.intro) && (addGroup || addButton));
-    const navCandidates = [];
-    let navBlocked = false;
-    const navElements = [...document.querySelectorAll('button, a, [role="button"], [role="menuitem"], [role="tab"]')];
-    for (const el of navElements) {
-      if (el.disabled) continue;
-      if ((el.getAttribute('aria-disabled') || '').toLowerCase() === 'true') continue;
-      if (!isVisible(el)) continue;
-      if (!elementMatches(el, labels.nav)) continue;
-      const r = el.getBoundingClientRect();
-      const x = Math.round(r.left + r.width / 2);
-      const y = Math.round(r.top + r.height / 2);
-      const hit = document.elementFromPoint(x, y);
-      if (!hit || !(hit === el || el.contains(hit))) {
-        navBlocked = true;
-        continue;
-      }
-      navCandidates.push({ x, y, area: r.width * r.height });
-    }
-    navCandidates.sort((a, b) => a.area - b.area);
-    return { dialogOpen, pluginPageOpen, navCandidate: navCandidates[0] || null, navBlocked };
-  })()`;
-
-  const renderExpression = `(() => {
-    const body = document.body;
-    const root = document.documentElement;
-    const text = ((body && body.innerText) || '').trim();
-    let hasVisibleStructure = false;
-    if (body && root && root.clientWidth > 0 && root.clientHeight > 0) {
-      const elements = body.querySelectorAll('*');
-      const limit = Math.min(elements.length, 800);
-      for (let i = 0; i < limit; i++) {
-        const el = elements[i];
-        const s = getComputedStyle(el);
-        if (s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) === 0) continue;
-        const r = el.getBoundingClientRect();
-        if (r.width >= 8 && r.height >= 8 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight) {
-          hasVisibleStructure = true;
-          break;
-        }
-      }
-    }
-    return {
-      visibility: document.visibilityState,
-      hasBody: !!body,
-      hasText: text.length > 0,
-      hasVisibleStructure
-    };
-  })()`;
-
-  const result = newUiResult();
-
-  try {
+  const close = () => {
     try {
-      await send('Page.bringToFront');
-      result.bringToFrontOk = true;
-    } catch (error) {
-      if (error instanceof SafeFailure && error.code === 'CDP_DISCONNECTED') throw error;
-      result.bringToFrontOk = false;
+      ws.close();
+    } catch {
+      // ignore
     }
+  };
 
-    const uiReady = await waitFor(
-      async () =>
-        (await evaluate(`(() => !!(document.readyState === 'complete' && document.body))()`)) === true,
-      60000
-    );
-    if (!uiReady) throw new SafeFailure('UI_NOT_READY');
+  return { ready, send, evaluate, close };
+}
 
-    const samplePhase = async () => {
-      const maxSamples = 6;
-      const intervalMs = 400;
-      let last = null;
-      let previousShot = null;
-      let stableSeen = false;
-      for (let index = 0; index < maxSamples; index++) {
-        const view = await evaluate(renderExpression);
-        const screenshotAttempted = true;
-        let screenshotCaptured = false;
-        let shotData = null;
-        let analysis = {
+async function fetchTargetList() {
+  const listUrl = `http://127.0.0.1:${port}/json/list`;
+  if (!isAllowedCdpListUrl(listUrl, port)) throw new SafeFailure('INVALID_PORT');
+  try {
+    const response = await fetch(listUrl, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(2000),
+    });
+    if (!isAllowedCdpListResponse(response, port)) return null;
+    const payload = await response.json();
+    if (!Array.isArray(payload)) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+function createSamplePhase(connection) {
+  return async () => {
+    const maxSamples = 8;
+    const intervalMs = 400;
+    let last = null;
+    let previousShot = null;
+    let stableSeen = false;
+    for (let index = 0; index < maxSamples; index++) {
+      const view = await connection.evaluate(RENDER_EXPRESSION);
+      const screenshotAttempted = true;
+      let screenshotCaptured = false;
+      let shotData = null;
+      let analysis = {
+        decoded: false,
+        nonBlank: false,
+        status: 'NOT_CAPTURED',
+        colorClass: 'NOT_DECODED',
+      };
+      let captureFailed = false;
+      try {
+        const shot = await connection.send('Page.captureScreenshot', { format: 'png' });
+        if (shot && typeof shot.data === 'string') {
+          screenshotCaptured = true;
+          shotData = shot.data;
+          analysis = analyzePngBase64(shot.data);
+        }
+      } catch (error) {
+        captureFailed = true;
+        if (error instanceof SafeFailure && error.code === 'CDP_DISCONNECTED') throw error;
+        analysis = {
           decoded: false,
           nonBlank: false,
           status: 'NOT_CAPTURED',
           colorClass: 'NOT_DECODED',
         };
-        let captureFailed = false;
-        try {
-          const shot = await send('Page.captureScreenshot', { format: 'png' });
-          if (shot && typeof shot.data === 'string') {
-            screenshotCaptured = true;
-            shotData = shot.data;
-            analysis = analyzePngBase64(shot.data);
-          }
-        } catch (error) {
-          captureFailed = true;
-          if (error instanceof SafeFailure && error.code === 'CDP_DISCONNECTED') throw error;
-          analysis = {
-            decoded: false,
-            nonBlank: false,
-            status: 'NOT_CAPTURED',
-            colorClass: 'NOT_DECODED',
-          };
-        }
-        if (shotData !== null && previousShot !== null && shotData === previousShot) stableSeen = true;
-        if (shotData !== null) previousShot = shotData;
-        last = {
-          visibility: view && typeof view.visibility === 'string' ? view.visibility : 'unknown',
-          hasBody: view?.hasBody === true,
-          hasText: view?.hasText === true,
-          hasVisibleStructure: view?.hasVisibleStructure === true,
-          screenshotAttempted,
-          screenshotCaptured,
-          pngDecoded: analysis.decoded === true,
-          pngStatus: analysis.status,
-          colorClass: analysis.colorClass,
-          nonBlank: analysis.nonBlank === true,
-          paintStable: false,
-          shotData,
-        };
-        if (captureFailed) break;
-        if (stableSeen && last.nonBlank) break;
-        if (index < maxSamples - 1) await sleep(intervalMs);
       }
-      if (last) last.paintStable = stableSeen;
-      return last;
-    };
+      if (shotData !== null && previousShot !== null && shotData === previousShot) stableSeen = true;
+      if (shotData !== null) previousShot = shotData;
+      last = {
+        visibility: view && typeof view.visibility === 'string' ? view.visibility : 'unknown',
+        viewportValid: view?.viewportValid === true,
+        hasBody: view?.hasBody === true,
+        hasText: view?.hasText === true,
+        hasVisibleStructure: view?.hasVisibleStructure === true,
+        screenshotAttempted,
+        screenshotCaptured,
+        pngDecoded: analysis.decoded === true,
+        pngStatus: analysis.status,
+        colorClass: analysis.colorClass,
+        nonBlank: analysis.nonBlank === true,
+        paintStable: false,
+        shotData,
+      };
+      if (captureFailed) break;
+      if (stableSeen && last.nonBlank) break;
+      if (index < maxSamples - 1) await sleep(intervalMs);
+    }
+    if (last) last.paintStable = stableSeen;
+    return last;
+  };
+}
+
+async function dispatchRealClick(connection, point) {
+  await connection.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: point.x, y: point.y });
+  await connection.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    x: point.x,
+    y: point.y,
+    button: 'left',
+    buttons: 1,
+    clickCount: 1,
+  });
+  await connection.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    x: point.x,
+    y: point.y,
+    button: 'left',
+    buttons: 0,
+    clickCount: 1,
+  });
+}
+
+async function run() {
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new SafeFailure('INVALID_PORT');
+  }
+  if (typeof fetch !== 'function' || typeof WebSocket !== 'function') {
+    throw new SafeFailure('NODE_RUNTIME_UNSUPPORTED');
+  }
+  const expectedWelcomePath = process.argv[3] ?? '';
+  if (!isAbsoluteLocalPath(expectedWelcomePath, process.platform)) {
+    throw new SafeFailure('WELCOME_PATH_INVALID');
+  }
+  const result = newUiResult();
+
+  let classified = null;
+  const welcomeDeadline = Date.now() + 60000;
+  while (Date.now() < welcomeDeadline) {
+    const list = await fetchTargetList();
+    if (list) {
+      const current = classifyCdpTargets(list, port, expectedWelcomePath, process.platform);
+      if (current.valid && current.welcomeTargets.length >= 1) {
+        classified = current;
+        break;
+      }
+    }
+    await sleep(400);
+  }
+
+  if (classified) {
+    const targetIssue = evaluateTargetSet(classified);
+    if (targetIssue) {
+      result.failureCode = targetIssue;
+      return result;
+    }
+    result.welcomeWindowDetected = true;
+    const welcomeTarget = classified.welcomeTargets[0];
+    const welcomeConn = createConnection(welcomeTarget);
+    let welcomeBringOk = false;
+    let welcomeFailureCode = null;
+    try {
+      await welcomeConn.ready;
+      try {
+        await welcomeConn.send('Page.bringToFront');
+        welcomeBringOk = true;
+      } catch (error) {
+        if (error instanceof SafeFailure && error.code === 'CDP_DISCONNECTED') throw error;
+        welcomeBringOk = false;
+      }
+      const sampleWelcome = createSamplePhase(welcomeConn);
+      let entryState = null;
+      const entryDeadline = Date.now() + 60000;
+      while (Date.now() < entryDeadline) {
+        const state = await welcomeConn.evaluate(WELCOME_INSPECT_EXPRESSION);
+        if (state && state.promptVisible === true) {
+          welcomeFailureCode = 'WELCOME_UNKNOWN_PROMPT';
+          break;
+        }
+        if (state && (state.authPageVisible === true || state.keyReady === true)) {
+          welcomeFailureCode = 'WELCOME_UNEXPECTED_STATE';
+          break;
+        }
+        if (state && state.visibility === 'visible' && state.viewportValid === true && state.entryReady === true) {
+          entryState = state;
+          break;
+        }
+        await sleep(400);
+      }
+      if (!welcomeFailureCode && !entryState) welcomeFailureCode = 'WELCOME_ENTRY_NOT_FOUND';
+      if (!welcomeFailureCode) {
+        const welcomeRenderFailure = evaluateRenderPhase(await sampleWelcome());
+        if (welcomeRenderFailure) welcomeFailureCode = 'WELCOME_' + welcomeRenderFailure;
+      }
+      let freshEntry = null;
+      if (!welcomeFailureCode) {
+        freshEntry = await welcomeConn.evaluate(WELCOME_INSPECT_EXPRESSION);
+        if (freshEntry && freshEntry.promptVisible === true) {
+          welcomeFailureCode = 'WELCOME_UNKNOWN_PROMPT';
+        } else if (
+          !freshEntry ||
+          freshEntry.visibility !== 'visible' ||
+          freshEntry.viewportValid !== true ||
+          freshEntry.entryReady !== true ||
+          !freshEntry.apiKeyPoint
+        ) {
+          welcomeFailureCode = 'WELCOME_ENTRY_NOT_CLICKABLE';
+        }
+      }
+      if (!welcomeFailureCode) {
+        try {
+          await dispatchRealClick(welcomeConn, freshEntry.apiKeyPoint);
+        } catch {
+          welcomeFailureCode = 'WELCOME_ENTRY_CLICK_FAILED';
+        }
+      }
+      let keyState = null;
+      if (!welcomeFailureCode) {
+        const keyDeadline = Date.now() + 30000;
+        while (Date.now() < keyDeadline) {
+          const state = await welcomeConn.evaluate(WELCOME_INSPECT_EXPRESSION);
+          if (state && state.promptVisible === true) {
+            welcomeFailureCode = 'WELCOME_UNKNOWN_PROMPT';
+            break;
+          }
+          if (state && state.authPageVisible === true) {
+            welcomeFailureCode = 'WELCOME_UNEXPECTED_STATE';
+            break;
+          }
+          if (state && state.visibility === 'visible' && state.viewportValid === true && state.keyReady === true) {
+            keyState = state;
+            break;
+          }
+          await sleep(400);
+        }
+        if (!welcomeFailureCode && !keyState) welcomeFailureCode = 'WELCOME_KEY_PAGE_NOT_READY';
+      }
+      if (!welcomeFailureCode) {
+        const keyRenderFailure = evaluateRenderPhase(await sampleWelcome());
+        if (keyRenderFailure) welcomeFailureCode = 'WELCOME_KEY_' + keyRenderFailure;
+      }
+      let freshKey = null;
+      if (!welcomeFailureCode) {
+        freshKey = await welcomeConn.evaluate(WELCOME_INSPECT_EXPRESSION);
+        if (freshKey && freshKey.promptVisible === true) {
+          welcomeFailureCode = 'WELCOME_UNKNOWN_PROMPT';
+        } else if (
+          !freshKey ||
+          freshKey.visibility !== 'visible' ||
+          freshKey.viewportValid !== true ||
+          freshKey.keyReady !== true ||
+          !freshKey.skipPoint
+        ) {
+          welcomeFailureCode = 'WELCOME_SKIP_NOT_CLICKABLE';
+        }
+      }
+      if (!welcomeFailureCode) {
+        try {
+          await dispatchRealClick(welcomeConn, freshKey.skipPoint);
+          result.welcomeSkipActionSent = true;
+        } catch {
+          welcomeFailureCode = 'WELCOME_SKIP_CLICK_FAILED';
+        }
+      }
+    } catch (error) {
+      if (error instanceof SafeFailure) {
+        if (
+          error.code === 'CDP_DISCONNECTED' ||
+          error.code === 'CDP_CONNECT_FAILED' ||
+          error.code === 'CDP_FAILED' ||
+          error.code === 'CDP_TIMEOUT' ||
+          error.code === 'CDP_SEND_FAILED' ||
+          error.code === 'UI_EVALUATION_FAILED'
+        ) {
+          throw error;
+        }
+        welcomeFailureCode = error.code;
+      } else {
+        throw error;
+      }
+    } finally {
+      welcomeConn.close();
+    }
+    result.bringToFrontOk = welcomeBringOk;
+    if (welcomeFailureCode) {
+      result.failureCode = welcomeFailureCode;
+      return result;
+    }
+
+    let closedClassified = null;
+    let lastClassified = null;
+    const closeDeadline = Date.now() + 60000;
+    while (Date.now() < closeDeadline) {
+      const list = await fetchTargetList();
+      if (list) {
+        const current = classifyCdpTargets(list, port, expectedWelcomePath, process.platform);
+        if (current.valid) {
+          lastClassified = current;
+          if (current.welcomeTargets.length > 1 || current.appTargets.length > 1) {
+            result.failureCode =
+              current.welcomeTargets.length > 1 ? 'AMBIGUOUS_WELCOME_TARGET' : 'AMBIGUOUS_APP_TARGET';
+            return result;
+          }
+          if (
+            current.welcomeTargets.length === 0 &&
+            current.appTargets.length === 1 &&
+            current.unknownCount === 0
+          ) {
+            closedClassified = current;
+            break;
+          }
+        }
+      }
+      await sleep(400);
+    }
+    if (!closedClassified) {
+      if (lastClassified && lastClassified.welcomeTargets.length > 0) result.failureCode = 'WELCOME_NOT_CLOSED';
+      else if (lastClassified && lastClassified.unknownCount > 0) result.failureCode = 'UNKNOWN_WINDOW_TARGET';
+      else result.failureCode = 'WELCOME_CLOSE_NOT_CONFIRMED';
+      return result;
+    }
+    result.welcomeWindowClosed = true;
+    classified = closedClassified;
+  } else {
+    const list = await fetchTargetList();
+    const current = list ? classifyCdpTargets(list, port, expectedWelcomePath, process.platform) : null;
+    if (!current || !current.valid) {
+      result.failureCode = 'CDP_LIST_INVALID';
+      return result;
+    }
+    const targetIssue = evaluateTargetSet(current);
+    if (targetIssue) {
+      result.failureCode = targetIssue;
+      return result;
+    }
+    if (current.appTargets.length !== 1) {
+      result.failureCode = 'WELCOME_TARGET_MISSING';
+      return result;
+    }
+    result.welcomeWindowDetected = false;
+    result.welcomeSkipActionSent = false;
+    result.welcomeWindowClosed = true;
+    classified = current;
+  }
+
+  const appTarget = classified.appTargets[0];
+  if (!appTarget) {
+    result.failureCode = 'APP_TARGET_UNAVAILABLE';
+    return result;
+  }
+  const connection = createConnection(appTarget);
+  try {
+    await connection.ready;
+    let appBringOk = false;
+    try {
+      await connection.send('Page.bringToFront');
+      appBringOk = true;
+    } catch (error) {
+      if (error instanceof SafeFailure && error.code === 'CDP_DISCONNECTED') throw error;
+      appBringOk = false;
+    }
+    result.bringToFrontOk = appBringOk;
+
+    const uiReady = await waitFor(
+      async () =>
+        (await connection.evaluate(`(() => !!(document.readyState === 'complete' && document.body))()`)) === true,
+      60000
+    );
+    if (!uiReady) throw new SafeFailure('UI_NOT_READY');
+    const samplePhase = createSamplePhase(connection);
 
     let initialState = null;
     const initialDeadline = Date.now() + 60000;
     while (Date.now() < initialDeadline) {
-      const state = await evaluate(inspectExpression);
+      const state = await connection.evaluate(INSPECT_EXPRESSION);
       initialState = state;
       if (state && (state.dialogOpen || state.pluginPageOpen || state.navCandidate)) break;
       await sleep(400);
@@ -467,6 +812,7 @@ async function run() {
         afterPluginsPageOpen: false,
         initialRenderFailureCode: null,
         afterRenderFailureCode: null,
+        renderComparison: 'NOT_OBSERVED',
         renderChanged: false,
       });
       result.ok = outcome.ok;
@@ -476,27 +822,81 @@ async function run() {
 
     const before = await samplePhase();
     applyPhaseFields(result, 'before', before);
+    result.renderNonBlank = before?.nonBlank === true;
+    const initialRenderFailure = evaluateRenderPhase(before);
+    if (!result.welcomeWindowDetected && before && before.visibility !== 'visible') {
+      result.failureCode = 'WELCOME_TARGET_MISSING';
+      return result;
+    }
+    if (initialRenderFailure) {
+      result.failureCode = 'INITIAL_' + initialRenderFailure;
+      return result;
+    }
+    if (
+      result.welcomeWindowDetected &&
+      (result.welcomeSkipActionSent !== true || result.welcomeWindowClosed !== true)
+    ) {
+      result.failureCode = result.welcomeWindowClosed !== true ? 'WELCOME_NOT_CLOSED' : 'WELCOME_SKIP_ACTION_MISSING';
+      return result;
+    }
 
-    const nav = initialState.navCandidate;
+    const welcomeOutcome = evaluateWelcomeOutcome({
+      classification: classified,
+      skipActionSent: result.welcomeWindowDetected ? result.welcomeSkipActionSent : false,
+      welcomeClosed: result.welcomeWindowDetected ? result.welcomeWindowClosed : true,
+      mainAlreadyVisible: true,
+    });
+    if (!welcomeOutcome.ok) {
+      result.failureCode = welcomeOutcome.failureCode;
+      return result;
+    }
+
+    const preClickList = await fetchTargetList();
+    const preClickClassified = preClickList
+      ? classifyCdpTargets(preClickList, port, expectedWelcomePath, process.platform)
+      : null;
+    const preClickIssue = preClickClassified ? evaluateTargetSet(preClickClassified) : 'CDP_LIST_INVALID';
+    if (preClickIssue) {
+      result.failureCode = preClickIssue;
+      return result;
+    }
+    if (preClickClassified.welcomeTargets.length !== 0 || preClickClassified.appTargets.length !== 1) {
+      result.failureCode = preClickClassified.welcomeTargets.length !== 0 ? 'WELCOME_NOT_CLOSED' : 'APP_TARGET_CHANGED';
+      return result;
+    }
+
+    const preClickState = await connection.evaluate(INSPECT_EXPRESSION);
+    if (!preClickState) {
+      result.failureCode = 'UI_EVALUATION_FAILED';
+      return result;
+    }
+    if (preClickState.dialogOpen) {
+      result.initialDialogPresent = true;
+      result.failureCode = 'DIALOG_BLOCKED';
+      return result;
+    }
+    if (preClickState.pluginPageOpen) {
+      result.initialPluginsPageOpen = true;
+      result.pluginsPageOpened = true;
+      result.failureCode = 'PLUGINS_PAGE_ALREADY_OPEN';
+      return result;
+    }
+    if (preClickState.visibility !== 'visible') {
+      result.failureCode = 'INITIAL_RENDER_VIEW_HIDDEN';
+      return result;
+    }
+    if (preClickState.viewportValid !== true) {
+      result.failureCode = 'INITIAL_RENDER_VIEWPORT_INVALID';
+      return result;
+    }
+    if (!preClickState.navCandidate) {
+      result.failureCode = preClickState.navBlocked ? 'UI_BLOCKED_BY_OVERLAY' : 'PLUGINS_ENTRY_NOT_FOUND';
+      return result;
+    }
+
     let clickSent = false;
     try {
-      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: nav.x, y: nav.y });
-      await send('Input.dispatchMouseEvent', {
-        type: 'mousePressed',
-        x: nav.x,
-        y: nav.y,
-        button: 'left',
-        buttons: 1,
-        clickCount: 1,
-      });
-      await send('Input.dispatchMouseEvent', {
-        type: 'mouseReleased',
-        x: nav.x,
-        y: nav.y,
-        button: 'left',
-        buttons: 0,
-        clickCount: 1,
-      });
+      await dispatchRealClick(connection, preClickState.navCandidate);
       clickSent = true;
     } catch {
       result.clickSent = false;
@@ -508,7 +908,7 @@ async function run() {
     let afterState = null;
     const afterDeadline = Date.now() + 60000;
     while (Date.now() < afterDeadline) {
-      const state = await evaluate(inspectExpression);
+      const state = await connection.evaluate(INSPECT_EXPRESSION);
       afterState = state;
       if (state && (state.dialogOpen || state.pluginPageOpen)) break;
       await sleep(400);
@@ -519,9 +919,9 @@ async function run() {
     const afterPluginsPageOpen = afterState?.pluginPageOpen === true;
     result.pluginsPageOpened = afterPluginsPageOpen;
     result.renderNonBlank = after?.nonBlank === true;
-    result.renderChanged =
-      comparePngBase64(before?.shotData ?? null, after?.shotData ?? null) === 'DIFFERENT';
-    const initialRenderFailure = evaluateRenderPhase(before);
+    const comparison = comparePngBase64(before?.shotData ?? null, after?.shotData ?? null);
+    result.renderComparison = comparison;
+    result.renderChanged = comparison === 'DIFFERENT';
     const afterRenderFailure = evaluateRenderPhase(after);
     const outcome = evaluatePluginTransition({
       initialPluginsPageOpen: false,
@@ -530,17 +930,28 @@ async function run() {
       afterPluginsPageOpen,
       initialRenderFailureCode: initialRenderFailure ? 'INITIAL_' + initialRenderFailure : null,
       afterRenderFailureCode: afterRenderFailure,
+      renderComparison: comparison,
       renderChanged: result.renderChanged,
     });
     result.ok = outcome.ok;
     result.failureCode = outcome.failureCode;
+    if (outcome.ok) {
+      const finalList = await fetchTargetList();
+      const finalClassified = finalList
+        ? classifyCdpTargets(finalList, port, expectedWelcomePath, process.platform)
+        : null;
+      const finalIssue = finalClassified ? evaluateTargetSet(finalClassified) : 'CDP_LIST_INVALID';
+      if (finalIssue) {
+        result.failureCode = finalIssue;
+        result.ok = false;
+      } else if (finalClassified.welcomeTargets.length !== 0 || finalClassified.appTargets.length !== 1) {
+        result.failureCode = finalClassified.welcomeTargets.length !== 0 ? 'WELCOME_NOT_CLOSED' : 'APP_TARGET_CHANGED';
+        result.ok = false;
+      }
+    }
     return result;
   } finally {
-    try {
-      ws.close();
-    } catch {
-      // ignore
-    }
+    connection.close();
   }
 }
 
