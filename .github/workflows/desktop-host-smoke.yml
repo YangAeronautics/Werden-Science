@@ -1,0 +1,33 @@
+name: desktop-host-smoke
+
+on:
+  push:
+    branches:
+      - test/desktop-host-smoke
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-host-smoke
+  cancel-in-progress: true
+
+jobs:
+  windows-2025-x64:
+    name: Windows 2025 x64 rc.4 host-only smoke
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - name: Checkout public host-smoke scripts only
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout: |
+            scripts/ci/desktop-host-smoke
+          sparse-checkout-cone-mode: false
+      - name: Run rc.4 host-only smoke
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE\scripts\ci\desktop-host-smoke\host-smoke.ps1"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
