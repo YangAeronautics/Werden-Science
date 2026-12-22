@@ -38,7 +38,40 @@ function lineSpan(sf, node) {
   return { startLine: start, endLine: end }
 }
 
-function readSourceFile(absPath) {
+function createReadCache() {
+  const texts = new Map()
+  const sources = new Map()
+  const constTables = new Map()
+  const text = absPath => {
+    let value = texts.get(absPath)
+    if (value === undefined) {
+      value = readFileSync(absPath, 'utf8')
+      texts.set(absPath, value)
+    }
+    return value
+  }
+  const source = absPath => {
+    let value = sources.get(absPath)
+    if (!value) {
+      const fileText = text(absPath)
+      value = { text: fileText, sf: ts.createSourceFile(absPath, fileText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS) }
+      sources.set(absPath, value)
+    }
+    return value
+  }
+  const constTable = absPath => {
+    let value = constTables.get(absPath)
+    if (!value) {
+      value = buildConstTable(source(absPath).sf)
+      constTables.set(absPath, value)
+    }
+    return value
+  }
+  return { text, source, constTable }
+}
+
+function readSourceFile(absPath, cache) {
+  if (cache) return cache.source(absPath)
   const text = readFileSync(absPath, 'utf8')
   const sf = ts.createSourceFile(absPath, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
   return { text, sf }
@@ -211,14 +244,14 @@ function findExportedConst(sf, name) {
   return undefined
 }
 
-function parseContractsMeta(repoRoot) {
+function parseContractsMeta(repoRoot, cache) {
   const intakePath = join(repoRoot, 'packages/core/contracts/src/topic-intake.ts')
   const indexPath = join(repoRoot, 'packages/core/contracts/src/index.ts')
   const external = new Map()
 
   let intakePreset = 'werden-topic-intake'
   if (existsSync(intakePath)) {
-    const { sf } = readSourceFile(intakePath)
+    const { sf } = readSourceFile(intakePath, cache)
     const { table } = buildConstTable(sf)
     if (typeof table.get('INTAKE_PRESET') === 'string') intakePreset = table.get('INTAKE_PRESET')
   }
@@ -231,7 +264,7 @@ function parseContractsMeta(repoRoot) {
   let nativePresetIds = []
 
   if (existsSync(indexPath)) {
-    const { sf } = readSourceFile(indexPath)
+    const { sf } = readSourceFile(indexPath, cache)
     const { table } = buildConstTable(sf, external)
     subagentParents = table.get('BUILTIN_SUBAGENT_PARENTS') ?? {}
     roleSummaries = table.get('BUILTIN_ROLE_SUMMARIES') ?? {}
@@ -250,12 +283,12 @@ function parseContractsMeta(repoRoot) {
   }
 }
 
-function parsePersonas(repoRoot, contractsMeta) {
+function parsePersonas(repoRoot, contractsMeta, cache) {
   const filePath = join(repoRoot, 'packages/core/contracts/src/personas.ts')
   if (!existsSync(filePath)) {
     return { file: toRel(repoRoot, filePath), teamEthos: null, objectMilestones: null, roles: {} }
   }
-  const { sf } = readSourceFile(filePath)
+  const { sf } = readSourceFile(filePath, cache)
   const external = new Map([['INTAKE_PRESET', contractsMeta.intakePreset]])
   const { evalExpr, getPropKey } = buildConstTable(sf, external)
 
@@ -312,10 +345,10 @@ function parsePersonas(repoRoot, contractsMeta) {
   }
 }
 
-function parseRoleTools(repoRoot) {
+function parseRoleTools(repoRoot, cache) {
   const filePath = join(repoRoot, 'packages/core/agents/src/role-tools.ts')
   if (!existsSync(filePath)) return { file: toRel(repoRoot, filePath) }
-  const { sf } = readSourceFile(filePath)
+  const { sf } = readSourceFile(filePath, cache)
   const { table } = buildConstTable(sf)
   return {
     file: toRel(repoRoot, filePath),
@@ -330,10 +363,10 @@ function parseRoleTools(repoRoot) {
   }
 }
 
-function parseAgentSpecDefaults(repoRoot) {
+function parseAgentSpecDefaults(repoRoot, cache) {
   const filePath = join(repoRoot, 'packages/core/workspace/src/agent-spec.ts')
   if (!existsSync(filePath)) return { templates: {}, domainPluginPresets: [] }
-  const { sf } = readSourceFile(filePath)
+  const { sf } = readSourceFile(filePath, cache)
   const { table } = buildConstTable(sf)
   return {
     file: toRel(repoRoot, filePath),
@@ -543,12 +576,12 @@ function collectPackageSrcTsFiles(repoRoot) {
   return files.sort()
 }
 
-function resolveImportedConst(fromFile, spec, exportName) {
+function resolveImportedConst(fromFile, spec, exportName, cache) {
   if (!spec.startsWith('.')) return undefined
   const target = resolve(dirname(fromFile), spec)
   if (!existsSync(target)) return undefined
-  const { sf } = readSourceFile(target)
-  const { table } = buildConstTable(sf)
+  const { sf } = cache.source(target)
+  const { table } = cache.constTable(target)
   const val = table.get(exportName)
   if (val === undefined) return undefined
   const decl = findExportedConst(sf, exportName)
@@ -559,15 +592,15 @@ function resolveImportedConst(fromFile, spec, exportName) {
   }
 }
 
-function scanSpecialistDomains(repoRoot, srcFiles) {
+function scanSpecialistDomains(repoRoot, srcFiles, cache) {
   const domains = []
   const runtimeSkillsMap = new Map()
 
   for (const filePath of srcFiles) {
-    const raw = readFileSync(filePath, 'utf8')
+    const raw = cache.text(filePath)
     if (!raw.includes('registerSpecialistDomain')) continue
 
-    const sf = ts.createSourceFile(filePath, raw, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+    const { sf } = cache.source(filePath)
     // Gather relative imports for resolving imported constants (e.g., MATH_DOMAIN_SKILLS)
     const importMap = new Map()
     for (const stmt of sf.statements) {
@@ -585,7 +618,7 @@ function scanSpecialistDomains(repoRoot, srcFiles) {
     const external = new Map()
     const importedMeta = new Map()
     for (const [localName, info] of importMap) {
-      const resolved = resolveImportedConst(filePath, info.spec, info.importedName)
+      const resolved = resolveImportedConst(filePath, info.spec, info.importedName, cache)
       if (resolved) {
         external.set(localName, resolved.value)
         importedMeta.set(localName, resolved)
@@ -685,7 +718,7 @@ function scanSpecialistDomains(repoRoot, srcFiles) {
   return { domains, runtimeSkills: [...runtimeSkillsMap.values()] }
 }
 
-function scanContextPipeline(repoRoot, srcFiles) {
+function scanContextPipeline(repoRoot, srcFiles, cache) {
   const layers = []
   let tones = []
   let presetCapabilities = {}
@@ -693,7 +726,7 @@ function scanContextPipeline(repoRoot, srcFiles) {
   // 1. Parse decorate.ts for built-in systemPrompt sections/contexts + tones + PRESET_CAPABILITIES
   const decoratePath = join(repoRoot, 'packages/core/agents/src/decorate.ts')
   if (existsSync(decoratePath)) {
-    const { text, sf } = readSourceFile(decoratePath)
+    const { text, sf } = cache.source(decoratePath)
     const { evalExpr, table } = buildConstTable(sf)
     tones = table.get('tones') ?? []
     presetCapabilities = table.get('PRESET_CAPABILITIES') ?? {}
@@ -740,9 +773,10 @@ function scanContextPipeline(repoRoot, srcFiles) {
   // 2. Scan all files that define a ContextContributor object ({ id, order, label, isEnabled, render, tools })
   const seenContributors = new Set()
   for (const filePath of srcFiles) {
-    const raw = readFileSync(filePath, 'utf8')
+    const raw = cache.text(filePath)
     if (!raw.includes('ContextContributor') && !raw.includes('registerContextContributor')) continue
-    const sf = ts.createSourceFile(filePath, raw, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+    const { sf } = cache.source(filePath)
+    const allLines = raw.split(/\r?\n/)
     const { evalExpr, table } = buildConstTable(sf)
 
     const budgetConst = [...table.entries()].find(([k, v]) => /BUDGET/i.test(k) && typeof v === 'number')
@@ -776,9 +810,8 @@ function scanContextPipeline(repoRoot, srcFiles) {
           const span = lineSpan(sf, node)
           // Grab the enclosing function or nearby render function snippet for inspection
           let snippetStart = Math.max(1, span.startLine - 2)
-          let snippetEnd = Math.min(raw.split(/\r?\n/).length, span.endLine + 2)
+          let snippetEnd = Math.min(allLines.length, span.endLine + 2)
           // Include preceding render helper if short enough
-          const allLines = raw.split(/\r?\n/)
           layers.push({
             id: `werden:contrib:${id}`,
             contributorId: id,
@@ -966,15 +999,16 @@ export function collectWorkspaceContext(repoRoot = DEFAULT_REPO_ROOT) {
   const root = resolve(repoRoot)
   const startedAt = Date.now()
 
-  const contractsMeta = parseContractsMeta(root)
-  const personas = parsePersonas(root, contractsMeta)
-  const roleTools = parseRoleTools(root)
-  const agentSpecDefaults = parseAgentSpecDefaults(root)
+  const cache = createReadCache()
+  const contractsMeta = parseContractsMeta(root, cache)
+  const personas = parsePersonas(root, contractsMeta, cache)
+  const roleTools = parseRoleTools(root, cache)
+  const agentSpecDefaults = parseAgentSpecDefaults(root, cache)
   const patchData = parsePatchYaml(root)
   const bundled = scanBundledSkills(root)
   const srcFiles = collectPackageSrcTsFiles(root)
-  const { domains, runtimeSkills } = scanSpecialistDomains(root, srcFiles)
-  const pipeline = scanContextPipeline(root, srcFiles)
+  const { domains, runtimeSkills } = scanSpecialistDomains(root, srcFiles, cache)
+  const pipeline = scanContextPipeline(root, srcFiles, cache)
 
   const allSkills = [...bundled.skills, ...runtimeSkills]
   const allGroups = [...bundled.groups, ...(runtimeSkills.length ? ['runtime:math'] : [])]
