@@ -97,7 +97,7 @@ describe('werden_paper_whale native literature tool', () => {
     expect(stdout).toContain('paper_whale.py self-test passed')
   }, 30_000)
 
-  it('keeps preview and search out of the catalog and caps default run/enrich imports at 200 ranked records', async () => {
+  async function setupImportBudgetScenario() {
     const ctx = new Context()
     const root = mkdtempSync(join(tmpdir(), 'werden-whale-import-budget-'))
     try {
@@ -120,40 +120,92 @@ describe('werden_paper_whale native literature tool', () => {
       const ids = Array.from({ length: 201 }, (_, i) => `2604.${String(201 - i).padStart(5, '0')}`)
       const runDir = join(ws.pathFor('libraryDerived'), 'paper-whale', topicId, 'budget')
       const runArgs = { termGroups, outputSubdir: 'budget', maxResults: ids.length, skipDoiDiscovery: true }
-      type Result = { importedCount: number; importedPaperIds: string[]; count: number; totalHits: number; truncated: boolean; degraded: boolean; reason: string; sortBy: string; fulltextJobId: string; fulltextQueuedCount: number }
+      type Result = { importedCount: number; importedPaperIds: string[]; count: number; totalHits: number; truncated: boolean; degraded: boolean; reason: string; sortBy: string; fulltextJobId: string; fulltextQueuedCount: number; importResults: { sourceId: string; paperId: string | null; degraded: boolean; reason: string }[] }
       const execute = async (mode: string, importLimit?: number) => await tool.execute(
         { ...runArgs, mode, ...(mode === 'search' || mode === 'preview' ? { objectId: survey.id } : {}), ...(importLimit === undefined ? {} : { importLimit }) }, exec,
       ) as Result
       const catalog = () => ws.paperCatalog.list(topicId, 250, 0)
-      for (const mode of ['preview', 'search', 'run', 'enrich']) {
-        await expect(execute(mode, 201)).rejects.toThrow(/0 到 200/)
+      return {
+        ctx, ws, fiber, tool, exec, survey, queueFulltext, termGroups, ids, runDir, topicId, execute, catalog,
+        cleanup: async () => {
+          await ctx.fiber.dispose()
+          rmSync(root, { recursive: true, force: true, maxRetries: 5 })
+        },
       }
-      expect(await execute('preview', 200)).toMatchObject({ fulltextQueueStatus: 'not_applicable', importedCount: 0, publishedAssets: [] })
-      expect(existsSync(runDir)).toBe(false)
-      seedArxivCache(runDir, ids, 420, buildPaperWhaleQuery(termGroups))
-      expect(await execute('search', 200)).toMatchObject({ count: 201, importedCount: 0, totalHits: 420, truncated: true, sortBy: 'relevance', degraded: true, publishedAssets: [] })
-      expect((await ctx.werdenObjects.inspect(survey.id)).assets).toEqual([])
-      expect(catalog()).toEqual([])
-      expect(await execute('run', 0)).toMatchObject({ fulltextQueueStatus: 'not_queued', count: 201, importedCount: 0 })
-      expect(catalog()).toEqual([])
-      const run = await execute('run')
+    } catch (error) {
+      await ctx.fiber.dispose()
+      rmSync(root, { recursive: true, force: true, maxRetries: 5 })
+      throw error
+    }
+  }
+
+  it('rejects importLimit above 200 in every mode and keeps preview out of the catalog', async () => {
+    const s = await setupImportBudgetScenario()
+    try {
+      for (const mode of ['preview', 'search', 'run', 'enrich']) {
+        await expect(s.execute(mode, 201)).rejects.toThrow(/0 到 200/)
+      }
+      expect(await s.execute('preview', 200)).toMatchObject({ fulltextQueueStatus: 'not_applicable', importedCount: 0, publishedAssets: [] })
+      expect(existsSync(s.runDir)).toBe(false)
+      await s.fiber.dispose()
+      expect(s.ctx.werdenAgents.listDomains().some(domain => domain.presetId === 'werden-literature')).toBe(false)
+    } finally {
+      await s.cleanup()
+    }
+  }, 30_000)
+
+  it('keeps search out of the catalog while returning ranked results', async () => {
+    const s = await setupImportBudgetScenario()
+    try {
+      seedArxivCache(s.runDir, s.ids, 420, buildPaperWhaleQuery(s.termGroups))
+      expect(await s.execute('search', 200)).toMatchObject({ count: 201, importedCount: 0, totalHits: 420, truncated: true, sortBy: 'relevance', degraded: true, publishedAssets: [] })
+      expect((await s.ctx.werdenObjects.inspect(s.survey.id)).assets).toEqual([])
+      expect(s.catalog()).toEqual([])
+      await s.fiber.dispose()
+      expect(s.ctx.werdenAgents.listDomains().some(domain => domain.presetId === 'werden-literature')).toBe(false)
+    } finally {
+      await s.cleanup()
+    }
+  }, 30_000)
+
+  it('caps default run imports at 200 ranked records and queues fulltext once', async () => {
+    const s = await setupImportBudgetScenario()
+    try {
+      seedArxivCache(s.runDir, s.ids, 420, buildPaperWhaleQuery(s.termGroups))
+      expect(await s.execute('run', 0)).toMatchObject({ fulltextQueueStatus: 'not_queued', count: 201, importedCount: 0 })
+      expect(s.catalog()).toEqual([])
+      const run = await s.execute('run')
       expect(run).toMatchObject({ count: 201, importedCount: 200, totalHits: 420, truncated: true, degraded: true })
-      expect(queueFulltext).toHaveBeenCalledWith(run.importedPaperIds, topicId, expect.any(AbortSignal))
+      expect(s.queueFulltext).toHaveBeenCalledWith(run.importedPaperIds, s.topicId, expect.any(AbortSignal))
       expect(run.fulltextJobId).toBe('fulltext-job')
       expect(run.fulltextQueuedCount).toBe(200)
       expect(run).toMatchObject({ fulltextQueueStatus: 'running', fulltextQueueReason: '' })
-      expect(JSON.stringify(tool.output.render({} as never, run as never))).toContain('fulltextJobId=fulltext-job')
+      expect(JSON.stringify(s.tool.output.render({} as never, run as never))).toContain('fulltextJobId=fulltext-job')
       expect(run.reason).toContain('已截断')
-      const receipts = (run as Result & {importResults: {sourceId:string;paperId:string}[]}).importResults
+      const receipts = run.importResults
       expect(receipts).toHaveLength(200)
       expect(receipts.map(row => row.paperId)).toEqual(run.importedPaperIds)
-      expect(receipts.at(-1)?.sourceId).toContain(ids[199]!)
-      const members = catalog()
+      expect(receipts.at(-1)?.sourceId).toContain(s.ids[199]!)
+      const members = s.catalog()
       expect(members).toHaveLength(200)
       const byPaper = new Map(members.map(paper => [paper.paperId, paper.arxiv]))
-      expect(run.importedPaperIds.map(id => byPaper.get(id))).toEqual(ids.slice(0, 200))
-      queueFulltext.mockRejectedValueOnce(new Error('queue unavailable'))
-      const enriched = await execute('enrich')
+      expect(run.importedPaperIds.map(id => byPaper.get(id))).toEqual(s.ids.slice(0, 200))
+      await s.fiber.dispose()
+      expect(s.ctx.werdenAgents.listDomains().some(domain => domain.presetId === 'werden-literature')).toBe(false)
+    } finally {
+      await s.cleanup()
+    }
+  }, 30_000)
+
+  it('caps default enrich imports at 200 ranked records and reports fulltext queue failure', async () => {
+    const s = await setupImportBudgetScenario()
+    try {
+      seedArxivCache(s.runDir, s.ids, 420, buildPaperWhaleQuery(s.termGroups))
+      const run = await s.execute('run')
+      const receipts = run.importResults
+      const members = s.catalog()
+      s.queueFulltext.mockRejectedValueOnce(new Error('queue unavailable'))
+      const enriched = await s.execute('enrich')
       expect(enriched).toMatchObject({ degraded: true, fulltextJobId: '', fulltextQueuedCount: 0 })
       expect(enriched.reason).toContain('FULLTEXT_QUEUE_FAILED')
       expect(enriched).toMatchObject({ fulltextQueueStatus: 'failed', fulltextQueueReason: 'FULLTEXT_QUEUE_FAILED' })
@@ -161,13 +213,12 @@ describe('werden_paper_whale native literature tool', () => {
       expect(enriched).toHaveProperty('importResults', receipts)
       expect(enriched.importedPaperIds).toEqual(run.importedPaperIds)
       expect(enriched.importedCount).toBe(200)
-      expect(catalog()).toHaveLength(200)
-      expect(members.some(paper => existsSync(join(ws.pathFor('librarySourcePapers'), paper.paperId, 'source.pdf')))).toBe(false)
-      await fiber.dispose()
-      expect(ctx.werdenAgents.listDomains().some(domain => domain.presetId === 'werden-literature')).toBe(false)
+      expect(s.catalog()).toHaveLength(200)
+      expect(members.some(paper => existsSync(join(s.ws.pathFor('librarySourcePapers'), paper.paperId, 'source.pdf')))).toBe(false)
+      await s.fiber.dispose()
+      expect(s.ctx.werdenAgents.listDomains().some(domain => domain.presetId === 'werden-literature')).toBe(false)
     } finally {
-      await ctx.fiber.dispose()
-      rmSync(root, { recursive: true, force: true, maxRetries: 5 })
+      await s.cleanup()
     }
   }, 30_000)
 

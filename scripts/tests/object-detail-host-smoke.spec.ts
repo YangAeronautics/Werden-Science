@@ -91,12 +91,39 @@ describe('object-detail host scenario', () => {
     expect(result.stdout).not.toContain('PASS')
   })
 
-  it('never boots a combined, networked or unsupported-release scenario', () => {
-    expect(run(['--object-detail', '--backend-only']).stderr).toContain('standalone real-browser scenario')
-    expect(run(['--object-detail'], { WERDEN_SMOKE_API_KEY: 'test-only' }).stderr).toContain('runs offline')
-    expect(run(['--object-detail'], { WERDEN_SMOKE_RELEASE: '0.2.3-alpha.3' }).stderr).toContain('requires 0.3.0-rc.4')
-    expect(run(['--object-detail-content', '--native-job-probe']).stderr).toContain('standalone real-browser scenario')
-    expect(run(['--object-detail-visual', '--object-detail']).stderr).toContain('standalone real-browser scenario')
+  it.each([
+    {
+      name: '--object-detail with --backend-only',
+      flags: ['--object-detail', '--backend-only'],
+      env: {},
+      expected: 'standalone real-browser scenario',
+    },
+    {
+      name: '--object-detail with an API key',
+      flags: ['--object-detail'],
+      env: { WERDEN_SMOKE_API_KEY: 'test-only' },
+      expected: 'runs offline',
+    },
+    {
+      name: '--object-detail with an unsupported release',
+      flags: ['--object-detail'],
+      env: { WERDEN_SMOKE_RELEASE: '0.2.3-alpha.3' },
+      expected: 'requires 0.3.0-rc.4',
+    },
+    {
+      name: '--object-detail-content with --native-job-probe',
+      flags: ['--object-detail-content', '--native-job-probe'],
+      env: {},
+      expected: 'standalone real-browser scenario',
+    },
+    {
+      name: '--object-detail-visual with --object-detail',
+      flags: ['--object-detail-visual', '--object-detail'],
+      env: {},
+      expected: 'standalone real-browser scenario',
+    },
+  ])('never boots a combined, networked or unsupported-release scenario: $name', ({ flags, env, expected }) => {
+    expect(run(flags, env).stderr).toContain(expected)
   })
 
   it('derives an actual row count, run hashes, split scan and bound figure from the synthetic input', async () => {
