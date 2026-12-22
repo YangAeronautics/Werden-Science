@@ -402,10 +402,21 @@ setInterval(() => {}, 1000)
     mkdirSync(binDir, { recursive: true })
     let command = join(binDir, 'tavotto')
     if (process.platform === 'win32') {
-      const jsPath = join(binDir, 'tavotto-stub.cjs')
-      writeFileSync(jsPath, scriptBody, 'utf8')
+      // Real Tavotto starts directly; the Windows test stub should not add a second node process
+      // launch under the manager's 5s handshake budget. Write the handshake with cmd built-ins,
+      // consume the manager's hello line, then block on stdin until dispose() closes it.
       command = join(binDir, 'tavotto.cmd')
-      writeFileSync(command, `@echo off\r\n"${process.execPath}" "${jsPath}" %*\r\n`, 'utf8')
+      writeFileSync(command, [
+        '@echo off',
+        'if not defined TAVOTTO_DESKTOP_HANDSHAKE exit /b 2',
+        '>"%TAVOTTO_DESKTOP_HANDSHAKE%" echo {"ready":true,"port":9}',
+        'set /p WERDEN_TAVOTTO_HELLO=',
+        'if errorlevel 1 exit /b 0',
+        'set /p WERDEN_TAVOTTO_WAIT=',
+        'if errorlevel 1 exit /b 0',
+        'exit /b 0',
+        '',
+      ].join('\r\n'), 'utf8')
     } else {
       writeFileSync(command, scriptBody, 'utf8')
       chmodSync(command, 0o755)
