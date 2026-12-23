@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import {
   analyzePngBase64,
   classifyPageUrls,
+  evaluateFixtureReceiptRows,
   evaluateModelCatalog,
   evaluateRenderPhase,
   evaluateTargetSet,
@@ -78,6 +79,25 @@ function baseResult(mode) {
       workbench: null,
       summary: null,
       afterUninstall: null,
+    },
+    fixture: {
+      receiptAvailable: false,
+      receiptEventCount: 0,
+      adapterRegistered: false,
+      seeded: false,
+      errorCount: 0,
+      seedErrorCode: 'NONE',
+      ok: false,
+    },
+    composer: {
+      wiTopicOpenCount: 0,
+      topicTitleButtonCount: 0,
+      composerCount: 0,
+      composerVisible: false,
+      workbenchVisible: false,
+      firstRunGuidePresent: false,
+      ready: false,
+      failureCode: 'NONE',
     },
     models: {
       fetched: false,
@@ -551,19 +571,80 @@ async function enterWorkbench(page, result) {
   result.entry.firstRunGuideDismissed = guide.dismissed;
 }
 
-async function ensureTopicAndComposer(page, cfg) {
+function readFixtureReceiptFile(receiptPath) {
+  try {
+    if (typeof receiptPath !== 'string' || !fs.existsSync(receiptPath)) return { receiptAvailable: false, rows: [] };
+    const text = fs.readFileSync(receiptPath, 'utf8');
+    const lines = text.split(/\r?\n/).filter((line) => line.trim().length > 0);
+    const rows = [];
+    for (let i = 0; i < lines.length; i++) {
+      try {
+        rows.push(JSON.parse(lines[i]));
+      } catch {
+        // A trailing line may be mid-append during polling; ignore only that line
+        // and retry on the next poll. Final verification still counts parse errors.
+        if (i !== lines.length - 1) rows.push(null);
+      }
+    }
+    return { receiptAvailable: true, rows };
+  } catch {
+    return { receiptAvailable: false, rows: [] };
+  }
+}
+
+function recordFixtureState(cfg, result) {
+  const read = readFixtureReceiptFile(cfg.receipt);
+  const evaluated = evaluateFixtureReceiptRows(read.rows);
+  result.fixture = { receiptAvailable: read.receiptAvailable === true, ...evaluated };
+  return result.fixture;
+}
+
+async function waitForFixtureSeeded(cfg, result, timeoutMs = 120000) {
+  const deadline = Date.now() + timeoutMs;
+  let state = recordFixtureState(cfg, result);
+  while (!state.seeded && state.errorCount === 0 && Date.now() < deadline) {
+    await sleep(400);
+    state = recordFixtureState(cfg, result);
+  }
+  if (!state.seeded || state.errorCount > 0) throw new SafeFailure('FIXTURE_NOT_SEEDED');
+}
+
+async function refreshComposerDiagnostics(page, cfg, result, guideSeen) {
+  const composer = page.locator('textarea[aria-label="AI 对话消息输入"]');
+  const composerCount = await composer.count().catch(() => 0);
+  const composerVisible = composerCount > 0 && (await composer.first().isVisible().catch(() => false));
+  const workbenchVisible = await page.locator('[data-werden-ui]').first().isVisible().catch(() => false);
+  const wiTopicOpenCount = await page.locator('button.wi-topic-open').filter({ hasText: cfg.topicTitle }).count().catch(() => 0);
+  const topicTitleButtonCount = await page.locator('button').filter({ hasText: cfg.topicTitle }).count().catch(() => 0);
+  result.composer.wiTopicOpenCount = safeInt(wiTopicOpenCount);
+  result.composer.topicTitleButtonCount = safeInt(topicTitleButtonCount);
+  result.composer.composerCount = safeInt(composerCount);
+  result.composer.composerVisible = composerVisible === true;
+  result.composer.workbenchVisible = workbenchVisible === true;
+  result.composer.firstRunGuidePresent = result.composer.firstRunGuidePresent === true || guideSeen === true;
+  return { composer, composerVisible, workbenchVisible, wiTopicOpenCount, topicTitleButtonCount };
+}
+
+async function ensureTopicAndComposer(page, cfg, result) {
   const deadline = Date.now() + 90000;
   let lastClick = 0;
+  let guideSeen = false;
   while (Date.now() < deadline) {
-    await dismissFirstRun(page);
-    const composer = page.locator('textarea[aria-label="AI 对话消息输入"]');
-    if ((await composer.count().catch(() => 0)) > 0 && (await composer.first().isVisible().catch(() => false))) {
+    const guide = await dismissFirstRun(page);
+    guideSeen = guideSeen || guide.present === true;
+    const diag = await refreshComposerDiagnostics(page, cfg, result, guideSeen);
+    if (diag.composerVisible) {
       await dismissFirstRun(page);
-      return;
+      const settled = await refreshComposerDiagnostics(page, cfg, result, guideSeen);
+      if (settled.composerVisible) {
+        result.composer.ready = true;
+        result.composer.failureCode = 'NONE';
+        return;
+      }
     }
     if (Date.now() - lastClick > 1500) {
       const topicOpen = page.locator('button.wi-topic-open').filter({ hasText: cfg.topicTitle });
-      if ((await topicOpen.count().catch(() => 0)) > 0) {
+      if (diag.wiTopicOpenCount > 0) {
         try {
           await topicOpen.first.click({ timeout: 5000 });
           lastClick = Date.now();
@@ -574,7 +655,7 @@ async function ensureTopicAndComposer(page, cfg) {
         }
       }
       const topicButton = page.locator('button').filter({ hasText: cfg.topicTitle });
-      if ((await topicOpen.count().catch(() => 0)) === 0 && (await topicButton.count().catch(() => 0)) > 0) {
+      if (diag.wiTopicOpenCount === 0 && diag.topicTitleButtonCount > 0) {
         try {
           await topicButton.first.click({ timeout: 5000 });
           lastClick = Date.now();
@@ -585,7 +666,7 @@ async function ensureTopicAndComposer(page, cfg) {
         }
       }
       const back = page.locator('[aria-label="Werden Science，返回全部课题"]');
-      if ((await topicOpen.count().catch(() => 0)) === 0 && (await topicButton.count().catch(() => 0)) === 0 && (await back.count().catch(() => 0)) > 0) {
+      if (diag.wiTopicOpenCount === 0 && diag.topicTitleButtonCount === 0 && (await back.count().catch(() => 0)) > 0) {
         try {
           await back.first.click({ timeout: 3000 });
           lastClick = Date.now();
@@ -599,8 +680,24 @@ async function ensureTopicAndComposer(page, cfg) {
     await sleep(500);
   }
   const composer = page.locator('textarea[aria-label="AI 对话消息输入"]');
-  await composer.first().waitFor({ state: 'visible', timeout: 30000 });
-  await dismissFirstRun(page);
+  let finalWaitOk = false;
+  try {
+    await composer.first().waitFor({ state: 'visible', timeout: 30000 });
+    finalWaitOk = true;
+  } catch {
+    finalWaitOk = false;
+  }
+  const guide = await dismissFirstRun(page);
+  guideSeen = guideSeen || guide.present === true;
+  const finalDiag = await refreshComposerDiagnostics(page, cfg, result, guideSeen);
+  if (finalWaitOk && finalDiag.composerVisible) {
+    result.composer.ready = true;
+    result.composer.failureCode = 'NONE';
+    return;
+  }
+  result.composer.ready = false;
+  result.composer.failureCode = 'TOPIC_OR_COMPOSER_NOT_READY';
+  throw new SafeFailure('TOPIC_OR_COMPOSER_NOT_READY');
 }
 
 async function waitActiveSession(page, expectedId, previous, timeoutMs = 30000) {
@@ -825,7 +922,8 @@ async function runFull(browser, cfg, welcomePath, result) {
   await requireRender(page, 'beforeEntry', result);
   await enterWorkbench(page, result);
   await requireRender(page, 'workbench', result);
-  await ensureTopicAndComposer(page, cfg);
+  await waitForFixtureSeeded(cfg, result);
+  await ensureTopicAndComposer(page, cfg, result);
   result.entry.supervisorSessionSelected = await selectSession(page, 'supervisor');
   if (!result.entry.supervisorSessionSelected) throw new SafeFailure('SUPERVISOR_SESSION_UNAVAILABLE');
   const textNow = await bodyText(page);
@@ -865,7 +963,8 @@ async function runRestart(browser, cfg, welcomePath, result) {
   await requireRender(page, 'beforeEntry', result);
   await enterWorkbench(page, result);
   await requireRender(page, 'workbench', result);
-  await ensureTopicAndComposer(page, cfg);
+  await waitForFixtureSeeded(cfg, result);
+  await ensureTopicAndComposer(page, cfg, result);
   result.entry.supervisorSessionSelected = await selectSession(page, 'supervisor');
   if (!result.entry.supervisorSessionSelected) throw new SafeFailure('SUPERVISOR_SESSION_UNAVAILABLE');
   const textNow = await bodyText(page);

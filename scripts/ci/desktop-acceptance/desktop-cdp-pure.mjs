@@ -340,10 +340,39 @@ const REQUIRED_RECEIPT_EVENTS = Object.freeze([
   'reply:werden_report_to_supervisor',
 ]);
 
+export function evaluateFixtureReceiptRows(rows) {
+  const safeRows = Array.isArray(rows) ? rows : [];
+  let parseErrors = 0;
+  const events = [];
+  for (const row of safeRows) {
+    if (row && typeof row.event === 'string') {
+      events.push(row.event);
+    } else {
+      parseErrors++;
+      events.push('PARSE_ERROR');
+    }
+  }
+  const seedErrors = safeRows.filter((row) => row && row.event === 'seed-error');
+  const lastSeedError = seedErrors.length > 0 ? seedErrors[seedErrors.length - 1] : null;
+  const candidateCode = typeof lastSeedError?.code === 'string' && SAFE_CODE_PATTERN.test(lastSeedError.code) ? lastSeedError.code : '';
+  const seedErrorCode = seedErrors.length > 0 ? (candidateCode || 'SEED_FAILED') : 'NONE';
+  const adapterRegistered = events.includes('adapter-registered');
+  const seeded = events.includes('seeded');
+  const errorCount = events.filter((event) => event.startsWith('error:') || event === 'seed-error').length + parseErrors;
+  return {
+    receiptEventCount: events.length,
+    adapterRegistered,
+    seeded,
+    errorCount,
+    seedErrorCode,
+    ok: seeded && errorCount === 0,
+  };
+}
+
 export function evaluateReceiptRows(rows, cfg) {
   const safeRows = Array.isArray(rows) ? rows : [];
   const events = safeRows.map((row) => (row && typeof row.event === 'string' ? row.event : 'PARSE_ERROR'));
-  const errors = events.filter((event) => event.startsWith('error:'));
+  const errors = events.filter((event) => event.startsWith('error:') || event === 'seed-error');
   const confirmGapEvents = events.filter((event) => event === 'reply:werden_survey_confirm_gap').length;
   const missingEvents = REQUIRED_RECEIPT_EVENTS.filter((event) => !events.includes(event));
   const scriptedModelTagged = safeRows.length > 0 && safeRows.every((row) => row && row.provider === cfg.provider && row.model === cfg.model);
