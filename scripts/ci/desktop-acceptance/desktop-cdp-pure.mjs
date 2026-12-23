@@ -417,6 +417,48 @@ export function evaluateScienceChecks(input) {
   return { checks, allPass: Object.values(checks).every(Boolean) };
 }
 
+const FIRST_RUN_ERROR_KINDS = new Set(['NONE', 'WEBGL', 'UNDEFINED', 'NULL', 'FETCH', 'FUNCTION', 'OTHER']);
+
+export function classifyFirstRunError(text) {
+  if (typeof text !== 'string' || text.length === 0) return 'OTHER';
+  const lower = text.toLowerCase();
+  if (lower.includes('webgl')) return 'WEBGL';
+  if (lower.includes('undefined')) return 'UNDEFINED';
+  if (lower.includes('null')) return 'NULL';
+  if (lower.includes('fetch')) return 'FETCH';
+  if (lower.includes('function')) return 'FUNCTION';
+  return 'OTHER';
+}
+
+export function normalizeFirstRunErrorKind(value) {
+  return typeof value === 'string' && FIRST_RUN_ERROR_KINDS.has(value) ? value : 'OTHER';
+}
+
+const API_PATH_ALLOWLIST = new Set([
+  '/werden/api/snapshot',
+  '/werden/api/models',
+  '/werden/api/intake/overview',
+  '/werden/api/first-run',
+  '/werden/api/runtime',
+  '/werden/api/capabilities',
+  '/werden/api/events',
+  '/werden/api/workspace',
+  '/werden/api/topics',
+]);
+
+export function canonicalApiPath(rawUrl) {
+  if (typeof rawUrl !== 'string' || rawUrl.length === 0) return null;
+  let pathname;
+  try {
+    pathname = new URL(rawUrl, 'http://127.0.0.1/').pathname;
+  } catch {
+    return null;
+  }
+  if (!pathname.startsWith('/werden/api/')) return null;
+  const cleaned = pathname.replace(/\/+$/, '');
+  return API_PATH_ALLOWLIST.has(cleaned) ? cleaned : 'OTHER_API';
+}
+
 export function evaluateUninstallChecks(checks) {
   if (!checks || typeof checks !== 'object') return false;
   return Object.keys(checks).length > 0 && Object.values(checks).every((value) => value === true);

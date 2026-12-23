@@ -7,6 +7,8 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import {
   analyzePngBase64,
+  canonicalApiPath,
+  classifyFirstRunError,
   classifyPageUrls,
   evaluateFixtureReceiptRows,
   evaluateModelCatalog,
@@ -98,6 +100,30 @@ function baseResult(mode) {
       firstRunGuidePresent: false,
       ready: false,
       failureCode: 'NONE',
+      firstRunLayerCount: 0,
+      firstRunStageCount: 0,
+      firstRunGuideAriaCount: 0,
+      firstRunModalAriaCount: 0,
+      firstRunErrorBoundaryCount: 0,
+      firstRunErrorKind: 'NONE',
+      firstRunErrorTextLength: 0,
+      firstRunDeferred: false,
+      wiFrameInert: false,
+      wiFrameScreen: 'NONE',
+      topicHitType: 'NONE',
+      clickAttempts: 0,
+      clickSuccesses: 0,
+      lastClickError: 'NONE',
+      domClickAttempted: false,
+      domClickNavigated: false,
+    },
+    telemetry: {
+      pageErrorCount: 0,
+      consoleErrorCount: 0,
+      apiFailureCount: 0,
+      apiFailures: [],
+      snapshotStatus: 0,
+      intakeOverviewStatus: 0,
     },
     models: {
       fetched: false,
@@ -488,24 +514,124 @@ async function requireRender(page, label, result) {
   }
 }
 
-async function dismissFirstRun(page) {
+async function recordFirstRunDiagnostics(page, result) {
+  const counts = {
+    layerCount: await page.locator('[data-slot="research-first-run-layer"]').count().catch(() => 0),
+    stageCount: await page.locator('[data-slot="research-first-run-stage"]').count().catch(() => 0),
+    guideAriaCount: await page.locator('[aria-label="科研工作台首启引导"]').count().catch(() => 0),
+    modalAriaCount: await page.locator('[aria-label="Werden 科研工作台引导"]').count().catch(() => 0),
+    errorBoundaryCount: await page.locator('[data-slot="first-run-error-boundary"]').count().catch(() => 0),
+  };
+  result.composer.firstRunLayerCount = safeInt(counts.layerCount);
+  result.composer.firstRunStageCount = safeInt(counts.stageCount);
+  result.composer.firstRunGuideAriaCount = safeInt(counts.guideAriaCount);
+  result.composer.firstRunModalAriaCount = safeInt(counts.modalAriaCount);
+  result.composer.firstRunErrorBoundaryCount = safeInt(counts.errorBoundaryCount);
+  if (counts.errorBoundaryCount > 0) {
+    let text = '';
+    try {
+      text = await page.locator('[data-slot="first-run-error-boundary"]').first().innerText({ timeout: 2000 });
+    } catch {
+      text = '';
+    }
+    result.composer.firstRunErrorKind = classifyFirstRunError(typeof text === 'string' ? text : '');
+    result.composer.firstRunErrorTextLength = safeInt(typeof text === 'string' ? text.length : 0);
+  } else {
+    result.composer.firstRunErrorKind = 'NONE';
+    result.composer.firstRunErrorTextLength = 0;
+  }
+  return counts;
+}
+
+function classifyClickError(error) {
+  const name = error && typeof error.name === 'string' ? error.name : '';
+  const message = error && typeof error.message === 'string' ? error.message : '';
+  if (/intercept/i.test(message)) return 'INTERCEPTED';
+  if (name === 'TimeoutError' || /timeout/i.test(message)) return 'TIMEOUT';
+  return 'OTHER';
+}
+
+async function getWiFrameState(page) {
+  const state = await page.evaluate(() => {
+    const frame = document.querySelector('.wi-frame');
+    if (!frame) return { present: false, inert: false, screen: 'NONE' };
+    const inert = frame.hasAttribute('inert') || frame.inert === true;
+    const raw = frame.getAttribute('data-screen');
+    const screen = raw === 'topics' || raw === 'sessions' ? raw : (raw ? 'OTHER' : 'NONE');
+    return { present: true, inert, screen };
+  }).catch(() => null);
+  return {
+    present: state && state.present === true,
+    inert: state && state.inert === true,
+    screen: safeEnum(state && state.screen, new Set(['topics', 'sessions', 'OTHER', 'NONE']), 'NONE'),
+  };
+}
+
+async function getTopicHitType(page, cfg) {
+  const hit = await page.evaluate((title) => {
+    let target = [...document.querySelectorAll('button.wi-topic-open')].find((b) => (b.innerText || '').includes(title));
+    if (!target) target = [...document.querySelectorAll('button')].find((b) => (b.innerText || '').includes(title));
+    if (!target) return 'NONE';
+    const rect = target.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1) return 'NONE';
+    const x = Math.round(rect.left + rect.width / 2);
+    const y = Math.round(rect.top + rect.height / 2);
+    if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return 'NONE';
+    const el = document.elementFromPoint(x, y);
+    if (!el) return 'NONE';
+    if (el === target || target.contains(el)) return 'TOPIC_BUTTON';
+    if (el.closest('[data-slot="research-first-run-layer"], [data-slot="research-first-run-stage"], [data-slot="first-run-error-boundary"], [aria-label="科研工作台首启引导"], [aria-label="Werden 科研工作台引导"]')) return 'FIRST_RUN_LAYER';
+    if (el.closest('[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog[open]')) return 'DIALOG';
+    return 'OTHER';
+  }, cfg.topicTitle).catch(() => 'NONE');
+  return safeEnum(hit, new Set(['TOPIC_BUTTON', 'FIRST_RUN_LAYER', 'DIALOG', 'OTHER', 'NONE']), 'NONE');
+}
+
+async function dismissFirstRun(page, result = null) {
   let present = false;
+  let errorBoundary = false;
+  let counts;
+  if (result) {
+    counts = await recordFirstRunDiagnostics(page, result);
+  } else {
+    counts = {
+      layerCount: await page.locator('[data-slot="research-first-run-layer"]').count().catch(() => 0),
+      guideAriaCount: await page.locator('[aria-label="科研工作台首启引导"], [aria-label="Werden 科研工作台引导"]').count().catch(() => 0),
+      errorBoundaryCount: await page.locator('[data-slot="first-run-error-boundary"]').count().catch(() => 0),
+    };
+  }
+  if (counts.errorBoundaryCount > 0) {
+    return { present: true, dismissed: false, deferred: false, errorBoundary: true };
+  }
+  let officialDeferClicked = false;
   for (let round = 0; round < 6; round++) {
+    const layer = page.locator('[data-slot="research-first-run-layer"]');
+    const layerCount = await layer.count().catch(() => 0);
     const containers = page.locator('[aria-label="科研工作台首启引导"], [aria-label="Werden 科研工作台引导"]');
-    const count = await containers.count().catch(() => 0);
-    if (count === 0) break;
+    const containerCount = await containers.count().catch(() => 0);
+    const errorCount = await page.locator('[data-slot="first-run-error-boundary"]').count().catch(() => 0);
+    if (errorCount > 0) {
+      errorBoundary = true;
+      present = true;
+      if (result) await recordFirstRunDiagnostics(page, result);
+      break;
+    }
+    if (layerCount === 0 && containerCount === 0) break;
     present = true;
+    const scope = layerCount > 0 ? layer : containers;
     let clicked = false;
-    for (const name of ['跳过其余', '跳过', '关闭']) {
-      const button = containers.getByRole('button', { name, exact: true });
+    // Official visible controls only. Never click error-boundary recovery buttons; those fail explicitly.
+    for (const name of ['稍后继续', '跳过其余', '跳过', '关闭']) {
+      const button = scope.getByRole('button', { name, exact: true });
       if ((await button.count().catch(() => 0)) > 0) {
         try {
           await button.first.click({ timeout: 1500 });
           clicked = true;
-          await sleep(300);
+          officialDeferClicked = true;
+          await sleep(400);
           break;
         } catch {
-          // try the next exact label
+          // try the next exact official label
         }
       }
     }
@@ -514,23 +640,20 @@ async function dismissFirstRun(page) {
       await sleep(250);
     }
   }
-  const remaining = await page.locator('[aria-label="科研工作台首启引导"], [aria-label="Werden 科研工作台引导"]').count().catch(() => 0);
-  if (remaining > 0) {
-    for (const name of ['跳过其余', '跳过']) {
-      const button = page.locator('[data-werden-ui]').getByRole('button', { name, exact: true });
-      if ((await button.count().catch(() => 0)) > 0 && (await button.first.isVisible().catch(() => false))) {
-        try {
-          await button.first.click({ timeout: 1500 });
-          await sleep(250);
-          break;
-        } catch {
-          // continue
-        }
-      }
-    }
+  const finalCounts = result
+    ? await recordFirstRunDiagnostics(page, result)
+    : {
+        layerCount: await page.locator('[data-slot="research-first-run-layer"]').count().catch(() => 0),
+        guideAriaCount: await page.locator('[aria-label="科研工作台首启引导"], [aria-label="Werden 科研工作台引导"]').count().catch(() => 0),
+        errorBoundaryCount: await page.locator('[data-slot="first-run-error-boundary"]').count().catch(() => 0),
+      };
+  if (finalCounts.errorBoundaryCount > 0) errorBoundary = true;
+  const dismissed = finalCounts.layerCount === 0 && finalCounts.guideAriaCount === 0 && finalCounts.errorBoundaryCount === 0;
+  const deferred = Boolean(officialDeferClicked && dismissed);
+  if (result) {
+    result.composer.firstRunGuidePresent = result.composer.firstRunGuidePresent === true || present;
   }
-  const finalCount = await page.locator('[aria-label="科研工作台首启引导"], [aria-label="Werden 科研工作台引导"]').count().catch(() => 0);
-  return { present, dismissed: finalCount === 0 };
+  return { present, dismissed, deferred, errorBoundary };
 }
 
 async function bodyText(page) {
@@ -566,9 +689,12 @@ async function enterWorkbench(page, result) {
   result.entry.entryClicked = true;
   await page.locator('[data-werden-ui]').first().waitFor({ state: 'visible', timeout: 30000 });
   result.entry.workbenchVisible = true;
-  const guide = await dismissFirstRun(page);
+  const guide = await dismissFirstRun(page, result);
   result.entry.firstRunGuidePresent = guide.present;
   result.entry.firstRunGuideDismissed = guide.dismissed;
+  result.composer.firstRunGuidePresent = result.composer.firstRunGuidePresent === true || guide.present === true;
+  if (guide.deferred) result.composer.firstRunDeferred = true;
+  if (guide.errorBoundary) throw new SafeFailure('FIRST_RUN_ERROR_BOUNDARY');
 }
 
 function readFixtureReceiptFile(receiptPath) {
@@ -609,6 +735,61 @@ async function waitForFixtureSeeded(cfg, result, timeoutMs = 120000) {
   if (!state.seeded || state.errorCount > 0) throw new SafeFailure('FIXTURE_NOT_SEEDED');
 }
 
+function recordApiFailure(result, rawUrl, status, failed) {
+  const safePath = canonicalApiPath(rawUrl);
+  if (!safePath) return;
+  result.telemetry.apiFailureCount = safeInt(result.telemetry.apiFailureCount + 1, 0, 0, 100000);
+  if (result.telemetry.apiFailures.length < 20) {
+    result.telemetry.apiFailures.push({ path: safePath, status: safeInt(status, 0, 0, 999), failed: failed === true });
+  }
+}
+
+function attachTelemetry(page, result) {
+  page.on('pageerror', () => {
+    result.telemetry.pageErrorCount = safeInt(result.telemetry.pageErrorCount + 1, 0, 0, 100000);
+  });
+  page.on('console', (message) => {
+    try {
+      if (message.type() === 'error') {
+        result.telemetry.consoleErrorCount = safeInt(result.telemetry.consoleErrorCount + 1, 0, 0, 100000);
+      }
+    } catch {
+      // ignore malformed console events
+    }
+  });
+  page.on('response', (response) => {
+    try {
+      const status = response.status();
+      if (status >= 400) recordApiFailure(result, response.url(), status, false);
+    } catch {
+      // ignore malformed response events
+    }
+  });
+  page.on('requestfailed', (request) => {
+    try {
+      recordApiFailure(result, request.url(), 0, true);
+    } catch {
+      // ignore malformed request events
+    }
+  });
+}
+
+async function probeApiStatus(page, apiPath) {
+  try {
+    const status = await page.evaluate(async (path) => {
+      try {
+        const response = await fetch(path, { cache: 'no-store' });
+        return response.status;
+      } catch {
+        return 0;
+      }
+    }, apiPath);
+    return safeInt(status, 0, 0, 999);
+  } catch {
+    return 0;
+  }
+}
+
 async function refreshComposerDiagnostics(page, cfg, result, guideSeen) {
   const composer = page.locator('textarea[aria-label="AI 对话消息输入"]');
   const composerCount = await composer.count().catch(() => 0);
@@ -622,19 +803,32 @@ async function refreshComposerDiagnostics(page, cfg, result, guideSeen) {
   result.composer.composerVisible = composerVisible === true;
   result.composer.workbenchVisible = workbenchVisible === true;
   result.composer.firstRunGuidePresent = result.composer.firstRunGuidePresent === true || guideSeen === true;
-  return { composer, composerVisible, workbenchVisible, wiTopicOpenCount, topicTitleButtonCount };
+  const firstRun = await recordFirstRunDiagnostics(page, result);
+  const frame = await getWiFrameState(page);
+  result.composer.wiFrameInert = frame.inert;
+  result.composer.wiFrameScreen = frame.screen;
+  result.composer.topicHitType = await getTopicHitType(page, cfg);
+  return { composer, composerVisible, workbenchVisible, wiTopicOpenCount, topicTitleButtonCount, firstRun };
 }
 
 async function ensureTopicAndComposer(page, cfg, result) {
-  const deadline = Date.now() + 90000;
+  result.telemetry.snapshotStatus = await probeApiStatus(page, '/werden/api/snapshot');
+  result.telemetry.intakeOverviewStatus = await probeApiStatus(page, '/werden/api/intake/overview');
+  const loopStart = Date.now();
+  const deadline = loopStart + 90000;
   let lastClick = 0;
   let guideSeen = false;
   while (Date.now() < deadline) {
-    const guide = await dismissFirstRun(page);
+    const guide = await dismissFirstRun(page, result);
+    if (guide.deferred) result.composer.firstRunDeferred = true;
     guideSeen = guideSeen || guide.present === true;
+    if (guide.errorBoundary) throw new SafeFailure('FIRST_RUN_ERROR_BOUNDARY');
     const diag = await refreshComposerDiagnostics(page, cfg, result, guideSeen);
+    if (diag.firstRun.errorBoundaryCount > 0) throw new SafeFailure('FIRST_RUN_ERROR_BOUNDARY');
     if (diag.composerVisible) {
-      await dismissFirstRun(page);
+      const settledGuide = await dismissFirstRun(page, result);
+      if (settledGuide.deferred) result.composer.firstRunDeferred = true;
+      if (settledGuide.errorBoundary) throw new SafeFailure('FIRST_RUN_ERROR_BOUNDARY');
       const settled = await refreshComposerDiagnostics(page, cfg, result, guideSeen);
       if (settled.composerVisible) {
         result.composer.ready = true;
@@ -644,37 +838,65 @@ async function ensureTopicAndComposer(page, cfg, result) {
     }
     if (Date.now() - lastClick > 1500) {
       const topicOpen = page.locator('button.wi-topic-open').filter({ hasText: cfg.topicTitle });
+      let actionTaken = false;
       if (diag.wiTopicOpenCount > 0) {
+        result.composer.clickAttempts = safeInt(result.composer.clickAttempts + 1);
         try {
-          await topicOpen.first.click({ timeout: 5000 });
+          await topicOpen.first().click({ timeout: 5000 });
+          result.composer.clickSuccesses = safeInt(result.composer.clickSuccesses + 1);
           lastClick = Date.now();
-          await sleep(1000);
-          continue;
-        } catch {
-          // retry on next loop
+          actionTaken = true;
+        } catch (error) {
+          result.composer.lastClickError = classifyClickError(error);
+        }
+      } else if (diag.topicTitleButtonCount > 0) {
+        const topicButton = page.locator('button').filter({ hasText: cfg.topicTitle });
+        result.composer.clickAttempts = safeInt(result.composer.clickAttempts + 1);
+        try {
+          await topicButton.first().click({ timeout: 5000 });
+          result.composer.clickSuccesses = safeInt(result.composer.clickSuccesses + 1);
+          lastClick = Date.now();
+          actionTaken = true;
+        } catch (error) {
+          result.composer.lastClickError = classifyClickError(error);
+        }
+      } else {
+        const back = page.locator('[aria-label="Werden Science，返回全部课题"]');
+        if ((await back.count().catch(() => 0)) > 0) {
+          try {
+            await back.first().click({ timeout: 3000 });
+            lastClick = Date.now();
+            await sleep(700);
+            continue;
+          } catch {
+            // retry on next loop
+          }
         }
       }
-      const topicButton = page.locator('button').filter({ hasText: cfg.topicTitle });
-      if (diag.wiTopicOpenCount === 0 && diag.topicTitleButtonCount > 0) {
-        try {
-          await topicButton.first.click({ timeout: 5000 });
-          lastClick = Date.now();
-          await sleep(1000);
-          continue;
-        } catch {
-          // retry on next loop
+      // One bounded in-page DOM click after ~10s without progress or on a click anomaly.
+      const elapsed = Date.now() - loopStart;
+      const clickAnomaly = result.composer.lastClickError === 'INTERCEPTED' || result.composer.lastClickError === 'OTHER';
+      if (!result.composer.domClickAttempted && (elapsed >= 10000 || clickAnomaly)) {
+        let target = null;
+        if (diag.wiTopicOpenCount > 0) target = topicOpen.first();
+        else if (diag.topicTitleButtonCount > 0) target = page.locator('button').filter({ hasText: cfg.topicTitle }).first();
+        if (target) {
+          const beforeFrame = await getWiFrameState(page);
+          result.composer.domClickAttempted = true;
+          try {
+            await target.evaluate((el) => el.click());
+          } catch {
+            // recorded as attempted; navigation flag stays false unless observed
+          }
+          await sleep(1500);
+          const after = await refreshComposerDiagnostics(page, cfg, result, guideSeen);
+          const afterFrame = await getWiFrameState(page);
+          result.composer.domClickNavigated = after.composerVisible === true || after.wiTopicOpenCount === 0 || afterFrame.screen !== beforeFrame.screen;
         }
       }
-      const back = page.locator('[aria-label="Werden Science，返回全部课题"]');
-      if (diag.wiTopicOpenCount === 0 && diag.topicTitleButtonCount === 0 && (await back.count().catch(() => 0)) > 0) {
-        try {
-          await back.first.click({ timeout: 3000 });
-          lastClick = Date.now();
-          await sleep(700);
-          continue;
-        } catch {
-          // retry on next loop
-        }
+      if (actionTaken) {
+        await sleep(1000);
+        continue;
       }
     }
     await sleep(500);
@@ -687,9 +909,14 @@ async function ensureTopicAndComposer(page, cfg, result) {
   } catch {
     finalWaitOk = false;
   }
-  const guide = await dismissFirstRun(page);
+  const guide = await dismissFirstRun(page, result);
+  if (guide.deferred) result.composer.firstRunDeferred = true;
   guideSeen = guideSeen || guide.present === true;
+  if (guide.errorBoundary) throw new SafeFailure('FIRST_RUN_ERROR_BOUNDARY');
   const finalDiag = await refreshComposerDiagnostics(page, cfg, result, guideSeen);
+  result.telemetry.snapshotStatus = await probeApiStatus(page, '/werden/api/snapshot');
+  result.telemetry.intakeOverviewStatus = await probeApiStatus(page, '/werden/api/intake/overview');
+  if (finalDiag.firstRun.errorBoundaryCount > 0) throw new SafeFailure('FIRST_RUN_ERROR_BOUNDARY');
   if (finalWaitOk && finalDiag.composerVisible) {
     result.composer.ready = true;
     result.composer.failureCode = 'NONE';
@@ -913,6 +1140,7 @@ async function prepareAppView(browser, welcomePath, result, isRestart) {
   result.targets.appTargetCount = safeInt(classified.appCount);
   result.targets.unknownTargetCount = safeInt(classified.unknownCount);
   if (classifyPageUrls(pageUrls(browser), welcomePath).welcomeCount !== 0) throw new SafeFailure('WELCOME_NOT_CLOSED');
+  attachTelemetry(appPage, result);
   return appPage;
 }
 
