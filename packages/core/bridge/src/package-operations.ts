@@ -70,7 +70,7 @@ async function checkDependencies(ctx: Context, p: AgentPackagePreview, signal: A
     const parsed = parseAgentModelSpec(model)
     if (parsed.kind === 'invalid') reject('MODEL_RESELECT_REQUIRED','模型标识无效')
     if (parsed.kind === 'explicit') {
-      try { await catalogSelection(ctx.get('sessionController') as unknown as ModelHost, {...parsed.selection}) }
+      try { await catalogSelection(ctx.get('sessionController') as unknown as ModelHost, {...parsed.selection}, ctx) }
       catch (cause) {
         if (cause instanceof Error && cause.name === 'AbortError') throw cause
         reject('MODEL_RESELECT_REQUIRED','模型或推理档位不可用，请改用跟随宿主默认的包')

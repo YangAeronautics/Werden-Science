@@ -1,6 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Context } from '@deepseek-ai/cordis'
-import type { ModelHost } from './models.ts'
+import { resolveHostModelCatalog } from '@werden-science/dsh-workspace'
+import type { HostModelCatalog, ModelHost } from './models.ts'
 
 interface Input { kind: 'background' | 'candidate'; text: string }
 interface Extraction { summary: string; degraded: boolean; reason?: string }
@@ -79,8 +80,9 @@ async function extract(ctx: Context, input: Input, signal: AbortSignal): Promise
   if (!source || sensitive.test(input.text) || instructions.test(input.text)) return fallback(input, 'CONTINUITY_INPUT_FILTERED')
   const llm = ctx.get('llm' as never) as Runtime | undefined
   const host = ctx.get('sessionController') as unknown as ModelHost | undefined
-  if (!llm?.prepareCall || !host?.modelCatalog) return fallback(input, unavailable)
-  const selected = (await host.modelCatalog())?.default
+  const catalogSource = resolveHostModelCatalog<HostModelCatalog>(ctx, host)
+  if (!llm?.prepareCall || !catalogSource) return fallback(input, unavailable)
+  const selected = (await catalogSource.read())?.default
   if (!selected?.provider || !selected.model) return fallback(input, unavailable)
   for (let attempt = 0; ; attempt++) {
     signal.throwIfAborted()

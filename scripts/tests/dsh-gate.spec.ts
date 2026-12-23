@@ -81,15 +81,27 @@ describe('dsh-gate CLI static & invariant checks', () => {
     expect(check('@werden-science/dsh-workspace').length).toBeGreaterThan(0)
   })
 
-  it('passes all static gates on the real Werden-Science workspace', () => {
+  it('passes the hierarchy static gate on the real Werden-Science workspace', () => {
     expect(checkHierarchy(WORKSPACE_ROOT)).toEqual([])
+  }, 30_000)
+
+  it('passes the manifests static gate on the real Werden-Science workspace', () => {
     expect(checkManifests(WORKSPACE_ROOT)).toEqual([])
+  }, 30_000)
+
+  it('passes the cordis sources static gate on the real Werden-Science workspace', () => {
     expect(checkCordisSources(WORKSPACE_ROOT)).toEqual([])
+  }, 30_000)
+
+  it('passes the docs and tests static gate on the real Werden-Science workspace', () => {
     expect(checkDocsAndTests(WORKSPACE_ROOT)).toEqual([])
+  }, 30_000) // Real-workspace filesystem scan; each case asserts correctness, not latency.
+
+  it('keeps the real workspace repository hygiene files intact', () => {
     expect(existsSync(join(WORKSPACE_ROOT, '.gitattributes'))).toBe(true)
     expect(readFileSync(join(WORKSPACE_ROOT, '.gitattributes'), 'utf8')).toContain('* text=auto eol=lf')
     expect(readFileSync(join(WORKSPACE_ROOT, 'scripts/dsh-gate.mjs'), 'utf8').startsWith('#!')).toBe(false)
-  }, 30_000) // Real-workspace filesystem scan; this test asserts correctness, not latency.
+  }, 30_000)
 
   it('scaffolds compliant plugin, service, and bundle packages that immediately pass all static gates', () => {
     const root = makeTempWorkspace()

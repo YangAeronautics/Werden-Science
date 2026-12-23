@@ -128,6 +128,35 @@ describe('first-run routes, tool probes, and runtime bootstrap queue', () => {
     expect(unauthRes.ready).toBe(false)
   })
 
+  it('uses ctx.modelController.catalog for native vision when sessionController no longer exposes modelCatalog', async () => {
+    const ws = fakeWorkspace()
+    const ac = new AbortController()
+    const ctx = {
+      get: (name: string) =>
+        name === 'modelController'
+          ? {
+              catalog: async () => ({
+                default: { provider: 'deepseek-official', model: 'deepseek-reasoner' },
+                routableProviders: ['deepseek-official'],
+                groups: [
+                  {
+                    id: 'deepseek-official',
+                    name: 'DeepSeek',
+                    models: [
+                      { id: 'deepseek-flash', name: 'DeepSeek-Chat', inputModalities: ['text', 'image'] },
+                    ],
+                  },
+                ],
+                failures: [],
+              }),
+            }
+          : undefined,
+    } as never
+    const res = await probeVisionEndpoint(ctx, ws as never, {}, ac.signal, {})
+    expect(res).toMatchObject({ ready: true, degraded: false, code: 'HOST_NATIVE_VISION' })
+    expect(res.detail).toContain('DeepSeek-Chat')
+  })
+
   it('returns UI-compatible bullets/summary/additions for profile/assist and auto-lowers reasoning effort', async () => {
     const ws = fakeWorkspace()
     const seenSelections: Array<Record<string, unknown>> = []

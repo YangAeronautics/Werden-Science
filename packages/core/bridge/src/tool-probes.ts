@@ -3,8 +3,8 @@ import { existsSync } from 'node:fs'
 import { promisify } from 'node:util'
 import type { Context } from '@deepseek-ai/cordis'
 import type { BridgeToolProbeResult } from '@werden-science/dsh-contracts'
-import type { WerdenWorkspaceService } from '@werden-science/dsh-workspace'
-import { findHostNativeVisionModel, readModelCatalog, type ModelHost } from './models.ts'
+import { resolveHostModelCatalog, type WerdenWorkspaceService } from '@werden-science/dsh-workspace'
+import { findHostNativeVisionModel, type HostModelCatalog, type ModelHost } from './models.ts'
 import { discoverExecutable } from './runtime-bootstrap-scanners.ts'
 
 const execFileAsync = promisify(execFile)
@@ -91,9 +91,10 @@ export async function probeVisionEndpoint(
   }
 
   if (!endpointRaw) {
-    if (host?.modelCatalog) {
+    const catalogSource = resolveHostModelCatalog<HostModelCatalog>(ctx, host)
+    if (catalogSource) {
       try {
-        const catalog = await readModelCatalog(host)
+        const catalog = await catalogSource.read()
         const account = ctx.get('werdenAccount' as never) as {
           providerId?: string
           getSnapshotSummary?: (sig?: AbortSignal) => Promise<{ status?: string }>

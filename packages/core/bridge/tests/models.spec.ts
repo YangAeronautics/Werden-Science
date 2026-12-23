@@ -219,7 +219,8 @@ describe('bridge model helpers', () => {
   })
 })
 
-async function createBridgeModelFixture() {
+async function createBridgeModelFixture(options: { catalogSource?: 'session' | 'modelController' | 'none' } = {}) {
+  const catalogSource = options.catalogSource ?? 'session'
   const ctx = new Context()
   let handler: ((req: IncomingMessage, res: ServerResponse) => Promise<void>) | undefined
   const server = createServer((req, res) => (handler ? void handler(req, res) : res.writeHead(404).end()))
@@ -298,10 +299,11 @@ async function createBridgeModelFixture() {
     currentSelection: () => defaultSelection,
     saveSelection,
   } as never)
+  const modelCatalog = vi.fn(async () => ({ ...SAMPLE_CATALOG, default: defaultSelection }))
   ctx.provide('sessionController' as never, {
     state: async () => ({ running: false }),
     events: async () => ({ records: [], hasMore: false }),
-    modelCatalog: async () => ({ ...SAMPLE_CATALOG, default: defaultSelection }),
+    ...(catalogSource === 'session' ? { modelCatalog } : {}),
     projections: async ({ sessionId }: { sessionId: string }) => ({
       kind: 'sequenced',
       values: {
@@ -313,6 +315,9 @@ async function createBridgeModelFixture() {
     }),
     selectModel,
   } as never)
+  if (catalogSource === 'modelController') {
+    ctx.provide('modelController' as never, { catalog: modelCatalog } as never)
+  }
 
   const fiber = ctx.plugin(plugin)
   await fiber.await()
@@ -333,10 +338,45 @@ async function createBridgeModelFixture() {
     await new Promise<void>(resolve => server.close(() => resolve()))
   }
 
-  return { ctx, base, requestJson, selectModel, saveSelection, preferences, putPreferences, close }
+  return { ctx, base, requestJson, selectModel, saveSelection, modelCatalog, preferences, putPreferences, close }
 }
 
 describe('werden-bridge HTTP model routes', () => {
+  it('serves catalog, saves default and selects models via official ctx.modelController.catalog when sessionController has no modelCatalog', async () => {
+    const f = await createBridgeModelFixture({ catalogSource: 'modelController' })
+    try {
+      expect(f.ctx.get('sessionController' as never)).not.toHaveProperty('modelCatalog')
+      const res = await f.requestJson('models')
+      expect(res.status).toBe(200)
+      expect((await res.json()) as HostModelCatalog).toMatchObject({
+        default: { provider: 'relay', model: 'auto/gpt-6.2-astra' },
+      })
+      expect(f.modelCatalog).toHaveBeenCalled()
+
+      const saved = await f.requestJson('models/default', 'PUT', { provider: 'deepseek-account', model: 'deepseek-reasoner' })
+      expect(saved.status).toBe(200)
+      expect(f.saveSelection).toHaveBeenCalledWith({ provider: 'deepseek-account', model: 'deepseek-reasoner' })
+
+      const selected = await f.requestJson('sessions/mine/model', 'POST', { provider: 'relay', model: 'auto/gpt-6.2-astra' })
+      expect(selected.status).toBe(200)
+      expect(await selected.json()).toEqual({ selected: { provider: 'relay', model: 'auto/gpt-6.2-astra' } })
+      expect(f.selectModel).toHaveBeenCalledWith({ sessionId: 'mine', provider: 'relay', model: 'auto/gpt-6.2-astra' })
+    } finally {
+      await f.close()
+    }
+  })
+
+  it('keeps 503 MODEL_CATALOG_UNAVAILABLE when neither sessionController nor modelController provides a catalog', async () => {
+    const f = await createBridgeModelFixture({ catalogSource: 'none' })
+    try {
+      const res = await f.requestJson('models')
+      expect(res.status).toBe(503)
+      expect(await res.json()).toMatchObject({ code: 'MODEL_CATALOG_UNAVAILABLE' })
+    } finally {
+      await f.close()
+    }
+  })
+
   it('serves catalog, updates global default, switches session model, and cleans up on dispose', async () => {
     const f = await createBridgeModelFixture()
     try {

@@ -1,5 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { credentialRef } from '@deepseek-ai/dsh-credentials'
+import { resolveHostModelCatalog } from '@werden-science/dsh-workspace'
 import { loadDshCustomProviders, readDshDotEnvVar } from './dsh-custom-providers.ts'
 
 export const VISION_CREDENTIAL_REF = credentialRef('VISION_API_KEY')
@@ -576,10 +577,11 @@ export async function resolveGlobalResearchLlm(
 
   let catalog = options?.modelCatalog
   if (!catalog) {
-    const controller = ctx?.get('sessionController' as never) as { modelCatalog?: () => Promise<GlobalModelCatalogLike> } | undefined
-    if (controller?.modelCatalog) {
+    const sessionHost = ctx?.get('sessionController' as never) as { modelCatalog?: () => Promise<GlobalModelCatalogLike> } | undefined
+    const source = resolveHostModelCatalog<GlobalModelCatalogLike>(ctx, sessionHost)
+    if (source) {
       try {
-        catalog = await controller.modelCatalog()
+        catalog = await source.read()
       } catch (err) {
         signal?.throwIfAborted()
         diagnostics.push(`model_catalog_failed:${err instanceof Error ? err.message : String(err)}`)

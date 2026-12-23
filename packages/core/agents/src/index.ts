@@ -46,6 +46,7 @@ export async function apply(ctx:Context, config: Config = {}){
     registry: ctx.get('workspaceRegistry'),
     ...(agents ? { agents } : {}),
     ...(sessions ? { sessions } : {}),
+    context: ctx,
   })
   const ws = ctx.werdenWorkspace
   const sources = () => ctx.get('werdenTopicSources' as never) as TopicSources | undefined

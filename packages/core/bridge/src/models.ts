@@ -1,4 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
+import { resolveHostModelCatalog } from '@werden-science/dsh-workspace'
 import { ResourceError } from './resources.ts'
 
 export interface HostModelSelection {
@@ -182,11 +183,15 @@ export interface BridgeModelCatalogResponse extends HostModelCatalog {
   defaultPinned: boolean
 }
 
-export async function readModelCatalog(host: ModelHost | undefined): Promise<HostModelCatalog> {
-  if (!host?.modelCatalog) {
+export async function readModelCatalog(
+  host: ModelHost | undefined,
+  ctx?: Context | undefined,
+): Promise<HostModelCatalog> {
+  const source = resolveHostModelCatalog<HostModelCatalog>(ctx, host)
+  if (!source) {
     throw new ResourceError(503, 'MODEL_CATALOG_UNAVAILABLE', '宿主未提供模型目录')
   }
-  return host.modelCatalog()
+  return source.read()
 }
 
 export async function readSessionModelSelection(
@@ -285,11 +290,13 @@ export async function ensureRoutableSessionModel(
   sessionId: string,
   pinnedDefaultModel: string | undefined,
   signal: AbortSignal,
+  ctx?: Context | undefined,
 ): Promise<HostModelSelection | null> {
-  if (!host?.modelCatalog || !host?.selectModel || !host?.projections) return null
+  const source = resolveHostModelCatalog<HostModelCatalog>(ctx, host)
+  if (!source || !host?.selectModel || !host?.projections) return null
   const [current, catalog] = await Promise.all([
     readSessionModelSelection(host, sessionId, signal),
-    host.modelCatalog(),
+    source.read(),
   ])
   signal.throwIfAborted()
   const active = current.selected
@@ -321,18 +328,23 @@ export async function saveDefaultModelSelection(
   host: ModelHost | undefined,
   defaultStore: DefaultModelStore | undefined,
   data: Record<string, unknown>,
+  ctx?: Context | undefined,
 ): Promise<DefaultModelWriteResult> {
   // Clearing needs no catalog: it removes our pin instead of writing a host selection.
   if (isClearDefaultModelRequest(data)) return { selected: null, following: true }
-  const selection = await catalogSelection(host, data)
+  const selection = await catalogSelection(host, data, ctx)
   if (!defaultStore?.saveSelection) throw new ResourceError(503, 'MODEL_SAVE_UNAVAILABLE', '宿主未提供默认模型保存服务')
   await defaultStore.saveSelection(selection)
   return { selected: selection }
 }
 
-export async function catalogSelection(host: ModelHost | undefined, data: Record<string, unknown>) {
+export async function catalogSelection(
+  host: ModelHost | undefined,
+  data: Record<string, unknown>,
+  ctx?: Context | undefined,
+) {
   const selection = parseModelSelectionInput(data)
-  const catalog = await readModelCatalog(host)
+  const catalog = await readModelCatalog(host, ctx)
   const group = catalog.groups.find(
     item => catalog.routableProviders.includes(item.id) && item.id === selection.provider,
   )
@@ -369,7 +381,7 @@ function probeFailureCode(code: unknown) {
 /** H63: use the same host provider construction as real calls, not a catalog/credential check. */
 export async function testModel(ctx: Context, host: ModelHost | undefined, data: Record<string, unknown>, signal: AbortSignal) {
   signal.throwIfAborted()
-  const selection = await catalogSelection(host, data)
+  const selection = await catalogSelection(host, data, ctx)
   signal.throwIfAborted()
   const llm = ctx.get('llm' as never) as ProbeLlm | undefined
   if (!llm?.prepareCall) throw new ResourceError(503, 'MODEL_TEST_UNAVAILABLE', '宿主未提供模型调用服务')

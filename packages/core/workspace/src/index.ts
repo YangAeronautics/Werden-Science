@@ -159,6 +159,13 @@ export { buildDatasetFileTreeIndex, type BuildDatasetFileTreeOptions } from './o
 export { assertWritableFile, type WritableFileOptions } from './object-detail-protection.ts'
 export { canRestoreDetail, type ObjectDetailScope } from './object-detail.ts'
 export { primaryFile } from './deliverable-content.ts'
+export {
+  resolveHostModelCatalog,
+  type HostModelCatalogSource,
+  type HostModelControllerLike,
+  type HostSessionModelCatalogLike,
+  type OptionalServiceLookup,
+} from './model-catalog.ts'
 import { Facts, WORKSPACE_SCHEMA_VERSION, WorkspaceError, type WorkspaceEvent, type OperationInput, type OperationStatus, type Document, type CustomPreset, type SessionContextOptions } from './facts.ts'
 export { WORKSPACE_SCHEMA_VERSION, WorkspaceError }
 export type {

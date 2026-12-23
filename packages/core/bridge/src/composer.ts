@@ -1,6 +1,7 @@
+import type { Context } from '@deepseek-ai/cordis'
 import { ResourceError as ComposerError } from './resources.ts'
 import { isManuscriptSourceRange, type ManuscriptSelection } from '@werden-science/dsh-contracts'
-import type { WerdenWorkspaceService } from '@werden-science/dsh-workspace'
+import { resolveHostModelCatalog, type WerdenWorkspaceService } from '@werden-science/dsh-workspace'
 
 export { ComposerError }
 type Data = Record<string, unknown>
@@ -28,9 +29,10 @@ function field(value: unknown, label: string): string {
 }
 
 /** The catalog default is a deployment default, not the active Session's selection. */
-export async function composerModels(host: ComposerHost | undefined) {
-  if (!host?.modelCatalog) throw new ComposerError(503, 'MODEL_CATALOG_UNAVAILABLE', '宿主未提供模型目录')
-  return host.modelCatalog()
+export async function composerModels(host: ComposerHost | undefined, ctx?: Context | undefined) {
+  const source = resolveHostModelCatalog<unknown>(ctx, host)
+  if (!source) throw new ComposerError(503, 'MODEL_CATALOG_UNAVAILABLE', '宿主未提供模型目录')
+  return source.read()
 }
 
 export async function composerCurrentModel(host: ComposerHost | undefined, sessionId: string, signal: AbortSignal) {

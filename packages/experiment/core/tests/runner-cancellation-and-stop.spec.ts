@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -89,12 +89,19 @@ function localHandle(runDir: string, processToken = 'tok-local') {
   return { runId: 'local-run', targetId: 'local', targetKind: 'local' as const, runDir, processToken }
 }
 
-/** A PID that certainly no longer exists: a child that already exited and was reaped. */
-async function deadPid(): Promise<number> {
-  const child = spawn(process.execPath, ['-e', 'process.exit(0)'], { stdio: 'ignore', windowsHide: true })
-  await new Promise<void>(resolve => child.once('exit', () => resolve()))
-  return child.pid!
+/**
+ * A PID that certainly no longer exists: one real child exits and is reaped at module load.
+ * Acquiring it synchronously once keeps process startup out of the 10s beforeAll hook and the
+ * per-case 5s timer under full-suite load; cases may reuse the same verified-dead PID.
+ */
+function acquireDeadPid(): number {
+  const child = spawnSync(process.execPath, ['-e', 'process.exit(0)'], { stdio: 'ignore', windowsHide: true })
+  if (child.status !== 0 || !child.pid) {
+    throw new Error(`failed to acquire an exited child PID (status=${String(child.status)}, error=${String(child.error)})`)
+  }
+  return child.pid
 }
+const DEAD_PID = acquireDeadPid()
 
 const algolabPolicy: ComputeTargetRecord['policy'] = {
   maxGpus: 1,
@@ -292,7 +299,7 @@ describe('LocalComputeRunner stop against a status file', () => {
   it('reports the run\'s own exit facts when it already finished', async () => {
     const runDir = tempRoot()
     writeFileSync(join(runDir, 'status.json'), JSON.stringify({
-      state: 'failed', pid: await deadPid(), supervisorPid: await deadPid(), processToken: 'tok', exitCode: 3, errorTail: '脚本断言失败', finishedAt: 77,
+      state: 'failed', pid: DEAD_PID, supervisorPid: DEAD_PID, processToken: 'tok', exitCode: 3, errorTail: '脚本断言失败', finishedAt: 77,
     }), 'utf8')
     const outcome = await new LocalComputeRunner().stop(localTarget(runDir), localHandle(runDir, 'tok'))
     expect(outcome).toEqual({ stopped: true, state: 'failed', exitCode: 3, errorTail: '脚本断言失败', finishedAt: 77 })
@@ -329,20 +336,27 @@ describe('LocalComputeRunner stop against a status file', () => {
     expect(isPidAlive(foreign)).toBe(true)
   })
 
-  it('marks a run whose processes are gone lost, and leaves another run\'s record untouched', async () => {
+  it('marks a run whose processes are gone lost', async () => {
     const runDir = tempRoot()
     const statusPath = join(runDir, 'status.json')
-    const [childPid, supervisorPid] = [await deadPid(), await deadPid()]
     const runner = new LocalComputeRunner()
     const target = localTarget(runDir)
     const handle = localHandle(runDir, 'tok')
 
-    writeFileSync(statusPath, JSON.stringify({ state: 'running', pid: childPid, supervisorPid, processToken: 'tok' }), 'utf8')
+    writeFileSync(statusPath, JSON.stringify({ state: 'running', pid: DEAD_PID, supervisorPid: DEAD_PID, processToken: 'tok' }), 'utf8')
     const lost = await runner.stop(target, handle)
     expect(lost).toMatchObject({ stopped: false, state: 'lost' })
-    expect(JSON.parse(readFileSync(statusPath, 'utf8'))).toMatchObject({ state: 'lost', pid: childPid, supervisorPid })
+    expect(JSON.parse(readFileSync(statusPath, 'utf8'))).toMatchObject({ state: 'lost', pid: DEAD_PID, supervisorPid: DEAD_PID })
+  })
 
-    const foreign = { state: 'running', pid: await deadPid(), processToken: 'other' }
+  it('leaves another run\'s record untouched', async () => {
+    const runDir = tempRoot()
+    const statusPath = join(runDir, 'status.json')
+    const runner = new LocalComputeRunner()
+    const target = localTarget(runDir)
+    const handle = localHandle(runDir, 'tok')
+
+    const foreign = { state: 'running', pid: DEAD_PID, processToken: 'other' }
     writeFileSync(statusPath, JSON.stringify(foreign), 'utf8')
     const refused = await runner.stop(target, handle)
     expect(refused).toMatchObject({ stopped: false, state: 'lost' })

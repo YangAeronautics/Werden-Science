@@ -1,8 +1,8 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { HarnessError } from '@deepseek-ai/dsh-error'
 import type { BridgeFirstRunProfileAnswers, BridgeFirstRunStage } from '@werden-science/dsh-contracts'
-import type { WerdenWorkspaceService } from '@werden-science/dsh-workspace'
-import { catalogSelection, readModelCatalog, type ModelHost } from './models.ts'
+import { resolveHostModelCatalog, type WerdenWorkspaceService } from '@werden-science/dsh-workspace'
+import { catalogSelection, type HostModelCatalog, type ModelHost } from './models.ts'
 
 interface LlmStreamChunk {
   type?: string
@@ -43,15 +43,17 @@ function parseModelKey(key: unknown): { provider?: string; model?: string } {
 const LOW_EFFORT_PREFERENCE = ['off', 'none', 'minimal', 'low'] as const
 
 async function resolveAssistSelection(
+  ctx: Context,
   host: ModelHost | undefined,
   pick: { key?: unknown; effort?: unknown } | undefined,
 ): Promise<{ provider?: string; model?: string; reasoningEffort?: string }> {
   const parsed = parseModelKey(pick?.key)
   const explicitEffort = typeof pick?.effort === 'string' && pick.effort.trim() ? pick.effort.trim() : undefined
 
-  if (host?.modelCatalog) {
+  const catalogSource = resolveHostModelCatalog<HostModelCatalog>(ctx, host)
+  if (catalogSource) {
     try {
-      const catalog = await readModelCatalog(host)
+      const catalog = await catalogSource.read()
       const routable = new Set(catalog.routableProviders)
       const pickRoutable = parsed.provider && parsed.model && routable.has(parsed.provider)
       const defaultRoutable = catalog.default?.provider && catalog.default?.model && routable.has(catalog.default.provider)
@@ -90,7 +92,7 @@ async function resolveAssistSelection(
       provider: parsed.provider,
       model: parsed.model,
       ...(explicitEffort ? { reasoningEffort: explicitEffort } : {}),
-    })
+    }, ctx)
   }
   if (parsed.provider && parsed.model) {
     return {
@@ -114,7 +116,7 @@ async function runSingleTurnText(
   if (!llm?.prepareCall) {
     throw new HarnessError('宿主未提供模型调用服务', 'MODEL_UNAVAILABLE')
   }
-  const selection = await resolveAssistSelection(host, pick)
+  const selection = await resolveAssistSelection(ctx, host, pick)
   const deadline = AbortSignal.timeout(45_000)
   const active = AbortSignal.any([signal, deadline])
   const call = await llm.prepareCall({ ...selection, maxTokens }, active)
