@@ -720,7 +720,7 @@ try {
     } catch { $preInstallManifestOk = $false }
     if (-not $preInstallManifestOk) { Fail 'PROFILE_NOT_READY_FOR_INSTALL' }
 
-    # ---- Stage 2: write temp data root/imports patch, official CLI install, verify, enable fixture. ----
+    # ---- Stage 2: write temp data root/imports patch, official CLI install, enable fixture, then verify. ----
     $prepData = Invoke-BundledNode -ScriptPath (Join-Path $scriptDir 'prepare-desktop-profile.mjs') -ScriptArguments @($configPath, 'data') -LogStem 'prepare-data' -TimeoutSeconds 60
     if ($prepData.TimedOut -or $prepData.ExitCode -ne 0) { Fail 'PREPARE_PROFILE_DATA_FAILED' }
 
@@ -735,7 +735,11 @@ try {
     if ($installResult.TimedOut) { Fail 'INSTALL_TIMEOUT' }
     if ($installResult.ExitCode -ne 0) { Fail 'INSTALL_FAILED' }
 
-    $verifyArgs = @((Join-Path $scriptDir 'verify-desktop-install.mjs'), $configPath)
+    # W144: the verifier intentionally checks the test fixture too, so enable the isolated
+    # fixture (+ dataRoot/imports patch) after the official CLI install and before all 17 checks.
+    $prepFull = Invoke-BundledNode -ScriptPath (Join-Path $scriptDir 'prepare-desktop-profile.mjs') -ScriptArguments @($configPath, 'full') -LogStem 'prepare-full' -TimeoutSeconds 60
+    if ($prepFull.TimedOut -or $prepFull.ExitCode -ne 0) { Fail 'PREPARE_PROFILE_FULL_FAILED' }
+
     $installVerify = Invoke-BundledNode -ScriptPath (Join-Path $scriptDir 'verify-desktop-install.mjs') -ScriptArguments @($configPath) -LogStem 'verify-install' -TimeoutSeconds 60
     $installVerifyJson = $null
     try { $installVerifyJson = ($installVerify.Stdout.Trim() | ConvertFrom-Json) } catch { $installVerifyJson = $null }
@@ -744,9 +748,6 @@ try {
     $installStage.verifyChecks = $installChecks
     if ($installVerify.TimedOut -or $installVerify.ExitCode -ne 0 -or -not $installStage.verifyAllPass) { Fail 'INSTALL_VERIFY_FAILED' }
     $installStage.ok = $true
-
-    $prepFull = Invoke-BundledNode -ScriptPath (Join-Path $scriptDir 'prepare-desktop-profile.mjs') -ScriptArguments @($configPath, 'full') -LogStem 'prepare-full' -TimeoutSeconds 60
-    if ($prepFull.TimedOut -or $prepFull.ExitCode -ne 0) { Fail 'PREPARE_PROFILE_FULL_FAILED' }
 
     # ---- Stage 3: real Desktop UI acceptance (Electron renderer over CDP). ----
     function Invoke-DesktopUiStage {
