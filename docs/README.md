@@ -23,8 +23,8 @@ For the open-source overview, installation, and feature tour, see the root [READ
 | [`docs/architecture/experiment-runner-and-asset-registry.md`](architecture/experiment-runner-and-asset-registry.md) | Managed experiment runner, protocol locking, and asset registry |
 | [`docs/architecture/python-plotting-ecosystem.md`](architecture/python-plotting-ecosystem.md) | `werden_plot` scientific plotting ecosystem & Tavotto refinement pipeline |
 | [`docs/agents/acceptance-standards.md`](agents/acceptance-standards.md) | Hard acceptance gate matrix (`pnpm run gate`) and evidence classification |
-| [`docs/agents/science-host-smoke.md`](agents/science-host-smoke.md) | Isolated real-DSH host smoke verification guide (target `0.3.0-rc.4`; older rc.5 / alpha.3 notes kept as history) |
-| [`docs/operations/publishing.md`](operations/publishing.md) | **DSH release and installation runbook**: single-repository release branch, npm / tarball / index tradeoffs, verified DSH `0.3.0-rc.4` baseline, preflight and clean-install acceptance |
+| [`docs/agents/science-host-smoke.md`](agents/science-host-smoke.md) | Isolated real-DSH host smoke verification guide (build baseline `0.3.0-rc.4`; current public revision `v0.1.0-r4` verified on `0.3.0-rc.2`–`0.3.0-rc.4` Web & Desktop; older rc.5 / alpha.3 notes kept as history) |
+| [`docs/operations/publishing.md`](operations/publishing.md) | **DSH release and installation runbook**: single-repository release branch, npm / tarball / index tradeoffs, verified DSH `0.3.0-rc.2`–`0.3.0-rc.4` baseline (build baseline `0.3.0-rc.4`), preflight and clean-install acceptance |
 | [`docs/agents/git-workflow.md`](agents/git-workflow.md) | Git branch, optional worktree isolation, and pre-merge verification handbook |
 | [`docs/community/README.md`](community/README.md) | **社区智能体包使用指南**：导出、隐私与许可证检查、预览/确认、第一次任务、拒答、版本固定、回滚与恢复 |
 
@@ -85,7 +85,9 @@ pnpm run scaffold -- --group <group> --name <pkg-name> --role <plugin|service|pr
 # 6. Run isolated real-DSH host smoke verification (requires Node ^24.22.3 || >=26.13.1)
 pnpm run smoke:science-host
 
-# 7. Validate release metadata and pack every public package (does not publish)
+# 7. Validate release metadata for the declared host range and pack every public package against the build baseline (does not publish)
 pnpm run release:check -- --dsh 0.3.0-rc.4
+pnpm run release:check -- --dsh 0.3.0-rc.3
+pnpm run release:check -- --dsh 0.3.0-rc.2
 pnpm run release:pack -- --dsh 0.3.0-rc.4
 ```
