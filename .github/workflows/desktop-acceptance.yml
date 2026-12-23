@@ -1,0 +1,41 @@
+name: desktop-acceptance
+
+on:
+  push:
+    branches:
+      - test/desktop-acceptance
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-acceptance
+  cancel-in-progress: false
+
+jobs:
+  windows-2025-x64:
+    name: Windows 2025 x64 Desktop acceptance
+    runs-on: windows-2025
+    timeout-minutes: 75
+    steps:
+      - name: Checkout public Desktop acceptance scripts only
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout: |
+            scripts/ci/desktop-acceptance
+          sparse-checkout-cone-mode: false
+      - name: Run Desktop acceptance
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE\scripts\ci\desktop-acceptance\run-desktop-acceptance.ps1" `
+            -Spec 'github:YangAeronautics/Werden-Science#e9d756c0db5531ca365e4c977d3407adb6a6c99d' `
+            -SourceCommit '0fb71949d08d887852484e9f20320d9470e90ae8' `
+            -DistCommit 'e9d756c0db5531ca365e4c977d3407adb6a6c99d' `
+            -PlaywrightCoreVersion '1.66.1' `
+            -InstallTimeoutSeconds 1200 `
+            -UiTimeoutSeconds 1200 `
+            -RestartTimeoutSeconds 600 `
+            -AfterUninstallTimeoutSeconds 300
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -1,0 +1,992 @@
+// Real Electron renderer acceptance driven over the CDP endpoint of the
+// unpacked official Desktop app (Playwright core, no browser download).
+// Only isolated temp profiles/data roots are used. Output is a whitelist JSON
+// file containing booleans, counts, safe enums, and known hashes/codes only.
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import {
+  analyzePngBase64,
+  classifyPageUrls,
+  evaluateModelCatalog,
+  evaluateRenderPhase,
+  evaluateTargetSet,
+  findForbiddenOutputStrings,
+  isExactAppUrl,
+  isExpectedWelcomeFileUrl,
+  isAbsoluteLocalPath,
+  safeBool,
+  safeCode,
+  safeEnum,
+  safeInt,
+} from './desktop-cdp-pure.mjs';
+import { question, continueMarker, quote, supervisorPrefix } from './fixture/rc-pilot-science-model.mjs';
+
+class SafeFailure extends Error {
+  constructor(code) {
+    super(safeCode(code, 'UI_FAILED'));
+    this.code = safeCode(code, 'UI_FAILED');
+  }
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const VIS_ENUM = new Set(['visible', 'hidden', 'prerender', 'unknown', 'not_observed']);
+const PNG_STATUS_ENUM = new Set(['OK', 'INPUT_INVALID', 'BASE64_INVALID', 'TRUNCATED', 'SIGNATURE_INVALID', 'CHUNK_INVALID', 'CRC_INVALID', 'IHDR_INVALID', 'UNSUPPORTED_FORMAT', 'IDAT_MISSING', 'INFLATE_FAILED', 'RAW_LENGTH_INVALID', 'FILTER_INVALID', 'MISSING_IEND', 'NOT_CAPTURED', 'NOT_OBSERVED']);
+const COLOR_ENUM = new Set(['NOT_DECODED', 'SINGLE_COLOR', 'FEW_COLORS', 'MANY_COLORS', 'NOT_OBSERVED']);
+const MODES = new Set(['full', 'restart', 'after-uninstall']);
+
+function parseArgs(argv) {
+  const args = {};
+  for (let i = 0; i < argv.length; i += 2) {
+    const key = argv[i];
+    const value = argv[i + 1];
+    if (!key || !key.startsWith('--') || value === undefined) throw new SafeFailure('INVALID_ARGUMENTS');
+    args[key.slice(2)] = value;
+  }
+  return args;
+}
+
+function baseResult(mode) {
+  return {
+    schema: 'werden-desktop-acceptance-ui-v1',
+    surface: 'Desktop',
+    mode,
+    ok: false,
+    failureCode: 'NOT_RUN',
+    targets: {
+      welcomeDetected: false,
+      welcomeSkipActionSent: false,
+      welcomeClosed: false,
+      welcomeDetectedOnRestart: false,
+      appTargetCount: 0,
+      unknownTargetCount: 0,
+    },
+    entry: {
+      entryCount: 0,
+      entryVisible: false,
+      entryClicked: false,
+      workbenchVisible: false,
+      initialDialogPresent: false,
+      beforeWorkbenchRoots: 0,
+      firstRunGuidePresent: false,
+      firstRunGuideDismissed: false,
+      supervisorSessionSelected: false,
+      presetVisible: false,
+    },
+    renders: {
+      beforeEntry: null,
+      workbench: null,
+      summary: null,
+      afterUninstall: null,
+    },
+    models: {
+      fetched: false,
+      status: 0,
+      groupCount: 0,
+      defaultMatchesFixture: false,
+      fixtureProviderListed: false,
+      routableProviderCount: 0,
+      fixtureRoutable: false,
+      ok: false,
+    },
+    send: {
+      sendButtonEnabledAfterTyping: false,
+      sendClicked: false,
+      specialistSessionSelected: false,
+    },
+    decision: {
+      nativeApprovals: 0,
+      g1Confirmed: false,
+      g2Denied: false,
+      followUpSent: false,
+      supervisorReturned: false,
+      uiHasSummary: false,
+      uiHasQuote: false,
+    },
+    persistence: {
+      snapshotOk: false,
+      topicPresent: false,
+      presetPresent: false,
+      supervisorBindingPresent: false,
+      summaryVisible: false,
+      quoteVisible: false,
+    },
+    exit: {
+      remnants: 0,
+      entries: 0,
+      clean: false,
+    },
+    afterUninstall: {
+      entryAbsent: false,
+      workbenchAbsent: false,
+      entryCount: 0,
+      workbenchCount: 0,
+    },
+  };
+}
+
+function safeRender(phase) {
+  const result = {
+    visibility: safeEnum(phase?.visibility, VIS_ENUM, 'unknown'),
+    viewportValid: safeBool(phase?.viewportValid),
+    hasBody: safeBool(phase?.hasBody),
+    hasText: safeBool(phase?.hasText),
+    hasVisibleStructure: safeBool(phase?.hasVisibleStructure),
+    screenshotAttempted: safeBool(phase?.screenshotAttempted),
+    screenshotCaptured: safeBool(phase?.screenshotCaptured),
+    pngDecoded: safeBool(phase?.pngDecoded),
+    pngStatus: safeEnum(phase?.pngStatus, PNG_STATUS_ENUM, 'NOT_OBSERVED'),
+    colorClass: safeEnum(phase?.colorClass, COLOR_ENUM, 'NOT_OBSERVED'),
+    nonBlank: safeBool(phase?.nonBlank),
+    paintStable: safeBool(phase?.paintStable),
+    renderFailureCode: 'NONE',
+  };
+  const failure = evaluateRenderPhase(result);
+  result.renderFailureCode = failure ?? 'NONE';
+  return result;
+}
+
+function pageList(browser) {
+  try {
+    return browser.contexts().flatMap((context) => context.pages());
+  } catch {
+    return [];
+  }
+}
+
+function pageUrls(browser) {
+  const urls = [];
+  for (const page of pageList(browser)) {
+    try {
+      urls.push(page.url());
+    } catch {
+      urls.push('');
+    }
+  }
+  return urls;
+}
+
+function findPageByKind(browser, expectedWelcomePath, kind) {
+  for (const page of pageList(browser)) {
+    let url;
+    try {
+      url = page.url();
+    } catch {
+      continue;
+    }
+    if (kind === 'app' && isExactAppUrl(url)) return page;
+    if (kind === 'welcome' && isExpectedWelcomeFileUrl(url, expectedWelcomePath)) return page;
+  }
+  return null;
+}
+
+function welcomeTargetCount(browser, expectedWelcomePath) {
+  return classifyPageUrls(pageUrls(browser), expectedWelcomePath).welcomeCount;
+}
+
+async function connectWithRetry(chromium, port) {
+  const endpoint = `http://127.0.0.1:${port}`;
+  const deadline = Date.now() + 120000;
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(`${endpoint}/json/list`, { redirect: 'error', signal: AbortSignal.timeout(2000) });
+      if (!response.ok) throw new Error('list');
+      const browser = await chromium.connectOverCDP(endpoint, { timeout: 20000 });
+      return browser;
+    } catch {
+      await sleep(1000);
+    }
+  }
+  throw new SafeFailure('CDP_CONNECT_FAILED');
+}
+
+async function waitForInitialPage(browser, welcomePath, timeoutMs = 120000) {
+  const deadline = Date.now() + timeoutMs;
+  let appFirstSeenAt = 0;
+  while (Date.now() < deadline) {
+    const classified = classifyPageUrls(pageUrls(browser), welcomePath);
+    const targetIssue = evaluateTargetSet(classified);
+    if (targetIssue) throw new SafeFailure(targetIssue);
+    if (classified.welcomeCount === 1) {
+      return { kind: 'welcome', page: findPageByKind(browser, welcomePath, 'welcome'), classified };
+    }
+    if (classified.appCount === 1) {
+      if (!appFirstSeenAt) appFirstSeenAt = Date.now();
+      if (Date.now() - appFirstSeenAt > 8000) {
+        return { kind: 'app', page: findPageByKind(browser, welcomePath, 'app'), classified };
+      }
+    }
+    await sleep(400);
+  }
+  throw new SafeFailure('DESKTOP_TARGET_TIMEOUT');
+}
+
+async function waitForAppPage(browser, welcomePath, timeoutMs = 90000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const classified = classifyPageUrls(pageUrls(browser), welcomePath);
+    const targetIssue = evaluateTargetSet(classified);
+    if (targetIssue) throw new SafeFailure(targetIssue);
+    if (classified.appCount === 1 && classified.welcomeCount === 0) {
+      return findPageByKind(browser, welcomePath, 'app');
+    }
+    await sleep(400);
+  }
+  throw new SafeFailure('APP_TARGET_UNAVAILABLE');
+}
+
+async function evaluateSafe(page, fn, arg) {
+  try {
+    return await page.evaluate(fn, arg);
+  } catch {
+    return null;
+  }
+}
+
+async function hasVisibleDialog(page, includeAlert = false) {
+  const selector = includeAlert
+    ? '[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog[open], [role="alert"]'
+    : '[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog[open]';
+  const state = await evaluateSafe(page, (sel) => {
+    const isVisible = (el) => {
+      if (!el) return false;
+      const style = getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width >= 8 && rect.height >= 8 && rect.right > 0 && rect.bottom > 0 && rect.left < innerWidth && rect.top < innerHeight;
+    };
+    return [...document.querySelectorAll(sel)].some(isVisible);
+  }, selector);
+  return state === true;
+}
+
+async function fieldExact(locator, allowed) {
+  try {
+    const info = await locator.evaluate((el) => ({
+      text: (el.innerText || '').trim(),
+      aria: (el.getAttribute('aria-label') || '').trim(),
+    }));
+    return allowed.includes(info.text) || allowed.includes(info.aria);
+  } catch {
+    return false;
+  }
+}
+
+async function handleWelcome(browser, welcomePage, welcomePath, result) {
+  const api = welcomePage.locator('#api-key');
+  const skip = welcomePage.locator('#skip-key');
+  const deadline = Date.now() + 90000;
+  let stage = null;
+  while (Date.now() < deadline) {
+    if (welcomePage.isClosed()) {
+      if (welcomeTargetCount(browser, welcomePath) === 0) {
+        result.targets.welcomeClosed = true;
+        return;
+      }
+      throw new SafeFailure('WELCOME_NOT_CLOSED');
+    }
+    if (await hasVisibleDialog(welcomePage, true)) throw new SafeFailure('WELCOME_UNKNOWN_PROMPT');
+    if (await api.isVisible().catch(() => false)) { stage = 'entry'; break; }
+    if (await skip.isVisible().catch(() => false)) { stage = 'key'; break; }
+    await sleep(400);
+  }
+  if (!stage) throw new SafeFailure('WELCOME_ENTRY_NOT_FOUND');
+
+  const welcomeGone = () => welcomePage.isClosed() || welcomeTargetCount(browser, welcomePath) === 0;
+  const clickUntil = async (locator, done, code) => {
+    for (let i = 0; i < 3; i++) {
+      if (await done()) return true;
+      try {
+        await locator.click({ timeout: 15000 });
+        return true;
+      } catch {
+        if (await done()) return true;
+        await sleep(600);
+      }
+    }
+    throw new SafeFailure(code);
+  };
+
+  if (stage === 'entry') {
+    if (!(await fieldExact(api, ['添加 API Key', 'Add API Key']))) throw new SafeFailure('WELCOME_ENTRY_NOT_CLICKABLE');
+    await clickUntil(api, welcomeGone, 'WELCOME_ENTRY_CLICK_FAILED');
+    const keyDeadline = Date.now() + 60000;
+    let sawKey = false;
+    while (Date.now() < keyDeadline) {
+      if (welcomeGone()) {
+        result.targets.welcomeClosed = true;
+        return;
+      }
+      if (await hasVisibleDialog(welcomePage, true)) throw new SafeFailure('WELCOME_UNKNOWN_PROMPT');
+      if (await skip.isVisible().catch(() => false)) { sawKey = true; break; }
+      await sleep(400);
+    }
+    if (!sawKey) throw new SafeFailure('WELCOME_KEY_PAGE_NOT_READY');
+  }
+
+  if (welcomePage.isClosed()) {
+    if (welcomeTargetCount(browser, welcomePath) === 0) {
+      result.targets.welcomeClosed = true;
+      return;
+    }
+    throw new SafeFailure('WELCOME_NOT_CLOSED');
+  }
+  if (await hasVisibleDialog(welcomePage, true)) throw new SafeFailure('WELCOME_UNKNOWN_PROMPT');
+  if (!(await fieldExact(skip, ['稍后配置', 'Set up later']))) throw new SafeFailure('WELCOME_SKIP_NOT_CLICKABLE');
+  await clickUntil(skip, welcomeGone, 'WELCOME_SKIP_CLICK_FAILED');
+  result.targets.welcomeSkipActionSent = true;
+  const closeDeadline = Date.now() + 30000;
+  while (Date.now() < closeDeadline) {
+    if (welcomeGone()) {
+      result.targets.welcomeClosed = true;
+      return;
+    }
+    await sleep(400);
+  }
+  throw new SafeFailure('WELCOME_NOT_CLOSED');
+}
+
+const DOM_STATS_EXPRESSION = () => {
+  const isRenderedVisible = (el) => {
+    if (!el) return false;
+    const style = getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false;
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 8 || rect.height < 8) return false;
+    if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= innerWidth || rect.top >= innerHeight) return false;
+    return true;
+  };
+  const body = document.body;
+  const text = body ? (body.innerText || '').trim() : '';
+  const root = document.documentElement;
+  const viewportValid = innerWidth >= 300 && innerHeight >= 200 && !!root && root.clientWidth > 0 && root.clientHeight > 0;
+  let hasVisibleStructure = false;
+  if (viewportValid) {
+    for (let ix = 0; ix < 5 && !hasVisibleStructure; ix++) {
+      for (let iy = 0; iy < 4; iy++) {
+        const x = Math.round(((ix + 0.5) / 5) * innerWidth);
+        const y = Math.round(((iy + 0.5) / 4) * innerHeight);
+        const el = document.elementFromPoint(x, y);
+        if (el && body && el !== body && el !== root && isRenderedVisible(el)) {
+          hasVisibleStructure = true;
+          break;
+        }
+      }
+    }
+    if (!hasVisibleStructure) {
+      const controls = document.querySelectorAll('button, a, [role="button"], [role="menuitem"], [role="tab"]');
+      const limit = Math.min(controls.length, 120);
+      for (let i = 0; i < limit; i++) {
+        const el = controls[i];
+        if (!isRenderedVisible(el)) continue;
+        const rect = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2));
+        if (hit && (hit === el || el.contains(hit))) {
+          hasVisibleStructure = true;
+          break;
+        }
+      }
+    }
+  }
+  return {
+    visibility: document.visibilityState,
+    viewportValid,
+    hasBody: !!body,
+    hasText: text.length > 0,
+    hasVisibleStructure,
+  };
+};
+
+async function captureScreenshotBase64(page, cdpSession) {
+  try {
+    if (cdpSession) {
+      const shot = await cdpSession.send('Page.captureScreenshot', { format: 'png' });
+      if (shot && typeof shot.data === 'string' && shot.data.length > 0) return { captured: true, data: shot.data };
+    }
+  } catch {
+    // fall through to Playwright screenshot
+  }
+  try {
+    const buffer = await page.screenshot({ type: 'png', timeout: 15000 });
+    if (buffer && buffer.length > 0) return { captured: true, data: buffer.toString('base64') };
+  } catch {
+    // not captured
+  }
+  return { captured: false, data: null };
+}
+
+async function sampleRender(page, label) {
+  const cdpSession = await page.context().newCDPSession(page).catch(() => null);
+  let last = null;
+  let previousShot = null;
+  let stableSeen = false;
+  const maxSamples = 8;
+  for (let index = 0; index < maxSamples; index++) {
+    await page.bringToFront().catch(() => {});
+    const view = await evaluateSafe(page, DOM_STATS_EXPRESSION);
+    if (!view) throw new SafeFailure('RENDER_PAGE_UNAVAILABLE');
+    const shot = await captureScreenshotBase64(page, cdpSession);
+    const analysis = shot.captured ? analyzePngBase64(shot.data) : { decoded: false, nonBlank: false, status: 'NOT_CAPTURED', colorClass: 'NOT_DECODED' };
+    if (shot.captured && previousShot !== null && shot.data === previousShot) stableSeen = true;
+    if (shot.captured) previousShot = shot.data;
+    last = {
+      visibility: typeof view.visibility === 'string' ? view.visibility : 'unknown',
+      viewportValid: view.viewportValid === true,
+      hasBody: view.hasBody === true,
+      hasText: view.hasText === true,
+      hasVisibleStructure: view.hasVisibleStructure === true,
+      screenshotAttempted: true,
+      screenshotCaptured: shot.captured,
+      pngDecoded: analysis.decoded === true,
+      pngStatus: analysis.status,
+      colorClass: analysis.colorClass,
+      nonBlank: analysis.nonBlank === true,
+      paintStable: false,
+    };
+    if (stableSeen && last.nonBlank) break;
+    if (index < maxSamples - 1) await sleep(400);
+  }
+  if (last) last.paintStable = stableSeen;
+  const safe = safeRender(last);
+  if (safe.renderFailureCode !== 'NONE') {
+    safe.__code = safe.renderFailureCode;
+    throw Object.assign(new SafeFailure(safe.renderFailureCode), { renderPhase: safe, label });
+  }
+  // record on caller
+  return { phase: safe, cdpSession };
+}
+
+async function requireRender(page, label, result) {
+  try {
+    const { phase, cdpSession } = await sampleRender(page, label);
+    result.renders[label] = phase;
+    if (cdpSession) await cdpSession.detach().catch(() => {});
+    return phase;
+  } catch (error) {
+    if (error && error.renderPhase) result.renders[label] = error.renderPhase;
+    throw error;
+  }
+}
+
+async function dismissFirstRun(page) {
+  let present = false;
+  for (let round = 0; round < 6; round++) {
+    const containers = page.locator('[aria-label="科研工作台首启引导"], [aria-label="Werden 科研工作台引导"]');
+    const count = await containers.count().catch(() => 0);
+    if (count === 0) break;
+    present = true;
+    let clicked = false;
+    for (const name of ['跳过其余', '跳过', '关闭']) {
+      const button = containers.getByRole('button', { name, exact: true });
+      if ((await button.count().catch(() => 0)) > 0) {
+        try {
+          await button.first.click({ timeout: 1500 });
+          clicked = true;
+          await sleep(300);
+          break;
+        } catch {
+          // try the next exact label
+        }
+      }
+    }
+    if (!clicked) {
+      await page.keyboard.press('Escape').catch(() => {});
+      await sleep(250);
+    }
+  }
+  const remaining = await page.locator('[aria-label="科研工作台首启引导"], [aria-label="Werden 科研工作台引导"]').count().catch(() => 0);
+  if (remaining > 0) {
+    for (const name of ['跳过其余', '跳过']) {
+      const button = page.locator('[data-werden-ui]').getByRole('button', { name, exact: true });
+      if ((await button.count().catch(() => 0)) > 0 && (await button.first.isVisible().catch(() => false))) {
+        try {
+          await button.first.click({ timeout: 1500 });
+          await sleep(250);
+          break;
+        } catch {
+          // continue
+        }
+      }
+    }
+  }
+  const finalCount = await page.locator('[aria-label="科研工作台首启引导"], [aria-label="Werden 科研工作台引导"]').count().catch(() => 0);
+  return { present, dismissed: finalCount === 0 };
+}
+
+async function bodyText(page) {
+  try {
+    return await page.locator('body').innerText({ timeout: 5000 });
+  } catch {
+    return '';
+  }
+}
+
+async function waitForText(page, needles, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  let text = '';
+  while (Date.now() < deadline) {
+    text = await bodyText(page);
+    if (needles.every((needle) => text.includes(needle))) return text;
+    await sleep(500);
+  }
+  return null;
+}
+
+async function enterWorkbench(page, result) {
+  const entry = page.locator('[data-werden-entry]');
+  await entry.first().waitFor({ state: 'visible', timeout: 90000 });
+  result.entry.entryCount = safeInt(await entry.count().catch(() => 0));
+  result.entry.entryVisible = true;
+  if (await hasVisibleDialog(page, false)) {
+    result.entry.initialDialogPresent = true;
+    throw new SafeFailure('DIALOG_BLOCKED');
+  }
+  result.entry.beforeWorkbenchRoots = await page.locator('[data-werden-ui], [data-werden-style], [data-werden-host]').count().catch(() => 0);
+  await entry.first().click({ timeout: 15000 });
+  result.entry.entryClicked = true;
+  await page.locator('[data-werden-ui]').first().waitFor({ state: 'visible', timeout: 30000 });
+  result.entry.workbenchVisible = true;
+  const guide = await dismissFirstRun(page);
+  result.entry.firstRunGuidePresent = guide.present;
+  result.entry.firstRunGuideDismissed = guide.dismissed;
+}
+
+async function ensureTopicAndComposer(page, cfg) {
+  const deadline = Date.now() + 90000;
+  let lastClick = 0;
+  while (Date.now() < deadline) {
+    await dismissFirstRun(page);
+    const composer = page.locator('textarea[aria-label="AI 对话消息输入"]');
+    if ((await composer.count().catch(() => 0)) > 0 && (await composer.first().isVisible().catch(() => false))) {
+      await dismissFirstRun(page);
+      return;
+    }
+    if (Date.now() - lastClick > 1500) {
+      const topicOpen = page.locator('button.wi-topic-open').filter({ hasText: cfg.topicTitle });
+      if ((await topicOpen.count().catch(() => 0)) > 0) {
+        try {
+          await topicOpen.first.click({ timeout: 5000 });
+          lastClick = Date.now();
+          await sleep(1000);
+          continue;
+        } catch {
+          // retry on next loop
+        }
+      }
+      const topicButton = page.locator('button').filter({ hasText: cfg.topicTitle });
+      if ((await topicOpen.count().catch(() => 0)) === 0 && (await topicButton.count().catch(() => 0)) > 0) {
+        try {
+          await topicButton.first.click({ timeout: 5000 });
+          lastClick = Date.now();
+          await sleep(1000);
+          continue;
+        } catch {
+          // retry on next loop
+        }
+      }
+      const back = page.locator('[aria-label="Werden Science，返回全部课题"]');
+      if ((await topicOpen.count().catch(() => 0)) === 0 && (await topicButton.count().catch(() => 0)) === 0 && (await back.count().catch(() => 0)) > 0) {
+        try {
+          await back.first.click({ timeout: 3000 });
+          lastClick = Date.now();
+          await sleep(700);
+          continue;
+        } catch {
+          // retry on next loop
+        }
+      }
+    }
+    await sleep(500);
+  }
+  const composer = page.locator('textarea[aria-label="AI 对话消息输入"]');
+  await composer.first().waitFor({ state: 'visible', timeout: 30000 });
+  await dismissFirstRun(page);
+}
+
+async function waitActiveSession(page, expectedId, previous, timeoutMs = 30000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const button = page.locator('[data-slot="research-session-history"]');
+    const current = (await button.count().catch(() => 0)) > 0 ? await button.first().getAttribute('data-active-session').catch(() => null) : null;
+    if (expectedId) {
+      if (current === expectedId) return true;
+    } else if (current && current !== previous) {
+      return true;
+    }
+    await sleep(250);
+  }
+  return false;
+}
+
+async function selectSession(page, kind) {
+  const button = page.locator('[data-slot="research-session-history"]');
+  if ((await button.count().catch(() => 0)) === 0) return false;
+  const previous = await button.first().getAttribute('data-active-session').catch(() => null);
+  await button.first().click({ timeout: 10000 }).catch(() => {});
+  await sleep(300);
+  if (kind === 'supervisor') {
+    const row = page.locator('[data-slot="research-supervisor-session"]');
+    if ((await row.count().catch(() => 0)) === 0) {
+      await page.keyboard.press('Escape').catch(() => {});
+      return false;
+    }
+    const expected = await row.first().getAttribute('data-session-id').catch(() => null);
+    await row.first().click({ timeout: 10000 }).catch(() => {});
+    const ready = await waitActiveSession(page, expected, previous);
+    await sleep(300);
+    return ready;
+  }
+  const rows = page.locator('ul[aria-label="历史会话"] button[data-session-id]');
+  if ((await rows.count().catch(() => 0)) === 0) {
+    await page.keyboard.press('Escape').catch(() => {});
+    return false;
+  }
+  const expected = await rows.first().getAttribute('data-session-id').catch(() => null);
+  await rows.first().click({ timeout: 10000 }).catch(() => {});
+  const ready = await waitActiveSession(page, expected, previous);
+  await sleep(300);
+  return ready;
+}
+
+async function waitSpecialistSession(page, timeoutMs = 120000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await selectSession(page, 'specialist')) return true;
+    await sleep(500);
+  }
+  return false;
+}
+
+async function sendMessage(page, text) {
+  const composer = page.locator('textarea[aria-label="AI 对话消息输入"]');
+  await composer.first().waitFor({ state: 'visible', timeout: 30000 });
+  await composer.first().click({ timeout: 10000 });
+  await composer.first().fill(text, { timeout: 10000 });
+  await sleep(200);
+  const send = page.locator('button[aria-label="发送消息"]');
+  let enabled = false;
+  if ((await send.count().catch(() => 0)) === 0) {
+    await page.keyboard.press('Enter');
+    enabled = true;
+  } else {
+    enabled = !(await send.first().isDisabled().catch(() => true));
+    if (!enabled) return { enabled: false, clicked: false };
+    await send.first().click({ timeout: 10000 });
+  }
+  await sleep(300);
+  return { enabled: true, clicked: true };
+}
+
+async function handleDecisionFlow(page, timeoutMs = 240000) {
+  const state = { nativeApprovals: 0, g1Confirmed: false, g2Denied: false, followUpSent: false };
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline && !(state.g1Confirmed && state.g2Denied)) {
+    let action = false;
+    const panels = page.locator('section[data-slot="approval-panel"]');
+    const count = await panels.count().catch(() => 0);
+    for (let i = 0; i < count; i++) {
+      const panel = panels.nth(i);
+      const text = await panel.innerText({ timeout: 2000 }).catch(() => '');
+      if (text.includes('等待批准')) {
+        if (!text.includes('werden_survey_confirm_gap')) throw new SafeFailure('AUTH_PROMPT_UNEXPECTED');
+        const allow = panel.getByRole('button', { name: '允许一次', exact: true });
+        if ((await allow.count().catch(() => 0)) > 0) {
+          await allow.first.click({ timeout: 15000 });
+          state.nativeApprovals = safeInt(state.nativeApprovals + 1, 1, 0, 20);
+          action = true;
+          await sleep(500);
+        }
+        continue;
+      }
+      if (text.includes('等待研究者确认')) {
+        if (text.includes('Gap Allow Candidate') && !state.g1Confirmed) {
+          const button = panel.getByRole('button', { name: '确认本次变更', exact: true });
+          if ((await button.count().catch(() => 0)) === 0) throw new SafeFailure('DECISION_ALLOW_BUTTON_MISSING');
+          await button.first().click({ timeout: 15000 });
+          const settle = Date.now() + 20000;
+          while (Date.now() < settle) {
+            if ((await page.locator('section[data-slot="approval-panel"]').filter({ hasText: 'Gap Allow Candidate' }).count().catch(() => 0)) === 0) break;
+            await sleep(250);
+          }
+          state.g1Confirmed = true;
+          const follow = await sendMessage(page, `${continueMarker} 已允许研究空白 g1，请继续。`);
+          state.followUpSent = follow.clicked === true;
+          action = true;
+          await sleep(400);
+          break;
+        }
+        if (text.includes('Gap Deny Candidate') && !state.g2Denied) {
+          const button = panel.getByRole('button', { name: '拒绝', exact: true });
+          if ((await button.count().catch(() => 0)) === 0) throw new SafeFailure('DECISION_DENY_BUTTON_MISSING');
+          await button.first().click({ timeout: 15000 });
+          const settle = Date.now() + 20000;
+          while (Date.now() < settle) {
+            if ((await page.locator('section[data-slot="approval-panel"]').filter({ hasText: 'Gap Deny Candidate' }).count().catch(() => 0)) === 0) break;
+            await sleep(250);
+          }
+          state.g2Denied = true;
+          action = true;
+          break;
+        }
+        throw new SafeFailure('UNEXPECTED_DECISION_CARD');
+      }
+    }
+    if (action) continue;
+    await sleep(400);
+  }
+  if (!(state.g1Confirmed && state.g2Denied)) throw new SafeFailure('DECISION_FLOW_TIMEOUT');
+  return state;
+}
+
+async function fetchModelCatalog(page, cfg) {
+  try {
+    return await page.evaluate(async ({ provider, model }) => {
+      const response = await fetch('/werden/api/models', { cache: 'no-store' });
+      let payload = null;
+      try { payload = await response.json(); } catch { payload = null; }
+      return { status: response.status, payload };
+    }, { provider: cfg.provider, model: cfg.model });
+  } catch {
+    return { status: 0, payload: null };
+  }
+}
+
+async function fetchSnapshot(page) {
+  try {
+    return await page.evaluate(async () => {
+      const response = await fetch('/werden/api/snapshot', { cache: 'no-store' });
+      let payload = null;
+      try { payload = await response.json(); } catch { payload = null; }
+      return { status: response.status, payload };
+    });
+  } catch {
+    return { status: 0, payload: null };
+  }
+}
+
+async function exitToDsh(page) {
+  let button = page.locator('[data-werden-ui] [aria-label="返回 DSH"]');
+  if ((await button.count().catch(() => 0)) === 0) {
+    button = page.locator('[aria-label="返回 DSH 会话"]');
+  }
+  if ((await button.count().catch(() => 0)) === 0) {
+    let trigger = page.locator('[data-werden-ui] [data-slot="research-sidebar-user-trigger"]');
+    if ((await trigger.count().catch(() => 0)) === 0) {
+      trigger = page.locator('[data-werden-ui] [aria-label$="打开账户与工作台菜单"]');
+    }
+    if ((await trigger.count().catch(() => 0)) > 0) {
+      await trigger.first().click({ timeout: 10000 }).catch(() => {});
+      await sleep(300);
+      button = page.locator('[data-slot="research-user-menu-exit"]');
+      if ((await button.count().catch(() => 0)) === 0) {
+        button = page.locator('[data-werden-ui] [aria-label="返回 DSH 对话"]');
+      }
+    }
+  }
+  if ((await button.count().catch(() => 0)) === 0) throw new SafeFailure('EXIT_TO_DSH_FAILED');
+  await button.first().click({ timeout: 10000 });
+  const deadline = Date.now() + 20000;
+  let detached = false;
+  while (Date.now() < deadline) {
+    const count = await page.locator('[data-werden-ui]').count().catch(() => 0);
+    if (count === 0) { detached = true; break; }
+    await sleep(250);
+  }
+  if (!detached) throw new SafeFailure('EXIT_TO_DSH_FAILED');
+  await page.locator('[data-werden-entry]').first().waitFor({ state: 'visible', timeout: 20000 });
+  const remnants = await page.locator('[data-werden-ui], [data-werden-style], [data-werden-host]').count().catch(() => 0);
+  const entries = await page.locator('[data-werden-entry]').count().catch(() => 0);
+  return { remnants: safeInt(remnants), entries: safeInt(entries), clean: remnants === 0 && entries === 1 };
+}
+
+async function prepareAppView(browser, welcomePath, result, isRestart) {
+  const initial = await waitForInitialPage(browser, welcomePath, 120000);
+  result.targets.appTargetCount = 0;
+  if (initial.kind === 'welcome') {
+    if (isRestart) result.targets.welcomeDetectedOnRestart = true;
+    else result.targets.welcomeDetected = true;
+    await handleWelcome(browser, initial.page, welcomePath, result);
+    if (!result.targets.welcomeClosed) throw new SafeFailure('WELCOME_NOT_CLOSED');
+    if (!result.targets.welcomeSkipActionSent) throw new SafeFailure('WELCOME_SKIP_ACTION_MISSING');
+  } else if (initial.classified.welcomeCount === 0) {
+    result.targets.welcomeClosed = true;
+  }
+  const appPage = await waitForAppPage(browser, welcomePath, 90000);
+  const classified = classifyPageUrls(pageUrls(browser), welcomePath);
+  result.targets.appTargetCount = safeInt(classified.appCount);
+  result.targets.unknownTargetCount = safeInt(classified.unknownCount);
+  if (classifyPageUrls(pageUrls(browser), welcomePath).welcomeCount !== 0) throw new SafeFailure('WELCOME_NOT_CLOSED');
+  return appPage;
+}
+
+async function runFull(browser, cfg, welcomePath, result) {
+  const page = await prepareAppView(browser, welcomePath, result, false);
+  await page.locator('[data-werden-entry]').first().waitFor({ state: 'visible', timeout: 90000 });
+  await requireRender(page, 'beforeEntry', result);
+  await enterWorkbench(page, result);
+  await requireRender(page, 'workbench', result);
+  await ensureTopicAndComposer(page, cfg);
+  result.entry.supervisorSessionSelected = await selectSession(page, 'supervisor');
+  if (!result.entry.supervisorSessionSelected) throw new SafeFailure('SUPERVISOR_SESSION_UNAVAILABLE');
+  const textNow = await bodyText(page);
+  result.entry.presetVisible = textNow.includes(cfg.customPresetName) || textNow.includes(cfg.customPresetId);
+  const catalog = await fetchModelCatalog(page, cfg);
+  const modelEval = evaluateModelCatalog(catalog.status, catalog.payload, cfg.provider, cfg.model);
+  result.models = { fetched: catalog.payload !== null, ...modelEval };
+  delete result.models.ok;
+  result.models.ok = modelEval.ok;
+  if (!modelEval.ok) throw new SafeFailure('MODEL_CATALOG_MISMATCH');
+  const sent = await sendMessage(page, question);
+  result.send.sendButtonEnabledAfterTyping = sent.enabled;
+  result.send.sendClicked = sent.clicked;
+  if (!sent.enabled || !sent.clicked) throw new SafeFailure('SEND_BUTTON_DISABLED');
+  result.send.specialistSessionSelected = await waitSpecialistSession(page, 120000);
+  if (!result.send.specialistSessionSelected) throw new SafeFailure('SPECIALIST_SESSION_MISSING');
+  const decision = await handleDecisionFlow(page, 240000);
+  Object.assign(result.decision, decision);
+  result.decision.supervisorReturned = await selectSession(page, 'supervisor');
+  if (!result.decision.supervisorReturned) throw new SafeFailure('SUPERVISOR_RETURN_FAILED');
+  const summaryText = await waitForText(page, [supervisorPrefix, 'werden:survey/'], 120000);
+  if (!summaryText) throw new SafeFailure('SUMMARY_NOT_VISIBLE');
+  result.decision.uiHasSummary = true;
+  result.decision.uiHasQuote = summaryText.includes(quote);
+  if (!result.decision.uiHasQuote) throw new SafeFailure('QUOTE_NOT_VISIBLE');
+  await requireRender(page, 'summary', result);
+  const exitInfo = await exitToDsh(page);
+  result.exit = exitInfo;
+  if (!exitInfo.clean) throw new SafeFailure('EXIT_RESIDUE');
+  result.ok = true;
+  result.failureCode = 'OK';
+}
+
+async function runRestart(browser, cfg, welcomePath, result) {
+  const page = await prepareAppView(browser, welcomePath, result, true);
+  await page.locator('[data-werden-entry]').first().waitFor({ state: 'visible', timeout: 90000 });
+  await requireRender(page, 'beforeEntry', result);
+  await enterWorkbench(page, result);
+  await requireRender(page, 'workbench', result);
+  await ensureTopicAndComposer(page, cfg);
+  result.entry.supervisorSessionSelected = await selectSession(page, 'supervisor');
+  if (!result.entry.supervisorSessionSelected) throw new SafeFailure('SUPERVISOR_SESSION_UNAVAILABLE');
+  const textNow = await bodyText(page);
+  result.entry.presetVisible = textNow.includes(cfg.customPresetName) || textNow.includes(cfg.customPresetId);
+  const snapshot = await fetchSnapshot(page);
+  const payload = snapshot.payload;
+  const topics = Array.isArray(payload?.topics) ? payload.topics : [];
+  const presets = Array.isArray(payload?.presets) ? payload.presets : [];
+  const bindings = Array.isArray(payload?.bindings) ? payload.bindings : [];
+  result.persistence.snapshotOk = snapshot.status === 200 && payload !== null;
+  result.persistence.topicPresent = topics.some((topic) => topic && (topic.id === cfg.topicId || topic.title === cfg.topicTitle));
+  result.persistence.presetPresent = presets.some((preset) => preset && preset.id === cfg.customPresetId);
+  result.persistence.supervisorBindingPresent = bindings.some((binding) => binding && binding.topicId === cfg.topicId && binding.presetId === 'werden-supervisor');
+  if (!result.persistence.snapshotOk || !result.persistence.topicPresent || !result.persistence.presetPresent) {
+    throw new SafeFailure('PERSISTENCE_SNAPSHOT_MISMATCH');
+  }
+  const catalog = await fetchModelCatalog(page, cfg);
+  const modelEval = evaluateModelCatalog(catalog.status, catalog.payload, cfg.provider, cfg.model);
+  result.models = { fetched: catalog.payload !== null, ...modelEval };
+  if (!modelEval.ok) throw new SafeFailure('MODEL_CATALOG_MISMATCH');
+  const summaryText = await waitForText(page, [supervisorPrefix, 'werden:survey/'], 120000);
+  if (!summaryText) throw new SafeFailure('SUMMARY_NOT_VISIBLE');
+  result.persistence.summaryVisible = true;
+  result.persistence.quoteVisible = summaryText.includes(quote);
+  if (!result.persistence.quoteVisible) throw new SafeFailure('QUOTE_NOT_VISIBLE');
+  await requireRender(page, 'summary', result);
+  const exitInfo = await exitToDsh(page);
+  result.exit = exitInfo;
+  if (!exitInfo.clean) throw new SafeFailure('EXIT_RESIDUE');
+  result.ok = true;
+  result.failureCode = 'OK';
+}
+
+async function runAfterUninstall(browser, welcomePath, result) {
+  const initial = await waitForInitialPage(browser, welcomePath, 120000);
+  if (initial.kind === 'welcome') {
+    result.targets.welcomeDetected = true;
+    await handleWelcome(browser, initial.page, welcomePath, result);
+    if (!result.targets.welcomeClosed) throw new SafeFailure('WELCOME_NOT_CLOSED');
+    if (!result.targets.welcomeSkipActionSent) throw new SafeFailure('WELCOME_SKIP_ACTION_MISSING');
+  } else {
+    result.targets.welcomeClosed = true;
+  }
+  const page = await waitForAppPage(browser, welcomePath, 90000);
+  const classified = classifyPageUrls(pageUrls(browser), welcomePath);
+  result.targets.appTargetCount = safeInt(classified.appCount);
+  result.targets.unknownTargetCount = safeInt(classified.unknownCount);
+  await requireRender(page, 'afterUninstall', result);
+  const deadline = Date.now() + 10000;
+  let entryCount = 0;
+  let workbenchCount = 0;
+  while (Date.now() < deadline) {
+    entryCount = await page.locator('[data-werden-entry]').count().catch(() => 0);
+    workbenchCount = await page.locator('[data-werden-ui]').count().catch(() => 0);
+    if (entryCount > 0 || workbenchCount > 0) break;
+    await sleep(500);
+  }
+  result.afterUninstall.entryCount = safeInt(entryCount);
+  result.afterUninstall.workbenchCount = safeInt(workbenchCount);
+  result.afterUninstall.entryAbsent = entryCount === 0;
+  result.afterUninstall.workbenchAbsent = workbenchCount === 0;
+  if (!result.afterUninstall.entryAbsent || !result.afterUninstall.workbenchAbsent) {
+    throw new SafeFailure('UNINSTALL_RESIDUE_VISIBLE');
+  }
+  result.ok = true;
+  result.failureCode = 'OK';
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const port = Number(args.port);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new SafeFailure('INVALID_PORT');
+  if (!MODES.has(args.mode)) throw new SafeFailure('INVALID_MODE');
+  if (!args.config || !args['result-out'] || !isAbsoluteLocalPath(args['welcome-file'] ?? '')) throw new SafeFailure('INVALID_ARGUMENTS');
+  const cfg = JSON.parse(fs.readFileSync(args.config, 'utf8'));
+  const welcomePath = args['welcome-file'];
+  const result = baseResult(args.mode);
+  const pwRoot = process.env.DESKTOP_ACCEPTANCE_PW_ROOT || '';
+  if (!pwRoot || !fs.existsSync(path.join(pwRoot, 'node_modules', 'playwright-core', 'package.json'))) {
+    result.failureCode = 'PLAYWRIGHT_MODULE_MISSING';
+    fs.writeFileSync(args['result-out'], JSON.stringify(result, null, 2));
+    process.exit(2);
+  }
+  const require = createRequire(path.join(pwRoot, 'package.json'));
+  let chromium;
+  try {
+    ({ chromium } = require('playwright-core'));
+  } catch {
+    result.failureCode = 'PLAYWRIGHT_MODULE_INVALID';
+    fs.writeFileSync(args['result-out'], JSON.stringify(result, null, 2));
+    process.exit(2);
+  }
+  let browser = null;
+  try {
+    browser = await connectWithRetry(chromium, port);
+    if (args.mode === 'full') await runFull(browser, cfg, welcomePath, result);
+    else if (args.mode === 'restart') await runRestart(browser, cfg, welcomePath, result);
+    else await runAfterUninstall(browser, welcomePath, result);
+  } catch (error) {
+    result.ok = false;
+    result.failureCode = error instanceof SafeFailure ? error.code : 'UNEXPECTED_UI_ERROR';
+  } finally {
+    // Intentionally do not call browser.close(): this is connectOverCDP to the
+    // official app, and the orchestrator owns stopping the Desktop process.
+    const forbidden = findForbiddenOutputStrings(result);
+    const finalResult = forbidden.length > 0
+      ? { ...baseResult(args.mode), ok: false, failureCode: 'UNSAFE_OUTPUT_BLOCKED' }
+      : result;
+    fs.writeFileSync(args['result-out'], JSON.stringify(finalResult, null, 2));
+  }
+  process.exit(result.ok ? 0 : 2);
+}
+
+main().catch((error) => {
+  const code = error instanceof SafeFailure ? error.code : 'UNEXPECTED_UI_ERROR';
+  const fallback = { schema: 'werden-desktop-acceptance-ui-v1', surface: 'Desktop', ok: false, failureCode: safeCode(code) };
+  try {
+    const args = parseArgs(process.argv.slice(2));
+    if (args['result-out']) fs.writeFileSync(args['result-out'], JSON.stringify(fallback, null, 2));
+  } catch {
+    // nothing more can be persisted safely
+  }
+  process.exit(2);
+});
