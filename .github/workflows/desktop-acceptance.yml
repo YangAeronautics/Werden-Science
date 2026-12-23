@@ -14,9 +14,13 @@ concurrency:
 
 jobs:
   windows-2025-x64:
-    name: Windows 2025 x64 Desktop acceptance
+    name: Windows 2025 x64 Desktop (${{ matrix.hostVersion }})
     runs-on: windows-2025
     timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        hostVersion: ['0.3.0-rc.4', '0.3.0-rc.3', '0.3.0-rc.2']
     steps:
       - name: Checkout public Desktop acceptance scripts only
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -26,10 +30,11 @@ jobs:
           sparse-checkout: |
             scripts/ci/desktop-acceptance
           sparse-checkout-cone-mode: false
-      - name: Run Desktop acceptance
+      - name: Run Desktop acceptance (${{ matrix.hostVersion }})
         shell: pwsh
         run: |
           & "$env:GITHUB_WORKSPACE\scripts\ci\desktop-acceptance\run-desktop-acceptance.ps1" `
+            -HostVersion '${{ matrix.hostVersion }}' `
             -Spec 'github:YangAeronautics/Werden-Science#e9d756c0db5531ca365e4c977d3407adb6a6c99d' `
             -SourceCommit '0fb71949d08d887852484e9f20320d9470e90ae8' `
             -DistCommit 'e9d756c0db5531ca365e4c977d3407adb6a6c99d' `

@@ -62,6 +62,54 @@ function Test-AcceptanceRootDeletionAllowed {
     }
 }
 
+function Get-DesktopHostVersionSpec {
+    [CmdletBinding()]
+    param([AllowNull()][string]$HostVersion)
+    $versions = @(
+        [pscustomobject]@{
+            Version = '0.3.0-rc.4'
+            UrlPath = '/dsh-desk/bin/win-x64/stable/deepseek-harness-0.3.0-rc.4-win-x64.exe'
+            Bytes = [long]312770288
+            Sha512Base64 = 'v17xQYa8xEJT+McY7D4PJmrMO/Rz+R2h447gAtECY1OVO8AWh10tzFqEKc9I43Xhi7uU5r9MXpazyGZEAhls2A=='
+            WelcomeVersion = '0.3.0-rc.4'
+        },
+        [pscustomobject]@{
+            Version = '0.3.0-rc.3'
+            UrlPath = '/dsh-desk/bin/win-x64/stable/deepseek-harness-0.3.0-rc.3-win-x64.exe'
+            Bytes = [long]312768240
+            Sha512Base64 = 'opX24EjsIhQxqQ1itNY2ICHNgUv4G1HCIW4IghYnkUYDsqrClusLOLfJeFDLTR2t7r0Gj8QrEhuNiUVScV0WkA=='
+            WelcomeVersion = '0.3.0-rc.3'
+        },
+        [pscustomobject]@{
+            Version = '0.3.0-rc.2'
+            UrlPath = '/dsh-desk/bin/win-x64/stable/deepseek-harness-0.3.0-rc.2-win-x64.exe'
+            Bytes = [long]312603688
+            Sha512Base64 = 'NZ65rWC/sdicOeSLc57jshUH9ELEtakAJBkWCgR9IoEXKX/8ovks6DuJlNZ7UOp+ASKtGMRp5a4mC5FLKUQISw=='
+            WelcomeVersion = '0.3.0-rc.2'
+        }
+    )
+    foreach ($item in $versions) {
+        if ($HostVersion -ceq $item.Version) {
+            return [pscustomobject]@{
+                Supported = $true
+                Version = $item.Version
+                UrlPath = $item.UrlPath
+                Bytes = $item.Bytes
+                Sha512Base64 = $item.Sha512Base64
+                WelcomeVersion = $item.WelcomeVersion
+            }
+        }
+    }
+    return [pscustomobject]@{
+        Supported = $false
+        Version = $null
+        UrlPath = $null
+        Bytes = [long]0
+        Sha512Base64 = $null
+        WelcomeVersion = $null
+    }
+}
+
 function Test-DesktopCandidateIdentity {
     [CmdletBinding()]
     param(

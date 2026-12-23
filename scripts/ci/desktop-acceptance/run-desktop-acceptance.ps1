@@ -2,6 +2,7 @@ param(
     [string]$Spec = 'github:YangAeronautics/Werden-Science#e9d756c0db5531ca365e4c977d3407adb6a6c99d',
     [string]$SourceCommit = '0fb71949d08d887852484e9f20320d9470e90ae8',
     [string]$DistCommit = 'e9d756c0db5531ca365e4c977d3407adb6a6c99d',
+    [string]$HostVersion = '0.3.0-rc.4',
     [string]$PlaywrightCoreVersion = '1.66.1',
     [int]$InstallTimeoutSeconds = 1200,
     [int]$UiTimeoutSeconds = 1200,
@@ -16,14 +17,20 @@ $WarningPreference = 'SilentlyContinue'
 
 . (Join-Path $PSScriptRoot 'desktop-guards.ps1')
 
-$ExpectedHostVersion = '0.3.0-rc.4'
-$InstallerUrl = 'https://download.deepseek.com/dsh-desk/bin/win-x64/stable/deepseek-harness-0.3.0-rc.4-win-x64.exe'
-$ExpectedInstallerBytes = 312770288L
-$ExpectedInstallerSha512Base64 = 'v17xQYa8xEJT+McY7D4PJmrMO/Rz+R2h447gAtECY1OVO8AWh10tzFqEKc9I43Xhi7uU5r9MXpazyGZEAhls2A=='
+# Host version whitelist lives in desktop-guards.ps1 and is derived from W140
+# installers-verification.json (rc.4 / rc.3 / rc.2). Unknown versions are rejected
+# before any write, download, extraction, or process start.
+$hostSpec = Get-DesktopHostVersionSpec -HostVersion $HostVersion
+$safeHostVersion = if ($hostSpec.Supported) { $hostSpec.Version } else { 'UNKNOWN' }
+$ExpectedHostVersion = $safeHostVersion
+$ExpectedInstallerPath = if ($hostSpec.Supported) { $hostSpec.UrlPath } else { '' }
+$InstallerUrl = if ($hostSpec.Supported) { 'https://download.deepseek.com' + $ExpectedInstallerPath } else { '' }
+$ExpectedInstallerBytes = if ($hostSpec.Supported) { [long]$hostSpec.Bytes } else { [long]0 }
+$ExpectedInstallerSha512Base64 = if ($hostSpec.Supported) { $hostSpec.Sha512Base64 } else { '' }
+$ExpectedWelcomeVersion = if ($hostSpec.Supported) { $hostSpec.WelcomeVersion } else { '' }
 $ExpectedSignerText = 'Hangzhou DeepSeek Artificial Intelligence Co., Ltd.'
 $ExpectedRuntimeNode = '24.22.3'
 $ExpectedRuntimePnpm = '11.28.5'
-$ExpectedWelcomeVersion = '0.3.0-rc.4'
 
 function Fail {
     param([Parameter(Mandatory = $true)][string]$Code)
@@ -340,6 +347,7 @@ $result = [ordered]@{
     ok = $false
     surface = 'Desktop'
     hostVersion = $ExpectedHostVersion
+    welcomeVersion = $ExpectedWelcomeVersion
     nodeVersion = $ExpectedRuntimeNode
     pnpmVersion = $ExpectedRuntimePnpm
     playwrightCoreVersion = $PlaywrightCoreVersion
@@ -395,6 +403,11 @@ if (-not $guard.Allowed) {
     Write-Output ('DESKTOP_ACCEPTANCE_RESULT ' + ($guardFailure | ConvertTo-Json -Compress))
     exit 1
 }
+if (-not $hostSpec.Supported) {
+    $unsupportedFailure = [ordered]@{ ok = $false; surface = 'Desktop'; hostVersion = 'UNKNOWN'; failureCode = 'HOST_VERSION_UNSUPPORTED' }
+    Write-Output ('DESKTOP_ACCEPTANCE_RESULT ' + ($unsupportedFailure | ConvertTo-Json -Compress))
+    exit 1
+}
 if (-not (Test-DesktopCandidateIdentity -Spec $Spec -SourceCommit $SourceCommit -DistCommit $DistCommit)) {
     $identityFailure = [ordered]@{ ok = $false; surface = 'Desktop'; hostVersion = $ExpectedHostVersion; failureCode = 'CANDIDATE_IDENTITY_INVALID' }
     Write-Output ('DESKTOP_ACCEPTANCE_RESULT ' + ($identityFailure | ConvertTo-Json -Compress))
@@ -448,7 +461,7 @@ try {
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
     }
 
-    # ---- Fixed official rc.4 installer: download, verify, extract (same identity checks as host-only smoke). ----
+    # ---- Fixed official installer for the selected host version: download, verify, extract. ----
     $sevenZip = $null
     $sevenZipCommand = Get-Command '7z.exe' -ErrorAction SilentlyContinue
     if ($sevenZipCommand) { $sevenZip = $sevenZipCommand.Source }
@@ -463,7 +476,7 @@ try {
     try {
         $finalUri = [System.Uri]::new(([string]($finalUrl | Select-Object -Last 1)).Trim())
     } catch { Fail 'SOURCE_INVALID' }
-    if ($finalUri.Scheme -ne 'https' -or $finalUri.Host -ne 'download.deepseek.com' -or $finalUri.AbsolutePath -ne '/dsh-desk/bin/win-x64/stable/deepseek-harness-0.3.0-rc.4-win-x64.exe' -or $finalUri.Query) { Fail 'SOURCE_INVALID' }
+    if ($finalUri.Scheme -ne 'https' -or $finalUri.Host -ne 'download.deepseek.com' -or $finalUri.AbsolutePath -ne $ExpectedInstallerPath -or $finalUri.Query) { Fail 'SOURCE_INVALID' }
     $installerItem = Get-Item -LiteralPath $installer
     if ($installerItem.Length -ne $ExpectedInstallerBytes) { Fail 'BYTES_MISMATCH' }
     $hashHex = (Get-FileHash -Algorithm SHA512 -LiteralPath $installer).Hash
@@ -525,6 +538,7 @@ try {
         schema = 'werden-desktop-acceptance-config-v1'
         surface = 'Desktop'
         dshVersion = $ExpectedHostVersion
+        welcomeVersion = $ExpectedWelcomeVersion
         rcRoot = $rcRoot
         base = $root
         home = $homeDir
