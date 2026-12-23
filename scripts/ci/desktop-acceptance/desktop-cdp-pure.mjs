@@ -491,6 +491,45 @@ export function classifyUnexpectedError(name, message) {
   return 'OTHER';
 }
 
+export function summarizeSampleFrames(frames) {
+  const list = Array.isArray(frames) ? frames : [];
+  const distinct = new Set();
+  let stablePairs = 0;
+  let stablePairSample = 0;
+  for (let index = 0; index < list.length; index++) {
+    const frame = list[index];
+    const valid = typeof frame === 'string' && frame.length > 0;
+    if (valid) distinct.add(frame);
+    if (index > 0) {
+      const previous = list[index - 1];
+      if (valid && typeof previous === 'string' && previous.length > 0 && previous === frame) {
+        stablePairs++;
+        if (stablePairSample === 0) stablePairSample = index + 1;
+      }
+    }
+  }
+  return {
+    samplesTaken: list.length,
+    distinctFrameCount: distinct.size,
+    stablePairs,
+    stablePairSample,
+    paintStable: stablePairs > 0,
+  };
+}
+
+export function normalizeReadyState(value) {
+  return value === 'interactive' || value === 'complete' ? value : 'loading';
+}
+
+export function evaluateAppReady(view) {
+  if (!view || typeof view !== 'object') return false;
+  return normalizeReadyState(view.readyState) === 'complete' &&
+    view.visibility === 'visible' &&
+    view.viewportValid === true &&
+    view.hasBody === true &&
+    view.hasVisibleStructure === true;
+}
+
 export function evaluateUninstallChecks(checks) {
   if (!checks || typeof checks !== 'object') return false;
   return Object.keys(checks).length > 0 && Object.values(checks).every((value) => value === true);

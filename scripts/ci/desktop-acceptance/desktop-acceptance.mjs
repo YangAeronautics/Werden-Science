@@ -12,6 +12,7 @@ import {
   classifyFirstRunError,
   classifyPageUrls,
   classifyUnexpectedError,
+  evaluateAppReady,
   evaluateFixtureReceiptRows,
   evaluateModelCatalog,
   evaluateRenderPhase,
@@ -20,10 +21,12 @@ import {
   isExactAppUrl,
   isExpectedWelcomeFileUrl,
   isAbsoluteLocalPath,
+  normalizeReadyState,
   safeBool,
   safeCode,
   safeEnum,
   safeInt,
+  summarizeSampleFrames,
 } from './desktop-cdp-pure.mjs';
 import { question, continueMarker, quote, supervisorPrefix } from './fixture/rc-pilot-science-model.mjs';
 
@@ -36,6 +39,7 @@ class SafeFailure extends Error {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const VIS_ENUM = new Set(['visible', 'hidden', 'prerender', 'unknown', 'not_observed']);
+const READY_STATE_ENUM = new Set(['loading', 'interactive', 'complete']);
 const PNG_STATUS_ENUM = new Set(['OK', 'INPUT_INVALID', 'BASE64_INVALID', 'TRUNCATED', 'SIGNATURE_INVALID', 'CHUNK_INVALID', 'CRC_INVALID', 'IHDR_INVALID', 'UNSUPPORTED_FORMAT', 'IDAT_MISSING', 'INFLATE_FAILED', 'RAW_LENGTH_INVALID', 'FILTER_INVALID', 'MISSING_IEND', 'NOT_CAPTURED', 'NOT_OBSERVED']);
 const COLOR_ENUM = new Set(['NOT_DECODED', 'SINGLE_COLOR', 'FEW_COLORS', 'MANY_COLORS', 'NOT_OBSERVED']);
 const MODES = new Set(['full', 'restart', 'after-uninstall']);
@@ -215,6 +219,13 @@ function safeRender(phase) {
     colorClass: safeEnum(phase?.colorClass, COLOR_ENUM, 'NOT_OBSERVED'),
     nonBlank: safeBool(phase?.nonBlank),
     paintStable: safeBool(phase?.paintStable),
+    samplesTaken: safeInt(phase?.samplesTaken),
+    distinctFrameCount: safeInt(phase?.distinctFrameCount),
+    stablePairs: safeInt(phase?.stablePairs),
+    stablePairSample: safeInt(phase?.stablePairSample),
+    readyWaitMs: safeInt(phase?.readyWaitMs),
+    readyStateAtStart: safeEnum(phase?.readyStateAtStart, READY_STATE_ENUM, 'loading'),
+    runningAnimationCount: safeInt(phase?.runningAnimationCount),
     renderFailureCode: 'NONE',
   };
   const failure = evaluateRenderPhase(result);
@@ -470,6 +481,7 @@ const DOM_STATS_EXPRESSION = () => {
     hasBody: !!body,
     hasText: text.length > 0,
     hasVisibleStructure,
+    readyState: document.readyState,
   };
 };
 
@@ -491,20 +503,45 @@ async function captureScreenshotBase64(page, cdpSession) {
   return { captured: false, data: null };
 }
 
-async function sampleRender(page, label) {
+async function waitForAppReady(page, timeoutMs = 20000) {
+  const started = Date.now();
+  const deadline = started + timeoutMs;
+  let lastView = null;
+  while (Date.now() < deadline) {
+    lastView = await evaluateSafe(page, DOM_STATS_EXPRESSION);
+    if (lastView && evaluateAppReady(lastView)) {
+      return { ready: true, readyWaitMs: Date.now() - started, readyState: normalizeReadyState(lastView.readyState) };
+    }
+    await sleep(250);
+  }
+  return { ready: false, readyWaitMs: Date.now() - started, readyState: normalizeReadyState(lastView && lastView.readyState) };
+}
+
+async function sampleRender(page, label, options = {}) {
   const cdpSession = await page.context().newCDPSession(page).catch(() => null);
+  const readyWaitMs = safeInt(options.readyWaitMs ?? 0);
+  const runningAnimationCount = safeInt(await page.evaluate(() => {
+    try {
+      if (typeof document.getAnimations !== 'function') return 0;
+      return document.getAnimations().filter((animation) => animation && animation.playState === 'running').length;
+    } catch {
+      return 0;
+    }
+  }).catch(() => 0));
   let last = null;
-  let previousShot = null;
-  let stableSeen = false;
-  const maxSamples = 8;
+  let firstView = null;
+  const frames = [];
+  const maxSamples = 16;
+  const intervalMs = 500;
   for (let index = 0; index < maxSamples; index++) {
     await page.bringToFront().catch(() => {});
     const view = await evaluateSafe(page, DOM_STATS_EXPRESSION);
     if (!view) throw new SafeFailure('RENDER_PAGE_UNAVAILABLE');
+    if (index === 0) firstView = view;
     const shot = await captureScreenshotBase64(page, cdpSession);
+    frames.push(shot.captured ? shot.data : null);
+    const frameSummary = summarizeSampleFrames(frames);
     const analysis = shot.captured ? analyzePngBase64(shot.data) : { decoded: false, nonBlank: false, status: 'NOT_CAPTURED', colorClass: 'NOT_DECODED' };
-    if (shot.captured && previousShot !== null && shot.data === previousShot) stableSeen = true;
-    if (shot.captured) previousShot = shot.data;
     last = {
       visibility: typeof view.visibility === 'string' ? view.visibility : 'unknown',
       viewportValid: view.viewportValid === true,
@@ -517,12 +554,18 @@ async function sampleRender(page, label) {
       pngStatus: analysis.status,
       colorClass: analysis.colorClass,
       nonBlank: analysis.nonBlank === true,
-      paintStable: false,
+      paintStable: frameSummary.paintStable === true,
+      samplesTaken: frameSummary.samplesTaken,
+      distinctFrameCount: frameSummary.distinctFrameCount,
+      stablePairs: frameSummary.stablePairs,
+      stablePairSample: frameSummary.stablePairSample,
+      readyWaitMs,
+      readyStateAtStart: normalizeReadyState(firstView && firstView.readyState),
+      runningAnimationCount,
     };
-    if (stableSeen && last.nonBlank) break;
-    if (index < maxSamples - 1) await sleep(400);
+    if (frameSummary.paintStable && last.nonBlank) break;
+    if (index < maxSamples - 1) await sleep(intervalMs);
   }
-  if (last) last.paintStable = stableSeen;
   const safe = safeRender(last);
   if (safe.renderFailureCode !== 'NONE') {
     safe.__code = safe.renderFailureCode;
@@ -532,9 +575,9 @@ async function sampleRender(page, label) {
   return { phase: safe, cdpSession };
 }
 
-async function requireRender(page, label, result) {
+async function requireRender(page, label, result, options = {}) {
   try {
-    const { phase, cdpSession } = await sampleRender(page, label);
+    const { phase, cdpSession } = await sampleRender(page, label, options);
     result.renders[label] = phase;
     if (cdpSession) await cdpSession.detach().catch(() => {});
     return phase;
@@ -1447,7 +1490,8 @@ async function runAfterUninstall(browser, welcomePath, result) {
   const classified = classifyPageUrls(pageUrls(browser), welcomePath);
   result.targets.appTargetCount = safeInt(classified.appCount);
   result.targets.unknownTargetCount = safeInt(classified.unknownCount);
-  await requireRender(page, 'afterUninstall', result);
+  const readyWait = await waitForAppReady(page, 20000);
+  await requireRender(page, 'afterUninstall', result, { readyWaitMs: readyWait.readyWaitMs });
   const deadline = Date.now() + 10000;
   let entryCount = 0;
   let workbenchCount = 0;
