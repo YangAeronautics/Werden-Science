@@ -8,8 +8,10 @@ import { createRequire } from 'node:module';
 import {
   analyzePngBase64,
   canonicalApiPath,
+  classifyActionError,
   classifyFirstRunError,
   classifyPageUrls,
+  classifyUnexpectedError,
   evaluateFixtureReceiptRows,
   evaluateModelCatalog,
   evaluateRenderPhase,
@@ -37,6 +39,7 @@ const VIS_ENUM = new Set(['visible', 'hidden', 'prerender', 'unknown', 'not_obse
 const PNG_STATUS_ENUM = new Set(['OK', 'INPUT_INVALID', 'BASE64_INVALID', 'TRUNCATED', 'SIGNATURE_INVALID', 'CHUNK_INVALID', 'CRC_INVALID', 'IHDR_INVALID', 'UNSUPPORTED_FORMAT', 'IDAT_MISSING', 'INFLATE_FAILED', 'RAW_LENGTH_INVALID', 'FILTER_INVALID', 'MISSING_IEND', 'NOT_CAPTURED', 'NOT_OBSERVED']);
 const COLOR_ENUM = new Set(['NOT_DECODED', 'SINGLE_COLOR', 'FEW_COLORS', 'MANY_COLORS', 'NOT_OBSERVED']);
 const MODES = new Set(['full', 'restart', 'after-uninstall']);
+const UI_PHASE_ENUM = new Set(['INIT', 'ENTRY', 'FIXTURE', 'COMPOSER', 'SUPERVISOR', 'MODELS', 'SEND', 'SPECIALIST', 'DECISION', 'SUMMARY', 'EXIT', 'DONE']);
 
 function parseArgs(argv) {
   const args = {};
@@ -56,6 +59,9 @@ function baseResult(mode) {
     mode,
     ok: false,
     failureCode: 'NOT_RUN',
+    uiPhase: 'INIT',
+    unexpectedErrorPhase: 'NONE',
+    unexpectedErrorKind: 'NONE',
     targets: {
       welcomeDetected: false,
       welcomeSkipActionSent: false,
@@ -121,6 +127,7 @@ function baseResult(mode) {
       pageErrorCount: 0,
       consoleErrorCount: 0,
       apiFailureCount: 0,
+      apiFailureByPath: {},
       apiFailures: [],
       snapshotStatus: 0,
       intakeOverviewStatus: 0,
@@ -139,6 +146,9 @@ function baseResult(mode) {
       sendButtonEnabledAfterTyping: false,
       sendClicked: false,
       specialistSessionSelected: false,
+      sendStage: 'NONE',
+      sendFailedStage: 'NONE',
+      sendErrorKind: 'NONE',
     },
     decision: {
       nativeApprovals: 0,
@@ -148,6 +158,26 @@ function baseResult(mode) {
       supervisorReturned: false,
       uiHasSummary: false,
       uiHasQuote: false,
+      decisionPhase: 'INIT',
+      iterations: 0,
+      maxPanelsSeen: 0,
+      lastAction: 'NONE',
+      lastActionError: 'NONE',
+      pageHasWaitApproval: false,
+      pageHasConfirmGap: false,
+      pageHasAllowOnce: false,
+      pageHasWaitResearcher: false,
+      pageHasGapAllow: false,
+      pageHasGapDeny: false,
+      pageHasConfirmChange: false,
+      pageHasDeny: false,
+      approvalPanelCount: 0,
+      allowOnceButtonCount: 0,
+      confirmChangeButtonCount: 0,
+      denyButtonCount: 0,
+      sendStage: 'NONE',
+      sendFailedStage: 'NONE',
+      sendErrorKind: 'NONE',
     },
     persistence: {
       snapshotOk: false,
@@ -551,6 +581,14 @@ function classifyClickError(error) {
   return 'OTHER';
 }
 
+function getActionErrorKind(error) {
+  return classifyActionError(error && error.name, error && error.message);
+}
+
+function getUnexpectedErrorKind(error) {
+  return classifyUnexpectedError(error && error.name, error && error.message);
+}
+
 async function getWiFrameState(page) {
   const state = await page.evaluate(() => {
     const frame = document.querySelector('.wi-frame');
@@ -739,6 +777,8 @@ function recordApiFailure(result, rawUrl, status, failed) {
   const safePath = canonicalApiPath(rawUrl);
   if (!safePath) return;
   result.telemetry.apiFailureCount = safeInt(result.telemetry.apiFailureCount + 1, 0, 0, 100000);
+  const previous = safeInt(result.telemetry.apiFailureByPath[safePath] ?? 0, 0, 0, 100000);
+  result.telemetry.apiFailureByPath[safePath] = safeInt(previous + 1, 0, 0, 100000);
   if (result.telemetry.apiFailures.length < 20) {
     result.telemetry.apiFailures.push({ path: safePath, status: safeInt(status, 0, 0, 999), failed: failed === true });
   }
@@ -981,33 +1021,143 @@ async function waitSpecialistSession(page, timeoutMs = 120000) {
   return false;
 }
 
-async function sendMessage(page, text) {
+async function refreshDecisionDiagnostics(page, decision) {
+  const diag = await page.evaluate(() => {
+    const text = document.body ? (document.body.innerText || '') : '';
+    const panels = [...document.querySelectorAll('section[data-slot="approval-panel"]')];
+    const countButton = (name) => {
+      let total = 0;
+      for (const panel of panels) {
+        for (const button of panel.querySelectorAll('button, [role="button"]')) {
+          const label = ((button.innerText || '') + '').trim();
+          const aria = (button.getAttribute('aria-label') || '').trim();
+          if (label === name || aria === name) total++;
+        }
+      }
+      return total;
+    };
+    return {
+      panelCount: panels.length,
+      allowOnceCount: countButton('允许一次'),
+      confirmChangeCount: countButton('确认本次变更'),
+      denyCount: countButton('拒绝'),
+      staticTexts: {
+        waitApproval: text.includes('等待批准'),
+        confirmGap: text.includes('werden_survey_confirm_gap'),
+        allowOnce: text.includes('允许一次'),
+        waitResearcher: text.includes('等待研究者确认'),
+        gapAllow: text.includes('Gap Allow Candidate'),
+        gapDeny: text.includes('Gap Deny Candidate'),
+        confirmChange: text.includes('确认本次变更'),
+        deny: text.includes('拒绝'),
+      },
+    };
+  }).catch(() => null);
+  if (!diag) return;
+  decision.approvalPanelCount = safeInt(diag.panelCount);
+  decision.maxPanelsSeen = Math.max(safeInt(decision.maxPanelsSeen), decision.approvalPanelCount);
+  decision.allowOnceButtonCount = safeInt(diag.allowOnceCount);
+  decision.confirmChangeButtonCount = safeInt(diag.confirmChangeCount);
+  decision.denyButtonCount = safeInt(diag.denyCount);
+  const staticText = diag.staticTexts || {};
+  decision.pageHasWaitApproval = staticText.waitApproval === true;
+  decision.pageHasConfirmGap = staticText.confirmGap === true;
+  decision.pageHasAllowOnce = staticText.allowOnce === true;
+  decision.pageHasWaitResearcher = staticText.waitResearcher === true;
+  decision.pageHasGapAllow = staticText.gapAllow === true;
+  decision.pageHasGapDeny = staticText.gapDeny === true;
+  decision.pageHasConfirmChange = staticText.confirmChange === true;
+  decision.pageHasDeny = staticText.deny === true;
+}
+
+async function sendMessage(page, text, record = null) {
+  const setStage = (stage) => { if (record) record.sendStage = stage; };
+  const fail = (stage, error, code) => {
+    if (record) {
+      record.sendStage = 'FAILED';
+      record.sendFailedStage = stage;
+      record.sendErrorKind = getActionErrorKind(error);
+    }
+    throw new SafeFailure(code);
+  };
+  if (record) {
+    record.sendStage = 'NONE';
+    record.sendFailedStage = 'NONE';
+    record.sendErrorKind = 'NONE';
+  }
   const composer = page.locator('textarea[aria-label="AI 对话消息输入"]');
-  await composer.first().waitFor({ state: 'visible', timeout: 30000 });
-  await composer.first().click({ timeout: 10000 });
-  await composer.first().fill(text, { timeout: 10000 });
+  setStage('COMPOSER_WAIT');
+  try {
+    await composer.first().waitFor({ state: 'visible', timeout: 30000 });
+  } catch (error) {
+    fail('COMPOSER_WAIT', error, 'SEND_COMPOSER_WAIT_FAILED');
+  }
+  setStage('COMPOSER_CLICK');
+  try {
+    await composer.first().click({ timeout: 10000 });
+  } catch (error) {
+    fail('COMPOSER_CLICK', error, 'SEND_COMPOSER_CLICK_FAILED');
+  }
+  setStage('COMPOSER_FILL');
+  try {
+    await composer.first().fill(text, { timeout: 10000 });
+  } catch (error) {
+    fail('COMPOSER_FILL', error, 'SEND_COMPOSER_FILL_FAILED');
+  }
   await sleep(200);
   const send = page.locator('button[aria-label="发送消息"]');
   let enabled = false;
   if ((await send.count().catch(() => 0)) === 0) {
-    await page.keyboard.press('Enter');
+    setStage('ENTER_KEY');
+    try {
+      await page.keyboard.press('Enter');
+    } catch (error) {
+      fail('ENTER_KEY', error, 'SEND_ENTER_KEY_FAILED');
+    }
     enabled = true;
   } else {
     enabled = !(await send.first().isDisabled().catch(() => true));
-    if (!enabled) return { enabled: false, clicked: false };
-    await send.first().click({ timeout: 10000 });
+    if (!enabled) {
+      if (record) {
+        record.sendStage = 'FAILED';
+        record.sendFailedStage = 'SEND_BUTTON';
+        record.sendErrorKind = 'OTHER';
+      }
+      return { enabled: false, clicked: false };
+    }
+    setStage('SEND_BUTTON');
+    try {
+      await send.first().click({ timeout: 10000 });
+    } catch (error) {
+      fail('SEND_BUTTON', error, 'SEND_BUTTON_CLICK_FAILED');
+    }
   }
   await sleep(300);
+  setStage('DONE');
   return { enabled: true, clicked: true };
 }
 
-async function handleDecisionFlow(page, timeoutMs = 240000) {
-  const state = { nativeApprovals: 0, g1Confirmed: false, g2Denied: false, followUpSent: false };
+async function handleDecisionFlow(page, result, timeoutMs = 240000) {
+  const decision = result.decision;
+  const setPhase = (phase) => { decision.decisionPhase = phase; };
+  const setAction = (action) => {
+    decision.lastAction = action;
+    decision.lastActionError = 'NONE';
+  };
+  setPhase('INIT');
+  decision.lastAction = 'NONE';
+  decision.lastActionError = 'NONE';
   const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline && !(state.g1Confirmed && state.g2Denied)) {
+  while (Date.now() < deadline && !(decision.g1Confirmed && decision.g2Denied)) {
+    decision.iterations = safeInt(decision.iterations + 1, 1, 0, 100000);
+    setPhase('SCAN');
+    setAction('SCAN');
+    await refreshDecisionDiagnostics(page, decision);
     let action = false;
     const panels = page.locator('section[data-slot="approval-panel"]');
     const count = await panels.count().catch(() => 0);
+    decision.approvalPanelCount = safeInt(count);
+    decision.maxPanelsSeen = Math.max(safeInt(decision.maxPanelsSeen), safeInt(count));
     for (let i = 0; i < count; i++) {
       const panel = panels.nth(i);
       const text = await panel.innerText({ timeout: 2000 }).catch(() => '');
@@ -1015,40 +1165,72 @@ async function handleDecisionFlow(page, timeoutMs = 240000) {
         if (!text.includes('werden_survey_confirm_gap')) throw new SafeFailure('AUTH_PROMPT_UNEXPECTED');
         const allow = panel.getByRole('button', { name: '允许一次', exact: true });
         if ((await allow.count().catch(() => 0)) > 0) {
-          await allow.first.click({ timeout: 15000 });
-          state.nativeApprovals = safeInt(state.nativeApprovals + 1, 1, 0, 20);
+          setPhase('NATIVE_APPROVAL');
+          setAction('NATIVE_ALLOW');
+          try {
+            await allow.first().click({ timeout: 15000 });
+          } catch (error) {
+            decision.lastActionError = getActionErrorKind(error);
+            throw new SafeFailure('NATIVE_APPROVAL_CLICK_FAILED');
+          }
+          decision.nativeApprovals = safeInt(decision.nativeApprovals + 1, 1, 0, 20);
           action = true;
           await sleep(500);
         }
         continue;
       }
       if (text.includes('等待研究者确认')) {
-        if (text.includes('Gap Allow Candidate') && !state.g1Confirmed) {
+        if (text.includes('Gap Allow Candidate') && !decision.g1Confirmed) {
+          setPhase('G1_CONFIRM');
+          setAction('G1_CONFIRM');
           const button = panel.getByRole('button', { name: '确认本次变更', exact: true });
           if ((await button.count().catch(() => 0)) === 0) throw new SafeFailure('DECISION_ALLOW_BUTTON_MISSING');
-          await button.first().click({ timeout: 15000 });
+          try {
+            await button.first().click({ timeout: 15000 });
+          } catch (error) {
+            decision.lastActionError = getActionErrorKind(error);
+            throw new SafeFailure('DECISION_G1_CLICK_FAILED');
+          }
+          setPhase('SETTLE');
+          setAction('SETTLE');
           const settle = Date.now() + 20000;
           while (Date.now() < settle) {
             if ((await page.locator('section[data-slot="approval-panel"]').filter({ hasText: 'Gap Allow Candidate' }).count().catch(() => 0)) === 0) break;
             await sleep(250);
           }
-          state.g1Confirmed = true;
-          const follow = await sendMessage(page, `${continueMarker} 已允许研究空白 g1，请继续。`);
-          state.followUpSent = follow.clicked === true;
+          decision.g1Confirmed = true;
+          setPhase('G1_FOLLOWUP');
+          setAction('G1_FOLLOWUP');
+          try {
+            const follow = await sendMessage(page, `${continueMarker} 已允许研究空白 g1，请继续。`, decision);
+            decision.followUpSent = follow.clicked === true;
+          } catch (error) {
+            decision.lastActionError = decision.sendErrorKind !== 'NONE' ? decision.sendErrorKind : getActionErrorKind(error);
+            throw new SafeFailure('DECISION_G1_FOLLOWUP_FAILED');
+          }
           action = true;
           await sleep(400);
           break;
         }
-        if (text.includes('Gap Deny Candidate') && !state.g2Denied) {
+        if (text.includes('Gap Deny Candidate') && !decision.g2Denied) {
+          setPhase('G2_DENY');
+          setAction('G2_DENY');
           const button = panel.getByRole('button', { name: '拒绝', exact: true });
           if ((await button.count().catch(() => 0)) === 0) throw new SafeFailure('DECISION_DENY_BUTTON_MISSING');
-          await button.first().click({ timeout: 15000 });
+          try {
+            await button.first().click({ timeout: 15000 });
+          } catch (error) {
+            decision.lastActionError = getActionErrorKind(error);
+            throw new SafeFailure('DECISION_G2_CLICK_FAILED');
+          }
+          setPhase('SETTLE');
+          setAction('SETTLE');
           const settle = Date.now() + 20000;
           while (Date.now() < settle) {
             if ((await page.locator('section[data-slot="approval-panel"]').filter({ hasText: 'Gap Deny Candidate' }).count().catch(() => 0)) === 0) break;
             await sleep(250);
           }
-          state.g2Denied = true;
+          decision.g2Denied = true;
           action = true;
           break;
         }
@@ -1058,8 +1240,10 @@ async function handleDecisionFlow(page, timeoutMs = 240000) {
     if (action) continue;
     await sleep(400);
   }
-  if (!(state.g1Confirmed && state.g2Denied)) throw new SafeFailure('DECISION_FLOW_TIMEOUT');
-  return state;
+  if (!(decision.g1Confirmed && decision.g2Denied)) throw new SafeFailure('DECISION_FLOW_TIMEOUT');
+  setPhase('DONE');
+  setAction('DONE');
+  return decision;
 }
 
 async function fetchModelCatalog(page, cfg) {
@@ -1145,31 +1329,41 @@ async function prepareAppView(browser, welcomePath, result, isRestart) {
 }
 
 async function runFull(browser, cfg, welcomePath, result) {
+  result.uiPhase = 'ENTRY';
   const page = await prepareAppView(browser, welcomePath, result, false);
   await page.locator('[data-werden-entry]').first().waitFor({ state: 'visible', timeout: 90000 });
   await requireRender(page, 'beforeEntry', result);
   await enterWorkbench(page, result);
   await requireRender(page, 'workbench', result);
+  result.uiPhase = 'FIXTURE';
   await waitForFixtureSeeded(cfg, result);
+  result.uiPhase = 'COMPOSER';
   await ensureTopicAndComposer(page, cfg, result);
+  result.uiPhase = 'SUPERVISOR';
   result.entry.supervisorSessionSelected = await selectSession(page, 'supervisor');
   if (!result.entry.supervisorSessionSelected) throw new SafeFailure('SUPERVISOR_SESSION_UNAVAILABLE');
   const textNow = await bodyText(page);
   result.entry.presetVisible = textNow.includes(cfg.customPresetName) || textNow.includes(cfg.customPresetId);
+  result.uiPhase = 'MODELS';
   const catalog = await fetchModelCatalog(page, cfg);
   const modelEval = evaluateModelCatalog(catalog.status, catalog.payload, cfg.provider, cfg.model);
   result.models = { fetched: catalog.payload !== null, ...modelEval };
   delete result.models.ok;
   result.models.ok = modelEval.ok;
   if (!modelEval.ok) throw new SafeFailure('MODEL_CATALOG_MISMATCH');
-  const sent = await sendMessage(page, question);
+  result.uiPhase = 'SEND';
+  const sent = await sendMessage(page, question, result.send);
   result.send.sendButtonEnabledAfterTyping = sent.enabled;
   result.send.sendClicked = sent.clicked;
   if (!sent.enabled || !sent.clicked) throw new SafeFailure('SEND_BUTTON_DISABLED');
+  result.uiPhase = 'SPECIALIST';
   result.send.specialistSessionSelected = await waitSpecialistSession(page, 120000);
   if (!result.send.specialistSessionSelected) throw new SafeFailure('SPECIALIST_SESSION_MISSING');
-  const decision = await handleDecisionFlow(page, 240000);
-  Object.assign(result.decision, decision);
+  result.uiPhase = 'DECISION';
+  await handleDecisionFlow(page, result, 240000);
+  result.decision.decisionPhase = 'RETURN';
+  result.decision.lastAction = 'RETURN';
+  result.uiPhase = 'SUMMARY';
   result.decision.supervisorReturned = await selectSession(page, 'supervisor');
   if (!result.decision.supervisorReturned) throw new SafeFailure('SUPERVISOR_RETURN_FAILED');
   const summaryText = await waitForText(page, [supervisorPrefix, 'werden:survey/'], 120000);
@@ -1178,21 +1372,29 @@ async function runFull(browser, cfg, welcomePath, result) {
   result.decision.uiHasQuote = summaryText.includes(quote);
   if (!result.decision.uiHasQuote) throw new SafeFailure('QUOTE_NOT_VISIBLE');
   await requireRender(page, 'summary', result);
+  result.decision.decisionPhase = 'DONE';
+  result.decision.lastAction = 'DONE';
+  result.uiPhase = 'EXIT';
   const exitInfo = await exitToDsh(page);
   result.exit = exitInfo;
   if (!exitInfo.clean) throw new SafeFailure('EXIT_RESIDUE');
+  result.uiPhase = 'DONE';
   result.ok = true;
   result.failureCode = 'OK';
 }
 
 async function runRestart(browser, cfg, welcomePath, result) {
+  result.uiPhase = 'ENTRY';
   const page = await prepareAppView(browser, welcomePath, result, true);
   await page.locator('[data-werden-entry]').first().waitFor({ state: 'visible', timeout: 90000 });
   await requireRender(page, 'beforeEntry', result);
   await enterWorkbench(page, result);
   await requireRender(page, 'workbench', result);
+  result.uiPhase = 'FIXTURE';
   await waitForFixtureSeeded(cfg, result);
+  result.uiPhase = 'COMPOSER';
   await ensureTopicAndComposer(page, cfg, result);
+  result.uiPhase = 'SUPERVISOR';
   result.entry.supervisorSessionSelected = await selectSession(page, 'supervisor');
   if (!result.entry.supervisorSessionSelected) throw new SafeFailure('SUPERVISOR_SESSION_UNAVAILABLE');
   const textNow = await bodyText(page);
@@ -1209,24 +1411,29 @@ async function runRestart(browser, cfg, welcomePath, result) {
   if (!result.persistence.snapshotOk || !result.persistence.topicPresent || !result.persistence.presetPresent) {
     throw new SafeFailure('PERSISTENCE_SNAPSHOT_MISMATCH');
   }
+  result.uiPhase = 'MODELS';
   const catalog = await fetchModelCatalog(page, cfg);
   const modelEval = evaluateModelCatalog(catalog.status, catalog.payload, cfg.provider, cfg.model);
   result.models = { fetched: catalog.payload !== null, ...modelEval };
   if (!modelEval.ok) throw new SafeFailure('MODEL_CATALOG_MISMATCH');
+  result.uiPhase = 'SUMMARY';
   const summaryText = await waitForText(page, [supervisorPrefix, 'werden:survey/'], 120000);
   if (!summaryText) throw new SafeFailure('SUMMARY_NOT_VISIBLE');
   result.persistence.summaryVisible = true;
   result.persistence.quoteVisible = summaryText.includes(quote);
   if (!result.persistence.quoteVisible) throw new SafeFailure('QUOTE_NOT_VISIBLE');
   await requireRender(page, 'summary', result);
+  result.uiPhase = 'EXIT';
   const exitInfo = await exitToDsh(page);
   result.exit = exitInfo;
   if (!exitInfo.clean) throw new SafeFailure('EXIT_RESIDUE');
+  result.uiPhase = 'DONE';
   result.ok = true;
   result.failureCode = 'OK';
 }
 
 async function runAfterUninstall(browser, welcomePath, result) {
+  result.uiPhase = 'ENTRY';
   const initial = await waitForInitialPage(browser, welcomePath, 120000);
   if (initial.kind === 'welcome') {
     result.targets.welcomeDetected = true;
@@ -1257,6 +1464,7 @@ async function runAfterUninstall(browser, welcomePath, result) {
   if (!result.afterUninstall.entryAbsent || !result.afterUninstall.workbenchAbsent) {
     throw new SafeFailure('UNINSTALL_RESIDUE_VISIBLE');
   }
+  result.uiPhase = 'DONE';
   result.ok = true;
   result.failureCode = 'OK';
 }
@@ -1293,7 +1501,13 @@ async function main() {
     else await runAfterUninstall(browser, welcomePath, result);
   } catch (error) {
     result.ok = false;
-    result.failureCode = error instanceof SafeFailure ? error.code : 'UNEXPECTED_UI_ERROR';
+    if (error instanceof SafeFailure) {
+      result.failureCode = error.code;
+    } else {
+      result.failureCode = 'UNEXPECTED_UI_ERROR';
+      result.unexpectedErrorPhase = safeEnum(result.uiPhase, UI_PHASE_ENUM, 'INIT');
+      result.unexpectedErrorKind = getUnexpectedErrorKind(error);
+    }
   } finally {
     // Intentionally do not call browser.close(): this is connectOverCDP to the
     // official app, and the orchestrator owns stopping the Desktop process.
@@ -1307,8 +1521,13 @@ async function main() {
 }
 
 main().catch((error) => {
-  const code = error instanceof SafeFailure ? error.code : 'UNEXPECTED_UI_ERROR';
+  const safeFailure = error instanceof SafeFailure;
+  const code = safeFailure ? error.code : 'UNEXPECTED_UI_ERROR';
   const fallback = { schema: 'werden-desktop-acceptance-ui-v1', surface: 'Desktop', ok: false, failureCode: safeCode(code) };
+  if (!safeFailure) {
+    fallback.unexpectedErrorPhase = 'INIT';
+    fallback.unexpectedErrorKind = getUnexpectedErrorKind(error);
+  }
   try {
     const args = parseArgs(process.argv.slice(2));
     if (args['result-out']) fs.writeFileSync(args['result-out'], JSON.stringify(fallback, null, 2));

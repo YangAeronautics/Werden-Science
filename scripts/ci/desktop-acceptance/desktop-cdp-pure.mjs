@@ -456,7 +456,39 @@ export function canonicalApiPath(rawUrl) {
   }
   if (!pathname.startsWith('/werden/api/')) return null;
   const cleaned = pathname.replace(/\/+$/, '');
-  return API_PATH_ALLOWLIST.has(cleaned) ? cleaned : 'OTHER_API';
+  if (API_PATH_ALLOWLIST.has(cleaned)) return cleaned;
+  if (cleaned === '/werden/api/sessions') return 'SESSIONS_COLLECTION';
+  if (/^\/werden\/api\/sessions\/[^/]+\/stream$/.test(cleaned)) return 'SESSIONS_STREAM';
+  if (/^\/werden\/api\/sessions\/[^/]+\/(?:events|timeline)$/.test(cleaned)) return 'SESSION_EVENTS';
+  if (/^\/werden\/api\/sessions\/[^/]+$/.test(cleaned)) return 'SESSIONS_ITEM';
+  if (cleaned === '/werden/api/session/events') return 'SESSION_EVENTS';
+  if (/^\/werden\/api\/sessions\/[^/]+\/./.test(cleaned)) return 'SESSIONS_OTHER';
+  if (/^\/werden\/api\/intake\/.+/.test(cleaned)) return 'INTAKE_OTHER';
+  return 'OTHER_API';
+}
+
+export const ACTION_ERROR_KINDS = Object.freeze(['NONE', 'TIMEOUT', 'INTERCEPTED', 'STRICT', 'DETACHED', 'OTHER']);
+export const UNEXPECTED_ERROR_KINDS = Object.freeze(['NONE', 'TIMEOUT', 'INTERCEPTED', 'STRICT', 'DETACHED', 'TARGET_CLOSED', 'OTHER']);
+
+export function classifyActionError(name, message) {
+  const lower = typeof message === 'string' ? message.toLowerCase() : '';
+  const errorName = typeof name === 'string' ? name : '';
+  if (lower.includes('strict mode violation')) return 'STRICT';
+  if (lower.includes('not attached') || lower.includes('detached') || lower.includes('target closed') || lower.includes('has been closed') || lower.includes('execution context was destroyed')) return 'DETACHED';
+  if (lower.includes('intercept')) return 'INTERCEPTED';
+  if (errorName === 'TimeoutError' || lower.includes('timeout')) return 'TIMEOUT';
+  return 'OTHER';
+}
+
+export function classifyUnexpectedError(name, message) {
+  const lower = typeof message === 'string' ? message.toLowerCase() : '';
+  const errorName = typeof name === 'string' ? name : '';
+  if (lower.includes('strict mode violation')) return 'STRICT';
+  if (lower.includes('target closed') || lower.includes('page closed') || lower.includes('browser has been closed') || lower.includes('context or browser has been closed')) return 'TARGET_CLOSED';
+  if (lower.includes('not attached') || lower.includes('detached') || lower.includes('execution context was destroyed')) return 'DETACHED';
+  if (lower.includes('intercept')) return 'INTERCEPTED';
+  if (errorName === 'TimeoutError' || lower.includes('timeout')) return 'TIMEOUT';
+  return 'OTHER';
 }
 
 export function evaluateUninstallChecks(checks) {
