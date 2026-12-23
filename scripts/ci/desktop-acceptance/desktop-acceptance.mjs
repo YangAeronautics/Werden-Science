@@ -27,6 +27,7 @@ import {
   safeEnum,
   safeInt,
   summarizeSampleFrames,
+  summarizeScreenshotModes,
 } from './desktop-cdp-pure.mjs';
 import { question, continueMarker, quote, supervisorPrefix } from './fixture/rc-pilot-science-model.mjs';
 
@@ -42,6 +43,7 @@ const VIS_ENUM = new Set(['visible', 'hidden', 'prerender', 'unknown', 'not_obse
 const READY_STATE_ENUM = new Set(['loading', 'interactive', 'complete']);
 const PNG_STATUS_ENUM = new Set(['OK', 'INPUT_INVALID', 'BASE64_INVALID', 'TRUNCATED', 'SIGNATURE_INVALID', 'CHUNK_INVALID', 'CRC_INVALID', 'IHDR_INVALID', 'UNSUPPORTED_FORMAT', 'IDAT_MISSING', 'INFLATE_FAILED', 'RAW_LENGTH_INVALID', 'FILTER_INVALID', 'MISSING_IEND', 'NOT_CAPTURED', 'NOT_OBSERVED']);
 const COLOR_ENUM = new Set(['NOT_DECODED', 'SINGLE_COLOR', 'FEW_COLORS', 'MANY_COLORS', 'NOT_OBSERVED']);
+const SCREENSHOT_MODE_ENUM = new Set(['PLAYWRIGHT_CARET_HIDDEN_ANIMATIONS_DISABLED', 'CDP_FALLBACK', 'NONE']);
 const MODES = new Set(['full', 'restart', 'after-uninstall']);
 const UI_PHASE_ENUM = new Set(['INIT', 'ENTRY', 'FIXTURE', 'COMPOSER', 'SUPERVISOR', 'MODELS', 'SEND', 'SPECIALIST', 'DECISION', 'SUMMARY', 'EXIT', 'DONE']);
 
@@ -214,6 +216,7 @@ function safeRender(phase) {
     hasVisibleStructure: safeBool(phase?.hasVisibleStructure),
     screenshotAttempted: safeBool(phase?.screenshotAttempted),
     screenshotCaptured: safeBool(phase?.screenshotCaptured),
+    screenshotMode: safeEnum(phase?.screenshotMode, SCREENSHOT_MODE_ENUM, 'NONE'),
     pngDecoded: safeBool(phase?.pngDecoded),
     pngStatus: safeEnum(phase?.pngStatus, PNG_STATUS_ENUM, 'NOT_OBSERVED'),
     colorClass: safeEnum(phase?.colorClass, COLOR_ENUM, 'NOT_OBSERVED'),
@@ -487,20 +490,26 @@ const DOM_STATS_EXPRESSION = () => {
 
 async function captureScreenshotBase64(page, cdpSession) {
   try {
-    if (cdpSession) {
-      const shot = await cdpSession.send('Page.captureScreenshot', { format: 'png' });
-      if (shot && typeof shot.data === 'string' && shot.data.length > 0) return { captured: true, data: shot.data };
+    // Playwright stable screenshot: hide the blinking caret and disable CSS
+    // animations/transitions so inert host chrome does not look "unstable".
+    const buffer = await page.screenshot({ type: 'png', timeout: 15000, caret: 'hide', animations: 'disabled' });
+    if (buffer && buffer.length > 0) {
+      return { captured: true, data: buffer.toString('base64'), mode: 'PLAYWRIGHT_CARET_HIDDEN_ANIMATIONS_DISABLED' };
     }
   } catch {
-    // fall through to Playwright screenshot
+    // fall back to raw CDP capture
   }
   try {
-    const buffer = await page.screenshot({ type: 'png', timeout: 15000 });
-    if (buffer && buffer.length > 0) return { captured: true, data: buffer.toString('base64') };
+    if (cdpSession) {
+      const shot = await cdpSession.send('Page.captureScreenshot', { format: 'png' });
+      if (shot && typeof shot.data === 'string' && shot.data.length > 0) {
+        return { captured: true, data: shot.data, mode: 'CDP_FALLBACK' };
+      }
+    }
   } catch {
     // not captured
   }
-  return { captured: false, data: null };
+  return { captured: false, data: null, mode: 'NONE' };
 }
 
 async function waitForAppReady(page, timeoutMs = 20000) {
@@ -531,6 +540,7 @@ async function sampleRender(page, label, options = {}) {
   let last = null;
   let firstView = null;
   const frames = [];
+  const screenshotModes = [];
   const maxSamples = 16;
   const intervalMs = 500;
   for (let index = 0; index < maxSamples; index++) {
@@ -540,6 +550,7 @@ async function sampleRender(page, label, options = {}) {
     if (index === 0) firstView = view;
     const shot = await captureScreenshotBase64(page, cdpSession);
     frames.push(shot.captured ? shot.data : null);
+    screenshotModes.push(shot.mode);
     const frameSummary = summarizeSampleFrames(frames);
     const analysis = shot.captured ? analyzePngBase64(shot.data) : { decoded: false, nonBlank: false, status: 'NOT_CAPTURED', colorClass: 'NOT_DECODED' };
     last = {
@@ -550,6 +561,7 @@ async function sampleRender(page, label, options = {}) {
       hasVisibleStructure: view.hasVisibleStructure === true,
       screenshotAttempted: true,
       screenshotCaptured: shot.captured,
+      screenshotMode: summarizeScreenshotModes(screenshotModes),
       pngDecoded: analysis.decoded === true,
       pngStatus: analysis.status,
       colorClass: analysis.colorClass,

@@ -517,6 +517,19 @@ export function summarizeSampleFrames(frames) {
   };
 }
 
+export function summarizeScreenshotModes(modes) {
+  const list = Array.isArray(modes) ? modes : [];
+  let playwrightStable = 0;
+  let cdpFallback = 0;
+  for (const mode of list) {
+    if (mode === 'PLAYWRIGHT_CARET_HIDDEN_ANIMATIONS_DISABLED') playwrightStable++;
+    else if (mode === 'CDP_FALLBACK') cdpFallback++;
+  }
+  if (cdpFallback > 0) return 'CDP_FALLBACK';
+  if (playwrightStable > 0) return 'PLAYWRIGHT_CARET_HIDDEN_ANIMATIONS_DISABLED';
+  return 'NONE';
+}
+
 export function normalizeReadyState(value) {
   return value === 'interactive' || value === 'complete' ? value : 'loading';
 }
