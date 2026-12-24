@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Account & Models",
+    "description": "Optional account service and protocol-aware model provider adapter for routing to research models."
+  }
+}
