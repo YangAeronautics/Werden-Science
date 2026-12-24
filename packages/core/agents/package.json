@@ -29,15 +29,15 @@
   "license": "MIT",
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.2.1",
-    "@deepseek-ai/dsh-error": ">=0.3.0-rc.2 <=0.3.0-rc.4",
-    "@deepseek-ai/dsh-tools": ">=0.3.0-rc.2 <=0.3.0-rc.4",
-    "@deepseek-ai/dsh-llm": ">=0.3.0-rc.2 <=0.3.0-rc.4"
+    "@deepseek-ai/dsh-error": ">=0.3.0-rc.1 <=0.3.0-rc.4",
+    "@deepseek-ai/dsh-tools": ">=0.3.0-rc.1 <=0.3.0-rc.4",
+    "@deepseek-ai/dsh-llm": ">=0.3.0-rc.1 <=0.3.0-rc.4"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "~4.2.1",
-    "@deepseek-ai/dsh-error": ">=0.3.0-rc.2 <=0.3.0-rc.4",
-    "@deepseek-ai/dsh-tools": ">=0.3.0-rc.2 <=0.3.0-rc.4",
-    "@deepseek-ai/dsh-llm": ">=0.3.0-rc.2 <=0.3.0-rc.4",
+    "@deepseek-ai/dsh-error": ">=0.3.0-rc.1 <=0.3.0-rc.4",
+    "@deepseek-ai/dsh-tools": ">=0.3.0-rc.1 <=0.3.0-rc.4",
+    "@deepseek-ai/dsh-llm": ">=0.3.0-rc.1 <=0.3.0-rc.4",
     "@deepseek-ai/dsh-scope": "0.3.0-rc.4",
     "@deepseek-ai/dsh-skill": "0.3.0-rc.4"
   },
@@ -48,7 +48,7 @@
     "@werden-science/dsh-workspace": "workspace:*"
   },
   "engines": {
-    "dsh": ">=0.3.0-rc.2 <=0.3.0-rc.4",
+    "dsh": ">=0.3.0-rc.1 <=0.3.0-rc.4",
     "node": "^24.22.3 || >=26.13.1"
   }
 }
