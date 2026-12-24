@@ -86,6 +86,13 @@ function Get-DesktopHostVersionSpec {
             Bytes = [long]312603688
             Sha512Base64 = 'NZ65rWC/sdicOeSLc57jshUH9ELEtakAJBkWCgR9IoEXKX/8ovks6DuJlNZ7UOp+ASKtGMRp5a4mC5FLKUQISw=='
             WelcomeVersion = '0.3.0-rc.2'
+        },
+        [pscustomobject]@{
+            Version = '0.3.0-rc.1'
+            UrlPath = '/dsh-desk/bin/win-x64/stable/deepseek-harness-0.3.0-rc.1-win-x64.exe'
+            Bytes = [long]311474648
+            Sha512Base64 = 'uHDwdrAlSFAOWN6ZL7r7wxlxheD09/08gfqX7Z2buo376X1mw9QrJvO29unMXWhmPHyQMAQ8CWmSRbxbox4E2g=='
+            WelcomeVersion = '0.3.0-rc.1'
         }
     )
     foreach ($item in $versions) {

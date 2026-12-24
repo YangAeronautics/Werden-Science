@@ -1,7 +1,10 @@
+# Candidate defaults are the current rc.1 trial candidate (S2=f9500e48…,
+# D2=def56ed3… on temporary branch test/rc1-acceptance-f9500e48); the workflow
+# passes the same three values explicitly. The previous r4 chain stays in git history.
 param(
-    [string]$Spec = 'github:YangAeronautics/Werden-Science#e9d756c0db5531ca365e4c977d3407adb6a6c99d',
-    [string]$SourceCommit = '0fb71949d08d887852484e9f20320d9470e90ae8',
-    [string]$DistCommit = 'e9d756c0db5531ca365e4c977d3407adb6a6c99d',
+    [string]$Spec = 'github:YangAeronautics/Werden-Science#def56ed3a5586e0cc363acd0f506e41ed30524ae',
+    [string]$SourceCommit = 'f9500e48c7f570dc15eee1ee7dc19e5a500895d0',
+    [string]$DistCommit = 'def56ed3a5586e0cc363acd0f506e41ed30524ae',
     [string]$HostVersion = '0.3.0-rc.4',
     [string]$PlaywrightCoreVersion = '1.66.1',
     [int]$InstallTimeoutSeconds = 1200,
@@ -17,9 +20,9 @@ $WarningPreference = 'SilentlyContinue'
 
 . (Join-Path $PSScriptRoot 'desktop-guards.ps1')
 
-# Host version whitelist lives in desktop-guards.ps1 and is derived from W140
-# installers-verification.json (rc.4 / rc.3 / rc.2). Unknown versions are rejected
-# before any write, download, extraction, or process start.
+# Host version whitelist lives in desktop-guards.ps1: rc.4 / rc.3 / rc.2 come
+# from W140 installers-verification.json and rc.1 from W169 rc1-precheck.json.
+# Unknown versions are rejected before any write, download, extraction, or process start.
 $hostSpec = Get-DesktopHostVersionSpec -HostVersion $HostVersion
 $safeHostVersion = if ($hostSpec.Supported) { $hostSpec.Version } else { 'UNKNOWN' }
 $ExpectedHostVersion = $safeHostVersion

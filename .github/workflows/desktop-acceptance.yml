@@ -20,7 +20,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        hostVersion: ['0.3.0-rc.4', '0.3.0-rc.3', '0.3.0-rc.2']
+        hostVersion: ['0.3.0-rc.4', '0.3.0-rc.3', '0.3.0-rc.2', '0.3.0-rc.1']
+    # Candidate pins are the rc.1 trial candidate:
+    #   S2=f9500e48c7f570dc15eee1ee7dc19e5a500895d0
+    #   D2=def56ed3a5586e0cc363acd0f506e41ed30524ae
+    # (temporary distribution branch test/rc1-acceptance-f9500e48).
+    # The previous r4 acceptance chain remains reproducible from git history.
+    # Update all three constants together under review; workflow inputs/secrets are not used.
     steps:
       - name: Checkout public Desktop acceptance scripts only
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -35,9 +41,9 @@ jobs:
         run: |
           & "$env:GITHUB_WORKSPACE\scripts\ci\desktop-acceptance\run-desktop-acceptance.ps1" `
             -HostVersion '${{ matrix.hostVersion }}' `
-            -Spec 'github:YangAeronautics/Werden-Science#e9d756c0db5531ca365e4c977d3407adb6a6c99d' `
-            -SourceCommit '0fb71949d08d887852484e9f20320d9470e90ae8' `
-            -DistCommit 'e9d756c0db5531ca365e4c977d3407adb6a6c99d' `
+            -Spec 'github:YangAeronautics/Werden-Science#def56ed3a5586e0cc363acd0f506e41ed30524ae' `
+            -SourceCommit 'f9500e48c7f570dc15eee1ee7dc19e5a500895d0' `
+            -DistCommit 'def56ed3a5586e0cc363acd0f506e41ed30524ae' `
             -PlaywrightCoreVersion '1.66.1' `
             -InstallTimeoutSeconds 1200 `
             -UiTimeoutSeconds 1200 `
