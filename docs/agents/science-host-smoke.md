@@ -1,6 +1,6 @@
 # 在临时 profile 复验科研工作台
 
-> **当前目标（2026-12-23）：** 脚本默认目标为 `@deepseek-ai/dsh@0.3.0-rc.4`（编译基线；Node `^24.22.3 || >=26.13.1`）。当前公开分发修订 **v0.1.0-r4** 已在真实 Web 与 Desktop 宿主对 DSH `0.3.0-rc.2` / `0.3.0-rc.3` / `0.3.0-rc.4`（Windows x64）全部验收通过，使用离线脚本模型 fixture；真实外部模型、旧修订原地升级、TUI/headless 与其他平台仍未验证。上一修订 `v0.1.0-r3` 仍可访问、仅声明 `0.3.0-rc.4`、不自动升级；npm 尚未发布。下文标注 `0.2.2-rc.5` / `0.2.3-alpha.3` / `rc.5` 的段落仅作历史证据保留，不再代表当前支持范围。
+> **当前目标（2026-12-24）：** 脚本默认目标为 `@deepseek-ai/dsh@0.3.0-rc.4`（编译基线；Node `^24.22.3 || >=26.13.1`）。当前公开分发修订 **v0.1.0-r5** 已在真实 Web 与 Desktop 宿主对 DSH `0.3.0-rc.1` / `0.3.0-rc.2` / `0.3.0-rc.3` / `0.3.0-rc.4`（Windows x64）全部验收通过，使用离线脚本模型 fixture（Web 使用官方 `github:` 固定提交安装，Desktop 使用官方 Windows x64 安装包矩阵）；真实外部模型、npm 发布与 post-npm 安装、旧修订原地升级、TUI/headless 与其他平台仍未验证。`v0.1.0-r4` 仍可访问、仅声明 `0.3.0-rc.2`–`0.3.0-rc.4`、不自动升级；`v0.1.0-r3` 仍可访问、仅声明 `0.3.0-rc.4`、不自动升级；旧的 `v0.1.0` / `v0.1.0-r2` 不再提供；npm 尚未发布。DSH `0.3.0-rc.5`、`0.3.0` 正式版、`0.4.0-alpha.1`、`0.2.x` 以及低于 rc.1 的 `0.3.0-alpha.*`（无官方 Windows 安装包）均未验证、不支持。下文标注 `0.2.2-rc.5` / `0.2.3-alpha.3` 的历史段落仅作证据保留，不再代表当前支持范围。
 
 脚本调用 npm 发行版 `@deepseek-ai/dsh@0.3.0-rc.4` 的 `runProfile`，从自带的 `web` 模板创建 profile，让 OS 在 `127.0.0.1` 分配端口。不是访问当前桌面 GUI，也不是在测试里拼一个 Cordis 替身。
 
@@ -22,7 +22,7 @@ pnpm run smoke:science-host  # 包含 UI
 
 Linux/macOS 同样设置两个环境变量；浏览器路径改为本机 Chromium 可执行文件。需要本机可运行该版本的 Node（推荐 24）。普通 `DEEPSEEK_API_KEY`、桌面凭据、仓库 `.env`、日常 profile 和已登录的浏览器均不继承。要运行外部模型路径，须另向启动进程提供专用的 `WERDEN_SMOKE_API_KEY`。不要将值传入命令参数、提交或粘进报告。
 
-## 对象详情：真实画布与公共实验库（历史：隔离 rc.5）
+## 对象详情：真实画布与公共实验库（历史：隔离 0.2.2-rc.5）
 
 按上方示例准备独立安装前缀、Chromium 和当前检出的构建产物，再执行：
 
@@ -36,7 +36,7 @@ pnpm run smoke:science-host --object-detail
 - 脚本通过真实宿主签发的登录链接进入新浏览器，使用首启说明的「继续」和可选 Key 引导的「关闭」，不代答宿主审批。点击科研入口及画布节点，同时核对页面发起的鉴权请求、课题、类型、版本、角色和右栏内容。实验验证结构化方案与运行记录、经问题详情再次打开并仅带入引用；公共库从「素材库 → 实验指标 → 搜索测试条目 → 查看出处」进入另一条路由。演示验证多文件、v2 → v1 → 默认 → v1、原标签、窄栏、全宽与输入坞，取消冻结不写入。另查共享只读构想、CSV 样本、TeX 源文、未发布调研、空专利和 Tavotto 无成图状态。
 - **通过口径**：命令退出 0 且 `object-detail-browser` 为 `PASS`，其中 `reads` 列实际核验的对象读路径；返回 DSH 后 `remainingRootsStylesAndSlots` 必须为 0、`entries` 为 1。失败时按具体收据定位，不能以 `host` 或 `science-bundle` 通过代替。`scripts/tests/object-detail-host-smoke.spec.ts` 只验证夹具、隔离及启动守卫，不是浏览器证据。此场景不证明模型调度、调研审计发布、实际版本写入、外部绘图服务、宿主插件热卸载或其他发行版兼容。
 
-## 对象阅读：真实内容、首屏与窄屏（历史：隔离 rc.5）
+## 对象阅读：真实内容、首屏与窄屏（历史：隔离 0.2.2-rc.5）
 
 `--object-detail` 仍独立验证上述八类、同一标签和版本隔离。六类新阅读器从「版本与操作」进入历史选择；专利与演示保留原有文件入口。另有两条独立命令，环境要求同上，不能合并执行或提供模型凭据：
 
@@ -51,7 +51,7 @@ pnpm run smoke:science-host --object-detail-content
 
 ## 验证 alpha.3（历史）
 
-`WERDEN_SMOKE_RELEASE` 默认值为 `0.3.0-rc.4`（当前构建/编译基线，且只接受精确目标值；浮动 tag 和与安装包版本不符的值均拒绝）。当前公开分发修订 v0.1.0-r4 已声明并在真实 Web/Desktop 验收 `0.3.0-rc.2`–`0.3.0-rc.4`（Windows x64，离线脚本模型 fixture）。用独立 npm 前缀和该发行版支持的 Node（`^24.22.3 || >=26.13.1`），不覆盖其他安装的依赖。下面的旧版本段落仅保留为历史记录，当前构建已不再声明支持 `0.2.2-rc.5` / `0.2.3-alpha.3`：
+`WERDEN_SMOKE_RELEASE` 默认值为 `0.3.0-rc.4`（当前构建/编译基线，且只接受精确目标值；浮动 tag 和与安装包版本不符的值均拒绝）。当前公开分发修订 v0.1.0-r5 已声明并在真实 Web/Desktop 验收 `0.3.0-rc.1`–`0.3.0-rc.4`（Windows x64，离线脚本模型 fixture；Web 使用官方 `github:` 安装、Desktop 使用官方 Windows x64 安装包矩阵）。DSH `0.3.0-rc.5`、`0.3.0` 正式版、`0.4.0-alpha.1`、`0.2.x` 及低于 rc.1 的 `0.3.0-alpha.*` 不在当前支持范围。用独立 npm 前缀和该发行版支持的 Node（`^24.22.3 || >=26.13.1`），不覆盖其他安装的依赖。下面的旧版本段落仅保留为历史记录，当前构建已不再声明支持 `0.2.2-rc.5` / `0.2.3-alpha.3`：
 
 ```powershell
 $env:WERDEN_SMOKE_RELEASE = '0.2.3-alpha.3'
@@ -63,13 +63,13 @@ $alpha3Prefix = $env:WERDEN_SMOKE_INSTALL
 
 **实测结论（历史记录）：当时的构建不兼容 alpha.3，命令退出 1。** 使用上述独立 Node `v24.22.3` 与 `@deepseek-ai/dsh@0.2.3-alpha.3` 启动了真实 `science-smoke` 临时 profile。原生 Session `3e04a9f2-00db-4fcb-98d9-c39945975955`、`0fbb00e5-a398-412b-a630-b067707f25f3` 都完成 create/dispose/resume/dispose。宿主按 peer 兼容性规则禁用 `werden-workspace`（`dsh-error`）、`werden-agents`（`dsh-error/tools/llm`）与 `werden-literature`（`dsh-credentials/error/tools`）：三者各自的相关 peer 都精确锁在 `0.2.2-rc.5`。`werden-bridge` 因缺上游服务处于 pending，`werdenWorkspace` 未挂载。未放宽版本、未申请豁免；后续科研投递、证据、报告、HTTP 与 UI 均未验证。该结果证明当时的发布清单阻止激活，不能据此断言业务 API 本身不兼容。
 
-## 课题导入：双进程、合成来源、脚本模型（历史：rc.5 / alpha.3）
+## 课题导入：双进程、合成来源、脚本模型（历史：0.2.2-rc.5 / 0.2.3-alpha.3）
 
 使用上面各版本独立安装的 npm 前缀，先 `pnpm run build`。以下命令**不需要模型密钥、浏览器路径或 Playwright**。在无 `WERDEN_SMOKE_API_KEY` 和 `WERDEN_SMOKE_MINERU_API_KEY` 的终端运行；传入专用密钥或混用联网模式会直接拒绝。不要将 `WERDEN_SMOKE_INSTALL` 指向日常 profile。
 
 ```powershell
 $env:WERDEN_SMOKE_RELEASE = '0.2.2-rc.5'
-$env:WERDEN_SMOKE_INSTALL = $rc5Prefix   # 上方单独安装的 rc.5 前缀
+$env:WERDEN_SMOKE_INSTALL = $rc5Prefix   # 上方单独安装的 0.2.2-rc.5 前缀
 node scripts/smoke-science-host.mjs --baseline --backend-only
 node scripts/smoke-science-host.mjs --backend-only --scripted-model --topic-intake
 
@@ -103,11 +103,11 @@ $node = Join-Path $alpha3Prefix 'node_modules/node/bin/node.exe'
 
 只选脚本制作的合成资料：Codex「夜跑与睡眠 · 合成历史」、Claude Code「夜跑观测的测量时点」、Pi「运动与睡眠的观察记录」，以及临时主目录下同名的 `north/observations`、`south/observations`。选择 Codex 与北侧目录可复核核心问题及研究对象两个出处。脚本模型只按工具读到的指定合成文字回填，并不模拟真实推理。不得打开主目录之外的真实资料或提供日常账户凭据。
 
-### 预设科研技能目录（历史：rc.5）
+### 预设科研技能目录（历史：0.2.2-rc.5）
 
 `node scripts/smoke-science-host.mjs --skills --backend-only` 连续启动两次隔离宿主，只替换模型流：第一次新建 `werden-supervisor` 会话，断言模型请求中的技能目录含有 `research-playbook`、`delegation`、`project-manager`、`evidence-discipline`、`acceptance-checks`，并让脚本化模型调用 `skill` 实际读取 `research-playbook`；第二次恢复同一会话，断言目录仍是这五项。退出 0 时 `preset-skill-catalog` 在 seed 与 resume 两个阶段都为 `PASS`。该模式只验证总控技能目录与会话恢复，文献、审查员等分身的名单仍由模块测试与各自会话检查覆盖。
 
-## 实测记录（历史：隔离 rc.5）
+## 实测记录（历史：隔离 0.2.2-rc.5）
 
 扩展后的 `--backend-only` **退出 0**：分身 `4184e2d9-55e9-4728-924b-60a0d6fbf95e` 通过作用域工具解析了本地生成的测试 PDF。解析版本 `1fae7aee-bc1c-4605-b1d8-6a9b6a42e3d0`，第 1 页锚点 `14b80dea-8ae1-4edd-8cb0-a7feaf112742`；未配置 MinerU，实际返回 `text-only / degraded / MINERU_NOT_CONFIGURED`。报告 `werden:survey/491454a8-42b6-4629-b9dc-497ccc0e8df1` 第 1 版生成后，回报 `8872bd65-88fe-40f7-a68f-5f6db6e637c2` 进入主管 `b675387c-9526-4c11-a4d5-3160c7bf6fc8` 的原生 inbox。写入不同正文的第 2 版后，以宿主签发的 owner cookie 分别取得第 1 版原文、第 2 版新文和原解析锚点；匿名请求返回 401。没有使用模型生成回报，未运行浏览器。
 
@@ -115,7 +115,7 @@ $node = Join-Path $alpha3Prefix 'node_modules/node/bin/node.exe'
 
 另一次启用 Chromium 的完整运行中，后端重复通过。浏览器已看见科研入口，但真宿主首次启动的“预览版说明／继续”对话框拦截点击；`ui-enter-exit` 为 `FAIL`（整条命令退出 1），未观察到进入和退出后的实际状态。不是已证实 UI 恢复，也不是已证实科研退出逻辑有缺陷。
 
-### 确定性模型回合（历史：rc.5）
+### 确定性模型回合（历史：0.2.2-rc.5）
 
 使用不带 `WERDEN_SMOKE_API_KEY` 的 `node scripts/smoke-science-host.mjs --backend-only --scripted-model`，Node `v24.14.0` 下退出 0。此模式仅用固定响应替代外部模型流；主管、分身、工具执行及会话消息均由真实宿主管理。主管 `1a1de1ca-61c7-4c26-b09d-da7aeaf882ca` 派给分身 `347f455c-60e4-476f-a768-d7c7f7d961e7`；派送 `de393235-8199-4808-a923-62a62101e4c3`，回传 `e0b0868e-6cb8-4c96-a050-8dc1d877c5d0`。宿主日志确认分身六个工具调用成功。解析 `7ed30470-f963-4802-9c95-d8cf83d47e40` 第 1 页锚点 `278a42b1-c385-402c-be0c-3d5d8135d82e`；PDF.js 文本降级，`MINERU_NOT_CONFIGURED`。主管在回传后的最终助手消息中复述测试原文“The cited observation belongs to one immutable version.”，指向 `werden:survey/205aac48-c7e3-4cff-92e3-9a6f2583b688` 的 v1 与第 1 页。该收据证明会话回合闭环，不证明任一种外部模型的决策质量。UI `NOT_RUN`；真实外部模型 `EXTERNAL_REQUIRED`。
 
@@ -128,7 +128,7 @@ $node = Join-Path $alpha3Prefix 'node_modules/node/bin/node.exe'
 
 ### 真实 MinerU 公共 PDF（显式外传同意）
 
-`node scripts/smoke-science-host.mjs --mineru-public-pdf` 是单独模式。将 `WERDEN_SMOKE_PUBLIC_PDF` 设为确认为公开、获准上传且不含私密内容的本地 PDF；此模式只提交这一个 PDF 给配置的 MinerU 云端服务。通过进程环境提供专用 `WERDEN_SMOKE_MINERU_API_KEY`（不传给命令参数或普通配置）；只有本模式把它交给隔离宿主的环境凭据提供器。普通 `MINERU_API_KEY` 不自动继承。可选 `WERDEN_SMOKE_PUBLIC_TITLE` 只影响题录标题。使用 `WERDEN_SMOKE_INSTALL` 指向已安装的 rc.5 前缀；先执行 `pnpm run build`。
+`node scripts/smoke-science-host.mjs --mineru-public-pdf` 是单独模式。将 `WERDEN_SMOKE_PUBLIC_PDF` 设为确认为公开、获准上传且不含私密内容的本地 PDF；此模式只提交这一个 PDF 给配置的 MinerU 云端服务。通过进程环境提供专用 `WERDEN_SMOKE_MINERU_API_KEY`（不传给命令参数或普通配置）；只有本模式把它交给隔离宿主的环境凭据提供器。普通 `MINERU_API_KEY` 不自动继承。可选 `WERDEN_SMOKE_PUBLIC_TITLE` 只影响题录标题。使用 `WERDEN_SMOKE_INSTALL` 指向已安装的 0.2.2-rc.5 前缀；先执行 `pnpm run build`。
 
 断言正常导入队列选择真实的 MinerU 云端提取器并发布 layout 级解析，PDF SHA-256 与活跃不可变解析绑定。全链路另需 `WERDEN_SMOKE_API_KEY`。临时 profile 把自动蒸馏阈值设为 1（产品默认仍是 3）；不直接调用凝练或蒸馏。可用 `WERDEN_SMOKE_KNOWLEDGE_STRONG_MODEL` 指定同一提供方目录中区别于宿主默认模型的强模型 ID；弱模型取该目录的默认模型。脚本检查可路由性并回读实际入库的两级模型 ID，不改用户日常设置。未指定时两级跟随宿主。
 
