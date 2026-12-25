@@ -9,12 +9,13 @@
 - 发布与生产部署由发布与运维、Server 执行；本仓库只保有源码、预览与工具，不直接改生产配置。
 - 上线记录、验收报告与截图证据保存在本机 `deliverables/forum-account-20261225/`。`deliverables/` 按仓库 `.gitignore` 约定不入库，因此本仓库内的文档只引用不依赖它。
 
-## 2. 线上现状（截至 2026-12-25）
+## 2. 线上现状（截至 2026-12-26）
 
 - 站点：`https://community.werdenai.com/`，Flarum 2.1.0（`/opt/flarum`，服务器 `zhunxing-prod-01`）。
-- 主题扩展 `werden-science/theme` **v1.2.3**：
+- 主题扩展 `werden-science/theme` **v1.2.4**（2026-12-26 01:36 上线；`forum.js?v=e8257c0e`）：
   - 暖纸底、宋体标题、钴蓝点缀的「期刊目次」主题；讨论列表纸面卡片、详情纸底刊头。
   - 登录入口与游客动作触发的 `.LogInModal` 直接跳 `/auth/oidc?provider=werden&returnTo=…` → Keycloak `accounts.werdenai.com`，不再停在只有一个按钮的登录弹窗。
+  - **W333 修复**：游客点「发起讨论」→ Keycloak → 浏览器「后退」从 bfcache 返回时，旧的 `html.ws-oidc-redirecting` + `redirecting=true` 曾残留导致登录入口点了没反应；现 `pagehide/pageshow(persisted)` 还原跳转态、`go()` 带 8 秒看门狗；游客点「发起讨论」在捕获阶段直接跳转并记下意图，登录成功回原页后自动打开编辑器。线上验收见 `deliverables/forum-account-20261225/forum-guest-click-bug-20261226/`。
   - 本地管理员表单已隐藏、本地管理员账号已删除；前台注册入口用 CSS 隐藏。
   - 6 个主标签（官方公告、问题求助、使用经验、科研经验、成果展示、产品建议）+「已解决」副标签（线上 id=7）；`fof/synopsis` 2.0.1 提供列表摘要；16 张墨线默认头像。
   - 线上数据：0 讨论、0 帖（公告区当前为空态）。
@@ -57,5 +58,4 @@
 - **学习文档分区尚未建立**：线上目前只有 6 个通用标签，没有学习文档的版块/标签/展示方案。
 - **原生论坛壳 P2/P3**：bundle 注册与发布清单、阅读/写入 UI、`contentHtml` 消毒与外链策略、分页元数据、主动续期、DSH Desktop 真机验收。
 - **公告与进展呈现**：数据口径已定（取 Flarum「官方公告」标签下公开帖），待有内容后验证。
-- **v1.2.3 观察项**：游客点「发起讨论」时背景遮罩会闪现约 0.35 秒（登录框不可见），随后跳 Keycloak；如需消除可提前拦截游客动作。
 - **仓库治理**：线上部署记录与验收证据仍在 `deliverables/forum-account-20261225/`（本机）；如需长期留档，应把摘要或记录另行放入受版本控制的文档。
