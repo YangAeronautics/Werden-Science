@@ -1,6 +1,5 @@
-import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import { mkdtemp, rm } from 'node:fs/promises'
-import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
@@ -8,6 +7,7 @@ import { INTAKE_PRESET, type IntakeDraft, type IntakeValues, type SourceRecord, 
 import * as workspace from '@werden-science/dsh-workspace'
 import { expect, it, vi } from 'vitest'
 import * as bridge from '../src/index.ts'
+import { listenFetchSafe } from './fetch-safe-server.ts'
 import type { HostModelCatalog } from '../src/models.ts'
 
 const sessionId = 'session-selection-0123456789'
@@ -42,9 +42,11 @@ async function fixture() {
   const principal = (req: IncomingMessage) => req.headers.cookie === 'none' ? { rejection: 401 } :
     { peer: { principal: { kind: req.headers.cookie }, signal: peer.signal } }
   let handler: ((req: IncomingMessage, res: ServerResponse) => Promise<void>) | undefined
-  const server = createServer((req, res) => handler ? void handler(req, res) : res.writeHead(404).end())
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
-  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  const server = await listenFetchSafe((req, res) => {
+    if (handler) void handler(req, res)
+    else res.writeHead(404).end()
+  })
+  const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`
   const base = `${origin}/werden/api/`
   type Route = { path: string; fetch(request: Request): Promise<Response> }
   const rpc = new Map<string, Route>()
