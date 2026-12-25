@@ -1722,10 +1722,12 @@ async function runFull(browser, cfg, welcomePath, result) {
   const exitInfo = await exitToDsh(page);
   result.exit = exitInfo;
   if (!exitInfo.clean) throw new SafeFailure('EXIT_RESIDUE');
-  // Chromium commits localStorage writes to disk on a timer, and the runner force-stops the app
-  // immediately after this stage. Give the announcement read-state write time to reach disk
-  // before the cold-restart check reads it; the restart assertion itself is unchanged.
-  await new Promise(resolve => setTimeout(resolve, 12000));
+  // Chromium commits localStorage writes in batches after a delay and rate-limits commits per
+  // area, and the runner force-stops the app right after this stage. Give the announcement
+  // read-state write time to reach disk before the cold-restart check reads it; the assertion
+  // itself is unchanged. (Safe storage diagnostics above show identical dsh-app://app origin and
+  // only the most recently written key missing when this wait was 12s.)
+  await new Promise(resolve => setTimeout(resolve, 75000));
   result.uiPhase = 'DONE';
   result.ok = true;
   result.failureCode = 'OK';
