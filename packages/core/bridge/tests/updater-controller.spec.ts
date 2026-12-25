@@ -349,8 +349,8 @@ describe('UpdaterController status, discovery and channels', () => {
     await controller.dispose()
   })
 
-  it('allows declared-but-unverified DSH (rc.5) with the strategy B notice and completes the update', async () => {
-    const fx = await makeFixture({ dshVersion: '0.3.0-rc.5', latest: release('v0.2.0') })
+  it('allows declared-but-unverified DSH (0.3.0) with the strategy B notice and completes the update', async () => {
+    const fx = await makeFixture({ dshVersion: '0.3.0', latest: release('v0.2.0') })
     const controller = new UpdaterController(fx.controllerOptions)
     const checked = await controller.check(true)
     expect(checked.phase).toBe('available')

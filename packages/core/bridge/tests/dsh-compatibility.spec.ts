@@ -53,8 +53,8 @@ describe('DSH compatibility classification (strategy B)', () => {
     }
   })
 
-  it('allows declared-but-unverified versions such as rc.5 and 0.3.0 with a non-blocking notice', () => {
-    for (const version of ['0.3.0-rc.5', '0.3.0', '0.3.1-rc.1']) {
+  it('allows declared-but-unverified versions such as 0.3.0 and 0.3.1-rc.1 with a non-blocking notice', () => {
+    for (const version of ['0.3.0', '0.3.1-rc.1']) {
       const info = resolveDshCompatibility(version)
       expect(info, version).toMatchObject({
         status: 'unverified',

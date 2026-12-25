@@ -432,10 +432,14 @@ describe('updater DSH compatibility preflight', () => {
       currentDsh: '0.3.0-rc.4',
       minimumDsh: '0.3.0-rc.1',
     })
-    const unverified = checkUpdaterCompatibility('0.3.0-rc.5', { requiredDshRange: '>=0.3.0-rc.1 <0.4.0-0' })
+    expect(checkUpdaterCompatibility('0.3.0-rc.5', { requiredDshRange: '>=0.3.0-rc.1 <0.4.0-0' })).toMatchObject({
+      status: 'compatible',
+      currentDsh: '0.3.0-rc.5',
+    })
+    const unverified = checkUpdaterCompatibility('0.3.0', { requiredDshRange: '>=0.3.0-rc.1 <0.4.0-0' })
     expect(unverified).toMatchObject({
       status: 'compatible-unverified',
-      currentDsh: '0.3.0-rc.5',
+      currentDsh: '0.3.0',
       requiredDshRange: '>=0.3.0-rc.1 <0.4.0-0',
     })
     expect(unverified.message).toContain('当前 DSH 版本尚未经过我们验证')

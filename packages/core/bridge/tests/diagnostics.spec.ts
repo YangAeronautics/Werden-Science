@@ -83,21 +83,21 @@ it('reports only the display location of an isolated real root, its schema versi
     expect(first.degraded).toBe(true)
     expect(String(first.reason)).toContain('MinerU')
 
-    // Declared-but-unverified version (rc.5): load is allowed, diagnostics surface the non-blocking notice and ranges.
+    // Declared-but-unverified version (0.3.0): load is allowed, diagnostics surface the non-blocking notice and ranges.
     const previousDshVersion = process.env.WERDEN_DSH_VERSION
-    process.env.WERDEN_DSH_VERSION = '0.3.0-rc.5'
+    process.env.WERDEN_DSH_VERSION = '0.3.0'
     try {
       const unverified = await (await request('diagnostics')).json() as Record<string, unknown>
       expect(unverified.dsh).toMatchObject({
         status: 'unverified',
-        version: '0.3.0-rc.5',
+        version: '0.3.0',
         verifiedLabel: DSH_VERIFIED_LABEL,
         notice: DSH_UNVERIFIED_NOTICE,
       })
       const row = checksOf(unverified).find(check => check.id === 'dsh')!
       expect(row).toMatchObject({ status: 'missing', detail: expect.stringContaining(DSH_UNVERIFIED_NOTICE) })
       expect(row.details).toEqual(expect.arrayContaining([
-        '当前 DSH 版本：0.3.0-rc.5',
+        '当前 DSH 版本：0.3.0',
         `已验证范围：${DSH_VERIFIED_LABEL}（${DSH_VERIFIED_RANGE}）`,
       ]))
     } finally {

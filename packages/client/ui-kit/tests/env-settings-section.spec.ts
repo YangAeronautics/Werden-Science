@@ -478,25 +478,25 @@ describe('DSH host compatibility notice (strategy B)', () => {
   }
 
   it('shows no warning for a verified version while still displaying version and verified range', async () => {
-    const host = await mountWithDsh(dshInfo('verified', '0.3.0-rc.4'))
+    const host = await mountWithDsh(dshInfo('verified', '0.3.0-rc.5'))
     expect(host.querySelector('[data-slot="dsh-compatibility"]')?.getAttribute('data-status')).toBe('verified')
     expect(host.querySelector('[data-slot="dsh-compatibility-notice"]')).toBeNull()
     expect(host.querySelector('[data-slot="dsh-compatibility-status"]')?.textContent).toBe('已验证')
     const text = host.querySelector('[data-slot="dsh-compatibility"]')?.textContent ?? ''
-    expect(text).toContain('当前 DSH 版本：0.3.0-rc.4')
+    expect(text).toContain('当前 DSH 版本：0.3.0-rc.5')
     expect(text).toContain(`已验证范围：${DSH_VERIFIED_LABEL}`)
     expect(text).toContain(DSH_DECLARED_RANGE)
   })
 
-  it('shows the non-blocking unverified notice for rc.5 with current version and verified range', async () => {
-    const host = await mountWithDsh(dshInfo('unverified', '0.3.0-rc.5'))
+  it('shows the non-blocking unverified notice for 0.3.0 with current version and verified range', async () => {
+    const host = await mountWithDsh(dshInfo('unverified', '0.3.0'))
     expect(host.querySelector('[data-slot="dsh-compatibility"]')?.getAttribute('data-status')).toBe('unverified')
     const notice = host.querySelector('[data-slot="dsh-compatibility-notice"]')!
     expect(notice).not.toBeNull()
     expect(notice.getAttribute('role')).toBe('status')
     expect(notice.getAttribute('role')).not.toBe('alert')
     expect(notice.textContent).toContain('当前 DSH 版本尚未经过我们验证')
-    expect(notice.textContent).toContain('当前 DSH 版本：0.3.0-rc.5')
+    expect(notice.textContent).toContain('当前 DSH 版本：0.3.0')
     expect(notice.textContent).toContain(`已验证范围：${DSH_VERIFIED_LABEL}`)
     expect(host.querySelector('[data-slot="dsh-compatibility-status"]')?.textContent).toBe('未验证（可继续使用）')
     // The settings fields stay available; the notice never blocks the workbench.

@@ -1,16 +1,17 @@
 # Werden-Science 的发布与安装收尾
 
-> 初版核对：2026-12-17；2026-12-24 更新（当前公开分发修订 v0.1.0-r5，支持 DSH `0.3.0-rc.1`–`0.3.0-rc.4`，单仓发布分支）。本文回答三件事：DSH 插件应该从哪里安装、当前验证到哪一步、每次发版应怎么做。
+> 初版核对：2026-12-17；2026-12-24 复核；**2026-12-26 更新（策略 B；当前公开分发修订仍为 v0.1.0-r5，支持 DSH `0.3.0-rc.1`–`0.3.0-rc.4`；下一未发布候选已验证范围更新为 `0.3.0-rc.1`–`0.3.0-rc.5`，D3_final 待复验）**。本文回答三件事：DSH 插件应该从哪里安装、当前验证到哪一步、每次发版应怎么做。
 
 ## 结论
 
 1. **长期主发布通道用 npm Registry，发布整套 24 个公开包；入口包是 `@werden-science/dsh-science`。** 入口包的 23 个运行时依赖全是同一仓库的 `@werden-science/*` 包。只发布 `dsh-science`，或只发它的一个 tarball，安装时会在依赖解析阶段失败。多包发布后，`dsh-science` 的 `workspace:*` 会被 pnpm 改写成精确的发布版本号。
 2. **当前公开分发修订是 `v0.1.0-r5`（包内版本保持 `0.1.0`；源码提交 `f9500e48c7f570dc15eee1ee7dc19e5a500895d0`；分发提交 `def56ed3a5586e0cc363acd0f506e41ed30524ae`；tag / Release `v0.1.0-r5`）：**
    - `@werden-science/*` 目前仍未发布到 npm（`npm view @werden-science/dsh-science` 为 404），npm 发布身份与 scope 是独立待办。
-   - 兼容声明：24 个公开包统一 `engines.dsh: ">=0.3.0-rc.1 <=0.3.0-rc.4"`、`engines.node: "^24.22.3 || >=26.13.1"`；DSH `peerDependencies` 共 42 处均使用同一区间 `>=0.3.0-rc.1 <=0.3.0-rc.4`；与 peer 同名的 DSH `devDependencies` 镜像同一区间，仅构建/测试使用、不在 peer 中的 8 处 DSH `devDependencies` 精确固定 `0.3.0-rc.4`，锁文件统一解析为 `0.3.0-rc.4` 编译基线；Cordis/Schemastery 声明不变。
+   - r5 兼容声明（已发布，不追溯）：24 个公开包统一 `engines.dsh: ">=0.3.0-rc.1 <=0.3.0-rc.4"`、`engines.node: "^24.22.3 || >=26.13.1"`；DSH `peerDependencies` 共 42 处均使用同一区间；与 peer 同名的 DSH `devDependencies` 镜像同一区间，仅构建/测试使用、不在 peer 中的 8 处 DSH `devDependencies` 精确固定 `0.3.0-rc.4`，锁文件统一解析为 `0.3.0-rc.4` 编译基线；Cordis/Schemastery 声明不变。
    - 公开安装源：`github:YangAeronautics/Werden-Science#def56ed3a5586e0cc363acd0f506e41ed30524ae`（tag / Release `v0.1.0-r5`）。
    - 版本关系：`v0.1.0-r4` 仍可访问，仅声明 `0.3.0-rc.2`–`0.3.0-rc.4`，不自动升级；`v0.1.0-r3` 仍可访问，仅声明 `0.3.0-rc.4`，不自动升级；旧的 `v0.1.0` 与 `v0.1.0-r2` 发布物仍不在本仓提供，已由后续修订取代。
-   - 支持 DSH **`0.3.0-rc.1`–`0.3.0-rc.4`（Windows x64；编译基线 `0.3.0-rc.4`）**；四版均已在真实 Web 与 Desktop 宿主用离线脚本模型 fixture 验收通过（Web 使用官方 `github:` 固定提交安装，Desktop 使用官方 Windows x64 安装包矩阵；Web `/werden/api/models` 200、发送、g1/g2 审批、冷重启持久化、严格卸载、数据保留等均通过）。未验证且不声明：`0.3.0-rc.5`、`0.3.0` 正式版、`0.4.0-alpha.1`、`0.2.x`（含 `0.2.2-rc.5` 等旧族，历史阻断记录保留）、低于 rc.1 的 `0.3.0-alpha.*`（无官方 Windows 安装包且未验证）、其他操作系统/架构、真实外部模型、npm 发布/post-npm 安装、旧修订原地升级、TUI/headless。
+   - r5 支持 DSH **`0.3.0-rc.1`–`0.3.0-rc.4`（Windows x64；编译基线 `0.3.0-rc.4`）**；四版均已在真实 Web 与 Desktop 宿主用离线脚本模型 fixture 验收通过。
+   - **下一未发布候选（策略 B）**：根与 24 个公开包 `version=0.1.0`；`engines.dsh` 与 42 处 DSH peer 为 **`>=0.3.0-rc.1 <0.4.0-0`**；单源已验证范围更新为 **`0.3.0-rc.1`–`0.3.0-rc.5`**（Web W363 + Desktop run `51833684477`/C8 run `51838559749` 的 rc.1–rc.5 真实验收；五版 `release:check` 均 exit 0），来源 `S3=4bcda948…` / 临时 `D3=b7a2b8cb…`。与公告栏 `7d24b836` 合并后的 **D3_final 尚未重建/复验**，因此尚未发布，不能作为公开安装源或对外写成“v0.2.0 已发布支持 rc.5”。`0.3.0` 正式版及后续 0.3.x 在声明范围内但未验证（界面显示不阻断警告）；`0.4.0-alpha.1`、`0.2.x`、低于 rc.1 的 `0.3.0-alpha.*` 不在声明范围/宿主禁用；其他 OS/架构、真实外部模型、npm 发布/post-npm 安装、旧修订原地升级、TUI/headless 仍未验证。
 3. **单仓发布分支是当前公开安装源：** 本项目只保留 `YangAeronautics/Werden-Science` 一个公开仓库。当前公开分发修订 v0.1.0-r5 位于本仓专用发布分支，固定提交为 `def56ed3a5586e0cc363acd0f506e41ed30524ae`（tag / Release `v0.1.0-r5`）；用户以此固定提交安装。源码 `main` 根是 24 包 `private` monorepo，不含 `dsh.bundle` 与 `lib/`，**不能**直接作为 DSH 插件安装；`github:YangAeronautics/Werden-Science#<commit>&path:/packages/bundle/science` 会因 `workspace:*` 报 `ERR_PNPM_WORKSPACE_PKG_NOT_FOUND`。
 
 版本号、`engines.dsh`/peer 范围、多宿主线策略与 CI 矩阵见 [DSH 版本管理与兼容策略](versioning-and-compatibility.md)。
@@ -35,7 +36,7 @@
 - “在 Discover 搜 `@werden-science/dsh-science` 就能装”：需要先有可访问的索引与已发布的 npm 版本。
 - “只下载入口 tgz 即可安装”：入口 tgz 的依赖并不在包里。
 - “一键安装到当前 DSH”：没有确认用户的真实 profile 就写死 `web` 会把插件装到另一份 profile；Desktop 常用的是 `desktop`。
-- “支持最新 DSH”或扩大兼容范围：当前只验证并声明 DSH **`0.3.0-rc.1`–`0.3.0-rc.4`（Windows x64）**；`0.3.0-rc.5`、`0.3.0` 正式版、`0.4.0-alpha.1`、`0.2.x`、低于 rc.1 的 `0.3.0-alpha.*` 与其他平台均不得写成已支持。
+- “支持最新 DSH”或扩大兼容范围：当前公开 r5 只验证到 **`0.3.0-rc.4`（Windows x64）**；下一候选已验证范围为 **`0.3.0-rc.1`–`0.3.0-rc.5`**（D3_final 复验待完成、尚未发布）。`0.3.0` 正式版及后续 0.3.x 属声明范围内未验证（显示不阻断警告）；`0.4.0-alpha.1`、`0.2.x`、低于 rc.1 的 `0.3.0-alpha.*` 与其他平台不得写成已支持。
 - “`github:YangAeronautics/Werden-Science#<commit>` 就是插件安装”：源码根不是 bundle；必须使用固定的发布分支提交（当前 r5 为 `def56ed3a5586e0cc363acd0f506e41ed30524ae`）。
 
 ## 本仓库已经完成的收尾
@@ -45,22 +46,22 @@
 - **发布前检查与打包**：
   - `pnpm run release:check` 检查 24 个公开包的元数据、版本一致性、公开依赖闭包、构建产物与源清单 `workspace:*`。
   - `pnpm run release:pack` 对每个包执行真实 `pnpm pack`，重新读取 tarball 内 `package.json`、`files`、`exports`、`cordis.patch.yml` 与依赖范围，生成 `dist/release/<version>/`、带 SHA-256 的 `release-manifest.json` 与 `SHA256SUMS`。
-  - `--dsh <version>` 按 DSH 规则模拟安装时的兼容性判断；对当前区间需分别验证 `0.3.0-rc.4`、`0.3.0-rc.3`、`0.3.0-rc.2`、`0.3.0-rc.1`。它只做 manifest 准入，不能证明宿主能启动。
+  - `--dsh <version>` 按 DSH 规则模拟安装时的兼容性判断；下一候选声明范围需分别验证 `0.3.0-rc.5`、`0.3.0-rc.4`、`0.3.0-rc.3`、`0.3.0-rc.2`、`0.3.0-rc.1`（五版均 exit 0；rc.5 已验证）。它只做 manifest 准入，不能证明宿主能启动。
   - 实际 tarball 校验包含 `package/LICENSE` 与仓库 MIT 全文逐字节一致、拒绝 `__pycache__`/`.pyc`、必需文件/导出/依赖闭包检查；相关测试在 `scripts/tests/release-preflight.spec.ts`。
 
 ## 发布前剩下的硬门槛
 
-### 1. DSH 兼容基线（v0.1.0-r5 当前公开版本，扩大区间需另做验证）
+### 1. DSH 兼容基线（当前公开 v0.1.0-r5；下一候选待 D3_final 复验）
 
-- 当前 24 个公开包声明 `engines.dsh: ">=0.3.0-rc.1 <=0.3.0-rc.4"`，与 `release:check -- --dsh 0.3.0-rc.4`、`--dsh 0.3.0-rc.3`、`--dsh 0.3.0-rc.2`、`--dsh 0.3.0-rc.1` 一致。
-- 支持区间是 `0.3.0-rc.1 → 0.3.0-rc.4`，仅 Windows x64；Web 与 Desktop 两端在四版真实宿主上均已验收 PASS（使用离线脚本模型 fixture；Web 使用官方 `github:` 安装、Desktop 使用官方 Windows x64 安装包矩阵）。真实外部模型、npm 发布与 post-npm 安装、旧修订原地升级、`0.3.0-rc.5`、`0.3.0` 正式版、`0.4.0-alpha.1`、`0.2.x`、低于 rc.1 的 `0.3.0-alpha.*`、TUI/headless 与其他平台未验证。
-- 扩大区间必须从目标版本开始逐版本做真实 Web/Desktop 安装、启动、插件行激活、最小科研路径与卸载验证；遇到首个不兼容版本即停止。不能只放宽 `engines.dsh` 或 peer 范围。
+- 当前公开 r5 的 24 个公开包声明 `engines.dsh: ">=0.3.0-rc.1 <=0.3.0-rc.4"`，支持区间 `0.3.0-rc.1 → 0.3.0-rc.4`（仅 Windows x64；已发布，不追溯修改）。
+- 下一候选声明 `>=0.3.0-rc.1 <0.4.0-0`（24 包 engines/42 peer 一致，构建基线仍 `0.3.0-rc.4`），单源 verified 为 `0.3.0-rc.1`–`0.3.0-rc.5`；五版 `release:check` 均 exit 0，Web 与 Desktop 双端在 `rc.1`–`rc.5` 真实验收 PASS（离线脚本模型 fixture；策略 B 警告在 rc.5 非阻断、rc.1–rc.4 无误报）。真实外部模型、npm 发布与 post-npm 安装、旧修订原地升级、`0.3.0` 正式版、`0.4.0-alpha.1`、`0.2.x`、低于 rc.1 的 `0.3.0-alpha.*`、TUI/headless 与其他平台未验证。
+- 发布前必须对最终候选（含公告栏 `7d24b836` 与 verified 更新合并重建的 `D3_final`）重跑完整 gate/五版 release:check/release:pack/预构建审计，并至少复验 rc.5 双端全项 + 公告栏（建议 rc.1–rc.4 同候选完整回归）；旧 D3 证据不能套到 D3_final。扩大/更新已验证范围必须基于同一候选真实双端验收，不能只改常量或 manifest。
 
 ### 2. npm 发布身份与 scope
 
 - 需要一个能发布 `@werden-science/*` 的 npm 账号/组织身份，并给所有 24 个包授权。当前尚未配置 npm 发布身份；在没有明确授权前不要实际执行 publish。
 - 公开 release 可以手工 `npm login` 后用 `pnpm -r publish`，或在 GitHub Actions 里用受保护的 npm token / OIDC trusted publishing。不要把 token 写进仓库。
-- 首发前先在仓库根运行 `pnpm run release:check -- --dsh 0.3.0-rc.4`、`--dsh 0.3.0-rc.3`、`--dsh 0.3.0-rc.2`、`--dsh 0.3.0-rc.1` 与 `pnpm run release:pack -- --dsh 0.3.0-rc.4`，确认清单与 tarball 检查通过；不能靠“本地 `pnpm build` 成功”替代发布清单验证。
+- 首发前先在仓库根运行 `pnpm run release:check -- --dsh 0.3.0-rc.5`、`--dsh 0.3.0-rc.4`、`--dsh 0.3.0-rc.3`、`--dsh 0.3.0-rc.2`、`--dsh 0.3.0-rc.1` 与 `pnpm run release:pack -- --dsh 0.3.0-rc.4`，确认清单与 tarball 检查通过；不能靠“本地 `pnpm build` 成功”替代发布清单验证。
 
 ### 3. 单仓发布分支迁移验收
 
@@ -79,14 +80,14 @@ dsh --profile $profile --dump-config
 ```
 
 - `--dump-config` 必须出现 bundle 层；仅“pnpm 安装成功”不算通过。
-- 在声明支持的 DSH `0.3.0-rc.1` / `0.3.0-rc.2` / `0.3.0-rc.3` / `0.3.0-rc.4`（Windows x64）上，确认插件行没有因 `engines.dsh`/peer 范围被拒绝，并走一次真实宿主 smoke。
+- 在声明支持的 DSH `0.3.0-rc.1`–`0.3.0-rc.5`（下一候选已验证区间；Windows x64）上，确认插件行没有因 `engines.dsh`/peer 范围被拒绝，并走一次真实宿主 smoke。
 - 当前 npm 尚未发布；本条对 npm 渠道是 `EXTERNAL_REQUIRED`，不是通过；发布后 npm 安装验收与真实外部模型仍为 `EXTERNAL_REQUIRED`，旧修订原地升级、TUI/headless 与其他平台为 `NOT_RUN`/未验证。
 
 ## 每次发版的操作顺序
 
 1. 更新版本：根与全部子包保持同一个版本（门禁会检查）；更新 release notes（当前仓库尚无 `CHANGELOG.md`）。
 2. `pnpm install --frozen-lockfile`，按改动范围运行定向测试/typecheck/build；需要全链路准入时再运行 `pnpm run gate`。
-3. `pnpm run release:check -- --dsh 0.3.0-rc.4`、`--dsh 0.3.0-rc.3`、`--dsh 0.3.0-rc.2`、`--dsh 0.3.0-rc.1`；必须均为 0。
+3. `pnpm run release:check -- --dsh 0.3.0-rc.5`、`--dsh 0.3.0-rc.4`、`--dsh 0.3.0-rc.3`、`--dsh 0.3.0-rc.2`、`--dsh 0.3.0-rc.1`；必须均为 0。
 4. `pnpm run release:pack -- --dsh 0.3.0-rc.4`；拿到 `dist/release/<version>/`、24 个 `.tgz` 与 `release-manifest.json`。
 5. 检查 `release-manifest.json` 的版本、依赖改写、SHA-256，以及 bundle tarball 里确有 `cordis.patch.yml`、locale、`lib/index.js` 与全部运行时资源。
 6. 在专用发布分支放入预构建分发树并固定提交；在干净隔离前缀/profile 执行匿名安装与模块加载验收。
@@ -108,6 +109,7 @@ dsh --profile $profile --dump-config
 ## 证据与边界
 
 - 官方文档已阅读正文：[Bundle 发布与安装](https://deepseek-harness.github.io/deepseek-harness/en/develop/basic/publish)、[插件索引](https://deepseek-harness.github.io/deepseek-harness/en/guide/plugin-market)；对应源文件在官方仓库 [`docs/user/develop/basic/publish.md`](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/develop/basic/publish.md) 与 [`docs/user/guide/plugin-market.md`](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/plugin-market.md)。
-- 2026-12-24 实查：`@deepseek-ai/dsh` 的 npm `latest` 为 `0.3.0-rc.4`、`next` 为 `0.3.0-rc.5`、`alpha` 为 `0.4.0-alpha.1`；本仓 24 包 `engines.dsh` 为 `>=0.3.0-rc.1 <=0.3.0-rc.4`，DSH peer 同区间、与 peer 同名的 dev 镜像同区间且仅构建/测试 DSH 依赖固定 `0.3.0-rc.4`，Node `^24.22.3 || >=26.13.1`。
-- 源码提交 `f9500e48c7f570dc15eee1ee7dc19e5a500895d0` 已完成完整 `pnpm run gate`（六门 PASS，1453.5s），并通过 `release:check` 对 `0.3.0-rc.4` / `0.3.0-rc.3` / `0.3.0-rc.2` / `0.3.0-rc.1` 与 `release:pack -- --dsh 0.3.0-rc.4`（24 包，tarball 合计 36,525,034 字节）；当前公开分发修订 v0.1.0-r5 的分发提交为 `def56ed3a5586e0cc363acd0f506e41ed30524ae`（Release tag `v0.1.0-r5`）。Web 与 Desktop 两端在 `0.3.0-rc.4` / `0.3.0-rc.3` / `0.3.0-rc.2` / `0.3.0-rc.1` 的真实安装验收均 PASS（离线脚本模型 fixture；Web 使用官方 `github:` 安装、Desktop 使用官方 Windows x64 安装包矩阵；Web `/werden/api/models` 200、发送、g1/g2 审批、冷重启持久化、严格卸载、数据保留等均通过）。`v0.1.0-r4` 仍可访问、仅声明 rc.2–rc.4、不自动升级；`v0.1.0-r3` 仍可访问、仅声明 rc.4、不自动升级；旧的 `v0.1.0` / `v0.1.0-r2` 发布物仍不在本仓提供。
-- 未执行/未验证项：npm 实际发布与 post-npm 安装验收（`EXTERNAL_REQUIRED`）、真实外部模型（`EXTERNAL_REQUIRED`）、旧修订（r4/r3 或更早）原地升级（`NOT_RUN`）、TUI/headless、其他 OS/架构、`0.3.0-rc.5`、`0.3.0` 正式版、`0.4.0-alpha.1`、`0.2.x`（含 `0.2.2-rc.5` 等旧族，历史阻断记录保留）、低于 rc.1 的 `0.3.0-alpha.*`（无官方 Windows 安装包且未验证）。这些不应被写成 `PASS`。
+- 2026-12-26：`@deepseek-ai/dsh` 的 npm `0.3.0-rc.5` 公开可用（`engines.node=^24.22.3 || >=26.13.1`；Cordis `~4.2.1`、Schemastery `~3.20.1`）；官方 Windows stable feed 为 `0.3.0-rc.5`（安装包 312,752,944 字节，SHA-512 已在 Desktop 验收/guards 核验）。当前公开 r5 的 24 包 `engines.dsh` 为 `>=0.3.0-rc.1 <=0.3.0-rc.4`；下一候选为 `>=0.3.0-rc.1 <0.4.0-0`，DSH peer 同区间，与 peer 同名的 dev 镜像同区间且仅构建/测试 DSH 依赖固定 `0.3.0-rc.4`，Node `^24.22.3 || >=26.13.1`。
+- 源码提交 `f9500e48c7f570dc15eee1ee7dc19e5a500895d0` 已完成完整 `pnpm run gate`（六门 PASS，1453.5s），并通过 r5 的 `release:check` 四版与 `release:pack`；当前公开分发修订 v0.1.0-r5 的分发提交为 `def56ed3a5586e0cc363acd0f506e41ed30524ae`（Release tag `v0.1.0-r5`）。Web 与 Desktop 两端在 r5 的 rc.1–rc.4 真实安装验收均 PASS。
+- **下一候选（2026-12-26）**：源 `S3=4bcda948dc3e39dd9ada8bfdd18b5dfbad546a7a`、临时分发 `D3=b7a2b8cb3be8c07cab931f43ae0712bd22be0d32`（包版本仍 `0.1.0`）；完整 gate PASS（Node v24.22.3，六门），`release:check` 对 rc.1–rc.5 均 exit 0，`release:pack` 24 包通过；Web 五版与 Desktop 五版（含独立的 Desktop C8 警告 run `51838559749`）真实 PASS；单源已验证范围已更新为 rc.1–rc.5。**D3_final（合并公告栏 `7d24b836` 后）仍需重建与复验，尚未发布。**
+- 未执行/未验证项：npm 实际发布与 post-npm 安装验收（`EXTERNAL_REQUIRED`）、真实外部模型（`EXTERNAL_REQUIRED`）、旧修订（r4/r3 或更早）原地升级（`NOT_RUN`）、TUI/headless、其他 OS/架构、`0.3.0` 正式版、`0.4.0-alpha.1`、`0.2.x`（含 `0.2.2-rc.5` 等旧族，历史阻断记录保留）、低于 rc.1 的 `0.3.0-alpha.*`（无官方 Windows 安装包且未验证）。这些不应被写成 `PASS`。

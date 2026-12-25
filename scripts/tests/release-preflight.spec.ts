@@ -158,7 +158,7 @@ describe('release preflight', () => {
     writeJson(demoPath, demo)
     expect(checkReleaseReadiness(root).some(error => error.includes('engines.dsh must be'))).toBe(true)
 
-    // Declared 0.3 line accepts rc.5 (unverified at runtime) and rejects 0.4+ / pre-rc.1.
+    // Declared 0.3 line accepts rc.1–rc.5 and newer 0.3.x (runtime verified only for the single-source range), and rejects 0.4+ / pre-rc.1.
     const base = {
       name: '@werden-science/dsh-demo',
       manifest: { name: '@werden-science/dsh-demo', engines: { dsh: DSH_DECLARED_RANGE } },

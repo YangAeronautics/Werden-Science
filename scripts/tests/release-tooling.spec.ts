@@ -43,7 +43,7 @@ function makeWorkspace(root: string, version = '0.1.0'): void {
     name: 'fixture-workspace',
     version,
     private: true,
-    engines: { dsh: '>=0.3.0-rc.1 <=0.3.0-rc.4' },
+    engines: { dsh: '>=0.3.0-rc.1 <0.4.0-0' },
   })
   writeJson(join(root, 'packages/core/alpha/package.json'), {
     name: '@fixture/alpha',
@@ -162,7 +162,7 @@ describe('release changelog generation', () => {
       version: '0.2.0',
       date: '2026-12-25',
       channel: 'stable',
-      dsh: '>=0.3.0-rc.1 <=0.3.0-rc.4',
+      dsh: '>=0.3.0-rc.1 <0.4.0-0',
       commits,
     })
     expect(section).toContain('## [0.2.0] - 2026-12-25')

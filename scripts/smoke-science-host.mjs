@@ -15,7 +15,7 @@ const repo = dirname(dirname(script))
 const objectMode = ['--object-detail', '--object-detail-visual', '--object-detail-content'].find(mode => process.argv.includes(mode))
 const objectReceipt = objectMode && `${objectMode.slice(2)}-browser`
 export const version = DSH_BUILD_BASELINE
-/** Acceptance-tool candidate host version; never added to the product's verified compatibility range. */
+/** Acceptance-tool acceptance host version; real Web+Desktop acceptance made rc.5 part of the verified range via dsh-compatibility.ts. */
 export const RC5_ACCEPTANCE_RELEASE = '0.3.0-rc.5'
 /** Smoke modes may target the build baseline or the rc.5 acceptance candidate. */
 export const supportedReleases = Object.freeze([version, RC5_ACCEPTANCE_RELEASE])

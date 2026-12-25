@@ -38,7 +38,7 @@
 - 检查更新时优先读取目标 tag 的 `packages/bundle/science/package.json`（源码树）；若该路径 404（经审计的预构建分发树根只含入口包 `package.json`），回退读取仓库根 `package.json`。两条路径都校验 `name === @werden-science/dsh-science`、`version === tag 版本`、`engines.dsh` 为合法范围、入口（`main`/`exports`）安全相对路径与 `dsh.bundle.patch` 安全相对路径；已存在但字段无效的清单直接拒绝，不静默回退掩盖损坏。
 - 当前 DSH 低于目标要求的最低版本时：拒绝安装（`DSH_UPDATE_REQUIRED`），界面明确提示 **「需要先升级 DeepSeek Harness」**，并展示当前 DSH 版本、目标要求范围/最低版本与升级方法。不会添加版本豁免。
 - 当前 DSH 高于/不符合目标范围但不属于“落后”时：拒绝安装并提示 DSH 与目标版本不兼容（`DSH_INCOMPATIBLE`），而不是误导用户升级。
-- 当前 DSH 在声明范围内但尚未验证（如 `0.3.0-rc.5`）：沿用兼容策略 B，允许安装但显示「当前 DSH 版本尚未经过我们验证」的未验证提示（已验证范围以 `packages/core/contracts/src/dsh-compatibility.ts` 为单一事实源）。
+- 当前 DSH 在声明范围内但尚未验证（如 `0.3.0` 正式版或后续 0.3.x；`0.3.0-rc.5` 已纳入下一候选 verified）：沿用兼容策略 B，允许安装但显示「当前 DSH 版本尚未经过我们验证」的未验证提示（已验证范围以 `packages/core/contracts/src/dsh-compatibility.ts` 为单一事实源）。
 - 当前 DSH 无法确认时保守拒绝（`DSH_VERSION_UNKNOWN`）并请用户确认/升级 DSH 后重试。
 
 ### 低于声明下界时的宿主行为（安装说明 / Release Notes 必读）
@@ -62,12 +62,12 @@
 已自动化覆盖（见 `packages/core/bridge/tests/updater-*.spec.ts` 与 `packages/client/ui-kit/tests/updater-settings-section.spec.ts`）：
 
 - 版本规则/通道资格/legacy `-rN` 拒绝；来源解析；GitHub Release 发现（Stable fallback、Next 晋升、draft/prerelease/非官方 URL/限流/超时/非 JSON/manifest 不一致）。
-- 兼容预检：verified、declared-unverified（rc.5）、needs-dsh（低于要求，含当前/要求/升级方法）、incompatible（过新）、unknown、invalid-target。
+- 兼容预检：verified（含 rc.1–rc.5）、declared-unverified（如 `0.3.0` 正式版/后续 0.3.x）、needs-dsh（低于要求，含当前/要求/升级方法）、incompatible（过新）、unknown、invalid-target。
 - 事务：成功（锁内、无卸载先删、独立核验）、非零失败/超时/取消/expected/兼容失败回滚、损坏修复、修复失败诚实上报与恢复命令、lock 超时、journal 启动恢复（completed/installing/缺失快照）。
 - 控制器/路由/UI 状态机：通道切换与不降级、通道不可用、legacy 迁移（无普通更新按钮、需二次确认）、安装/进度/取消/重启提示/一次性 updated 确认、安全错误诊断、轮询清理与 dispose 清理。
 
 未验证 / NOT_RUN：
 
 - **真实新版 Release 的端到端“检查 → 点击更新 → 重启生效”**：当前仓库没有可安装的合法新版本 Release（只有历史 `v0.1.0-rN`），因此没有执行真实一键更新；不得将 mock 结果表述为真实一键更新已验证。
-- **真实 rc.4 Web/Desktop 宿主上的完整按钮点击更新**：宿主 API 解析/事务已按 rc.4 证据实现并有单测；真实新版 Release 缺失时只能在隔离宿主做只读/legacy 状态核实，完整更新端到端为 NOT_RUN。
-- 真实 Desktop 宿主（rc.4）的更新路径与真实网络 GitHub 限流行为未实测。
+- **真实 rc.4/rc.5 Web/Desktop 宿主上的完整按钮点击更新**：宿主 API 解析/事务已按 rc.4 证据实现并有单测（rc.5 已完成安装/启用/入口/重启/卸载兼容验收，但未做应用内点击更新）；真实新版 Release 缺失时只能在隔离宿主做只读/legacy 状态核实，完整更新端到端为 NOT_RUN。
+- 真实 Desktop 宿主（rc.4/rc.5）的更新路径与真实网络 GitHub 限流行为未实测。

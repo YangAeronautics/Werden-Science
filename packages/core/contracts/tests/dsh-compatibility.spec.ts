@@ -15,7 +15,7 @@ describe('DSH compatibility canonical facts (strategy B)', () => {
   it('keeps the verified versions, label and build baseline consistent with the declared range', () => {
     const first = DSH_VERIFIED_VERSIONS[0]!
     const last = DSH_VERIFIED_VERSIONS[DSH_VERIFIED_VERSIONS.length - 1]!
-    expect(DSH_BUILD_BASELINE).toBe(last)
+    expect(DSH_VERIFIED_VERSIONS).toContain(DSH_BUILD_BASELINE)
     expect(DSH_VERIFIED_LABEL).toContain(first)
     expect(DSH_VERIFIED_LABEL).toContain(last)
     expect(DSH_VERIFIED_RANGE).toContain(first)
