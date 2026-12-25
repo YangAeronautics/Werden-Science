@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-25T14:21:19.929Z",
-  "origin": "http://127.0.0.1:3093",
+  "generatedAt": "2026-12-25T17:14:05.465Z",
+  "origin": "http://127.0.0.1:10296",
   "script": "theme/direct-login.js",
   "steps": {
     "click": {
@@ -15,9 +15,9 @@
         "path": "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=click",
         "label": "登录"
       },
-      "targetHref": "http://127.0.0.1:3093/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dclick",
-      "finalHref": "http://127.0.0.1:3093/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dclick",
-      "href": "http://127.0.0.1:3093/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dclick",
+      "targetHref": "http://127.0.0.1:10296/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dclick",
+      "finalHref": "http://127.0.0.1:10296/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dclick",
+      "href": "http://127.0.0.1:10296/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dclick",
       "pathname": "/auth/oidc",
       "provider": "werden",
       "returnTo": "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=click",
@@ -28,9 +28,9 @@
       "ok": true
     },
     "baseUrl": {
-      "baseUrl": "http://127.0.0.1:3093/sub/",
-      "targetHref": "http://127.0.0.1:3093/sub/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dbaseurl",
-      "finalHref": "http://127.0.0.1:3093/sub/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dbaseurl",
+      "baseUrl": "http://127.0.0.1:10296/sub/",
+      "targetHref": "http://127.0.0.1:10296/sub/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dbaseurl",
+      "finalHref": "http://127.0.0.1:10296/sub/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dbaseurl",
       "pathname": "/sub/auth/oidc",
       "provider": "werden",
       "returnTo": "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=baseurl",
@@ -43,9 +43,9 @@
         "manager": true,
         "backdrop": true
       },
-      "targetHref": "http://127.0.0.1:3093/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dobserver",
-      "finalHref": "http://127.0.0.1:3093/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dobserver",
-      "href": "http://127.0.0.1:3093/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dobserver",
+      "targetHref": "http://127.0.0.1:10296/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dobserver",
+      "finalHref": "http://127.0.0.1:10296/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dobserver",
+      "href": "http://127.0.0.1:10296/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dobserver",
       "pathname": "/auth/oidc",
       "provider": "werden",
       "returnTo": "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=observer",
@@ -103,8 +103,107 @@
       "redirected": false,
       "screenshot": "v122-direct-login-fallback.png",
       "ok": true
+    },
+    "newDiscussion": {
+      "button": {
+        "x": 267.5,
+        "y": 179,
+        "aria": "发起讨论",
+        "text": "发起讨论"
+      },
+      "targetHref": "http://127.0.0.1:10296/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dnewdiscuss",
+      "href": "http://127.0.0.1:10296/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dnewdiscuss",
+      "pathname": "/auth/oidc",
+      "provider": "werden",
+      "returnTo": "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=newdiscuss",
+      "returnToMatches": true,
+      "intent": {
+        "action": "new-discussion",
+        "path": "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=newdiscuss",
+        "at": 1798218853351
+      },
+      "intentOk": true,
+      "newServerHits": 1,
+      "ok": true
+    },
+    "backFromLogin": {
+      "startPath": "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=back",
+      "firstHref": "http://127.0.0.1:10296/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dback",
+      "hitsBefore": 2,
+      "afterBack": {
+        "path": "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=back",
+        "htmlClass": "guest-user",
+        "redirectClass": false,
+        "persisted": true,
+        "hasButton": true
+      },
+      "secondHref": "http://127.0.0.1:10296/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dback",
+      "secondRedirected": true,
+      "ok": true
+    },
+    "pageshowReset": {
+      "state": {
+        "redirectClass": false,
+        "className": "guest-user"
+      },
+      "ok": true
+    },
+    "resumeAfterLogin": {
+      "startPath": "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=resume",
+      "clicks": [
+        {
+          "prevented": false
+        }
+      ],
+      "state": {
+        "clicks": [
+          {
+            "prevented": false
+          }
+        ],
+        "intent": null,
+        "loggedInUiClass": "guest-user",
+        "path": "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=resume"
+      },
+      "ok": true
+    },
+    "resumeGuest": {
+      "startPath": "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=resume-guest",
+      "state": {
+        "clicks": [],
+        "intent": null,
+        "redirectClass": false
+      },
+      "ok": true
+    },
+    "keyboard": {
+      "results": {
+        "enter": {
+          "href": "http://127.0.0.1:10296/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dkey-enter",
+          "returnTo": "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=key-enter",
+          "ok": true
+        },
+        "space": {
+          "href": "http://127.0.0.1:10296/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dkey-space",
+          "returnTo": "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=key-space",
+          "ok": true
+        },
+        "loginEnter": {
+          "href": "http://127.0.0.1:10296/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dkey-login",
+          "returnTo": "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=key-login",
+          "ok": true
+        }
+      },
+      "ok": true
     }
   },
-  "serverHits": [],
+  "serverHits": [
+    "/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dnewdiscuss",
+    "/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dback",
+    "/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dback",
+    "/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dkey-enter",
+    "/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dkey-space",
+    "/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dkey-login"
+  ],
   "allOk": true
 }

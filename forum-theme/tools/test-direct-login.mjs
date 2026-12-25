@@ -102,6 +102,14 @@ const nav = async (path) => {
   await waitFor(`document.readyState === 'complete'`);
   await sleep(350);
 };
+const goBack = async () => {
+  const h = await S("Page.getNavigationHistory");
+  const entry = h.entries[h.currentIndex - 1];
+  if (!entry) throw new Error("no history entry to go back to");
+  await S("Page.navigateToHistoryEntry", { entryId: entry.id });
+  await waitFor(`document.readyState === 'complete'`);
+  await sleep(700);
+};
 const parseOidc = (href) => {
   const u = new URL(href);
   return { href: u.href, pathname: u.pathname, provider: u.searchParams.get("provider"), returnTo: u.searchParams.get("returnTo") };
@@ -263,6 +271,150 @@ try {
     report.steps.fallback = { startPath, state, redirected: serverHits.length > 0, screenshot: "v122-direct-login-fallback.png", ok: state.scriptLoaded === false && state.redirectClass === false && state.modalVisible === true && state.oidcVisible === true && state.formDisplay === "none" && Math.abs(state.oidcLeftInset - state.oidcRightInset) < 0.5 && serverHits.length === 0 };
   }
 
+  // —— 5) 游客点「发起讨论」→ 直接跳 /auth/oidc（不再弹隐藏登录框）+ 记录登录后恢复意图 ————
+  {
+    log("step5: guest click new discussion");
+    const startPath = "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=newdiscuss";
+    await nav(startPath);
+    await waitFor(`!!document.querySelector('.IndexPage-newDiscussion')`);
+    await evaluate("sessionStorage.clear(); true");
+    const hitsBefore = serverHits.length;
+    const btn = await evaluate(`(() => { const b = document.querySelector('.IndexPage-newDiscussion'); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, aria: b.getAttribute('aria-label'), text: b.textContent.trim() }; })()`);
+    await S("Input.dispatchMouseEvent", { type: "mousePressed", x: btn.x, y: btn.y, button: "left", clickCount: 1 });
+    await S("Input.dispatchMouseEvent", { type: "mouseReleased", x: btn.x, y: btn.y, button: "left", clickCount: 1 });
+    await waitHref((u) => u.includes("/auth/oidc"), 6000);
+    await sleep(350);
+    const finalHref = await evaluate("location.href");
+    const parsed = parseOidc(finalHref);
+    const rawIntent = await evaluate("sessionStorage.getItem('werden-login-intent')");
+    const intent = rawIntent ? JSON.parse(rawIntent) : null;
+    report.steps.newDiscussion = {
+      button: btn, targetHref: finalHref, ...parsed,
+      returnToMatches: parsed.returnTo === startPath,
+      intent,
+      intentOk: !!intent && intent.action === "new-discussion" && intent.path === startPath,
+      newServerHits: serverHits.length - hitsBefore,
+      ok: parsed.provider === "werden" && parsed.pathname === "/auth/oidc" && parsed.returnTo === startPath && !!intent && intent.action === "new-discussion" && intent.path === startPath && serverHits.length === hitsBefore + 1,
+    };
+  }
+
+  // —— 6) 跳 Keycloak 后浏览器「后退」返回（bfcache 恢复）→ 页面恢复可点击，再点「发起讨论」仍会跳转 ————
+  {
+    log("step6: bfcache back after redirect, then click again");
+    const startPath = "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=back";
+    await nav(startPath);
+    await waitFor(`!!document.querySelector('.IndexPage-newDiscussion')`);
+    await evaluate("sessionStorage.clear(); window.__pageshowPersisted = null; window.addEventListener('pageshow', (e) => { window.__pageshowPersisted = e.persisted; }); true");
+    const clickAt = async () => {
+      const p = await evaluate(`(() => { const b = document.querySelector('.IndexPage-newDiscussion'); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+      await S("Input.dispatchMouseEvent", { type: "mousePressed", x: p.x, y: p.y, button: "left", clickCount: 1 });
+      await S("Input.dispatchMouseEvent", { type: "mouseReleased", x: p.x, y: p.y, button: "left", clickCount: 1 });
+      await waitHref((u) => u.includes("/auth/oidc"), 6000);
+      await sleep(300);
+      return await evaluate("location.href");
+    };
+    const firstHref = await clickAt();
+    const hitsBefore = serverHits.length; // after the first redirect
+    await goBack();
+    const afterBack = await evaluate(`(() => ({ path: location.pathname + location.search, htmlClass: document.documentElement.className, redirectClass: document.documentElement.classList.contains('ws-oidc-redirecting'), persisted: window.__pageshowPersisted, hasButton: !!document.querySelector('.IndexPage-newDiscussion') }))()`);
+    const secondHref = await clickAt();
+    report.steps.backFromLogin = {
+      startPath, firstHref, hitsBefore, afterBack, secondHref,
+      secondRedirected: secondHref.includes("/auth/oidc"),
+      ok: afterBack.path === startPath && afterBack.redirectClass === false && afterBack.persisted === true && secondHref.includes("/auth/oidc") && serverHits.length === hitsBefore + 1,
+    };
+    console.log("  persisted:", afterBack.persisted, "| afterBack redirectClass:", afterBack.redirectClass, "| secondRedirected:", secondHref.includes("/auth/oidc"));
+  }
+
+  // —— 6b) 模拟旧版卡死态：html 上带着 .ws-oidc-redirecting 时收到 pageshow(persisted) → 类被清理 ————
+  {
+    log("step6b: pageshow(persisted) clears stale redirect class");
+    const startPath = "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=pageshow";
+    await nav(startPath);
+    await waitFor(`!!document.querySelector('.IndexPage-newDiscussion')`);
+    await evaluate(`document.documentElement.classList.add('ws-oidc-redirecting'); window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); true`);
+    await sleep(300);
+    const state = await evaluate(`({ redirectClass: document.documentElement.classList.contains('ws-oidc-redirecting'), className: document.documentElement.className })`);
+    report.steps.pageshowReset = { state, ok: state.redirectClass === false };
+  }
+
+  // —— 7) 登录成功回到原页后，自动恢复「发起讨论」（仅已登录 + 同页 + 有意图时）————
+  const withResumeStub = async (userJson) => {
+    const { identifier } = await S("Page.addScriptToEvaluateOnNewDocument", {
+      source: `try { if (!sessionStorage.getItem('werden-login-intent')) sessionStorage.setItem('werden-login-intent', JSON.stringify({ action: 'new-discussion', path: location.pathname + location.search, at: Date.now() })); } catch (e) {}
+        window.__clicks = [];
+        document.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('.IndexPage-newDiscussion')) window.__clicks.push({ prevented: e.defaultPrevented }); }, false);
+        window.flarum = { core: { app: { session: { user: ${userJson} }, forum: { attribute: function () { return null; } } } } };`,
+    });
+    return identifier;
+  };
+  {
+    log("step7: resume new-discussion after login");
+    const startPath = "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=resume";
+    await nav("/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=clear");
+    await evaluate("sessionStorage.clear(); true");
+    const id = await withResumeStub("{ id: 15, username: 'demo' }");
+    await nav(startPath);
+    let clicks = [];
+    for (let i = 0; i < 40; i++) {
+      clicks = await evaluate("window.__clicks || []");
+      if (clicks.length > 0) break;
+      await sleep(200);
+    }
+    await sleep(400);
+    const state = await evaluate(`({ clicks: window.__clicks || [], intent: sessionStorage.getItem('werden-login-intent'), loggedInUiClass: document.documentElement.className, path: location.pathname + location.search })`);
+    report.steps.resumeAfterLogin = { startPath, clicks, state, ok: clicks.length === 1 && clicks[0].prevented === false && state.intent === null && state.path === startPath };
+    await S("Page.removeScriptToEvaluateOnNewDocument", { identifier: id });
+    await evaluate("sessionStorage.clear(); true");
+  }
+
+  // —— 7b) 未登录（取消登录回到游客页）时不自动点按钮，并清掉意图 ————
+  {
+    log("step7b: guest with stale intent must not auto-click");
+    const startPath = "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=resume-guest";
+    const id = await withResumeStub("null");
+    await nav(startPath);
+    await sleep(2500);
+    const state = await evaluate(`({ clicks: window.__clicks || [], intent: sessionStorage.getItem('werden-login-intent'), redirectClass: document.documentElement.classList.contains('ws-oidc-redirecting') })`);
+    report.steps.resumeGuest = { startPath, state, ok: state.clicks.length === 0 && state.intent === null && state.redirectClass === false };
+    await S("Page.removeScriptToEvaluateOnNewDocument", { identifier: id });
+    await evaluate("sessionStorage.clear(); true");
+  }
+
+  // —— 8) 键盘：聚焦「发起讨论」按 Enter / 空格 也能触发跳转 ————
+  {
+    log("step8: keyboard activation on new discussion");
+    const activate = async (key, code, vk, text) => {
+      await S("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk, ...(text ? { text } : {}) });
+      await S("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk });
+    };
+    const results = {};
+    for (const [name, key, code, vk, text] of [["enter", "Enter", "Enter", 13, "\r"], ["space", " ", "Space", 32, " "]]) {
+      const startPath = `/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=key-${name}`;
+      await nav(startPath);
+      await waitFor(`!!document.querySelector('.IndexPage-newDiscussion')`);
+      await evaluate("sessionStorage.clear(); document.querySelector('.IndexPage-newDiscussion').focus(); true");
+      await activate(key, code, vk, text);
+      let href = "";
+      try { href = await waitHref((u) => u.includes("/auth/oidc"), 4000); } catch (e) { href = await evaluate("location.href"); }
+      const parsed = parseOidc(href);
+      results[name] = { href, returnTo: parsed.returnTo, ok: href.includes("/auth/oidc") && parsed.returnTo === startPath };
+    }
+    // 登录按钮的键盘激活
+    {
+      const startPath = "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=key-login";
+      await nav(startPath);
+      await waitFor(`!!document.querySelector('.item-logIn button')`);
+      await evaluate("document.querySelector('.item-logIn button').focus(); true");
+      await activate("Enter", "Enter", 13, "\r");
+      let href = "";
+      try { href = await waitHref((u) => u.includes("/auth/oidc"), 4000); } catch (e) { href = await evaluate("location.href"); }
+      const parsed = parseOidc(href);
+      results.loginEnter = { href, returnTo: parsed.returnTo, ok: href.includes("/auth/oidc") && parsed.returnTo === startPath };
+    }
+    report.steps.keyboard = { results, ok: Object.values(results).every((r) => r.ok) };
+  }
+
   report.serverHits = [...serverHits];
   report.allOk = Object.values(report.steps).every((s) => s.ok === true);
 } catch (e) {
@@ -279,6 +431,11 @@ for (const [name, s] of Object.entries(report.steps)) {
   if (name === "cssHide") console.log("  before:", JSON.stringify(s.beforeHide), "\n  after:", JSON.stringify(s.afterHide));
   if (name === "nonLoginModal") console.log("  state:", JSON.stringify(s.state), "| newServerHits:", s.newServerHits);
   if (name === "fallback") console.log("  state:", JSON.stringify(s.state), "| redirected:", s.redirected);
+  if (name === "newDiscussion") console.log("  target:", s.targetHref, "| returnToMatches:", s.returnToMatches, "| intent:", JSON.stringify(s.intent));
+  if (name === "backFromLogin") console.log("  afterBack:", JSON.stringify(s.afterBack), "| secondRedirected:", s.secondRedirected);
+  if (name === "resumeAfterLogin") console.log("  clicks:", JSON.stringify(s.clicks), "| state:", JSON.stringify(s.state));
+  if (name === "resumeGuest") console.log("  state:", JSON.stringify(s.state));
+  if (name === "keyboard") console.log("  results:", JSON.stringify(s.results));
 }
 if (report.error) console.log("ERROR:", report.error);
 console.log("allOk:", report.allOk);

@@ -1,22 +1,50 @@
 /*
- * Werden Science 社区 · 直接登录（主题 v1.2.2）
+ * Werden Science 社区 · 直接登录（主题 v1.2.4 修复版）
  *
  * 「使用 Werden 科研账号登录」是唯一登录方式：不再停在只有一个按钮的登录弹窗，
- * 页头 / 抽屉的「登录」按钮和任何游客动作触发的 Flarum 原生 .LogInModal 都直接跳到
- * 科研账号登录页（floxum-oidc 的 /auth/oidc 入口，由服务端 302 到 Keycloak）。
+ * 页头 / 抽屉的「登录」按钮、游客点击「发起讨论」以及任何游客动作触发的 Flarum
+ * 原生 .LogInModal 都直接跳到科研账号登录页（floxum-oidc 的 /auth/oidc 入口，
+ * 由服务端 302 到 Keycloak）。
  *
  * 普通 IIFE 脚本，不依赖 webpack / import；Server 打包时放进主题扩展 js/forum.js，
  * 在 extend.php 用 Extend\Frontend('forum')->js(...) 注册。
  *
- * 降级：脚本没加载 / 没执行 / 被禁用时，v1.2.1 的单按钮登录弹窗仍然可用——
- * 本脚本只加临时类 html.ws-oidc-redirecting 隐藏跳转等待期的遮罩，不会永久隐藏 .LogInModal。
+ * v1.2.4 修复（W333）：
+ * - 游客点「发起讨论」→ 跳 Keycloak → 浏览器「后退」返回时，页面从 bfcache 恢复，
+ *   但 v1.2.3 在 <html> 上留下的 .ws-oidc-redirecting 与模块内 redirecting=true 都还在：
+ *   CSS 把 .ModalManager/.Modal-backdrop 永久隐藏，go() 又因 redirecting 直接 return，
+ *   于是所有需要登录的入口都「点了没反应」。
+ *   现在：pagehide 时还原跳转态（写入 bfcache 的是干净页面），pageshow(persisted) 时再
+ *   还原并重启 observer；go() 另加 8 秒看门狗，导航被阻止/中断时自动恢复可点击状态。
+ * - 游客点「发起讨论」时在捕获阶段直接拦下，不再让 Flarum 打开登录弹窗（连遮罩都不闪），
+ *   并把意图写入 sessionStorage；登录成功回到原页后自动打开编辑器（恢复原操作）。
+ * - 降级：脚本没加载 / 没执行 / 被禁用时，v1.2.1 的单按钮登录弹窗仍然可用；
+ *   本脚本只在 html.ws-oidc-redirecting 时隐藏弹窗/遮罩，不会永久隐藏 .LogInModal。
  */
 (function () {
   "use strict";
 
   var REDIRECT_CLASS = "ws-oidc-redirecting";
   var LOGIN_PATH = "/auth/oidc?provider=werden&returnTo=";
+  var INTENT_KEY = "werden-login-intent";
+  var INTENT_TTL_MS = 10 * 60 * 1000;
+  var WATCHDOG_MS = 8000;
   var redirecting = false;
+  var observer = null;
+
+  function getApp() {
+    try {
+      if (window.flarum && window.flarum.core && window.flarum.core.app) return window.flarum.core.app;
+    } catch (e) { /* 忽略 */ }
+    try { return window.app || null; } catch (e) { return null; }
+  }
+
+  function currentUser() {
+    try {
+      var app = getApp();
+      return app && app.session && app.session.user ? app.session.user : null;
+    } catch (e) { return null; }
+  }
 
   function readBaseUrl(app) {
     try {
@@ -44,6 +72,85 @@
     return baseUrl() + LOGIN_PATH + encodeURIComponent(location.pathname + location.search);
   }
 
+  // —— 登录后恢复原操作（仅「发起讨论」）——————————————
+  function saveIntent(action) {
+    try {
+      sessionStorage.setItem(INTENT_KEY, JSON.stringify({
+        action: action,
+        path: location.pathname + location.search,
+        at: Date.now()
+      }));
+    } catch (e) { /* 隐私模式等不可用：忽略，不影响登录 */ }
+  }
+
+  function clearIntent() {
+    try { sessionStorage.removeItem(INTENT_KEY); } catch (e) { /* 忽略 */ }
+  }
+
+  function readIntent() {
+    try {
+      var raw = sessionStorage.getItem(INTENT_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || typeof parsed.at !== "number" || Date.now() - parsed.at > INTENT_TTL_MS) {
+        clearIntent();
+        return null;
+      }
+      return parsed;
+    } catch (e) { return null; }
+  }
+
+  // 登录成功回到原页后，Flarum 启动完成（app.session.user 可用）且首页按钮就绪时，替用户点一次
+  // 「发起讨论」把编辑器打开。未登录（取消登录）或超时则清掉意图，绝不自动触发别的动作。
+  function resumeIntent() {
+    var intent = readIntent();
+    if (!intent) return;
+    if (intent.action !== "new-discussion" || intent.path !== location.pathname + location.search) {
+      clearIntent();
+      return;
+    }
+    var tries = 0;
+    var timer = window.setInterval(function () {
+      tries++;
+      var app = getApp();
+      if (!app || !app.session) {
+        if (tries > 100) { window.clearInterval(timer); clearIntent(); }
+        return;
+      }
+      if (!currentUser()) {
+        window.clearInterval(timer);
+        clearIntent();
+        return;
+      }
+      var button = document.querySelector(".IndexPage-newDiscussion");
+      if (button) {
+        window.clearInterval(timer);
+        clearIntent();
+        button.click();
+        return;
+      }
+      if (tries > 100) { window.clearInterval(timer); clearIntent(); }
+    }, 200);
+  }
+
+  // —— 跳转态管理 ——————————————————————————————
+  function stopObserver() {
+    if (observer) {
+      try { observer.disconnect(); } catch (e) { /* 忽略 */ }
+      observer = null;
+    }
+  }
+
+  function clearRedirecting() {
+    redirecting = false;
+    try { document.documentElement.classList.remove(REDIRECT_CLASS); } catch (e) { /* 忽略 */ }
+  }
+
+  function resetState() {
+    clearRedirecting();
+    stopObserver();
+  }
+
   function go() {
     if (redirecting) return; // 防重入：点击与 observer、多次 DOM 变化只跳一次
     redirecting = true;
@@ -51,22 +158,42 @@
       document.documentElement.classList.add(REDIRECT_CLASS); // 跳转等待期间不闪遮罩 / 弹窗
     } catch (e) { /* 忽略 */ }
     location.assign(loginUrl());
+    // 看门狗：导航被阻止/中断导致 8 秒后本页仍存活时，恢复可点击状态，避免永久静默
+    window.setTimeout(function () {
+      if (!redirecting) return;
+      resetState();
+      startObserver();
+    }, WATCHDOG_MS);
   }
 
-  // 1) 页头 / 移动端抽屉的「登录」按钮：document 捕获阶段先拦下，不再让 Flarum 打开登录弹窗
-  function onClick(event) {
-    var target = event.target;
-    var trigger = target && typeof target.closest === "function"
-      ? target.closest(".item-logIn button, .item-logIn a")
-      : null;
-    if (!trigger) return;
+  function stopEvent(event) {
     if (typeof event.preventDefault === "function") event.preventDefault();
     if (typeof event.stopPropagation === "function") event.stopPropagation();
     if (typeof event.stopImmediatePropagation === "function") event.stopImmediatePropagation();
-    go();
   }
 
-  // 2) 其它游客动作（发起讨论、回复、点赞……）让 Flarum 打开原生 .LogInModal 时，同样直接跳走。
+  function closestFrom(target, selector) {
+    var el = target && target.nodeType === 1 ? target : target && target.parentElement;
+    return el && typeof el.closest === "function" ? el.closest(selector) : null;
+  }
+
+  // 1) 页头 / 移动端抽屉的「登录」按钮：document 捕获阶段先拦下，不再让 Flarum 打开登录弹窗
+  //    游客点击「发起讨论」（首页、标签页、移动端头部同一按钮）：同样直接拦下并记住意图
+  function onClick(event) {
+    var target = event.target;
+    if (closestFrom(target, ".item-logIn button, .item-logIn a")) {
+      stopEvent(event);
+      go();
+      return;
+    }
+    if (closestFrom(target, ".IndexPage-newDiscussion") && !currentUser()) {
+      stopEvent(event);
+      saveIntent("new-discussion");
+      go();
+    }
+  }
+
+  // 2) 其它游客动作（回复、点赞……）让 Flarum 打开原生 .LogInModal 时，同样直接跳走。
   //    只认 .LogInModal：OIDC 首次登录的「注册确认」等别的 modal 不拦截。
   function hasLoginModal(node) {
     if (!node || node.nodeType !== 1) return false;
@@ -75,16 +202,16 @@
   }
 
   function startObserver() {
-    if (redirecting || !document.documentElement) return;
+    if (redirecting || observer || !document.documentElement) return;
     if (document.querySelector(".LogInModal")) { go(); return; }
     if (typeof MutationObserver !== "function") return;
 
-    var observer = new MutationObserver(function (mutations) {
+    observer = new MutationObserver(function (mutations) {
       for (var i = 0; i < mutations.length && !redirecting; i++) {
         var added = mutations[i].addedNodes;
         for (var j = 0; j < added.length; j++) {
           if (hasLoginModal(added[j])) {
-            try { observer.disconnect(); } catch (e) { /* 忽略 */ }
+            stopObserver();
             go();
             return;
           }
@@ -95,10 +222,25 @@
   }
 
   document.addEventListener("click", onClick, true);
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", startObserver, { once: true });
-  } else {
+
+  // 3) 离开页面（含进入 bfcache）时还原跳转态：bfcache 存下的是干净页面；
+  //    浏览器「后退」返回（pageshow persisted）时再兜底还原并重启 observer。
+  window.addEventListener("pagehide", function () { resetState(); });
+  window.addEventListener("pageshow", function (event) {
+    if (!event.persisted) return;
+    resetState();
     startObserver();
+  });
+
+  function onReady() {
+    startObserver();
+    resumeIntent();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", onReady, { once: true });
+  } else {
+    onReady();
   }
 })();
 
