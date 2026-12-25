@@ -45,7 +45,9 @@ const PNG_STATUS_ENUM = new Set(['OK', 'INPUT_INVALID', 'BASE64_INVALID', 'TRUNC
 const COLOR_ENUM = new Set(['NOT_DECODED', 'SINGLE_COLOR', 'FEW_COLORS', 'MANY_COLORS', 'NOT_OBSERVED']);
 const SCREENSHOT_MODE_ENUM = new Set(['PLAYWRIGHT_CARET_HIDDEN_ANIMATIONS_DISABLED', 'CDP_FALLBACK', 'NONE']);
 const MODES = new Set(['full', 'restart', 'after-uninstall']);
-const UI_PHASE_ENUM = new Set(['INIT', 'ENTRY', 'FIXTURE', 'COMPOSER', 'SUPERVISOR', 'MODELS', 'SEND', 'SPECIALIST', 'DECISION', 'SUMMARY', 'EXIT', 'DONE']);
+const UI_PHASE_ENUM = new Set(['INIT', 'ENTRY', 'FIXTURE', 'COMPOSER', 'SUPERVISOR', 'COMPATIBILITY', 'MODELS', 'SEND', 'SPECIALIST', 'DECISION', 'SUMMARY', 'EXIT', 'DONE']);
+const DSH_COMPAT_STATUS_ENUM = new Set(['verified', 'unverified', 'unknown', 'outside', 'NONE']);
+const DSH_NOTICE_ROLE_ENUM = new Set(['status', 'alert', 'NONE']);
 
 function parseArgs(argv) {
   const args = {};
@@ -197,6 +199,22 @@ function baseResult(mode) {
       remnants: 0,
       entries: 0,
       clean: false,
+    },
+    compatibility: {
+      expectedStatus: 'NONE',
+      actualStatus: 'NONE',
+      hostDshVersion: 'NONE',
+      firstRunLayerCleared: false,
+      unverifiedNoticeVisible: false,
+      unverifiedNoticeText: '',
+      warningBlocking: true,
+      warningLocation: 'NONE',
+      noticeCount: 0,
+      noticeRole: 'NONE',
+      noticeInAlertDialogOrModal: false,
+      badgeText: '',
+      workbenchPresent: false,
+      ok: false,
     },
     afterUninstall: {
       entryAbsent: false,
@@ -1383,6 +1401,81 @@ async function prepareAppView(browser, welcomePath, result, isRestart) {
   return appPage;
 }
 
+async function checkDshCompatibility(page, cfg, result) {
+  // C8 parity with Web: rc.5 must show the non-blocking inline "unverified" notice in
+  // Settings -> 本地工具与运行时; verified hosts (rc.1-rc.4) must not show it. Packaged
+  // Desktop hosts that hide DSH packages would surface status=unknown and fail here.
+  const expected = cfg.dshVersion === '0.3.0-rc.5' ? 'unverified' : 'verified';
+  const firstRunCleared = (await page.locator('[aria-label="科研工作台首启引导"], [aria-label="Werden 科研工作台引导"]').count().catch(() => 0)) === 0;
+  const trigger = page.locator('[data-slot="research-sidebar-user-trigger"]');
+  if ((await trigger.count().catch(() => 0)) === 0) throw new SafeFailure('DSH_COMPAT_USER_TRIGGER_MISSING');
+  await trigger.first.click({ timeout: 10000 });
+  await page.locator('[data-slot="research-user-menu"]').first().waitFor({ state: 'visible', timeout: 10000 });
+  const settingsAction = page.locator('[data-slot="research-user-menu-settings"]');
+  if ((await settingsAction.count().catch(() => 0)) === 0) throw new SafeFailure('DSH_COMPAT_SETTINGS_ACTION_MISSING');
+  await settingsAction.first.click({ timeout: 10000 });
+  await page.locator('[data-slot="research-settings"]').first().waitFor({ state: 'visible', timeout: 15000 });
+  const runtimeTab = page.locator('[data-slot="research-settings-tab"]').filter({ hasText: '本地工具与运行时' }).first();
+  if ((await runtimeTab.count().catch(() => 0)) === 0) throw new SafeFailure('DSH_COMPAT_RUNTIME_TAB_MISSING');
+  await runtimeTab.click({ timeout: 10000 });
+  await page.locator('[data-slot="research-env-runtime-settings"]').first().waitFor({ state: 'visible', timeout: 15000 });
+  const compat = page.locator('[data-slot="dsh-compatibility"]');
+  if ((await compat.count().catch(() => 0)) === 0) throw new SafeFailure('DSH_COMPAT_SECTION_MISSING');
+  await compat.first.waitFor({ state: 'visible', timeout: 15000 });
+  const rawStatus = await compat.first.getAttribute('data-status').catch(() => null);
+  const actualStatus = safeEnum(rawStatus, DSH_COMPAT_STATUS_ENUM, 'NONE');
+  const notice = page.locator('[data-slot="dsh-compatibility-notice"]');
+  const noticeCount = await notice.count().catch(() => 0);
+  const noticeVisible = noticeCount > 0 && (await notice.first.isVisible().catch(() => false));
+  const noticeText = noticeCount > 0 ? (await notice.first.innerText().catch(() => '')).trim().slice(0, 400) : '';
+  const rawRole = noticeCount > 0 ? await notice.first.getAttribute('role').catch(() => null) : null;
+  const noticeRole = safeEnum(rawRole, DSH_NOTICE_ROLE_ENUM, 'NONE');
+  const modalCtx = noticeCount > 0
+    ? await notice.first.evaluate((el) => {
+        const anc = el.closest('[role="alertdialog"], [aria-modal="true"]');
+        const settingsRoot = el.closest('[data-slot="research-settings"]');
+        return {
+          hasAncestor: Boolean(anc),
+          ancestorIsSettingsRoot: Boolean(anc && anc === settingsRoot),
+        };
+      }).catch(() => ({ hasAncestor: false, ancestorIsSettingsRoot: false }))
+    : { hasAncestor: false, ancestorIsSettingsRoot: false };
+  const noticeInExtraModal = Boolean(modalCtx.hasAncestor && !modalCtx.ancestorIsSettingsRoot);
+  const warningBlocking = Boolean(noticeVisible && (noticeRole !== 'status' || noticeInExtraModal));
+  const badge = page.locator('[data-slot="dsh-compatibility-status"]');
+  const badgeText = (await badge.count().catch(() => 0)) > 0 ? (await badge.first.innerText().catch(() => '')).trim().slice(0, 80) : '';
+  const workbenchPresent = (await page.locator('[data-werden-ui]').count().catch(() => 0)) > 0;
+  const closeBtn = page.locator('[data-slot="research-settings-close"]');
+  if ((await closeBtn.count().catch(() => 0)) > 0) {
+    await closeBtn.first.click({ timeout: 10000 }).catch(() => {});
+    await page.locator('[data-slot="research-settings"]').first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+    await sleep(250);
+  }
+  const hasRequiredCopy = noticeText.includes('当前 DSH 版本尚未经过我们验证');
+  const ok = workbenchPresent && firstRunCleared && !warningBlocking && (
+    expected === 'unverified'
+      ? actualStatus === 'unverified' && noticeVisible && hasRequiredCopy && noticeRole === 'status'
+      : actualStatus === 'verified' && noticeCount === 0
+  );
+  result.compatibility = {
+    expectedStatus: expected,
+    actualStatus,
+    hostDshVersion: cfg.dshVersion,
+    firstRunLayerCleared: firstRunCleared,
+    unverifiedNoticeVisible: noticeVisible,
+    unverifiedNoticeText: noticeText,
+    warningBlocking,
+    warningLocation: 'settings:本地工具与运行时',
+    noticeCount: safeInt(noticeCount),
+    noticeRole,
+    noticeInAlertDialogOrModal: noticeInExtraModal,
+    badgeText,
+    workbenchPresent,
+    ok,
+  };
+  if (!ok) throw new SafeFailure('DSH_COMPATIBILITY_MISMATCH');
+}
+
 async function runFull(browser, cfg, welcomePath, result) {
   result.uiPhase = 'ENTRY';
   const page = await prepareAppView(browser, welcomePath, result, false);
@@ -1399,6 +1492,8 @@ async function runFull(browser, cfg, welcomePath, result) {
   if (!result.entry.supervisorSessionSelected) throw new SafeFailure('SUPERVISOR_SESSION_UNAVAILABLE');
   const textNow = await bodyText(page);
   result.entry.presetVisible = textNow.includes(cfg.customPresetName) || textNow.includes(cfg.customPresetId);
+  result.uiPhase = 'COMPATIBILITY';
+  await checkDshCompatibility(page, cfg, result);
   result.uiPhase = 'MODELS';
   const catalog = await fetchModelCatalog(page, cfg);
   const modelEval = evaluateModelCatalog(catalog.status, catalog.payload, cfg.provider, cfg.model);
