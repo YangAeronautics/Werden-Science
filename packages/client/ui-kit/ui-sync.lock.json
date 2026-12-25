@@ -118,10 +118,10 @@
     "block-announcement-center": {
       "files": {
         "registry/blocks/agent-ui/announcement-center/announcement-center.tsx": {
-          "sha256": "ed37ec68912020af31b93768b3964da370c872e3823941bbf0db66518a616c32",
-          "synced": "afe3cbd616075c36ed0984800e2c88f8d1c6972378e786b841532d92bb4a98a3",
-          "upstreamBase": "09cf5d5fc3a2479e577554dd8c339e39f4c9381b",
-          "upstreamCommit": "5ca0acfb2d7c329ecdc30380c92b86e4e2403b9b"
+          "sha256": "217e0b58d824b769320f257a57bb0d5a9acf4c3047d675e88e4ea3302df072a0",
+          "synced": "b4babedf64d00dfd902c7559e8acaecd161520a10f389791e9cb35fa5972d205",
+          "upstreamBase": "0638eec59e9929fe5d42546d7595e965396b5182",
+          "upstreamCommit": "6c3b51ccdf461c727fa6921376376bbea6ec1436"
         }
       }
     },
@@ -1160,10 +1160,10 @@
     "research-announcement": {
       "files": {
         "registry/lib/research-announcement.ts": {
-          "sha256": "adae90b4cc27c93a412ca1db78a140202fe4f7c5ca23ca14ad4ca3123d89840d",
-          "synced": "adae90b4cc27c93a412ca1db78a140202fe4f7c5ca23ca14ad4ca3123d89840d",
-          "upstreamBase": "5ca0acfb2d7c329ecdc30380c92b86e4e2403b9b",
-          "upstreamCommit": "0638eec59e9929fe5d42546d7595e965396b5182"
+          "sha256": "fd298ecfa7757c17d7d04b57174f425a9743e6eeffacf8c8e3b2fc059e3c8760",
+          "synced": "fd298ecfa7757c17d7d04b57174f425a9743e6eeffacf8c8e3b2fc059e3c8760",
+          "upstreamBase": "0638eec59e9929fe5d42546d7595e965396b5182",
+          "upstreamCommit": "6c3b51ccdf461c727fa6921376376bbea6ec1436"
         }
       }
     },

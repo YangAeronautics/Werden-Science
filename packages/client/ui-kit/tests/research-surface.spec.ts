@@ -150,10 +150,12 @@ describe('research surface mount', () => {
       const url = String(input)
       if (url.endsWith('/werden/api/announcements')) {
         return Response.json({
-          version: 1,
+          schemaVersion: 1,
+          kind: 'werden-research-announcements',
+          channels: { stable: { latestTag: 'v0.1.0-r5' }, next: null },
           items: [
-            { id: 'rel-next', type: 'release', channel: 'next', title: 'Next 预览版', publishedAt: '2026-12-24' },
-            { id: 'rel-stable', type: 'release', channel: 'stable', title: 'Stable 稳定版', publishedAt: '2026-12-23' },
+            { id: 'rel-next', type: 'release', channel: 'next', version: '0.2.0-next.1', title: 'Next 预览版', publishedAt: '2026-12-24' },
+            { id: 'rel-stable', type: 'release', channel: 'stable', version: '0.1.0-r5', title: 'Stable 稳定版', publishedAt: '2026-12-23' },
           ],
         })
       }
@@ -179,6 +181,8 @@ describe('research surface mount', () => {
       expect(rows).toHaveLength(2)
       expect(rows[0]!.querySelector('[data-slot="announcement-item-channel"]')?.textContent).toBe('Next')
       expect(rows[1]!.querySelector('[data-slot="announcement-item-channel"]')?.textContent).toBe('Stable')
+      expect(rows[0]!.getAttribute('data-version')).toBe('0.2.0-next.1')
+      expect(rows[1]!.getAttribute('data-version')).toBe('0.1.0-r5')
       expect(panel!.querySelector('[data-slot="announcement-error"]')).toBeNull()
     } finally { fetcher.mockRestore() }
   })

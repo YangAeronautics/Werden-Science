@@ -393,8 +393,8 @@ describe('announcement sources and sync invariants', () => {
     const host = await mount(
       createElement(ResearchAnnouncementCenter, {
         items: [
-          { id: 'rel-stable', type: 'release', channel: 'stable', title: '稳定版', publishedAt: '2026-12-22' },
-          { id: 'rel-next', type: 'release', channel: 'next', title: '预览版', publishedAt: '2026-12-21' },
+          { id: 'rel-stable', type: 'release', channel: 'stable', version: '0.1.0-r5', title: '稳定版', publishedAt: '2026-12-22' },
+          { id: 'rel-next', type: 'release', channel: 'next', version: '0.2.0-next.1', title: '预览版', publishedAt: '2026-12-21' },
           { id: 'rel-unknown', type: 'release', channel: 'beta', title: '未知通道', publishedAt: '2026-12-20' },
           { id: 'ann-plain', type: 'announcement', title: '普通公告', publishedAt: '2026-12-19' },
         ] as ResearchAnnouncement[],
@@ -407,6 +407,9 @@ describe('announcement sources and sync invariants', () => {
       query(document, 'announcement-panel').querySelectorAll<HTMLElement>('[data-slot="announcement-item"]'),
     )
     expect(rows).toHaveLength(4)
+    expect(rows[0]!.getAttribute('data-version')).toBe('0.1.0-r5')
+    expect(rows[1]!.getAttribute('data-version')).toBe('0.2.0-next.1')
+    expect(rows[2]!.getAttribute('data-version')).toBeNull()
     const stable = query(rows[0]!, 'announcement-item-channel')
     expect(stable.textContent).toBe('Stable')
     expect(stable.getAttribute('data-channel')).toBe('stable')
@@ -461,7 +464,24 @@ describe('announcement sources and sync invariants', () => {
       id: 'werden-static',
       fetchImpl: (async (input: RequestInfo | URL, init?: RequestInit) => {
         calls.push({ url: String(input), init })
-        return Response.json({ version: 1, items: sampleResearchAnnouncements })
+        return Response.json({
+          schemaVersion: 1,
+          kind: 'werden-research-announcements',
+          channels: { stable: { latestTag: 'v0.1.0-r5' }, next: null },
+          items: [
+            {
+              id: 'release-v0.1.0-r5',
+              type: 'release',
+              channel: 'stable',
+              version: '0.1.0-r5',
+              title: 'v0.1.0-r5 已发布',
+              publishedAt: '2026-12-24T09:35:58Z',
+              url: 'https://github.com/YangAeronautics/Werden-Science/releases/tag/v0.1.0-r5',
+              pinned: true,
+            },
+            { id: 'rel-2', type: 'announcement', title: '公告', publishedAt: '2026-12-20' },
+          ],
+        })
       }) as typeof fetch,
     })
     const controller = new AbortController()
@@ -471,19 +491,22 @@ describe('announcement sources and sync invariants', () => {
     expect(calls[0]!.init?.credentials).toBe('same-origin')
     expect(calls[0]!.init?.cache).toBe('no-store')
     expect(calls[0]!.init?.signal).toBe(controller.signal)
-    expect(loaded).toHaveLength(3)
+    expect(loaded).toHaveLength(2)
     expect(loaded[0]!.channel).toBe('stable')
+    expect(loaded[0]!.version).toBe('0.1.0-r5')
+    expect(loaded[0]!.pinned).toBe(true)
     expect(sampleResearchAnnouncements[0]!.channel).toBe('stable')
 
     // Mounting the component with the static source loads the feed and renders channel chips.
     const host = await mount(createElement(ResearchAnnouncementCenter, { source, storageKey: null }))
     await flushUi()
     const trigger = query(host, 'announcement-trigger')
-    expect(trigger.getAttribute('aria-label')).toBe('公告与版本更新，3 条未读')
+    expect(trigger.getAttribute('aria-label')).toBe('公告与版本更新，2 条未读')
     await openBell(trigger)
     const rows = query(document, 'announcement-panel').querySelectorAll<HTMLElement>('[data-slot="announcement-item"]')
-    expect(rows).toHaveLength(3)
+    expect(rows).toHaveLength(2)
     expect(query(rows[0]!, 'announcement-item-channel').textContent).toBe('Stable')
+    expect(rows[0]!.getAttribute('data-version')).toBe('0.1.0-r5')
 
     // Non-2xx and malformed payloads reject so the panel can show the error state.
     const unavailable = createStaticResearchAnnouncementSource({
@@ -496,6 +519,28 @@ describe('announcement sources and sync invariants', () => {
       fetchImpl: (async () => Response.json({ items: 'nope' })) as typeof fetch,
     })
     await expect(malformed.load()).rejects.toThrow(/invalid announcement feed/)
+  })
+
+  it('shows the empty state for a verified feed with items: [] (empty contract, not an error)', async () => {
+    const source = createStaticResearchAnnouncementSource({
+      url: '/werden/api/announcements',
+      fetchImpl: (async () =>
+        Response.json({
+          schemaVersion: 1,
+          kind: 'werden-research-announcements',
+          channels: { stable: null, next: null },
+          items: [],
+        })) as typeof fetch,
+    })
+    const host = await mount(createElement(ResearchAnnouncementCenter, { source, storageKey: null }))
+    await flushUi()
+    const trigger = query(host, 'announcement-trigger')
+    expect(trigger.getAttribute('aria-label')).toBe('公告与版本更新')
+    expect(trigger.querySelector('[data-slot="announcement-unread-dot"]')).toBeNull()
+    await openBell(trigger)
+    expect(query(document, 'announcement-empty').textContent).toContain('暂无公告')
+    expect(document.querySelector('[data-slot="announcement-error"]')).toBeNull()
+    expect(document.querySelector('[data-slot="announcement-item"]')).toBeNull()
   })
 
   it('uses semantic tokens only and does not depend on boardui, motion or remixicon', () => {

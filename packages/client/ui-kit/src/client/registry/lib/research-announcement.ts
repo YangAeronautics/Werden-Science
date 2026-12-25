@@ -33,6 +33,8 @@ export interface ResearchAnnouncement {
   pinned?: boolean
   /** 发布通道（版本更新常用）：`Stable` / `Next`；缺省不显示通道标识。 */
   channel?: ResearchAnnouncementChannel
+  /** 版本号（版本更新常用），例如 `"0.1.0-r5"`；缺省不展示。 */
+  version?: string
 }
 
 /**
@@ -193,6 +195,7 @@ export function normalizeResearchAnnouncements(input: unknown): ResearchAnnounce
     )
     // 未知通道值忽略而不是丢弃整条公告：内容仍可见，只是不显示通道标识。
     const channel = isAnnouncementChannel(record.channel) ? record.channel : undefined
+    const version = cleanText(record.version)
     out.push({
       id,
       type: record.type,
@@ -203,6 +206,7 @@ export function normalizeResearchAnnouncements(input: unknown): ResearchAnnounce
       ...(url ? { url } : {}),
       ...(record.pinned === true ? { pinned: true } : {}),
       ...(channel ? { channel } : {}),
+      ...(version ? { version } : {}),
     })
   }
   return out.sort(compareAnnouncements)

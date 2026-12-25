@@ -489,6 +489,7 @@ function ResearchAnnouncementCenter({
                     data-type={item.type}
                     data-unread={unread ? "true" : "false"}
                     data-pinned={item.pinned ? "true" : undefined}
+                    data-version={item.version}
                     className="min-w-0"
                   >
                     <button
