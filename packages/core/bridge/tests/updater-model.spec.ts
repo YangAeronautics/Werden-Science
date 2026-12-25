@@ -28,7 +28,13 @@ function release(tag: string, extra: Record<string, unknown> = {}) {
 }
 
 function manifest(version: string, enginesDsh = '>=0.3.0-rc.1 <0.4.0-0', name = '@werden-science/dsh-science') {
-  return { name, version, engines: { dsh: enginesDsh } }
+  return {
+    name,
+    version,
+    main: 'lib/index.js',
+    engines: { dsh: enginesDsh },
+    dsh: { bundle: { patch: './cordis.patch.yml' } },
+  }
 }
 
 function json(value: unknown, status = 200): Response {
@@ -274,6 +280,148 @@ describe('updater release discovery', () => {
     expect(sanitized).toBe('A bold\n\nB')
     expect(sanitizeReleaseText('x'.repeat(5000), 4000).length).toBe(4000)
     expect(sanitizeReleaseText(null, 100)).toBe('')
+  })
+})
+
+describe('updater target manifest: source tree and prebuilt distribution root', () => {
+  const tag = 'v0.2.0'
+  const sourceUrl = `${RAW}/YangAeronautics/Werden-Science/v0.2.0/packages/bundle/science/package.json`
+  const rootUrl = `${RAW}/YangAeronautics/Werden-Science/v0.2.0/package.json`
+
+  function prebuiltRoot(overrides: Record<string, unknown> = {}) {
+    return {
+      ...manifest('0.2.0', '>=0.3.0-rc.3 <0.4.0-0'),
+      dependencies: { '@werden-science/dsh-llm': '0.1.0' },
+      bundleDependencies: ['@werden-science/dsh-llm'],
+      files: ['lib/index.js', 'cordis.patch.yml', 'node_modules'],
+      os: ['win32'],
+      cpu: ['x64'],
+      ...overrides,
+    }
+  }
+
+  function fetchFor(primary: unknown, root: unknown) {
+    const urls: string[] = []
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      urls.push(url)
+      if (url.endsWith('/releases/latest')) return json(release(tag))
+      if (url === sourceUrl) {
+        if (primary === 'missing') return json({ message: 'Not Found' }, 404)
+        if (primary === 'error') return json({ message: 'server error' }, 500)
+        return json(primary)
+      }
+      if (url === rootUrl) {
+        if (root === 'missing') return json({ message: 'Not Found' }, 404)
+        if (root === 'error') return json({ message: 'server error' }, 500)
+        return json(root)
+      }
+      throw new Error(`unexpected fetch: ${url}`)
+    }) as unknown as typeof fetch
+    return { fetchImpl, urls }
+  }
+
+  it('source-tree layout: prefers packages/bundle/science/package.json and validates its manifest', async () => {
+    const { fetchImpl, urls } = fetchFor(
+      manifest('0.2.0', '>=0.3.0-rc.1 <0.4.0-0'),
+      prebuiltRoot({ engines: { dsh: '>=0.3.0-rc.4 <0.4.0-0' } }),
+    )
+    const candidate = await discoverUpdaterRelease({ ...base, fetchImpl, channel: 'stable', currentVersion: '0.1.0' })
+    expect(candidate).toMatchObject({ version: '0.2.0', requiredDshRange: '>=0.3.0-rc.1 <0.4.0-0' })
+    expect(urls).toContain(sourceUrl)
+    expect(urls).not.toContain(rootUrl)
+
+    // An exports-only bundle manifest (no main) is still a valid entry manifest.
+    const exportsOnly = fetchFor(
+      { ...manifest('0.2.0'), main: undefined, exports: { '.': { default: './lib/index.js' } } },
+      'error',
+    )
+    await expect(
+      discoverUpdaterRelease({ ...base, fetchImpl: exportsOnly.fetchImpl, channel: 'stable', currentVersion: '0.1.0' }),
+    ).resolves.toMatchObject({ version: '0.2.0' })
+  })
+
+  it('prebuilt distribution tree: falls back to the repository root package.json when the source bundle path is missing', async () => {
+    const { fetchImpl, urls } = fetchFor('missing', prebuiltRoot())
+    const candidate = await discoverUpdaterRelease({ ...base, fetchImpl, channel: 'stable', currentVersion: '0.1.0' })
+    expect(candidate).toMatchObject({
+      version: '0.2.0',
+      tag: 'v0.2.0',
+      requiredDshRange: '>=0.3.0-rc.3 <0.4.0-0',
+      spec: 'github:YangAeronautics/Werden-Science#v0.2.0',
+    })
+    expect(urls).toContain(sourceUrl)
+    expect(urls).toContain(rootUrl)
+    expect(urls.indexOf(rootUrl)).toBeGreaterThan(urls.indexOf(sourceUrl))
+  })
+
+  it('fails with TARGET_MANIFEST_UNAVAILABLE when both source-tree and prebuilt root manifests are missing', async () => {
+    const { fetchImpl, urls } = fetchFor('missing', 'missing')
+    await expect(
+      discoverUpdaterRelease({ ...base, fetchImpl, channel: 'stable', currentVersion: '0.1.0' }),
+    ).rejects.toMatchObject({ code: 'TARGET_MANIFEST_UNAVAILABLE' })
+    expect(urls).toContain(sourceUrl)
+    expect(urls).toContain(rootUrl)
+  })
+
+  it('rejects invalid source-tree manifests without silently falling back to the root package.json', async () => {
+    const invalid = [
+      ['missing engines.dsh', { ...manifest('0.2.0'), engines: {} }],
+      ['invalid engines.dsh range', manifest('0.2.0', 'not a range')],
+      ['workspace root name', manifest('0.2.0', '>=0.3.0-rc.1 <0.4.0-0', 'werden-science')],
+      ['wrong package name', manifest('0.2.0', '>=0.3.0-rc.1 <0.4.0-0', '@werden-science/other')],
+      ['version mismatch', manifest('0.2.1')],
+      ['private workspace manifest', { ...manifest('0.2.0'), private: true }],
+      ['missing dsh.bundle', { ...manifest('0.2.0'), dsh: undefined }],
+      ['missing dsh.bundle.patch', { ...manifest('0.2.0'), dsh: { bundle: {} } }],
+      ['unsafe dsh.bundle.patch', { ...manifest('0.2.0'), dsh: { bundle: { patch: '../cordis.patch.yml' } } }],
+      ['missing entry main/exports', { ...manifest('0.2.0'), main: undefined }],
+      ['unsafe entry main', { ...manifest('0.2.0'), main: '../lib/index.js' }],
+      ['non-object manifest', ['not', 'a', 'manifest']],
+    ] as const
+    for (const [name, primary] of invalid) {
+      const { fetchImpl, urls } = fetchFor(primary, prebuiltRoot())
+      await expect(
+        discoverUpdaterRelease({ ...base, fetchImpl, channel: 'stable', currentVersion: '0.1.0' }),
+        name,
+      ).rejects.toMatchObject({ code: 'TARGET_MANIFEST_INVALID' })
+      expect(urls, name).not.toContain(rootUrl)
+    }
+  })
+
+  it('rejects invalid prebuilt-root manifests (wrong name/version/missing fields/unsafe paths)', async () => {
+    const invalid = [
+      ['workspace root package.json', { name: 'werden-science', version: '0.2.0', private: true, engines: { dsh: '>=0.3.0-rc.1 <0.4.0-0' } }],
+      ['wrong package name', prebuiltRoot({ name: '@werden-science/other' })],
+      ['version mismatch', prebuiltRoot({ version: '0.2.1' })],
+      ['private manifest', prebuiltRoot({ private: true })],
+      ['missing engines.dsh', prebuiltRoot({ engines: {} })],
+      ['invalid engines.dsh', prebuiltRoot({ engines: { dsh: 'not a range' } })],
+      ['missing dsh.bundle', prebuiltRoot({ dsh: undefined })],
+      ['missing dsh.bundle.patch', prebuiltRoot({ dsh: { bundle: {} } })],
+      ['unsafe dsh.bundle.patch', prebuiltRoot({ dsh: { bundle: { patch: '/etc/passwd' } } })],
+      ['missing entry main/exports', prebuiltRoot({ main: undefined })],
+      ['unsafe entry main', prebuiltRoot({ main: 'lib\\index.js' })],
+      ['non-object manifest', 'not-a-manifest'],
+    ] as const
+    for (const [name, root] of invalid) {
+      const { fetchImpl, urls } = fetchFor('missing', root)
+      await expect(
+        discoverUpdaterRelease({ ...base, fetchImpl, channel: 'stable', currentVersion: '0.1.0' }),
+        name,
+      ).rejects.toMatchObject({ code: 'TARGET_MANIFEST_INVALID' })
+      expect(urls, name).toContain(sourceUrl)
+      expect(urls, name).toContain(rootUrl)
+    }
+  })
+
+  it('does not fall back to root package.json when the source-tree request fails with a non-404 error', async () => {
+    const { fetchImpl, urls } = fetchFor('error', prebuiltRoot())
+    await expect(
+      discoverUpdaterRelease({ ...base, fetchImpl, channel: 'stable', currentVersion: '0.1.0' }),
+    ).rejects.toMatchObject({ code: 'GITHUB_HTTP_ERROR' })
+    expect(urls).toContain(sourceUrl)
+    expect(urls).not.toContain(rootUrl)
   })
 })
 

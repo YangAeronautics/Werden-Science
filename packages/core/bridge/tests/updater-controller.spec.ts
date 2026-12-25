@@ -54,7 +54,13 @@ function json(value: unknown, status = 200): Response {
 }
 
 function manifestFor(version: string, enginesDsh = '>=0.3.0-rc.1 <0.4.0-0') {
-  return { name: UPDATER_PACKAGE_NAME, version, engines: { dsh: enginesDsh } }
+  return {
+    name: UPDATER_PACKAGE_NAME,
+    version,
+    main: 'lib/index.js',
+    engines: { dsh: enginesDsh },
+    dsh: { bundle: { patch: './cordis.patch.yml' } },
+  }
 }
 
 interface RunCall {

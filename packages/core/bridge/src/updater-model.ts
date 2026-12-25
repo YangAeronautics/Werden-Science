@@ -370,6 +370,60 @@ async function listReleases(
   return releases
 }
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function isSafeRelativeManifestPath(value: string): boolean {
+  const trimmed = value.trim()
+  return (
+    trimmed.length > 0 &&
+    !trimmed.includes('\\') &&
+    !trimmed.startsWith('/') &&
+    !trimmed.split('/').includes('..')
+  )
+}
+
+/** Validate the entry package manifest used for both source-tree and prebuilt-distribution trees. */
+export function validateTargetManifest(raw: unknown, expectedVersion: string): { requiredDshRange: string } {
+  if (!isPlainRecord(raw)) {
+    throw new UpdaterDiscoveryError('TARGET_MANIFEST_INVALID', '目标版本的包清单格式无效，已拒绝更新。')
+  }
+  const manifest = raw as {
+    name?: unknown
+    version?: unknown
+    private?: unknown
+    main?: unknown
+    exports?: unknown
+    engines?: { dsh?: unknown }
+    dsh?: { bundle?: { patch?: unknown } }
+  }
+  const enginesDsh = typeof manifest.engines?.dsh === 'string' ? manifest.engines.dsh.trim() : ''
+  if (
+    manifest.name !== UPDATER_PACKAGE_NAME ||
+    manifest.version !== expectedVersion ||
+    manifest.private === true
+  ) {
+    throw new UpdaterDiscoveryError('TARGET_MANIFEST_INVALID', '目标版本的包清单与发布标签不一致，已拒绝更新。')
+  }
+  if (!enginesDsh || semver.validRange(enginesDsh, { includePrerelease: true }) === null) {
+    throw new UpdaterDiscoveryError('TARGET_MANIFEST_INVALID', '目标版本未声明有效的 DSH 兼容范围，已拒绝更新。')
+  }
+  const main = typeof manifest.main === 'string' ? manifest.main.trim() : ''
+  const hasExports = typeof manifest.exports === 'string' || isPlainRecord(manifest.exports)
+  if ((!main && !hasExports) || (main.length > 0 && !isSafeRelativeManifestPath(main))) {
+    throw new UpdaterDiscoveryError('TARGET_MANIFEST_INVALID', '目标版本未声明有效的入口清单，已拒绝更新。')
+  }
+  const bundlePatch =
+    isPlainRecord(manifest.dsh) && isPlainRecord(manifest.dsh.bundle) && typeof manifest.dsh.bundle.patch === 'string'
+      ? manifest.dsh.bundle.patch.trim()
+      : ''
+  if (!bundlePatch || !isSafeRelativeManifestPath(bundlePatch)) {
+    throw new UpdaterDiscoveryError('TARGET_MANIFEST_INVALID', '目标版本未声明有效的 dsh.bundle 插件清单，已拒绝更新。')
+  }
+  return { requiredDshRange: enginesDsh }
+}
+
 async function fetchTargetManifest(
   tag: string,
   expectedVersion: string,
@@ -378,22 +432,22 @@ async function fetchTargetManifest(
   timeoutMs: number,
   signal: AbortSignal | undefined,
 ): Promise<{ requiredDshRange: string }> {
-  // Root engines.dsh is the declared host range; the bundle package manifest is the installed package that DSH
-  // admits and is lockstep-versioned with it. Fetch the bundle manifest to check both name/version and engines.dsh.
-  const url = `${rawBase}/${UPDATER_REPOSITORY_OWNER}/${UPDATER_REPOSITORY_NAME}/${encodeURIComponent(tag)}/packages/bundle/science/package.json`
-  const raw = await requestGitHubJson(url, fetchImpl, timeoutMs, signal)
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw new UpdaterDiscoveryError('TARGET_MANIFEST_UNAVAILABLE', '无法读取目标版本的兼容信息，请稍后重试。')
+  const tagPath = encodeURIComponent(tag)
+  const repoPath = `${rawBase}/${UPDATER_REPOSITORY_OWNER}/${UPDATER_REPOSITORY_NAME}/${tagPath}`
+  // Source-tree releases keep the entry bundle at packages/bundle/science/package.json. Audited prebuilt
+  // distribution trees only contain the entry bundle package at the repository root (root package.json is the
+  // @werden-science/dsh-science manifest with dsh.bundle). Prefer the source path; fall back only when it is
+  // missing (404), never when it exists but is invalid or the request failed for another reason.
+  const sourceTreeUrl = `${repoPath}/packages/bundle/science/package.json`
+  const prebuiltRootUrl = `${repoPath}/package.json`
+  let raw = await requestGitHubJson(sourceTreeUrl, fetchImpl, timeoutMs, signal, true)
+  if (raw === null) {
+    raw = await requestGitHubJson(prebuiltRootUrl, fetchImpl, timeoutMs, signal, true)
+    if (raw === null) {
+      throw new UpdaterDiscoveryError('TARGET_MANIFEST_UNAVAILABLE', '无法读取目标版本的兼容信息，请稍后重试。')
+    }
   }
-  const manifest = raw as { name?: unknown; version?: unknown; engines?: { dsh?: unknown } }
-  const enginesDsh = typeof manifest.engines?.dsh === 'string' ? manifest.engines.dsh.trim() : ''
-  if (manifest.name !== UPDATER_PACKAGE_NAME || manifest.version !== expectedVersion) {
-    throw new UpdaterDiscoveryError('TARGET_MANIFEST_INVALID', '目标版本的包清单与发布标签不一致，已拒绝更新。')
-  }
-  if (!enginesDsh || semver.validRange(enginesDsh, { includePrerelease: true }) === null) {
-    throw new UpdaterDiscoveryError('TARGET_MANIFEST_INVALID', '目标版本未声明有效的 DSH 兼容范围，已拒绝更新。')
-  }
-  return { requiredDshRange: enginesDsh }
+  return validateTargetManifest(raw, expectedVersion)
 }
 
 /**
