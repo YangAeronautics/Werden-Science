@@ -228,6 +228,12 @@ describe('ResearchAnnouncementCenter behaviour', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
     })
     expect(document.querySelector('[data-slot="announcement-panel"]')).toBeNull()
+    // Radix restores focus to the trigger after the close transition commits; under full-suite
+    // load that can land after this tick. Wait for it, then keep the same assertion.
+    const focusDeadline = Date.now() + 1000
+    while (document.activeElement !== trigger && Date.now() < focusDeadline) {
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    }
     expect(document.activeElement).toBe(trigger)
   })
 
