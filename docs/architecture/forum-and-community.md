@@ -12,10 +12,11 @@
 ## 2. 线上现状（截至 2026-12-26）
 
 - 站点：`https://community.werdenai.com/`，Flarum 2.1.0（`/opt/flarum`，服务器 `zhunxing-prod-01`）。
-- 主题扩展 `werden-science/theme` **v1.2.4**（2026-12-26 01:36 上线；`forum.js?v=e8257c0e`）：
+- 主题扩展 `werden-science/theme` **v1.2.6**（2026-12-26 01:45 上线；`forum.js?v=ffe8f764`）：
   - 暖纸底、宋体标题、钴蓝点缀的「期刊目次」主题；讨论列表纸面卡片、详情纸底刊头。
   - 登录入口与游客动作触发的 `.LogInModal` 直接跳 `/auth/oidc?provider=werden&returnTo=…` → Keycloak `accounts.werdenai.com`，不再停在只有一个按钮的登录弹窗。
   - **W333 修复**：游客点「发起讨论」→ Keycloak → 浏览器「后退」从 bfcache 返回时，旧的 `html.ws-oidc-redirecting` + `redirecting=true` 曾残留导致登录入口点了没反应；现 `pagehide/pageshow(persisted)` 还原跳转态、`go()` 带 8 秒看门狗；游客点「发起讨论」在捕获阶段直接跳转并记下意图，登录成功回原页后自动打开编辑器。线上验收见 `deliverables/forum-account-20261225/forum-guest-click-bug-20261226/`。
+  - **v1.2.5/v1.2.6 补修（W348）**：回复等由 Flarum 打开 `.LogInModal` 的入口跳 Keycloak 后，bfcache 恢复时残留弹窗会被再次当触发器（后退被弹回 Keycloak）；现 `pageshow(persisted)` 先关残留弹窗（`app.modal.close()` 为 Mithril 异步重绘，250ms 补关）并以 `startObserver(false)` 只监听之后新增的弹窗。回复补测 9/9 通过。
   - 本地管理员表单已隐藏、本地管理员账号已删除；前台注册入口用 CSS 隐藏。
   - 6 个主标签（官方公告、问题求助、使用经验、科研经验、成果展示、产品建议）+「已解决」副标签（线上 id=7）；`fof/synopsis` 2.0.1 提供列表摘要；16 张墨线默认头像。
   - 线上数据：0 讨论、0 帖（公告区当前为空态）。

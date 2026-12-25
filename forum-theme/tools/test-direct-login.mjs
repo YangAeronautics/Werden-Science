@@ -338,6 +338,41 @@ try {
     report.steps.pageshowReset = { state, ok: state.redirectClass === false };
   }
 
+  // —— 6c) v1.2.5：bfcache 恢复时残留的登录弹窗被关掉且不再自动跳走；之后新的 .LogInModal 仍触发跳转 ——
+  {
+    log("step6c: leftover LogInModal on pageshow(persisted) is closed, new modal still redirects");
+    const startPath = "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=pageshow-modal";
+    await nav(startPath);
+    await waitFor(`!!document.querySelector('.IndexPage-newDiscussion')`);
+    const hitsBefore = serverHits.length;
+    await evaluate(`(() => {
+      // emulate Flarum's async modal close (Mithril redraw): .LogInModal stays in the DOM for a moment after app.modal.close()
+      window.flarum = { core: { app: { modal: { close: function () {
+        setTimeout(function () {
+          const m = document.getElementById('ws-leftover-manager'); if (m && m.parentNode) m.parentNode.removeChild(m);
+          const b = document.getElementById('ws-leftover-backdrop'); if (b && b.parentNode) b.parentNode.removeChild(b);
+        }, 60);
+      } } } } };
+      const manager = document.createElement('div'); manager.className = 'ModalManager modal'; manager.id = 'ws-leftover-manager';
+      const modal = document.createElement('div'); modal.className = 'LogInModal';
+      modal.innerHTML = '<div class="Modal-content"><div class="Modal-body">残留登录弹窗</div></div>';
+      manager.appendChild(modal); document.body.appendChild(manager);
+      const backdrop = document.createElement('div'); backdrop.className = 'Modal-backdrop backdrop'; backdrop.id = 'ws-leftover-backdrop';
+      document.body.appendChild(backdrop);
+      document.documentElement.classList.add('ws-oidc-redirecting');
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+      return true;
+    })()`);
+    await sleep(600);
+    const afterRestore = await evaluate(`({ path: location.pathname + location.search, redirectClass: document.documentElement.classList.contains('ws-oidc-redirecting'), logInModalCount: document.querySelectorAll('.LogInModal').length, managerCount: document.querySelectorAll('#ws-leftover-manager').length, backdropCount: document.querySelectorAll('#ws-leftover-backdrop').length })`);
+    const noRedirect = serverHits.length === hitsBefore;
+    await evaluate(`(() => { const m = document.createElement('div'); m.className = 'ModalManager modal'; const modal = document.createElement('div'); modal.className = 'LogInModal'; modal.innerHTML = '<div class="Modal-body">新的登录弹窗</div>'; m.appendChild(modal); document.body.appendChild(m); return true; })()`);
+    let redirected = false;
+    try { await waitHref((u) => u.includes("/auth/oidc"), 4000); redirected = true; } catch { redirected = false; }
+    report.steps.leftoverModalOnBack = { afterRestore, noRedirect, redirected, ok: afterRestore.path === startPath && afterRestore.redirectClass === false && afterRestore.logInModalCount === 0 && afterRestore.managerCount === 0 && afterRestore.backdropCount === 0 && noRedirect && redirected && serverHits.length === hitsBefore + 1 };
+    console.log("  afterRestore:", JSON.stringify(afterRestore), "| noRedirect:", noRedirect, "| newModalRedirected:", redirected);
+  }
+
   // —— 7) 登录成功回到原页后，自动恢复「发起讨论」（仅已登录 + 同页 + 有意图时）————
   const withResumeStub = async (userJson) => {
     const { identifier } = await S("Page.addScriptToEvaluateOnNewDocument", {

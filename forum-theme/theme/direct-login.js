@@ -1,5 +1,5 @@
 /*
- * Werden Science 社区 · 直接登录（主题 v1.2.4 修复版）
+ * Werden Science 社区 · 直接登录（主题 v1.2.6 修复版）
  *
  * 「使用 Werden 科研账号登录」是唯一登录方式：不再停在只有一个按钮的登录弹窗，
  * 页头 / 抽屉的「登录」按钮、游客点击「发起讨论」以及任何游客动作触发的 Flarum
@@ -162,7 +162,8 @@
     window.setTimeout(function () {
       if (!redirecting) return;
       resetState();
-      startObserver();
+      closeLeftoverLoginModal();
+      startObserver(false);
     }, WATCHDOG_MS);
   }
 
@@ -201,9 +202,11 @@
     return typeof node.querySelector === "function" && !!node.querySelector(".LogInModal");
   }
 
-  function startObserver() {
+  function startObserver(checkExisting) {
     if (redirecting || observer || !document.documentElement) return;
-    if (document.querySelector(".LogInModal")) { go(); return; }
+    // v1.2.6：bfcache 恢复（pageshow persisted）时传 false —— 残留的 .LogInModal 正被异步关闭，
+    // 不能因为"页面上已存在登录弹窗"就立刻再 go() 一次（那会让浏览器「后退」立刻又弹回 Keycloak）。
+    if (checkExisting !== false && document.querySelector(".LogInModal")) { go(); return; }
     if (typeof MutationObserver !== "function") return;
 
     observer = new MutationObserver(function (mutations) {
@@ -225,11 +228,36 @@
 
   // 3) 离开页面（含进入 bfcache）时还原跳转态：bfcache 存下的是干净页面；
   //    浏览器「后退」返回（pageshow persisted）时再兜底还原并重启 observer。
+  //
+  //    v1.2.5 补修（W348 实测）：回复/点赞等由 Flarum 打开 .LogInModal 的入口，跳走时弹窗还留在被冻结的
+  //    DOM 里；若恢复后直接 startObserver()，它会立刻发现已有 .LogInModal 又 go() 一次，导致「后退」
+  //    立刻被弹回 Keycloak。恢复时先把这次残留的登录弹窗关掉，再重新监听新的 .LogInModal。
+  function closeLeftoverLoginModal() {
+    try {
+      if (!document.querySelector(".LogInModal")) return;
+      var app = getApp();
+      if (app && app.modal && typeof app.modal.close === "function") { app.modal.close(); return; }
+      // 兜底（本地预览 / 没有 Flarum modal API 时）：移除残留的 .ModalManager 与 .Modal-backdrop
+      var modal = document.querySelector(".LogInModal");
+      var root = modal;
+      while (root && root.parentElement && !(root.classList && root.classList.contains("ModalManager"))) root = root.parentElement;
+      if (root && root.classList && root.classList.contains("ModalManager") && root.parentElement) root.parentElement.removeChild(root);
+      var backdrops = document.querySelectorAll(".Modal-backdrop");
+      for (var i = 0; i < backdrops.length; i++) {
+        if (backdrops[i].parentElement) backdrops[i].parentElement.removeChild(backdrops[i]);
+      }
+    } catch (e) { /* 忽略：恢复页面时绝不能因为清理失败而反复跳转 */ }
+  }
+
   window.addEventListener("pagehide", function () { resetState(); });
   window.addEventListener("pageshow", function (event) {
     if (!event.persisted) return;
     resetState();
-    startObserver();
+    closeLeftoverLoginModal();
+    // Flarum 的 app.modal.close() 走 Mithril 异步重绘，DOM 里的 .LogInModal 不会同步消失；
+    // 因此既不在此时检查"已存在的登录弹窗"，也再补一次关闭以防重绘晚到。
+    window.setTimeout(closeLeftoverLoginModal, 250);
+    startObserver(false);
   });
 
   function onReady() {
