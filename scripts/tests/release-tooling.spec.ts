@@ -170,6 +170,8 @@ describe('release changelog generation', () => {
     expect(section).toContain('**ui:** add panel')
     expect(section).toContain('### Breaking Changes')
     expect(section).toContain('Supported DSH')
+    expect(section).toContain('DSH prerequisite: DSH must satisfy the declared engines.dsh range above.')
+    expect(section).toContain('host disables this plugin before its UI can show upgrade guidance')
   })
 
   it('collects commits from a real temporary git repository', () => {

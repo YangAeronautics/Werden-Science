@@ -89,7 +89,12 @@ export function renderChangelogSection({ version, date, channel, dsh, commits })
   const grouped = groupCommits(commits)
   const lines = [`## [${version}] - ${date}`, '']
   lines.push(`- Channel: ${effectiveChannel === 'next' ? 'Next' : 'Stable'}`)
-  if (dsh) lines.push(`- Supported DSH: \`${dsh}\``)
+  if (dsh) {
+    lines.push(`- Supported DSH: \`${dsh}\``)
+    lines.push(
+      '- DSH prerequisite: DSH must satisfy the declared engines.dsh range above. Below its lower bound the host disables this plugin before its UI can show upgrade guidance; use a complete installer or upgrade DSH first.',
+    )
+  }
   lines.push('')
   const sections = [
     ['Breaking Changes', grouped.breaking],
