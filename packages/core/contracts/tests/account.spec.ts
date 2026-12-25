@@ -26,6 +26,7 @@ describe('Werden Cloud CNY micro-unit pricing & margin contracts', () => {
     expectTypeOf<AccountOidcState['phase']>().toEqualTypeOf<AccountOidcPhase>()
     expectTypeOf<AccountOidcState['user']>().toEqualTypeOf<AccountOidcUser | undefined>()
     expectTypeOf<AccountOidcState['error']>().toEqualTypeOf<AccountOidcError | undefined>()
+  expectTypeOf<AccountOidcState['registrationEnabled']>().toEqualTypeOf<boolean | undefined>()
     expectTypeOf<'accessToken' | 'refreshToken' | 'idToken' | 'codeVerifier'>().not.toMatchTypeOf<keyof AccountOidcState>()
     const phases: readonly AccountOidcPhase[] = ['unauthenticated', 'pending', 'authenticated', 'error']
     expect(phases).toHaveLength(4)

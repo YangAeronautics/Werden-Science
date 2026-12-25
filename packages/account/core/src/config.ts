@@ -34,6 +34,8 @@ export interface AccountConfig {
   oidcScope: string
   /** Keycloak account console URL opened by 「管理科研账号（账户控制台）↗」. */
   oidcAccountConsoleUrl: string
+  /** Whether public self-registration is actually enabled in the IdP; defaults to false so the UI never promises it. */
+  oidcRegistrationEnabled: boolean
   /** How long a started browser login stays pending before it fails with OIDC_TIMEOUT (ms). */
   oidcLoginTimeoutMs: number
   /** `system` opens the authorization URL in the OS browser; `none` leaves it pending (tests / manual fallback via authorizationUrl). */
@@ -58,6 +60,7 @@ export const DEFAULT_ACCOUNT_CONFIG: Readonly<AccountConfig> = Object.freeze({
   oidcCallbackPath: '/oidc/callback',
   oidcScope: 'openid profile email',
   oidcAccountConsoleUrl: 'https://accounts.werdenai.com/realms/werden/account/',
+  oidcRegistrationEnabled: false,
   oidcLoginTimeoutMs: 5 * 60 * 1_000,
   oidcBrowser: 'system',
   oidcRefreshSkewMs: 60_000,
@@ -117,6 +120,9 @@ export const Config: Schema<AccountConfig> = Schema.object({
   oidcAccountConsoleUrl: Schema.string()
     .default(DEFAULT_ACCOUNT_CONFIG.oidcAccountConsoleUrl)
     .description('Keycloak account console URL for 「管理科研账号（账户控制台）↗」.'),
+  oidcRegistrationEnabled: Schema.boolean()
+    .default(DEFAULT_ACCOUNT_CONFIG.oidcRegistrationEnabled)
+    .description('Whether public self-registration is enabled in Keycloak (registrationAllowed + SMTP). Defaults to false; only flip to true when registration is actually live.'),
   oidcLoginTimeoutMs: Schema.number()
     .min(10_000)
     .max(30 * 60 * 1_000)
@@ -172,6 +178,7 @@ export function resolveAccountConfig(input?: Partial<AccountConfig>): AccountCon
     oidcCallbackPath: rawPath,
     oidcScope: (input?.oidcScope ?? DEFAULT_ACCOUNT_CONFIG.oidcScope).trim() || DEFAULT_ACCOUNT_CONFIG.oidcScope,
     oidcAccountConsoleUrl: normalizeBaseUrl(input?.oidcAccountConsoleUrl ?? DEFAULT_ACCOUNT_CONFIG.oidcAccountConsoleUrl),
+    oidcRegistrationEnabled: input?.oidcRegistrationEnabled ?? DEFAULT_ACCOUNT_CONFIG.oidcRegistrationEnabled,
     oidcLoginTimeoutMs: input?.oidcLoginTimeoutMs ?? DEFAULT_ACCOUNT_CONFIG.oidcLoginTimeoutMs,
     oidcBrowser: input?.oidcBrowser === 'none' ? 'none' : 'system',
     oidcRefreshSkewMs: input?.oidcRefreshSkewMs ?? DEFAULT_ACCOUNT_CONFIG.oidcRefreshSkewMs,

@@ -164,6 +164,11 @@ export interface AccountOidcState {
   readonly error?: AccountOidcError
   /** Present only while a browser login is pending, so the UI can reopen the same authorization request. */
   readonly authorizationUrl?: string | null
+  /**
+   * Whether public self-registration is actually available in the IdP for this deployment. Defaults to false so the
+   * UI never promises registration before Keycloak registration/SMTP are enabled.
+   */
+  readonly registrationEnabled?: boolean
   readonly accountConsoleUrl?: string
   readonly issuer?: string
   readonly startedAt?: string | null

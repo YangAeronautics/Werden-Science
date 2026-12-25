@@ -164,6 +164,7 @@ export type OidcClientConfig = Pick<
   | 'oidcCallbackPath'
   | 'oidcScope'
   | 'oidcAccountConsoleUrl'
+  | 'oidcRegistrationEnabled'
   | 'oidcBrowser'
   | 'oidcLoginTimeoutMs'
   | 'oidcRefreshSkewMs'
@@ -318,6 +319,7 @@ export class OidcAccountClient {
   snapshot(): AccountOidcState {
     const base = {
       issuer: this.config.oidcIssuer,
+      registrationEnabled: this.config.oidcRegistrationEnabled,
       ...(this.config.oidcAccountConsoleUrl ? { accountConsoleUrl: this.config.oidcAccountConsoleUrl } : {}),
     }
     if (this.phase === 'authenticated' && this.session) {
@@ -404,7 +406,7 @@ export class OidcAccountClient {
           void error
           const pending = this.pending
           if (pending && pending.server === server) {
-            void this.failPending(pending, 'OIDC_CALLBACK_ERROR', '登录回调服务异常，请重试。', false)
+            void this.failPending(pending, 'OIDC_CALLBACK_ERROR', '登录服务暂时不可用，请稍后重试。', false)
           }
         })
         resolve(server)
@@ -422,14 +424,14 @@ export class OidcAccountClient {
   async beginLogin(): Promise<AccountOidcState> {
     await this.ready()
     if (this.disposed) {
-      this.setError('OIDC_NOT_AVAILABLE', '科研账号登录暂不可用，请重新加载插件后重试。', false)
+      this.setError('OIDC_NOT_AVAILABLE', '科研账号登录暂不可用，请稍后重试。', false)
       return this.snapshot()
     }
     if (this.phase === 'pending' && this.pending) return this.snapshot()
     if (this.phase === 'authenticated' && this.session) return this.snapshot()
 
     const previous = this.pending
-    if (previous) await this.failPending(previous, 'OIDC_CANCELLED', '已取消登录。', true)
+    if (previous) await this.failPending(previous, 'OIDC_CANCELLED', '登录已取消，可随时重新登录。', true)
     this.error = undefined
 
     let auth: OidcAuthorizationStart
@@ -437,7 +439,7 @@ export class OidcAccountClient {
       auth = await this.library.startAuthorization({ redirectUri: this.redirectUri, scope: this.config.oidcScope })
     } catch (error) {
       void error
-      this.setError('OIDC_DISCOVERY_FAILED', '无法连接科研账号服务，请检查网络后重试。', false)
+      this.setError('OIDC_DISCOVERY_FAILED', '科研账号服务暂时不可用，请稍后重试。', false)
       return this.snapshot()
     }
 
@@ -446,11 +448,7 @@ export class OidcAccountClient {
       server = await this.listenLoopback()
     } catch (error) {
       void error
-      this.setError(
-        'OIDC_CALLBACK_PORT_IN_USE',
-        `无法监听本机登录回调端口 ${this.config.oidcCallbackPort}，请关闭占用该端口的程序后重试。`,
-        false,
-      )
+      this.setError('OIDC_CALLBACK_PORT_IN_USE', '登录服务暂时不可用，请稍后重试。', false)
       return this.snapshot()
     }
 
@@ -479,7 +477,7 @@ export class OidcAccountClient {
 
   private async expirePending(pending: PendingLogin): Promise<void> {
     if (this.pending !== pending) return
-    await this.failPending(pending, 'OIDC_TIMEOUT', '等待浏览器登录超时，请重新登录。', false)
+    await this.failPending(pending, 'OIDC_TIMEOUT', '等待登录超时，请重试。', false)
   }
 
   private openAuthorizationUrl(url: string): void {
@@ -495,7 +493,7 @@ export class OidcAccountClient {
   async cancelLogin(): Promise<AccountOidcState> {
     await this.ready()
     const pending = this.pending
-    if (pending) await this.failPending(pending, 'OIDC_CANCELLED', '已取消登录。', true)
+    if (pending) await this.failPending(pending, 'OIDC_CANCELLED', '登录已取消，可随时重新登录。', true)
     return this.snapshot()
   }
 
@@ -540,7 +538,7 @@ export class OidcAccountClient {
         this.markFailed(
           pending,
           cancelled ? 'OIDC_CANCELLED' : 'OIDC_PROVIDER_ERROR',
-          cancelled ? '已取消登录。' : '科研账号登录未完成，请重试。',
+          cancelled ? '登录已取消，可随时重新登录。' : '登录未完成，请重试。',
           cancelled,
         )
         this.respondThenRelease(
@@ -554,7 +552,7 @@ export class OidcAccountClient {
       const code = url.searchParams.get('code')
       if (!code) {
         pending.handling = true
-        this.markFailed(pending, 'OIDC_CALLBACK_INVALID', '登录回调缺少必要参数，请重试。', false)
+        this.markFailed(pending, 'OIDC_CALLBACK_INVALID', '登录未完成，请重试。', false)
         this.respondThenRelease(pending, res, 400, callbackPage('登录未完成', '可以关闭此页面并返回科研智能体。'))
         return
       }
@@ -570,7 +568,7 @@ export class OidcAccountClient {
         })
       } catch (error) {
         void error
-        this.markFailed(pending, 'OIDC_TOKEN_EXCHANGE_FAILED', '登录凭证换取失败，请重新登录。', false)
+        this.markFailed(pending, 'OIDC_TOKEN_EXCHANGE_FAILED', '登录未完成，请重试。', false)
         this.respondThenRelease(pending, res, 200, callbackPage('登录未完成', '可以关闭此页面并返回科研智能体重试。'))
         return
       }
@@ -581,7 +579,7 @@ export class OidcAccountClient {
       }
       const identity = buildOidcUser(tokens.claims)
       if (!identity) {
-        this.markFailed(pending, 'OIDC_INVALID_ID_TOKEN', '科研账号返回的身份信息不完整，请重试。', false)
+        this.markFailed(pending, 'OIDC_INVALID_ID_TOKEN', '登录未完成，请重试。', false)
         this.respondThenRelease(pending, res, 200, callbackPage('登录未完成', '可以关闭此页面并返回科研智能体重试。'))
         return
       }
@@ -605,7 +603,7 @@ export class OidcAccountClient {
         })
       } catch (error) {
         void error
-        this.markFailed(pending, 'OIDC_STORAGE_FAILED', '无法安全保存登录状态，请检查 DSH 凭据服务后重试。', false)
+        this.markFailed(pending, 'OIDC_STORAGE_FAILED', '无法保存登录状态，请稍后重试。', false)
         this.respondThenRelease(pending, res, 200, callbackPage('登录未完成', '可以关闭此页面并返回科研智能体重试。'))
         return
       }
@@ -650,7 +648,7 @@ export class OidcAccountClient {
 
   private async performRefresh(current: StoredOidcSession): Promise<boolean> {
     if (!current.refreshToken) {
-      await this.expireSession('OIDC_SESSION_EXPIRED', '科研账号会话已过期，请重新登录。')
+      await this.expireSession('OIDC_SESSION_EXPIRED', '登录已过期，请重新登录。')
       return false
     }
     let refreshed: OidcTokenResponse
@@ -658,7 +656,7 @@ export class OidcAccountClient {
       refreshed = await this.library.refreshAccessToken(current.refreshToken)
     } catch (error) {
       void error
-      await this.expireSession('OIDC_REFRESH_FAILED', '科研账号登录已过期，请重新登录。')
+      await this.expireSession('OIDC_REFRESH_FAILED', '登录已过期，请重新登录。')
       return false
     }
     if (this.phase !== 'authenticated' || this.session !== current) {
@@ -684,7 +682,7 @@ export class OidcAccountClient {
       this.session = await this.credentials.writeOidcSession(next)
     } catch (error) {
       void error
-      await this.expireSession('OIDC_STORAGE_FAILED', '无法保存刷新后的登录状态，请重新登录。')
+      await this.expireSession('OIDC_STORAGE_FAILED', '无法保存登录状态，请重新登录。')
       return false
     }
     return true
@@ -704,7 +702,7 @@ export class OidcAccountClient {
   async logout(): Promise<{ oidcLoggedOut: true }> {
     await this.ready()
     const pending = this.pending
-    if (pending) await this.failPending(pending, 'OIDC_CANCELLED', '已取消登录。', true)
+    if (pending) await this.failPending(pending, 'OIDC_CANCELLED', '登录已取消，可随时重新登录。', true)
     const session = this.session
     let endSessionUrl: string | undefined
     if (session) {

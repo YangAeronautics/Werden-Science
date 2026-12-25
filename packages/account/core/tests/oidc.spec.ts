@@ -3,7 +3,8 @@ import type { AddressInfo } from 'node:net'
 import type { Context } from '@deepseek-ai/cordis'
 import type { CredentialProvider, CredentialRecord } from '@deepseek-ai/dsh-credentials'
 import { afterEach, describe, expect, it } from 'vitest'
-import { AccountCredentialStore, ACCOUNT_OIDC_KEY } from '../src/credentials.ts'
+import { AccountCredentialStore, ACCOUNT_OIDC_KEY, ACCOUNT_SESSION_KEY, SESSION_GRANT_VERSION } from '../src/credentials.ts'
+import { DEFAULT_ACCOUNT_CONFIG, resolveAccountConfig } from '../src/config.ts'
 import {
   OidcAccountClient,
   type OidcAuthorizationExchange,
@@ -160,6 +161,7 @@ async function createHarness(overrides: Partial<OidcClientConfig> = {}): Promise
       oidcCallbackPath: '/oidc/callback',
       oidcScope: 'openid profile email',
       oidcAccountConsoleUrl: 'https://idp.example/realms/werden/account/',
+      oidcRegistrationEnabled: false,
       oidcBrowser: 'system',
       oidcLoginTimeoutMs: 5_000,
       oidcRefreshSkewMs: 60_000,
@@ -284,7 +286,7 @@ describe('OidcAccountClient', () => {
     const cancelled = await h.client.cancelLogin()
     expect(cancelled.phase).toBe('error')
     expect(cancelled.error).toMatchObject({ code: 'OIDC_CANCELLED', cancelled: true })
-    expect(cancelled.error?.message).toContain('取消')
+    expect(cancelled.error?.message).toBe('登录已取消，可随时重新登录。')
     expect(h.store.has(ACCOUNT_OIDC_KEY)).toBe(false)
     await expect(fetch(callbackUrl(h.port, stateFrom(pending.authorizationUrl)))).rejects.toThrow()
 
@@ -311,6 +313,8 @@ describe('OidcAccountClient', () => {
     await waitFor(() => h.client.snapshot().phase === 'error')
     const errorState = h.client.snapshot()
     expect(errorState.error?.code).toBe('OIDC_TOKEN_EXCHANGE_FAILED')
+    expect(errorState.error?.message).toBe('登录未完成，请重试。')
+    expect(errorState.error?.message).not.toMatch(/凭证|换取|token|回调|端口|参数/i)
     expect(errorState.error?.cancelled).toBeUndefined()
     expect(JSON.stringify(errorState)).not.toContain('verifier')
     expect(JSON.stringify(errorState)).not.toContain('invalid_grant')
@@ -323,6 +327,7 @@ describe('OidcAccountClient', () => {
     const failed = await h.client.beginLogin()
     expect(failed.phase).toBe('error')
     expect(failed.error?.code).toBe('OIDC_DISCOVERY_FAILED')
+    expect(failed.error?.message).toBe('科研账号服务暂时不可用，请稍后重试。')
     await expect(fetch(callbackUrl(h.port, 'state-1'))).rejects.toThrow()
 
     const blocker = createServer()
@@ -335,7 +340,9 @@ describe('OidcAccountClient', () => {
     const conflict = await h.client.beginLogin()
     expect(conflict.phase).toBe('error')
     expect(conflict.error?.code).toBe('OIDC_CALLBACK_PORT_IN_USE')
-    expect(conflict.error?.message).toContain(String(h.port))
+    expect(conflict.error?.message).toBe('登录服务暂时不可用，请稍后重试。')
+    expect(conflict.error?.message).not.toContain(String(h.port))
+    expect(conflict.error?.message).not.toMatch(/端口|回调|callback|port/i)
   })
 
   it('times out a pending login and closes the loopback server', async () => {
@@ -345,6 +352,7 @@ describe('OidcAccountClient', () => {
     await waitFor(() => h.client.snapshot().phase === 'error', 2000)
     const timedOut = h.client.snapshot()
     expect(timedOut.error?.code).toBe('OIDC_TIMEOUT')
+    expect(timedOut.error?.message).toBe('等待登录超时，请重试。')
     expect(timedOut.error?.cancelled).toBeUndefined()
     await expect(fetch(callbackUrl(h.port, stateFrom(pending.authorizationUrl)))).rejects.toThrow()
   })
@@ -407,6 +415,7 @@ describe('OidcAccountClient', () => {
     const failed = h.client.snapshot()
     expect(failed.phase).toBe('error')
     expect(failed.error?.code).toBe('OIDC_REFRESH_FAILED')
+    expect(failed.error?.message).toBe('登录已过期，请重新登录。')
     expect(failed.user).toBeUndefined()
     expect(h.store.has(ACCOUNT_OIDC_KEY)).toBe(false)
     expect(JSON.stringify(failed)).not.toContain('refresh-token')
@@ -459,6 +468,19 @@ describe('OidcAccountClient', () => {
     await expect(fetch(callbackUrl(h.port, stateFrom(pending.authorizationUrl)))).rejects.toThrow()
     const afterDispose = await h.client.beginLogin()
     expect(afterDispose.error?.code).toBe('OIDC_NOT_AVAILABLE')
+  })
+
+  it('keeps registration off by default and exposes it only when the host capability is enabled', async () => {
+    expect(DEFAULT_ACCOUNT_CONFIG.oidcRegistrationEnabled).toBe(false)
+    expect(resolveAccountConfig().oidcRegistrationEnabled).toBe(false)
+    expect(resolveAccountConfig({ oidcRegistrationEnabled: true }).oidcRegistrationEnabled).toBe(true)
+    const off = await createHarness()
+    expect(off.client.snapshot()).toMatchObject({ phase: 'unauthenticated', registrationEnabled: false })
+    const on = await createHarness({ oidcRegistrationEnabled: true })
+    expect(on.client.snapshot()).toMatchObject({ phase: 'unauthenticated', registrationEnabled: true })
+    const pending = await on.client.beginLogin()
+    expect(pending.phase).toBe('pending')
+    expect(pending.registrationEnabled).toBe(true)
   })
 })
 
@@ -551,5 +573,81 @@ describe('WerdenAccountService OIDC integration', () => {
     await service.beginOidcLogin()
     service.dispose()
     expect(service.getOidcState()?.phase).toBe('unauthenticated')
+  })
+
+  it('only carries legacy cloud wallet/orgs when the OIDC email matches the legacy identity', async () => {
+    const cases = [
+      { cloudEmail: 'legacy@uni.edu.cn', keep: false },
+      { cloudEmail: 'researcher@uni.edu.cn', keep: true },
+    ]
+    for (const testCase of cases) {
+      const port = await freePort()
+      const { provider, store } = createInMemoryProvider()
+      store.set(ACCOUNT_SESSION_KEY, {
+        kind: 'grant',
+        payload: {
+          version: SESSION_GRANT_VERSION,
+          sessionToken: 'legacy-session',
+          deviceIdHash: 'device-hash',
+          userId: 'legacy-cloud-user',
+          email: testCase.cloudEmail,
+          activeOrgId: 'org-1',
+          apiBaseUrl: 'https://cloud.example',
+          expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+        },
+      } as CredentialRecord)
+      const library = new FakeOidcLibrary()
+      library.claims = { ...library.claims, email: 'researcher@uni.edu.cn', email_verified: true, name: '林夏' }
+      const fetchImpl: typeof fetch = async input => {
+        if (String(input).includes('/api/v1/me')) {
+          return Response.json({
+            user: { id: 'legacy-cloud-user', email: testCase.cloudEmail, username: '旧云用户', accountTier: 'pro', emailVerified: true },
+            activeOrg: { id: 'org-1', kind: 'personal', name: '个人钱包', role: 'owner' },
+            orgs: [{ id: 'org-1', kind: 'personal', name: '个人钱包', role: 'owner' }],
+            wallet: { promoMicroCny: 15_000_000, planMicroCny: 0, cashMicroCny: 113_500_000, totalMicroCny: 128_500_000, invoiceableMicroCny: 113_500_000 },
+            paymentCapabilities: { redeemCode: true, offlineTransfer: true, wechatPay: false, alipay: false },
+          })
+        }
+        return Response.json({ error: { message: 'unexpected request' } }, { status: 404 })
+      }
+      const ctx = {
+        get: (name: string) => (name === 'credentials' ? provider : undefined),
+        emit: () => undefined,
+      } as unknown as Context
+      const service = new WerdenAccountService(
+        ctx,
+        {
+          apiBaseUrl: 'https://cloud.example',
+          oidcEnabled: true,
+          oidcBrowser: 'none',
+          oidcCallbackPort: port,
+          oidcLoginTimeoutMs: 5_000,
+        },
+        { oidcLibrary: library, fetchImpl },
+      )
+      disposables.push(() => service.dispose())
+      const pending = await service.beginOidcLogin()
+      const callback = await fetch(callbackUrl(port, stateFrom(pending.oidc?.authorizationUrl)))
+      expect(callback.status).toBe(200)
+      await waitFor(() => service.getOidcState()?.phase === 'authenticated')
+      const snapshot = await service.getSnapshotSummary()
+      expect(snapshot.status).toBe('authenticated')
+      expect(snapshot.user).toMatchObject({ email: 'researcher@uni.edu.cn', username: '林夏' })
+      expect(snapshot.oidc?.phase).toBe('authenticated')
+      if (testCase.keep) {
+        expect(snapshot.user?.id).toBe('legacy-cloud-user')
+        expect(snapshot.wallet?.totalMicroCny).toBe(128_500_000)
+        expect(snapshot.orgs).toHaveLength(1)
+        expect(snapshot.activeOrg?.id).toBe('org-1')
+      } else {
+        expect(snapshot.user?.id).not.toBe('legacy-cloud-user')
+        expect(snapshot.wallet).toBeUndefined()
+        expect(snapshot.orgs).toBeUndefined()
+        expect(snapshot.activeOrg).toBeUndefined()
+        expect(snapshot.usageSyncedAt).toBeUndefined()
+        expect(JSON.stringify(snapshot)).not.toContain('legacy@uni.edu.cn')
+      }
+      service.dispose()
+    }
   })
 })

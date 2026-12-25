@@ -201,17 +201,43 @@ export class WerdenAccountService {
     oidc.refreshIfNeeded()
     const state = oidc.snapshot()
     if (state.phase === 'authenticated' && state.user) {
-      const user: AccountUserSummary = {
-        id: base.user?.id ?? (state.user.email || state.user.username || 'oidc-account'),
-        email: state.user.email,
-        username: state.user.displayName,
-        accountTier: base.user?.accountTier ?? 'regular',
-        emailVerified: state.user.emailVerified,
+      const oidcEmail = state.user.email.trim().toLowerCase()
+      const baseEmail = base.user?.email?.trim().toLowerCase() ?? ''
+      // Conservative same-subject gate: legacy cloud wallet/orgs are only carried over when the legacy cloud
+      // identity's email matches the authenticated OIDC identity; otherwise another identity's wallet/email
+      // would appear on the OIDC account screen. (Wallet bound to the OIDC sub itself is a later backend change.)
+      const sameSubject =
+        (base.status === 'authenticated' || base.status === 'offline_degraded') &&
+        oidcEmail.length > 0 &&
+        baseEmail === oidcEmail
+      const derivedId = state.user.email || state.user.username || 'oidc-account'
+      if (sameSubject) {
+        const user: AccountUserSummary = {
+          id: base.user?.id ?? derivedId,
+          email: state.user.email,
+          username: state.user.displayName,
+          accountTier: base.user?.accountTier ?? 'regular',
+          emailVerified: state.user.emailVerified,
+        }
+        return {
+          ...base,
+          status: base.status === 'offline_degraded' ? 'offline_degraded' : 'authenticated',
+          user,
+          oidc: state,
+        }
       }
       return {
-        ...base,
-        status: base.status === 'offline_degraded' ? 'offline_degraded' : 'authenticated',
-        user,
+        status: 'authenticated',
+        apiConfigured: base.apiConfigured,
+        providerId: base.providerId,
+        paymentCapabilities: DEFAULT_PAYMENT_CAPABILITIES,
+        user: {
+          id: derivedId,
+          email: state.user.email,
+          username: state.user.displayName,
+          accountTier: 'regular',
+          emailVerified: state.user.emailVerified,
+        },
         oidc: state,
       }
     }
