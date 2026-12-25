@@ -51,6 +51,49 @@ type TextMaterialRow = NonNullable<ResearchSurfaceData['textMaterials']>[number]
 type AutoOrganizeDto = NonNullable<ResearchSurfaceData['autoOrganize']>
 type AccountDto = NonNullable<ResearchSurfaceData['account']>
 
+type OidcDto = NonNullable<AccountDto['oidc']>
+const OIDC_PHASES = new Set<OidcDto['phase']>(['unauthenticated', 'pending', 'authenticated', 'error'])
+
+/**
+ * Map the read-only OIDC snapshot into the renderer state. Only whitelisted, non-secret fields cross the bridge:
+ * tokens/verifiers never exist in the snapshot and must never be copied even if a malformed payload includes them.
+ */
+function mapSnapshotOidc(raw: unknown): OidcDto | undefined {
+  if (raw === null || raw === undefined || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const o = obj(raw)
+  const phase = text(o.phase) as OidcDto['phase']
+  if (!OIDC_PHASES.has(phase)) return undefined
+  const mapped: OidcDto = { phase }
+  const u = o.user !== null && typeof o.user === 'object' && !Array.isArray(o.user) ? obj(o.user) : null
+  if (u) {
+    const displayName = text(u.displayName)
+    const email = text(u.email)
+    if (displayName && email) {
+      mapped.user = {
+        displayName,
+        email,
+        emailVerified: Boolean(u.emailVerified),
+        ...(typeof u.username === 'string' || u.username === null ? { username: u.username as string | null } : {}),
+      }
+    }
+  }
+  const e = o.error !== null && typeof o.error === 'object' && !Array.isArray(o.error) ? obj(o.error) : null
+  if (e) {
+    const code = text(e.code)
+    const message = text(e.message)
+    if (code && message) mapped.error = { code, message, ...(e.cancelled === true ? { cancelled: true } : {}) }
+  }
+  if (typeof o.authorizationUrl === 'string' || o.authorizationUrl === null) {
+    mapped.authorizationUrl = o.authorizationUrl as string | null
+  }
+  if (typeof o.registrationEnabled === 'boolean') mapped.registrationEnabled = o.registrationEnabled
+  if (typeof o.accountConsoleUrl === 'string') mapped.accountConsoleUrl = o.accountConsoleUrl
+  if (typeof o.issuer === 'string') mapped.issuer = o.issuer
+  if (typeof o.startedAt === 'string' || o.startedAt === null) mapped.startedAt = o.startedAt as string | null
+  if (typeof o.expiresAt === 'string' || o.expiresAt === null) mapped.expiresAt = o.expiresAt as string | null
+  return mapped
+}
+
 function mapSnapshotAccount(raw: unknown): AccountDto | null | undefined {
   if (raw === null) return null
   if (raw === undefined || typeof raw !== 'object' || Array.isArray(raw)) return undefined
@@ -87,6 +130,7 @@ function mapSnapshotAccount(raw: unknown): AccountDto | null | undefined {
   const tierRaw = u ? text(u.accountTier) : ''
   const accountTier: NonNullable<AccountDto['user']>['accountTier'] =
     tierRaw === 'edu' || tierRaw === 'go' || tierRaw === 'plus' || tierRaw === 'pro' ? tierRaw : 'regular'
+  const oidc = mapSnapshotOidc(o.oidc)
   return {
     status,
     apiConfigured: Boolean(o.apiConfigured),
@@ -131,6 +175,7 @@ function mapSnapshotAccount(raw: unknown): AccountDto | null | undefined {
     ...(typeof o.degradedReason === 'string' || o.degradedReason === null
       ? { degradedReason: o.degradedReason as string | null }
       : {}),
+    ...(oidc ? { oidc } : {}),
   }
 }
 
