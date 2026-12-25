@@ -37,10 +37,19 @@ function tempRoot(): string {
   return dir
 }
 
-afterEach(() => {
+afterEach(async () => {
   while (dirs.length) {
     const dir = dirs.pop()!
-    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+    // On Windows a killed supervisor/child can keep a directory handle briefly after exit.
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        rmSync(dir, { recursive: true, force: true })
+        break
+      } catch (error) {
+        if (attempt >= 20) throw error
+        await new Promise(resolve => setTimeout(resolve, 250))
+      }
+    }
   }
 })
 
