@@ -1441,10 +1441,11 @@ async function prepareAppView(browser, welcomePath, result, isRestart) {
 }
 
 async function checkDshCompatibility(page, cfg, result) {
-  // C8 parity with Web: rc.5 must show the non-blocking inline "unverified" notice in
-  // Settings -> 本地工具与运行时; verified hosts (rc.1-rc.4) must not show it. Packaged
-  // Desktop hosts that hide DSH packages would surface status=unknown and fail here.
-  const expected = cfg.dshVersion === '0.3.0-rc.5' ? 'unverified' : 'verified';
+  // C8 parity with Web: on this final candidate the single-source verified range is
+  // rc.1-rc.5, so all five supported hosts must report verified and show no unverified
+  // notice. Packaged Desktop hosts that hide DSH packages would surface status=unknown
+  // and fail here.
+  const expected = 'verified';
   const firstRunCleared = (await page.locator('[aria-label="科研工作台首启引导"], [aria-label="Werden 科研工作台引导"]').count().catch(() => 0)) === 0;
   const trigger = page.locator('[data-slot="research-sidebar-user-trigger"]');
   if ((await trigger.count().catch(() => 0)) === 0) throw new SafeFailure('DSH_COMPAT_USER_TRIGGER_MISSING');
@@ -1491,11 +1492,8 @@ async function checkDshCompatibility(page, cfg, result) {
     await sleep(250);
   }
   const hasRequiredCopy = noticeText.includes('当前 DSH 版本尚未经过我们验证');
-  const ok = workbenchPresent && firstRunCleared && !warningBlocking && (
-    expected === 'unverified'
-      ? actualStatus === 'unverified' && noticeVisible && hasRequiredCopy && noticeRole === 'status'
-      : actualStatus === 'verified' && noticeCount === 0
-  );
+  const ok = workbenchPresent && firstRunCleared && !warningBlocking
+    && actualStatus === 'verified' && noticeCount === 0;
   result.compatibility = {
     expectedStatus: expected,
     actualStatus,
