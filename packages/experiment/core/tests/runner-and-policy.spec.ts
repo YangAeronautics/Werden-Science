@@ -320,7 +320,19 @@ describe('ManagedRunService local end-to-end, atomic GPU quota, stop, and eviden
         command: { executable: process.execPath, args: ['-e', 'process.exit(0)'] },
         gpuCount: 0,
       })
-      writeFileSync(join(launched2.handle.runDir, 'status.json'), JSON.stringify({
+      const tamperStatusPath = join(launched2.handle.runDir, 'status.json')
+      // Wait for the short-lived supervisor's own terminal write before tampering; otherwise that write can race
+      // with the test and restore the original token between writeFileSync and refreshRun.
+      for (let i = 0; i < 100; i += 1) {
+        try {
+          const disk = JSON.parse(readFileSync(tamperStatusPath, 'utf8')) as { state?: string }
+          if (disk.state === 'completed' || disk.state === 'failed' || disk.state === 'stopped' || disk.state === 'lost') break
+        } catch (error) {
+          void error
+        }
+        await new Promise(resolve => setTimeout(resolve, 25))
+      }
+      writeFileSync(tamperStatusPath, JSON.stringify({
         state: 'running', pid: 999999, supervisorPid: 999998, processToken: 'wrong-token',
       }), 'utf8')
       const check = await service.refreshRun(launched2.runId)
