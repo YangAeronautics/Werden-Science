@@ -50,14 +50,77 @@ function fakeReq(method: 'GET' | 'HEAD' = 'GET'): IncomingMessage {
 }
 
 describe('announcements static route', () => {
-  it('ships a valid default feed with no fabricated announcements', () => {
-    // Real announcements are supplied by 内容与物料 + 发布与运维. Until then the bundled
-    // feed must stay empty so first-run clients see the empty state, never sample content.
-    const text = readFileSync(ANNOUNCEMENTS_ASSET_PATH, 'utf8')
-    const parsed = JSON.parse(text) as { version?: unknown; items?: unknown }
-    expect(parsed.version).toBe(1)
-    expect(Array.isArray(parsed.items)).toBe(true)
-    expect(parsed.items).toEqual([])
+  it('ships the verified v1 feed: three stable releases + three public links, no announcement or next entries', () => {
+    // Content source: 内容与物料 announcements.v1.json (2026-12-26); facts confirmed by 发布与运维.
+    // Only verified facts ship: v0.1.0-r5/r4/r3 stable releases and three public links.
+    const parsed = JSON.parse(readFileSync(ANNOUNCEMENTS_ASSET_PATH, 'utf8')) as {
+      schemaVersion?: unknown
+      kind?: unknown
+      updatedAt?: unknown
+      channels?: { stable?: Record<string, unknown>; next?: unknown }
+      items?: Array<Record<string, unknown>>
+    }
+    expect(parsed.schemaVersion).toBe(1)
+    expect(parsed.kind).toBe('werden-research-announcements')
+    expect(parsed.updatedAt).toBe('2026-12-26')
+    expect(parsed.channels?.stable).toMatchObject({
+      label: 'Stable',
+      latestTag: 'v0.1.0-r5',
+      latestVersion: '0.1.0-r5',
+      url: 'https://github.com/YangAeronautics/Werden-Science/releases/tag/v0.1.0-r5',
+    })
+    expect(parsed.channels?.next).toBeNull()
+
+    const items = parsed.items ?? []
+    expect(items).toHaveLength(6)
+    expect(items.map(item => item.id)).toEqual([
+      'release-v0.1.0-r5',
+      'release-v0.1.0-r4',
+      'release-v0.1.0-r3',
+      'link-download-install',
+      'link-progress',
+      'link-community-forum',
+    ])
+    expect(new Set(items.map(item => item.id)).size).toBe(6)
+    expect(items.some(item => item.type === 'announcement')).toBe(false)
+    expect(items.some(item => item.channel === 'next')).toBe(false)
+
+    const releases = items.filter(item => item.type === 'release')
+    const links = items.filter(item => item.type === 'link')
+    expect(releases).toHaveLength(3)
+    expect(links).toHaveLength(3)
+    expect(releases.map(item => [item.id, item.channel, item.version, item.pinned])).toEqual([
+      ['release-v0.1.0-r5', 'stable', '0.1.0-r5', true],
+      ['release-v0.1.0-r4', 'stable', '0.1.0-r4', false],
+      ['release-v0.1.0-r3', 'stable', '0.1.0-r3', false],
+    ])
+    expect(releases.map(item => item.publishedAt)).toEqual([
+      '2026-12-24T09:35:58Z',
+      '2026-12-23T04:12:28Z',
+      '2026-12-22T02:29:24Z',
+    ])
+    for (const release of releases) {
+      expect(release.url).toBe(`https://github.com/YangAeronautics/Werden-Science/releases/tag/v${String(release.version)}`)
+      expect(typeof release.title).toBe('string')
+      expect(String(release.title).length).toBeGreaterThan(0)
+      expect(typeof release.body).toBe('string')
+      expect(String(release.body).length).toBeGreaterThan(0)
+    }
+    expect(links.map(item => [item.id, item.publishedAt, item.url])).toEqual([
+      ['link-download-install', '2026-12-24', 'https://research.werdenai.com/download/'],
+      ['link-progress', '2026-12-24', 'https://research.werdenai.com/progress/'],
+      ['link-community-forum', '2026-12-25', 'https://community.werdenai.com/'],
+    ])
+    for (const item of items) {
+      expect(typeof item.id).toBe('string')
+      expect(typeof item.title).toBe('string')
+      expect(Number.isFinite(Date.parse(String(item.publishedAt)))).toBe(true)
+      expect(String(item.url)).toMatch(/^https:\/\//)
+      if (item.type === 'link') {
+        expect(item.channel).toBeUndefined()
+        expect(item.version).toBeUndefined()
+      }
+    }
   })
 
   it('serves the feed as same-origin JSON with no-store framing headers', async () => {
@@ -70,9 +133,10 @@ describe('announcements static route', () => {
     expect(out.headers['Cache-Control']).toBe('no-store')
     expect(out.headers['X-Content-Type-Options']).toBe('nosniff')
     expect(Number(out.headers['Content-Length'])).toBe(out.body().byteLength)
-    const parsed = JSON.parse(out.body().toString('utf8')) as { version?: unknown; items?: unknown }
-    expect(parsed.version).toBe(1)
+    const parsed = JSON.parse(out.body().toString('utf8')) as { schemaVersion?: unknown; items?: unknown }
+    expect(parsed.schemaVersion).toBe(1)
     expect(Array.isArray(parsed.items)).toBe(true)
+    expect(parsed.items).toHaveLength(6)
 
     const head = fakeResponse()
     const handledHead = await serveAnnouncements('announcements', fakeReq('HEAD'), head.res, controller.signal)
@@ -83,6 +147,27 @@ describe('announcements static route', () => {
 
     const other = fakeResponse()
     expect(await serveAnnouncements('snapshot', fakeReq('GET'), other.res, controller.signal)).toBe(false)
+  })
+
+  it('keeps the empty-state contract: an empty verified feed still serves 200 with items: []', async () => {
+    const body = JSON.stringify({
+      schemaVersion: 1,
+      kind: 'werden-research-announcements',
+      updatedAt: '2026-12-26',
+      channels: { stable: null, next: null },
+      items: [],
+    })
+    const out = fakeResponse()
+    const handled = await serveAnnouncements(
+      'announcements',
+      fakeReq('GET'),
+      out.res,
+      new AbortController().signal,
+      tempAsset(body),
+    )
+    expect(handled).toBe(true)
+    expect(out.statusCode).toBe(200)
+    expect(JSON.parse(out.body().toString('utf8')).items).toEqual([])
   })
 
   it('accepts a bare array manifest and preserves the authored bytes', async () => {

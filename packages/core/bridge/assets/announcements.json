@@ -1,4 +1,78 @@
 {
-  "version": 1,
-  "items": []
+  "schemaVersion": 1,
+  "kind": "werden-research-announcements",
+  "updatedAt": "2026-12-26",
+  "source": "verified-static",
+  "notes": "仅收录已核实的 GitHub Release 与公开可访问链接；官方公告（type=announcement）仅在论坛 announcements 版块存在公开帖子后追加，当前为空态。Next 频道当前无 prerelease 版本，next 为 null。",
+  "channels": {
+    "stable": {
+      "label": "Stable",
+      "latestTag": "v0.1.0-r5",
+      "latestVersion": "0.1.0-r5",
+      "url": "https://github.com/YangAeronautics/Werden-Science/releases/tag/v0.1.0-r5"
+    },
+    "next": null
+  },
+  "items": [
+    {
+      "id": "release-v0.1.0-r5",
+      "type": "release",
+      "channel": "stable",
+      "version": "0.1.0-r5",
+      "title": "Werden Science v0.1.0-r5 已发布：DSH 0.3 支持扩展至 0.3.0-rc.1–0.3.0-rc.4",
+      "summary": "支持 DeepSeek Harness 0.3.0-rc.1 至 0.3.0-rc.4（仅 Windows x64），Web 与 Desktop 在四版宿主上完成真实宿主验收；本版不改变业务功能，只扩展宿主兼容声明。",
+      "body": "v0.1.0-r5 将 DeepSeek Harness 0.3 连续支持区间扩展到 >=0.3.0-rc.1 <=0.3.0-rc.4（仅 Windows x64，编译基线 0.3.0-rc.4）。Web 与 Desktop 在 0.3.0-rc.1、0.3.0-rc.2、0.3.0-rc.3、0.3.0-rc.4 四版宿主上均完成真实宿主验收，覆盖安装、入口、模型目录、发送、审批（允许/拒绝）、冷重启持久化、官方卸载与数据保留。最小验收路径使用离线脚本模型 fixture；真实外部模型、npm 发布、从旧版原地升级及其他 DSH 版本未验证。v0.1.0-r4 仅声明 0.3.0-rc.2 至 0.3.0-rc.4，v0.1.0-r3 仅声明 0.3.0-rc.4，两者不会自动升级到 r5。",
+      "publishedAt": "2026-12-24T09:35:58Z",
+      "url": "https://github.com/YangAeronautics/Werden-Science/releases/tag/v0.1.0-r5",
+      "pinned": true
+    },
+    {
+      "id": "release-v0.1.0-r4",
+      "type": "release",
+      "channel": "stable",
+      "version": "0.1.0-r4",
+      "title": "Werden Science v0.1.0-r4 已发布：DSH 0.3 支持扩展至 0.3.0-rc.2–0.3.0-rc.4",
+      "summary": "把 DSH 0.3 支持范围扩展到 0.3.0-rc.2 至 0.3.0-rc.4，修复 0.3 宿主模型目录迁移并保留旧宿主回退；Web 与 Desktop 三版验收通过。",
+      "body": "v0.1.0-r4 支持 DeepSeek Harness 0.3.0-rc.2、0.3.0-rc.3、0.3.0-rc.4（仅 Windows x64，编译基线 0.3.0-rc.4），并修复 0.3 宿主模型目录迁移问题。Web 与 Desktop 在三版宿主上完成真实验收；最小验收路径使用离线脚本模型 fixture。npm 渠道尚未发布；其他 DSH 版本、其他平台、真实外部模型与原地升级未验证。",
+      "publishedAt": "2026-12-23T04:12:28Z",
+      "url": "https://github.com/YangAeronautics/Werden-Science/releases/tag/v0.1.0-r4",
+      "pinned": false
+    },
+    {
+      "id": "release-v0.1.0-r3",
+      "type": "release",
+      "channel": "stable",
+      "version": "0.1.0-r3",
+      "title": "Werden Science v0.1.0-r3 已发布：工坊、科研能力市场与工作台体验升级",
+      "summary": "新增「工坊」与「科研能力市场」，支持把数据库、智能体与技能做成能力包并预览确认后装入；带来医学老年公共队列与中医临床辨证两套示范包，并改进对象与审批、多智能体协作、文献调研与课题首启。",
+      "body": "v0.1.0-r3 新增左侧「工坊」与「科研能力库 → 能力市场」，支持标准能力包的打包、分享、预览与导入，并提供医学老年公共队列科研旗舰包（v1.1.0）与中医临床辨证队列科研样板包（v1.0.0）。同时改进科研对象与审批、多智能体交付物汇总、对话内联图片、文献引用关系与全文队列回执、课题首启与时间线显示。本轮已验证 DSH 0.3.0-rc.4 与 Windows x64；其他 DSH 版本、其他平台、真实外部模型与原地升级未验证。",
+      "publishedAt": "2026-12-22T02:29:24Z",
+      "url": "https://github.com/YangAeronautics/Werden-Science/releases/tag/v0.1.0-r3",
+      "pinned": false
+    },
+    {
+      "id": "link-download-install",
+      "type": "link",
+      "title": "下载与安装：v0.1.0-r5 安装方式与兼容矩阵",
+      "summary": "查看 Web / Desktop 安装步骤、v0.1.0-r5 / r4 / r3 安装兼容矩阵与验收证据。",
+      "publishedAt": "2026-12-24",
+      "url": "https://research.werdenai.com/download/"
+    },
+    {
+      "id": "link-progress",
+      "type": "link",
+      "title": "进展与发布决策",
+      "summary": "查看当前发布状态、发布决策、已知限制与历史版本更新。",
+      "publishedAt": "2026-12-24",
+      "url": "https://research.werdenai.com/progress/"
+    },
+    {
+      "id": "link-community-forum",
+      "type": "link",
+      "title": "Werden Science 社区论坛",
+      "summary": "官方公告、使用经验、问题求助、产品建议与成果展示；当前尚无公开讨论与官方公告。",
+      "publishedAt": "2026-12-25",
+      "url": "https://community.werdenai.com/"
+    }
+  ]
 }
