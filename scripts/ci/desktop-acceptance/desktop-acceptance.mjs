@@ -135,6 +135,7 @@ function baseResult(mode) {
     telemetry: {
       pageErrorCount: 0,
       consoleErrorCount: 0,
+      consoleErrorSamples: [],
       apiFailureCount: 0,
       apiFailureByPath: {},
       apiFailures: [],
@@ -901,6 +902,35 @@ function recordApiFailure(result, rawUrl, status, failed) {
   }
 }
 
+/** Console-error snippets are whitelisted safe evidence: strip URLs, paths, tokens and key material. */
+function safeConsoleSnippet(raw) {
+  try {
+    let s = String(raw ?? '');
+    s = s.replace(/https?:\/\/[^\s"'`<>]+/gi, '<url>');
+    s = s.replace(/wss?:\/\/[^\s"'`<>]+/gi, '<ws-url>');
+    s = s.replace(/file:\/\/[^\s"'`<>]+/gi, '<file-url>');
+    s = s.replace(/dsh-app:\/\/[^\s"'`<>]+/gi, '<app-url>');
+    s = s.replace(/[A-Za-z]:\\[^\s"'`<>]*/g, '<path>');
+    s = s.replace(/\/(?:Users|home)\/[^\s"'`<>]+/gi, '<path>');
+    s = s.replace(/\S*\.asar\S*/gi, '<asar>');
+    s = s.replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----/g, '<private-key>');
+    s = s.replace(/Bearer\s+[A-Za-z0-9._-]{8,}/gi, 'Bearer <redacted>');
+    s = s.replace(/token=[^\s&"'`<>]+/gi, 'token=<redacted>');
+    s = s.replace(/[A-Za-z0-9_\-]{32,}/g, '<long-value>');
+    s = s.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '<email>');
+    s = s.replace(/\s+/g, ' ').trim().slice(0, 180);
+    const forbidden = [
+      /token=/i, /https?:\/\//i, /wss?:\/\//i, /file:\/\//i, /dsh-app:\/\//i,
+      /[A-Za-z]:\\/, /\/(?:Users|home)\//i, /\.asar/i,
+      /BEGIN [A-Z ]*PRIVATE KEY/i, /Bearer\s+[A-Za-z0-9._-]{8,}/i,
+    ];
+    if (!s || forbidden.some(re => re.test(s))) return '<redacted-console-error>';
+    return s;
+  } catch {
+    return '<unavailable-console-error>';
+  }
+}
+
 function attachTelemetry(page, result) {
   page.on('pageerror', () => {
     result.telemetry.pageErrorCount = safeInt(result.telemetry.pageErrorCount + 1, 0, 0, 100000);
@@ -909,6 +939,9 @@ function attachTelemetry(page, result) {
     try {
       if (message.type() === 'error') {
         result.telemetry.consoleErrorCount = safeInt(result.telemetry.consoleErrorCount + 1, 0, 0, 100000);
+        if (result.telemetry.consoleErrorSamples.length < 12) {
+          result.telemetry.consoleErrorSamples.push(safeConsoleSnippet(message.text()));
+        }
       }
     } catch {
       // ignore malformed console events
