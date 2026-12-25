@@ -1,0 +1,359 @@
+name: Stable Release
+
+# Manual one-click stable release:
+#   P0/release-blocker gate -> bump root + 24 packages -> CHANGELOG -> full gate/pack
+#   -> release PR -> merge -> annotated tag vX.Y.Z -> draft GitHub Release ->
+#   upload + verify every asset -> publish (not Latest) -> mark Latest after success.
+#
+# Repository settings assumed (see docs/operations/release-automation.md):
+#   - ruleset protects refs/tags/v* from update/deletion
+#   - release immutability is enabled (draft -> upload all -> publish)
+#   - default branch main is protected; PRs may be squash-merged
+#
+# Safe defaults: manual dispatch defaults dry_run=true. For a full automated
+# one-click release pass dry_run=false and auto_publish=true. auto_publish=true
+# requires secrets.RELEASE_BOT_TOKEN so the release PR can trigger checks and be
+# merged in the same run; it never uses a token in logs. npm publishing is NOT
+# part of this workflow yet (open decision).
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Target stable version X.Y.Z (e.g. 0.2.0)
+        required: true
+        type: string
+      dsh_version:
+        description: Verified DSH host version used for release:check (e.g. 0.3.0-rc.4)
+        required: true
+        type: string
+      previous_ref:
+        description: Optional previous tag/commit for CHANGELOG range (defaults to latest reachable stable tag)
+        required: false
+        type: string
+        default: ''
+      dry_run:
+        description: Validate, bump, changelog, gate and pack locally only; no push/PR/tag/Release
+        type: boolean
+        default: true
+      auto_publish:
+        description: Merge the release PR, tag, publish Release and set Latest after all assets verify
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stable-release
+  cancel-in-progress: false
+
+jobs:
+  stable-release:
+    name: Cut, validate and publish stable release
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: read
+    env:
+      GH_TOKEN: ${{ secrets.RELEASE_BOT_TOKEN || github.token }}
+      HAS_RELEASE_BOT_TOKEN: ${{ secrets.RELEASE_BOT_TOKEN != '' }}
+      DSH_TARGET: ${{ inputs.dsh_version }}
+      DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
+      AUTO_PUBLISH: ${{ inputs.auto_publish == true && 'true' || 'false' }}
+      INPUT_VERSION: ${{ inputs.version }}
+      INPUT_PREVIOUS_REF: ${{ inputs.previous_ref }}
+    steps:
+      - name: Checkout main with full history and tags
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_BOT_TOKEN || github.token }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+
+      - name: Validate dispatch inputs and release base
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${INPUT_VERSION:-}" ]; then echo "::error::version is required"; exit 1; fi
+          if [ -z "${DSH_TARGET:-}" ]; then echo "::error::dsh_version is required"; exit 1; fi
+          node -e "import('./scripts/release-version.mjs').then(m=>{if(!m.isValidStableVersion(process.argv[1])) throw new Error('stable release requires X.Y.Z')})" "$INPUT_VERSION"
+          if [ "${AUTO_PUBLISH}" = "true" ] && [ "${HAS_RELEASE_BOT_TOKEN}" != "true" ]; then
+            echo "::error::auto_publish=true requires secrets.RELEASE_BOT_TOKEN (GitHub-created PRs with github.token do not trigger downstream checks and cannot be merged by this workflow)."
+            exit 1
+          fi
+          if [ "${AUTO_PUBLISH}" = "true" ] && [ "${DRY_RUN}" = "true" ]; then
+            echo "::error::auto_publish=true requires dry_run=false"
+            exit 1
+          fi
+          git fetch origin main --tags --force
+          git checkout -B main origin/main
+          if git ls-remote --exit-code --tags origin "refs/tags/v$INPUT_VERSION" >/dev/null 2>&1; then
+            echo "::error::tag v$INPUT_VERSION already exists on origin; releases are immutable and versions cannot be reused."
+            exit 1
+          fi
+          branch="chore/release-v$INPUT_VERSION"
+          if git ls-remote --exit-code --heads origin "refs/heads/$branch" >/dev/null 2>&1; then
+            echo "::error::remote branch $branch already exists; clean it up before retrying this version."
+            exit 1
+          fi
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "source_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "### Stable release request" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Version: \`$INPUT_VERSION\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- DSH target: \`$DSH_TARGET\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- dry_run: \`$DRY_RUN\`, auto_publish: \`$AUTO_PUBLISH\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Release blocker gate (P0 / release-blocker)
+        run: node scripts/release-blockers.mjs --repo "$GITHUB_REPOSITORY" --json
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Bump versions and generate CHANGELOG on release branch
+        id: stamp
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          BRANCH: ${{ steps.meta.outputs.branch }}
+        run: |
+          set -euo pipefail
+          git checkout -B "$BRANCH"
+          node scripts/release-version.mjs bump --version "$VERSION" --write
+          prev_ref="${INPUT_PREVIOUS_REF:-}"
+          if [ -z "$prev_ref" ]; then
+            prev_ref="$(git tag --merged HEAD --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1 || true)"
+          fi
+          from_args=()
+          if [ -n "$prev_ref" ]; then from_args=(--from "$prev_ref"); fi
+          node scripts/release-changelog.mjs generate \
+            --version "$VERSION" --channel stable \
+            ${from_args[@]+"${from_args[@]}"} \
+            --date "$(date -u +%F)" \
+            --write --notes-file "$RUNNER_TEMP/release-notes.md"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json
+          git add CHANGELOG.md
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            git add -- "$file"
+          done < <(git diff --name-only -- 'packages/*/*/package.json')
+          unexpected="$(git diff --cached --name-only | grep -Ev '^(package\.json|CHANGELOG\.md|packages/[^/]+/[^/]+/package\.json)$' || true)"
+          if [ -n "$unexpected" ]; then
+            echo "::error::unexpected changed files: $unexpected"
+            exit 1
+          fi
+          git commit -m "release: v$VERSION"
+          echo "head_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "verified_tree=$(git rev-parse HEAD^{tree})" >> "$GITHUB_OUTPUT"
+
+      - name: Run repository gate
+        run: pnpm run gate
+
+      - name: Release preflight, pack and verify artifacts
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          HEAD_SHA: ${{ steps.stamp.outputs.head_sha }}
+        run: |
+          set -euo pipefail
+          pnpm run release:check -- --dsh "$DSH_TARGET"
+          GITHUB_SHA="$HEAD_SHA" pnpm run release:pack -- --dsh "$DSH_TARGET"
+          node scripts/release-artifacts.mjs verify-dir --dir "dist/release/$VERSION" --version "$VERSION" --json
+
+      - name: Dry-run summary
+        if: inputs.dry_run == true
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          HEAD_SHA: ${{ steps.stamp.outputs.head_sha }}
+        run: |
+          {
+            echo "### Stable release dry-run"
+            echo "- Version: \`$VERSION\`"
+            echo "- Release branch (local only): \`${{ steps.meta.outputs.branch }}\`"
+            echo "- Commit (local only): \`$HEAD_SHA\`"
+            echo "- Artifacts verified at \`dist/release/$VERSION\`"
+            echo "- No branch was pushed, no PR was opened, no tag or Release was created."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "[PASS] stable dry-run complete for $VERSION; no external writes performed."
+
+      - name: Push release branch and open release PR
+        id: pr
+        if: inputs.dry_run != true
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          BRANCH: ${{ steps.meta.outputs.branch }}
+          HEAD_SHA: ${{ steps.stamp.outputs.head_sha }}
+        run: |
+          set -euo pipefail
+          git push origin "refs/heads/$BRANCH"
+          body_file="$RUNNER_TEMP/release-pr-body.md"
+          cat > "$body_file" <<EOF
+          Release v$VERSION
+
+          - Target DSH checked by \`release:check\`: \`$DSH_TARGET\`
+          - P0 / release-blocker gate: passed (0 open blocking issues)
+          - Repository gate: passed
+          - Root + 24 public packages are lockstep at \`$VERSION\`
+          - CHANGELOG.md and notes file generated from Conventional Commits
+          - Packed artifacts verified locally before this PR (24 tarballs + manifest + SHA256SUMS)
+
+          After merge, the release workflow creates annotated tag \`v$VERSION\`, uploads all assets to a draft Release, verifies them, publishes the Release, and only then marks it Latest (if auto-publish is enabled).
+          EOF
+          existing="$(gh pr list --base main --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            pr_num="$existing"
+            gh pr edit "$pr_num" --title "release: v$VERSION" --body-file "$body_file"
+          else
+            pr_url="$(gh pr create --base main --head "$BRANCH" --title "release: v$VERSION" --body-file "$body_file")"
+            pr_num="$(gh pr view "$pr_url" --json number --jq .number)"
+          fi
+          actual_head="$(gh pr view "$pr_num" --json headRefOid --jq .headRefOid)"
+          if [ "$actual_head" != "$HEAD_SHA" ]; then
+            echo "::error::PR head $actual_head != verified release HEAD $HEAD_SHA"
+            exit 1
+          fi
+          {
+            echo "pr_num=$pr_num"
+            echo "pr_head_sha=$HEAD_SHA"
+          } >> "$GITHUB_OUTPUT"
+          echo "Opened/updated release PR #$pr_num for v$VERSION."
+
+      - name: Merge release PR (auto_publish only)
+        id: merge
+        if: inputs.dry_run != true && inputs.auto_publish == true
+        shell: bash
+        env:
+          PR_NUM: ${{ steps.pr.outputs.pr_num }}
+          PR_HEAD_SHA: ${{ steps.pr.outputs.pr_head_sha }}
+          VERIFIED_TREE: ${{ steps.stamp.outputs.verified_tree }}
+        run: |
+          set -euo pipefail
+          checks_count=0
+          for _ in $(seq 1 24); do
+            checks_count="$(gh pr checks "$PR_NUM" --json name --jq 'length' 2>/dev/null || echo 0)"
+            if [ "${checks_count:-0}" -gt 0 ]; then break; fi
+            sleep 5
+          done
+          if [ "${checks_count:-0}" -gt 0 ]; then
+            gh pr checks "$PR_NUM" --watch --interval 20
+          else
+            echo "::warning::No PR checks registered on PR #$PR_NUM within 120s; relying on the gate/pack already run by this workflow and branch protection."
+          fi
+          gh pr merge "$PR_NUM" --squash --match-head-commit "$PR_HEAD_SHA"
+          git fetch origin main --tags --force
+          merge_sha="$(git rev-parse origin/main)"
+          merged_tree="$(git rev-parse origin/main^{tree})"
+          if [ "$merged_tree" != "$VERIFIED_TREE" ]; then
+            echo "::error::merged main tree $merged_tree does not match verified tree $VERIFIED_TREE"
+            exit 1
+          fi
+          echo "merge_sha=$merge_sha" >> "$GITHUB_OUTPUT"
+          echo "Merged PR #$PR_NUM at $merge_sha (tree $merged_tree)."
+
+      - name: Push stable release tag
+        if: inputs.dry_run != true && inputs.auto_publish == true
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          MERGE_SHA: ${{ steps.merge.outputs.merge_sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin main --tags --force
+          if ! git merge-base --is-ancestor "$MERGE_SHA" origin/main; then
+            echo "::error::merge commit $MERGE_SHA is not on origin/main"
+            exit 1
+          fi
+          git tag -a "v$VERSION" -m "Werden Science $VERSION" "$MERGE_SHA"
+          git push origin "refs/tags/v$VERSION"
+          remote_commit="$(git ls-remote --tags origin "refs/tags/v$VERSION^{}" | awk '{print $1}' | head -n1)"
+          if [ "$remote_commit" != "$MERGE_SHA" ]; then
+            echo "::error::remote tag v$VERSION peels to ${remote_commit:-<missing>}, expected $MERGE_SHA"
+            exit 1
+          fi
+
+      - name: Create draft stable Release and upload all assets
+        if: inputs.dry_run != true && inputs.auto_publish == true
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          gh release create "$tag" --draft --latest=false --verify-tag \
+            --title "Werden Science $tag" --notes-file "$RUNNER_TEMP/release-notes.md"
+          gh release upload "$tag" "dist/release/$VERSION"/*
+
+      - name: Verify draft assets before publishing
+        if: inputs.dry_run != true && inputs.auto_publish == true
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          node scripts/release-artifacts.mjs verify-release --tag "$tag" --version "$VERSION" \
+            --dir "dist/release/$VERSION" --expect-draft true --expect-prerelease false --expect-immutable false --json \
+            < "$RUNNER_TEMP/releases.json"
+
+      - name: Publish stable Release (not Latest yet), verify immutability, then mark Latest
+        if: inputs.dry_run != true && inputs.auto_publish == true
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          release_id="$(node -e "const rs=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); const r=rs.find(x=>x.tag_name===process.argv[2]); if(!r) process.exit(1); process.stdout.write(String(r.id))" "$RUNNER_TEMP/releases.json" "$tag")"
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" -F draft=false -f make_latest=false
+          verified=false
+          for _ in 1 2 3 4 5; do
+            gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+            if node scripts/release-artifacts.mjs verify-release --tag "$tag" --version "$VERSION" \
+              --dir "dist/release/$VERSION" --expect-draft false --expect-prerelease false --expect-immutable true --json \
+              < "$RUNNER_TEMP/releases.json" > "$RUNNER_TEMP/release-verify.json"; then
+              verified=true
+              break
+            fi
+            sleep 3
+          done
+          cat "$RUNNER_TEMP/release-verify.json" || true
+          if [ "$verified" != "true" ]; then
+            node scripts/release-artifacts.mjs verify-release --tag "$tag" --version "$VERSION" \
+              --dir "dist/release/$VERSION" --expect-draft false --expect-prerelease false --expect-immutable true --json \
+              < "$RUNNER_TEMP/releases.json"
+            exit 1
+          fi
+          # Only now mark Latest: all assets existed and verified before publish.
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" -f make_latest=true
+          latest_tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          if [ "$latest_tag" != "$tag" ]; then
+            echo "::error::Latest is ${latest_tag:-<unknown>}, expected $tag"
+            exit 1
+          fi
+          {
+            echo "### Stable release published"
+            echo "- Tag: \`$tag\` (draft=false, prerelease=false, immutable=true, latest=true)"
+            echo "- Release id: \`$release_id\`"
+            echo "- Latest verified: \`$latest_tag\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "[PASS] stable release $tag published and marked Latest after asset verification."
