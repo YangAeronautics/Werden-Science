@@ -252,6 +252,11 @@ function baseResult(mode) {
       triggerLabelAfterRestartHasUnread: false,
       unreadDotAfterRestart: false,
       storedReadIdCountAfterRestart: 0,
+      originIsDshApp: false,
+      storageKeyCount: 0,
+      restartOriginIsDshApp: false,
+      restartStorageKeyCount: 0,
+      restartReadKeyPresent: false,
       persistenceOk: false,
       ok: false,
     },
@@ -1622,6 +1627,12 @@ async function checkAnnouncements(page, cfg, result) {
   await page.keyboard.press('Escape');
   await panel.first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
   result.announcements.panelClosed = !(await panel.first().isVisible().catch(() => false));
+  const storeInfo = await page.evaluate(() => ({
+    originIsDshApp: location.origin === 'dsh-app://app',
+    storageKeyCount: window.localStorage.length,
+  })).catch(() => ({ originIsDshApp: false, storageKeyCount: -1 }));
+  result.announcements.originIsDshApp = Boolean(storeInfo.originIsDshApp);
+  result.announcements.storageKeyCount = safeInt(storeInfo.storageKeyCount, -1, -1, 100);
   const a = result.announcements;
   a.ok = api.status === 200 && a.apiCacheControl === 'no-store' && a.apiNosniff && a.apiItemCount === 6
     && triggerPresent && a.initialUnread === 6 && a.unreadDotPresent && a.panelOpened
@@ -1640,6 +1651,14 @@ async function checkAnnouncementPersistence(page, result) {
   const label = present ? ((await trigger.first().getAttribute('aria-label').catch(() => '')) || '') : '';
   const unreadDot = present ? await trigger.first().locator('[data-slot="announcement-unread-dot"]').count().catch(() => 0) : 0;
   const stored = await readAnnouncementStoredReadCount(page);
+  const storeInfo = await page.evaluate(() => ({
+    originIsDshApp: location.origin === 'dsh-app://app',
+    storageKeyCount: window.localStorage.length,
+    readKeyPresent: window.localStorage.getItem('werden.research.announcements.read.v1') !== null,
+  })).catch(() => ({ originIsDshApp: false, storageKeyCount: -1, readKeyPresent: false }));
+  result.announcements.restartOriginIsDshApp = Boolean(storeInfo.originIsDshApp);
+  result.announcements.restartStorageKeyCount = safeInt(storeInfo.storageKeyCount, -1, -1, 100);
+  result.announcements.restartReadKeyPresent = Boolean(storeInfo.readKeyPresent);
   result.announcements.persistenceChecked = true;
   result.announcements.triggerLabelAfterRestartHasUnread = /条未读/.test(label);
   result.announcements.unreadDotAfterRestart = unreadDot > 0;
