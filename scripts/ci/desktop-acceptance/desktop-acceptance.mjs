@@ -1703,6 +1703,10 @@ async function runFull(browser, cfg, welcomePath, result) {
   const exitInfo = await exitToDsh(page);
   result.exit = exitInfo;
   if (!exitInfo.clean) throw new SafeFailure('EXIT_RESIDUE');
+  // Chromium commits localStorage writes to disk on a timer, and the runner force-stops the app
+  // immediately after this stage. Give the announcement read-state write time to reach disk
+  // before the cold-restart check reads it; the restart assertion itself is unchanged.
+  await new Promise(resolve => setTimeout(resolve, 12000));
   result.uiPhase = 'DONE';
   result.ok = true;
   result.failureCode = 'OK';
