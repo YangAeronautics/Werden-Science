@@ -1,7 +1,7 @@
 # 插件更新器设计/实施计划（交接研发工程）
 
-> 状态：设计交接文档，**本轮未修改任何业务代码**。  
-> 目标：参考 DS Bot 的更新机制，为 Werden-Science 的 24 包分发实现 Stable / Next 两通道的插件自更新；在 DSH 0.3.0-rc.4+ 上经 `pluginManager` 来源识别与 profile 包事务完成“用户确认后原地升级、下次启动生效”。  
+> 状态：设计交接文档，**本轮未修改任何业务代码**。
+> 目标：参考 DS Bot 的更新机制，为 Werden-Science 的 24 包分发实现 Stable / Next 两通道的插件自更新；在已验证的 DSH 0.3.0-rc.4 上经 `pluginManager` 来源识别与 profile 包事务完成“用户确认后原地升级、下次启动生效”（更早 rc.1–rc.3 需按支持区间实测；rc.5+ 尚未验证）。
 > 事实依据：[release-channels-feasibility-2026-12.md](release-channels-feasibility-2026-12.md)、[dsh-host-contract.md](../architecture/dsh-host-contract.md) 的 H76–H78、DS Bot `Fei-Craft/DS-Bot@e818174f` 的 `ds-bot/src/host/update.js` 与 `app/src/updates.mjs`。
 
 ## 1. 边界与不做的事
