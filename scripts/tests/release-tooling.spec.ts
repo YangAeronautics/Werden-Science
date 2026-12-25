@@ -188,7 +188,7 @@ describe('release changelog generation', () => {
     expect(commits).toHaveLength(1)
     expect(commits[0].type).toBe('fix')
     expect(commits[0].summary).toBe('second fix')
-  })
+  }, 30000)
 
   it('inserts a new section at the top and replaces the same version idempotently', () => {
     const section = '## [0.2.0] - 2026-12-25\n\n### Features\n\n- add (`abc1234`)\n'

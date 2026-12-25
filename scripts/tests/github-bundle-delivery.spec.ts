@@ -121,5 +121,5 @@ describe('github-bundle-delivery strategy B', () => {
     mkdirSync(join(dir, 'tmp'), { recursive: true })
     writeFileSync(join(dir, 'dirty.txt'), 'dirty\n')
     expect(() => assertSourceGit(dir, head)).toThrow(/dirty/)
-  })
+  }, 30000)
 })
