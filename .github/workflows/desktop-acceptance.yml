@@ -20,12 +20,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        hostVersion: ['0.3.0-rc.4', '0.3.0-rc.3', '0.3.0-rc.2', '0.3.0-rc.1']
-    # Candidate pins are the rc.1 trial candidate:
-    #   S2=f9500e48c7f570dc15eee1ee7dc19e5a500895d0
-    #   D2=def56ed3a5586e0cc363acd0f506e41ed30524ae
-    # (temporary distribution branch test/rc1-acceptance-f9500e48).
-    # The previous r4 acceptance chain remains reproducible from git history.
+        hostVersion: ['0.3.0-rc.5', '0.3.0-rc.4', '0.3.0-rc.3', '0.3.0-rc.2', '0.3.0-rc.1']
+    # Candidate pins are the frozen v0.2.0 candidate:
+    #   S3=4bcda948dc3e39dd9ada8bfdd18b5dfbad546a7a
+    #   D3=b7a2b8cb3be8c07cab931f43ae0712bd22be0d32
+    # (temporary distribution branch test/v020-acceptance-4bcda948).
+    # Matrix includes DSH rc.5 from the official Windows stable feed plus rc.4-rc.1.
+    # The previous r4/rc.1 acceptance chains remain reproducible from git history.
     # Update all three constants together under review; workflow inputs/secrets are not used.
     steps:
       - name: Checkout public Desktop acceptance scripts only
@@ -41,9 +42,9 @@ jobs:
         run: |
           & "$env:GITHUB_WORKSPACE\scripts\ci\desktop-acceptance\run-desktop-acceptance.ps1" `
             -HostVersion '${{ matrix.hostVersion }}' `
-            -Spec 'github:YangAeronautics/Werden-Science#def56ed3a5586e0cc363acd0f506e41ed30524ae' `
-            -SourceCommit 'f9500e48c7f570dc15eee1ee7dc19e5a500895d0' `
-            -DistCommit 'def56ed3a5586e0cc363acd0f506e41ed30524ae' `
+            -Spec 'github:YangAeronautics/Werden-Science#b7a2b8cb3be8c07cab931f43ae0712bd22be0d32' `
+            -SourceCommit '4bcda948dc3e39dd9ada8bfdd18b5dfbad546a7a' `
+            -DistCommit 'b7a2b8cb3be8c07cab931f43ae0712bd22be0d32' `
             -PlaywrightCoreVersion '1.66.1' `
             -InstallTimeoutSeconds 1200 `
             -UiTimeoutSeconds 1200 `
