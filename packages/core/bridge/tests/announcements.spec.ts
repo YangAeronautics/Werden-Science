@@ -111,6 +111,10 @@ describe('announcements static route', () => {
       ['link-progress', '2026-12-24', 'https://research.werdenai.com/progress/'],
       ['link-community-forum', '2026-12-25', 'https://community.werdenai.com/'],
     ])
+    // W316: the forum has seven public study discussions; the summary only claims no official announcements.
+    expect(links.find(item => item.id === 'link-community-forum')?.summary).toBe(
+      '官方公告、使用经验、问题求助、产品建议与成果展示；当前暂无官方公告。',
+    )
     for (const item of items) {
       expect(typeof item.id).toBe('string')
       expect(typeof item.title).toBe('string')
