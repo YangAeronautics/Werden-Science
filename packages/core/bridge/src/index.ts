@@ -48,6 +48,7 @@ import {
 import { cancelActiveInstitutionLogin, handleInstitutionRoute, isInstitutionRoute } from './institutions.ts'
 import { serveOnboardingMedia } from './onboarding-media.ts'
 import { serveResearchAgentAvatar } from './research-agent-avatars.ts'
+import { serveAnnouncements } from './announcements.ts'
 import { handleToolProbeRoute, isToolProbeRoute } from './tool-probes.ts'
 import { handleRuntimeBootstrapRoute, RuntimeBootstrapController, type RuntimeBootstrapRunners } from './runtime-bootstrap.ts'
 import { handleInsights, insightsService, InsightsRouteError, isInsightsRoute, noteInsightInteraction } from './insights.ts'
@@ -485,6 +486,7 @@ export function apply(ctx: Context, options: BridgeOptions = {}) {
       if ((get || req.method === 'HEAD') && await serveSkillEffect(route, req, res, signal)) return
       if ((get || req.method === 'HEAD') && await serveOnboardingMedia(route, req, res, signal)) return
       if ((get || req.method === 'HEAD') && await serveResearchAgentAvatar(route, req, res, signal)) return
+      if ((get || req.method === 'HEAD') && await serveAnnouncements(route, req, res, signal)) return
       if (get && await serveWorkspaceFiles(ws, route, q, res, signal)) return
 
       const imgMatch = get ? /^materials\/([^/]+)\/image$/.exec(route) : null

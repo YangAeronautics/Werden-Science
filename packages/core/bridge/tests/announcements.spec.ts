@@ -2,10 +2,14 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { EventEmitter } from 'node:events'
+import { createServer } from 'node:http'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { Writable } from 'node:stream'
-import { afterEach, describe, expect, it } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ANNOUNCEMENTS_ASSET_PATH, serveAnnouncements } from '../src/announcements.ts'
+import * as bridgePlugin from '../src/index.ts'
 
 const tempDirs: string[] = []
 afterEach(() => {
@@ -229,5 +233,146 @@ describe('announcements static route', () => {
     expect(handled).toBe(true)
     expect(out.statusCode).toBe(0)
     expect(out.body().byteLength).toBe(0)
+  })
+})
+
+// ------------------------------------------------ mounted bridge HTTP handler
+
+/**
+ * Boot the real `werden-bridge` plugin behind a temporary HTTP server, the same way
+ * `bridge.spec.ts` does: the plugin registers `/werden/api` and the test sends real requests
+ * through the mounted handler. Direct calls to `serveAnnouncements` cannot catch a missing
+ * route wiring in `src/index.ts`; this fixture can.
+ */
+async function withMountedBridge<T>(
+  run: (api: {
+    owner: (path: string, init?: RequestInit) => Promise<Response>
+    anonymous: (path: string, init?: RequestInit) => Promise<Response>
+  }) => Promise<T>,
+): Promise<T> {
+  const ctx = new Context()
+  let handler: ((req: IncomingMessage, res: ServerResponse) => Promise<void>) | undefined
+  const server = createServer((req, res) => (handler ? void handler(req, res) : res.writeHead(404).end()))
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/werden/api/`
+  const binding = { sessionId: 'mine', presetId: 'werden-supervisor', topicId: 'test-topic', title: 'Topic session' }
+  const workspace = {
+    evidence: { anchor: (id: string) => ({ anchorId: id, parseId: 'p1', page: 1, precision: 'page', bbox: null }) },
+    listBindings: () => [binding],
+    getBinding: (id: string) => (id === 'mine' ? binding : undefined),
+    snapshot: () => ({ nodes: [{ id: 'n1', kind: 'literature' }], edges: [], topics: [] }),
+    topicObjectSnapshot: () => ({ topics: [], objects: [], objectEdges: [], ghostObjects: [] }),
+    canvasObjectGraph: () => ({ topics: [], objects: [], objectEdges: [], ghostObjects: [], topicCanvases: [] }),
+    listOperations: () => [],
+    runs: { runningObjectIds: () => [], listActive: () => [] },
+    getActiveObjectScope: async (id: string) => (id === '99820000-0000-4000-8000-000000000001' ? { kind: 'survey' } : null),
+    listCustomPresets: () => [],
+    latestEventSeq: () => 0,
+    eventsSince: () => [],
+    appendEvent() {},
+  }
+  const send = vi.fn(async () => ({ opId: 'op-1' }))
+  const state = vi.fn(async () => ({ running: false }))
+  for (const [key, value] of Object.entries({
+    webServer: {
+      register: (r: { path: string; handler: typeof handler }) => {
+        expect(r.path).toBe('/werden/api')
+        handler = r.handler
+        return () => {
+          handler = undefined
+        }
+      },
+    },
+    connection: {
+      fetch: { register: () => async () => {} },
+      admit: (req: IncomingMessage) =>
+        req.headers.cookie === 'owner'
+          ? { peer: { principal: { kind: 'owner' }, signal: new AbortController().signal } }
+          : { rejection: 401 },
+    },
+    werdenWorkspace: workspace,
+    werdenObjects: { read: async (_id: string, file: string, n: number) => `${file}:${n}` },
+    werdenAgents: { listDomains: () => [], sendToSession: send },
+    sessionController: { state, prompt: send, events: async () => ({ records: [], hasMore: false }) },
+  })) ctx.provide(key as never, value as never)
+  const fiber = ctx.plugin(bridgePlugin)
+  await fiber.await()
+  try {
+    const request = (cookie?: string) => (path: string, init: RequestInit = {}) =>
+      fetch(base + path, {
+        ...init,
+        headers: {
+          ...(init.headers as Record<string, string> | undefined),
+          ...(cookie ? { cookie } : {}),
+        },
+      })
+    return await run({ owner: request('owner'), anonymous: request() })
+  } finally {
+    await ctx.fiber.dispose()
+    server.closeAllConnections()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+  }
+}
+
+describe('announcements through the mounted bridge HTTP handler', () => {
+  it('serves GET/HEAD /werden/api/announcements and leaves other routes untouched', async () => {
+    await withMountedBridge(async ({ owner, anonymous }) => {
+      const get = await owner('announcements')
+      expect(get.status).toBe(200)
+      expect(get.headers.get('content-type')).toBe('application/json; charset=utf-8')
+      expect(get.headers.get('cache-control')).toBe('no-store')
+      expect(get.headers.get('x-content-type-options')).toBe('nosniff')
+      const text = await get.text()
+      expect(Number(get.headers.get('content-length'))).toBe(Buffer.byteLength(text))
+      const body = JSON.parse(text) as {
+        schemaVersion?: unknown
+        channels?: { next?: unknown }
+        items?: Array<Record<string, unknown>>
+      }
+      expect(body.schemaVersion).toBe(1)
+      expect(body.items).toHaveLength(6)
+      expect(body.items?.map(item => item.id)).toEqual([
+        'release-v0.1.0-r5',
+        'release-v0.1.0-r4',
+        'release-v0.1.0-r3',
+        'link-download-install',
+        'link-progress',
+        'link-community-forum',
+      ])
+      expect(body.channels?.next).toBeNull()
+      expect(body.items?.some(item => item.type === 'announcement' || item.channel === 'next')).toBe(false)
+
+      const head = await owner('announcements', { method: 'HEAD' })
+      expect(head.status).toBe(200)
+      expect(head.headers.get('content-type')).toBe('application/json; charset=utf-8')
+      expect(head.headers.get('cache-control')).toBe('no-store')
+      expect(head.headers.get('x-content-type-options')).toBe('nosniff')
+      expect(head.headers.get('content-length')).toBe(String(Buffer.byteLength(text)))
+      expect((await head.arrayBuffer()).byteLength).toBe(0)
+
+      // The owner boundary is enforced before the announcements route is reached.
+      expect((await anonymous('announcements')).status).toBe(401)
+
+      // POST must not be answered 200 by the static feed route.
+      const post = await owner('announcements', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{}',
+      })
+      expect([404, 405]).toContain(post.status)
+      expect(post.status).not.toBe(200)
+
+      // Paths that only share the prefix are unknown routes, never the feed.
+      const nested = await owner('announcements/not-a-route')
+      expect(nested.status).toBe(404)
+      const padded = await owner('announcements/')
+      expect(padded.status).toBe(404)
+
+      // Existing routes keep working through the same mounted handler.
+      const snapshot = await owner('snapshot')
+      expect(snapshot.status).toBe(200)
+      expect(await snapshot.json()).toMatchObject({ bindings: expect.any(Array) })
+      expect((await owner('pdf-worker')).status).toBe(200)
+    })
   })
 })
