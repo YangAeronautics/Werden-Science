@@ -1,0 +1,313 @@
+name: Next Release
+
+# Daily Next preview channel. A scheduled run publishes a Next GitHub prerelease
+# only when main has new commits since the previous Next source commit. A manual
+# dispatch defaults to dry_run=true so it can validate the plan and artifacts
+# without pushing a tag or publishing anything.
+#
+# Versioning: vX.Y.Z-next.YYYYMMDD[.N] (UTC date; .N only for a repeat same-day
+# build). Next is always a prerelease, Latest is never changed, and Next->Stable
+# promotion uses a normal stable release dispatch (e.g. v0.2.0).
+#
+# npm publishing is intentionally NOT part of this workflow yet; it remains an
+# open decision (see docs/operations/release-automation.md).
+
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Run even when main has no new commits since the last Next source
+        type: boolean
+        default: false
+      base_version:
+        description: Optional next stable base X.Y.Z (otherwise vars.RELEASE_NEXT_BASE or Conventional Commit analysis)
+        type: string
+        required: false
+        default: ''
+      dsh_version:
+        description: Verified DSH host version used for release:check (fallback vars.RELEASE_DSH_TARGET)
+        type: string
+        required: false
+        default: ''
+      dry_run:
+        description: Validate, plan and pack only; do not push a tag or publish a Release
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: next-release
+  cancel-in-progress: false
+
+jobs:
+  next-release:
+    name: Plan, validate and publish Next (no Latest change)
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: write
+      issues: read
+    env:
+      GH_TOKEN: ${{ secrets.RELEASE_BOT_TOKEN || github.token }}
+      DSH_TARGET: ${{ inputs.dsh_version || vars.RELEASE_DSH_TARGET }}
+      RELEASE_NEXT_BASE: ${{ vars.RELEASE_NEXT_BASE }}
+      INPUT_FORCE: ${{ inputs.force == true && 'true' || 'false' }}
+      INPUT_BASE: ${{ inputs.base_version }}
+    steps:
+      - name: Checkout main with full history and tags
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_BOT_TOKEN || github.token }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+
+      - name: Plan Next release
+        id: plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${DSH_TARGET:-}" ]; then
+            echo "::error::No DSH target configured. Pass workflow_dispatch input dsh_version or set repository variable RELEASE_DSH_TARGET."
+            exit 1
+          fi
+          git fetch origin main --tags --force
+          git checkout -B main origin/main
+          source_sha="$(git rev-parse HEAD)"
+          prev_tag="$(git for-each-ref --sort=-creatordate --format='%(refname:short)' 'refs/tags/v*-next.*' | head -n1 || true)"
+          prev_source=""
+          if [ -n "$prev_tag" ]; then
+            tag_commit="$(git rev-list -n1 "$prev_tag")"
+            prev_source="$(git log -1 --format=%B "$tag_commit" | sed -n 's/^Next-Source-Sha: //p' | head -n1)"
+            if [ -z "$prev_source" ]; then
+              prev_source="$(git rev-parse "${tag_commit}^" 2>/dev/null || true)"
+            fi
+          fi
+          should_run=true
+          if [ "${INPUT_FORCE:-false}" != "true" ] && [ -n "$prev_source" ]; then
+            if git merge-base --is-ancestor "$prev_source" "$source_sha" 2>/dev/null; then
+              ahead="$(git rev-list --count "$prev_source..$source_sha")"
+              if [ "$ahead" -eq 0 ]; then
+                should_run=false
+                echo "main ($source_sha) has no commits since previous Next source $prev_source ($prev_tag); skipping." | tee -a "$GITHUB_STEP_SUMMARY"
+              fi
+            fi
+          fi
+          base_version="${INPUT_BASE:-${RELEASE_NEXT_BASE:-}}"
+          version=""
+          tag=""
+          if [ "$should_run" = "true" ]; then
+            if [ -z "$base_version" ]; then
+              stable_tag="$(git tag --merged HEAD --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1 || true)"
+              if [ -n "$stable_tag" ]; then
+                base_version="$(node scripts/release-version.mjs next-base --root . --current-version "${stable_tag#v}" --from "$stable_tag" --to "$source_sha")"
+              else
+                root_version="$(node -p "require('./package.json').version")"
+                base_version="$(node scripts/release-version.mjs next-base --root . --current-version "$root_version")"
+              fi
+            fi
+            node -e "import('./scripts/release-version.mjs').then(m=>{if(!m.isValidStableVersion(process.argv[1])) throw new Error('base_version must be stable X.Y.Z')})" "$base_version"
+            tags_file="$(mktemp)"
+            git tag --list > "$tags_file"
+            version="$(node scripts/release-version.mjs next-version --base-version "$base_version" --tags-file "$tags_file")"
+            rm -f "$tags_file"
+            tag="v${version}"
+            if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+              echo "::error::tag $tag already exists locally"
+              exit 1
+            fi
+            if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
+              echo "::error::tag $tag already exists on origin"
+              exit 1
+            fi
+          fi
+          {
+            echo "should_run=$should_run"
+            echo "version=$version"
+            echo "tag=$tag"
+            echo "base_version=$base_version"
+            echo "source_sha=$source_sha"
+            echo "prev_source=$prev_source"
+            echo "prev_tag=$prev_tag"
+          } >> "$GITHUB_OUTPUT"
+          echo "### Next release plan" >> "$GITHUB_STEP_SUMMARY"
+          echo "- should_run: \`$should_run\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- version: \`${version:-n/a}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- source: \`$source_sha\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- DSH target: \`$DSH_TARGET\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Release blocker gate (P0 / release-blocker)
+        if: steps.plan.outputs.should_run == 'true'
+        run: node scripts/release-blockers.mjs --repo "$GITHUB_REPOSITORY" --json
+
+      - name: Install dependencies
+        if: steps.plan.outputs.should_run == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Stamp Next version and CHANGELOG on detached commit
+        id: stamp
+        if: steps.plan.outputs.should_run == 'true'
+        shell: bash
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          TAG: ${{ steps.plan.outputs.tag }}
+          SOURCE_SHA: ${{ steps.plan.outputs.source_sha }}
+          PREV_SOURCE: ${{ steps.plan.outputs.prev_source }}
+        run: |
+          set -euo pipefail
+          node scripts/release-version.mjs bump --version "$VERSION" --write
+          from_args=()
+          if [ -n "${PREV_SOURCE:-}" ]; then from_args=(--from "$PREV_SOURCE"); fi
+          node scripts/release-changelog.mjs generate \
+            --version "$VERSION" --channel next \
+            ${from_args[@]+"${from_args[@]}"} \
+            --date "$(date -u +%F)" \
+            --write --notes-file "$RUNNER_TEMP/release-notes.md"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json
+          if [ -f CHANGELOG.md ]; then git add CHANGELOG.md; fi
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            git add -- "$file"
+          done < <(git diff --name-only -- 'packages/*/*/package.json')
+          unexpected="$(git diff --cached --name-only | grep -Ev '^(package\.json|CHANGELOG\.md|packages/[^/]+/[^/]+/package\.json)$' || true)"
+          if [ -n "$unexpected" ]; then
+            echo "::error::unexpected changed files: $unexpected"
+            exit 1
+          fi
+          git commit -m "release(next): $TAG" -m "Next-Source-Sha: $SOURCE_SHA"
+          echo "release_commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "release_tree=$(git rev-parse HEAD^{tree})" >> "$GITHUB_OUTPUT"
+
+      - name: Run repository gate
+        if: steps.plan.outputs.should_run == 'true'
+        run: pnpm run gate
+
+      - name: Release preflight, pack and verify artifacts
+        if: steps.plan.outputs.should_run == 'true'
+        shell: bash
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          RELEASE_COMMIT: ${{ steps.stamp.outputs.release_commit }}
+        run: |
+          set -euo pipefail
+          pnpm run release:check -- --dsh "$DSH_TARGET"
+          GITHUB_SHA="$RELEASE_COMMIT" pnpm run release:pack -- --dsh "$DSH_TARGET"
+          node scripts/release-artifacts.mjs verify-dir --dir "dist/release/$VERSION" --version "$VERSION" --json
+
+      - name: Dry-run summary
+        if: steps.plan.outputs.should_run == 'true' && inputs.dry_run == true
+        shell: bash
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          TAG: ${{ steps.plan.outputs.tag }}
+          RELEASE_COMMIT: ${{ steps.stamp.outputs.release_commit }}
+        run: |
+          {
+            echo "### Next release dry-run"
+            echo "- Version: \`$VERSION\`"
+            echo "- Tag (not pushed): \`$TAG\`"
+            echo "- Release commit (local only): \`$RELEASE_COMMIT\`"
+            echo "- Artifacts verified at \`dist/release/$VERSION\`"
+            echo "- No tag was pushed and no GitHub Release was created."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "[PASS] Next dry-run complete for $VERSION; no external writes performed."
+
+      - name: Push Next tag
+        if: steps.plan.outputs.should_run == 'true' && inputs.dry_run != true
+        shell: bash
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          TAG: ${{ steps.plan.outputs.tag }}
+          RELEASE_COMMIT: ${{ steps.stamp.outputs.release_commit }}
+        run: |
+          set -euo pipefail
+          git tag -a "$TAG" -m "Werden Science $VERSION (Next)" "$RELEASE_COMMIT"
+          git push origin "refs/tags/$TAG"
+          remote_commit="$(git ls-remote --tags origin "refs/tags/$TAG^{}" | awk '{print $1}' | head -n1)"
+          if [ "$remote_commit" != "$RELEASE_COMMIT" ]; then
+            echo "::error::remote tag $TAG peels to ${remote_commit:-<missing>}, expected $RELEASE_COMMIT"
+            exit 1
+          fi
+
+      - name: Create draft Next Release and upload assets
+        if: steps.plan.outputs.should_run == 'true' && inputs.dry_run != true
+        shell: bash
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          TAG: ${{ steps.plan.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" --draft --prerelease --latest=false --verify-tag \
+            --title "Werden Science $TAG (Next)" --notes-file "$RUNNER_TEMP/release-notes.md"
+          gh release upload "$TAG" "dist/release/$VERSION"/*
+
+      - name: Verify draft assets before publishing
+        if: steps.plan.outputs.should_run == 'true' && inputs.dry_run != true
+        shell: bash
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          TAG: ${{ steps.plan.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          node scripts/release-artifacts.mjs verify-release --tag "$TAG" --version "$VERSION" \
+            --dir "dist/release/$VERSION" --expect-draft true --expect-prerelease true --expect-immutable false --json \
+            < "$RUNNER_TEMP/releases.json"
+
+      - name: Publish Next prerelease (never Latest) and verify
+        if: steps.plan.outputs.should_run == 'true' && inputs.dry_run != true
+        shell: bash
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          TAG: ${{ steps.plan.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          release_id="$(node -e "const rs=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); const r=rs.find(x=>x.tag_name===process.argv[2]); if(!r) process.exit(1); process.stdout.write(String(r.id))" "$RUNNER_TEMP/releases.json" "$TAG")"
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" -F draft=false -f make_latest=false
+          verified=false
+          for _ in 1 2 3 4 5; do
+            gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+            if node scripts/release-artifacts.mjs verify-release --tag "$TAG" --version "$VERSION" \
+              --dir "dist/release/$VERSION" --expect-draft false --expect-prerelease true --expect-immutable true --json \
+              < "$RUNNER_TEMP/releases.json" > "$RUNNER_TEMP/release-verify.json"; then
+              verified=true
+              break
+            fi
+            sleep 3
+          done
+          cat "$RUNNER_TEMP/release-verify.json" || true
+          if [ "$verified" != "true" ]; then
+            node scripts/release-artifacts.mjs verify-release --tag "$TAG" --version "$VERSION" \
+              --dir "dist/release/$VERSION" --expect-draft false --expect-prerelease true --expect-immutable true --json \
+              < "$RUNNER_TEMP/releases.json"
+            exit 1
+          fi
+          latest_tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          if [ "$latest_tag" = "$TAG" ]; then
+            echo "::error::Next prerelease $TAG must not change Latest"
+            exit 1
+          fi
+          {
+            echo "### Next release published"
+            echo "- Tag: \`$TAG\` (prerelease=true, draft=false, immutable=true, latest=false)"
+            echo "- Release id: \`$release_id\`"
+            echo "- Current Latest remains: \`$latest_tag\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "[PASS] Next prerelease $TAG published; Latest remains $latest_tag."
