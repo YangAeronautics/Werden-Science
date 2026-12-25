@@ -1,6 +1,6 @@
 {
   "name": "@werden-science/dsh-knowledge",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Local cross-paper domain knowledge: contribution cards, research threads and living insights for Werden research sessions.",
   "publishConfig": {
     "access": "public"

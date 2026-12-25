@@ -1,6 +1,6 @@
 {
   "name": "@werden-science/dsh-ui-kit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Scoped Shadcn v4 OKLCH multi-skin design tokens and UI primitives for Werden Science DSH client plugins.",
   "publishConfig": {
     "access": "public"

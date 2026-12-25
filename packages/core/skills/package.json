@@ -1,6 +1,6 @@
 {
   "name": "@werden-science/dsh-skills",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Bundled, reviewed OpenScience research skills for Werden agents",
   "publishConfig": {
     "access": "public"

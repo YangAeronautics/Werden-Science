@@ -1,6 +1,6 @@
 {
   "name": "@werden-science/dsh-figure-studio",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Independently toggleable Scientific Figure Studio sub-plugin: Tavotto sidecar integration and curated Python plotting catalog for Werden Science.",
   "publishConfig": {
     "access": "public"

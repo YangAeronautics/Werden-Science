@@ -1,6 +1,6 @@
 {
   "name": "@werden-science/dsh-insights-view",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Workbench contributions for local research insights",
   "publishConfig": {
     "access": "public"

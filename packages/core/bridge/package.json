@@ -1,6 +1,6 @@
 {
   "name": "@werden-science/dsh-bridge",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Authenticated Werden HTTP routes and managed session event projection",
   "publishConfig": {
     "access": "public"
