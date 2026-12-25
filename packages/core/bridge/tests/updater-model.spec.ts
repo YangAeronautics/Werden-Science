@@ -1,0 +1,333 @@
+import { describe, expect, it, vi } from 'vitest'
+import {
+  UPDATER_REPOSITORY_NAME,
+  UPDATER_REPOSITORY_OWNER,
+  UpdaterDiscoveryError,
+  checkUpdaterCompatibility,
+  discoverUpdaterRelease,
+  isCandidateEligible,
+  parseUpdaterSource,
+  sanitizeReleaseText,
+} from '../src/updater-model.ts'
+
+const API = 'https://api.github.test'
+const RAW = 'https://raw.test'
+const RELEASE_HTML = 'https://github.com/YangAeronautics/Werden-Science/releases/tag/'
+
+function release(tag: string, extra: Record<string, unknown> = {}) {
+  return {
+    tag_name: tag,
+    name: tag,
+    body: `Notes for ${tag}`,
+    draft: false,
+    prerelease: tag.includes('-next.'),
+    published_at: '2026-12-25T00:00:00Z',
+    html_url: `${RELEASE_HTML}${tag}`,
+    ...extra,
+  }
+}
+
+function manifest(version: string, enginesDsh = '>=0.3.0-rc.1 <0.4.0-0', name = '@werden-science/dsh-science') {
+  return { name, version, engines: { dsh: enginesDsh } }
+}
+
+function json(value: unknown, status = 200): Response {
+  return new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } })
+}
+
+function fakeFetch(handlers: {
+  latest?: () => Response | Promise<Response>
+  releases?: (url: string) => Response | Promise<Response>
+  manifest?: (url: string) => Response | Promise<Response>
+}) {
+  const urls: string[] = []
+  const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input)
+    urls.push(url)
+    if (url.endsWith('/releases/latest')) {
+      if (handlers.latest) return await handlers.latest()
+      return json({ message: 'Not Found' }, 404)
+    }
+    if (url.includes('/releases?')) {
+      if (handlers.releases) return await handlers.releases(url)
+      return json([])
+    }
+    if (url.includes('/raw.test/') || url.includes('packages/bundle/science/package.json')) {
+      if (handlers.manifest) return await handlers.manifest(url)
+      throw new Error('unexpected manifest fetch')
+    }
+    void init
+    throw new Error(`unexpected fetch: ${url}`)
+  }) as unknown as typeof fetch
+  return { fetchImpl, urls }
+}
+
+const base = { fetchImpl: fakeFetch({}).fetchImpl, apiBaseUrl: API, rawBaseUrl: RAW, timeoutMs: 500 }
+
+describe('updater source parsing', () => {
+  it('recognizes official version tags and builds the fixed spec locally', () => {
+    expect(parseUpdaterSource('github:YangAeronautics/Werden-Science#v0.2.0')).toEqual({
+      kind: 'tag',
+      raw: 'github:YangAeronautics/Werden-Science#v0.2.0',
+      tag: 'v0.2.0',
+      version: '0.2.0',
+      spec: 'github:YangAeronautics/Werden-Science#v0.2.0',
+    })
+    expect(parseUpdaterSource('github:yangaeronautics/werden-science#v0.2.0-next.20261225')).toMatchObject({
+      kind: 'tag',
+      version: '0.2.0-next.20261225',
+      spec: 'github:YangAeronautics/Werden-Science#v0.2.0-next.20261225',
+    })
+    expect(parseUpdaterSource('https://github.com/YangAeronautics/Werden-Science.git#v0.2.0')).toMatchObject({
+      kind: 'tag',
+      tag: 'v0.2.0',
+      spec: 'github:YangAeronautics/Werden-Science#v0.2.0',
+    })
+    expect(parseUpdaterSource('git@github.com:YangAeronautics/Werden-Science.git#v0.2.0')).toMatchObject({ kind: 'tag' })
+  })
+
+  it('classifies fixed commits and non-version refs as legacy-commit without auto-update', () => {
+    for (const source of [
+      'github:YangAeronautics/Werden-Science#def56ed3a5586e0cc363acd0f506e41ed30524ae',
+      'github:YangAeronautics/Werden-Science#main',
+      'github:YangAeronautics/Werden-Science',
+      'github:YangAeronautics/Werden-Science#v0.1.0-r5',
+    ]) {
+      expect(parseUpdaterSource(source)).toMatchObject({ kind: 'legacy-commit', tag: null, version: null, spec: null })
+    }
+  })
+
+  it('refuses other repositories, local paths, tarballs, registry and unknown sources', () => {
+    expect(parseUpdaterSource('github:OtherOrg/Fork#v0.2.0').kind).toBe('other-repo')
+    expect(parseUpdaterSource('https://github.com/OtherOrg/Fork.git#v0.2.0').kind).toBe('other-repo')
+    expect(parseUpdaterSource('file:C:/work/werden').kind).toBe('local')
+    expect(parseUpdaterSource('link:../werden-science').kind).toBe('local')
+    expect(parseUpdaterSource('C:\\work\\werden')).toBeTruthy()
+    expect(parseUpdaterSource('workspace:*').kind).toBe('local')
+    expect(parseUpdaterSource('https://example.com/bundle.tgz').kind).toBe('local')
+    expect(parseUpdaterSource('@werden-science/dsh-science@0.2.0').kind).toBe('registry')
+    expect(parseUpdaterSource('@werden-science/dsh-science').kind).toBe('registry')
+    expect(parseUpdaterSource('some-random-string').kind).toBe('unknown')
+    expect(parseUpdaterSource(null).kind).toBe('unknown')
+  })
+})
+
+describe('updater release discovery', () => {
+  it('Stable: falls back to release listing when latest is a legacy v0.1.0-r5 tag and picks the highest legal stable', async () => {
+    const { fetchImpl, urls } = fakeFetch({
+      latest: () => json(release('v0.1.0-r5', { prerelease: false })),
+      releases: () =>
+        json([
+          release('v0.3.0', { draft: true }),
+          release('v0.3.0-next.20261226'),
+          release('v0.2.1', { name: 'Fix <script>alert(1)</script><b>bug</b>', body: 'Hello <script>evil()</script><b>world</b>\u0000' }),
+          release('v0.2.0', { html_url: 'https://evil.example/releases/tag/v0.2.0' }),
+          release('v0.1.9-r5'),
+        ]),
+      manifest: () => json(manifest('0.2.1', '>=0.3.0-rc.3 <0.4.0-0')),
+    })
+    const candidate = await discoverUpdaterRelease({ ...base, fetchImpl, channel: 'stable', currentVersion: '0.1.0' })
+    expect(candidate).toMatchObject({
+      version: '0.2.1',
+      tag: 'v0.2.1',
+      spec: 'github:YangAeronautics/Werden-Science#v0.2.1',
+      channel: 'stable',
+      title: 'Fix bug',
+      notes: 'Hello world',
+      requiredDshRange: '>=0.3.0-rc.3 <0.4.0-0',
+      prerelease: false,
+    })
+    expect(urls.some(url => url.endsWith('/releases/latest'))).toBe(true)
+    expect(urls.some(url => url.includes('/releases?per_page=100'))).toBe(true)
+  })
+
+  it('Stable: uses a valid /releases/latest stable directly and never accepts a prerelease', async () => {
+    const direct = fakeFetch({
+      latest: () => json(release('v0.2.0')),
+      manifest: () => json(manifest('0.2.0')),
+    })
+    const candidate = await discoverUpdaterRelease({ ...base, fetchImpl: direct.fetchImpl, channel: 'stable', currentVersion: '0.1.0' })
+    expect(candidate).toMatchObject({ version: '0.2.0', tag: 'v0.2.0', prerelease: false })
+    expect(direct.urls.some(url => url.includes('/releases?'))).toBe(false)
+
+    const prereleaseLatest = fakeFetch({
+      latest: () => json(release('v0.2.0-next.20261225', { prerelease: true })),
+      releases: () => json([release('v0.2.0-next.20261226'), release('v0.1.0-r5', { prerelease: false })]),
+    })
+    expect(
+      await discoverUpdaterRelease({ ...base, fetchImpl: prereleaseLatest.fetchImpl, channel: 'stable', currentVersion: '0.1.0' }),
+    ).toBeNull()
+  })
+
+  it('Stable: refuses downgrade and supports Next -> stable promotion only when stable is higher', async () => {
+    const promote = fakeFetch({
+      latest: () => json(release('v0.2.0')),
+      manifest: () => json(manifest('0.2.0')),
+    })
+    expect(
+      await discoverUpdaterRelease({ ...base, fetchImpl: promote.fetchImpl, channel: 'stable', currentVersion: '0.2.0-next.20261225' }),
+    ).toMatchObject({ version: '0.2.0', channel: 'stable' })
+    expect(
+      await discoverUpdaterRelease({ ...base, fetchImpl: promote.fetchImpl, channel: 'stable', currentVersion: '0.2.0' }),
+    ).toBeNull()
+    expect(
+      await discoverUpdaterRelease({ ...base, fetchImpl: promote.fetchImpl, channel: 'stable', currentVersion: '0.3.0' }),
+    ).toBeNull()
+  })
+
+  it('Next: lists releases, skips drafts and legacy tags, accepts Next and stable, and picks the highest SemVer', async () => {
+    const { fetchImpl, urls } = fakeFetch({
+      releases: () =>
+        json([
+          release('v0.4.0', { draft: true }),
+          release('v0.3.0-next.20261227', { prerelease: true }),
+          release('v0.3.0-next.20261226.2', { prerelease: true }),
+          release('v0.2.0', { prerelease: false }),
+          release('v0.1.0-r5', { prerelease: false }),
+          release('v0.1.9'),
+        ]),
+      manifest: () => json(manifest('0.3.0-next.20261227', '>=0.3.0-rc.1 <0.4.0-0')),
+    })
+    const candidate = await discoverUpdaterRelease({ ...base, fetchImpl, channel: 'next', currentVersion: '0.2.0' })
+    expect(candidate).toMatchObject({
+      version: '0.3.0-next.20261227',
+      tag: 'v0.3.0-next.20261227',
+      spec: 'github:YangAeronautics/Werden-Science#v0.3.0-next.20261227',
+      channel: 'next',
+      prerelease: true,
+    })
+    expect(urls.some(url => url.endsWith('/releases/latest'))).toBe(false)
+
+    const promotion = fakeFetch({
+      releases: () => json([release('v0.2.0-next.20261225', { prerelease: true }), release('v0.2.0', { prerelease: false })]),
+      manifest: () => json(manifest('0.2.0')),
+    })
+    await expect(
+      discoverUpdaterRelease({ ...base, fetchImpl: promotion.fetchImpl, channel: 'next', currentVersion: '0.2.0-next.20261225' }),
+    ).resolves.toMatchObject({ version: '0.2.0', prerelease: false })
+  })
+
+  it('Next: current newer than all eligible releases returns null (no downgrade)', async () => {
+    const { fetchImpl } = fakeFetch({
+      releases: () => json([release('v0.2.0-next.20261225', { prerelease: true })]),
+    })
+    await expect(
+      discoverUpdaterRelease({ ...base, fetchImpl, channel: 'next', currentVersion: '0.2.0-next.20261226' }),
+    ).resolves.toBeNull()
+  })
+
+  it('rejects target manifests whose name/version/engines.dsh disagree with the tag', async () => {
+    for (const bad of [manifest('9.9.9'), manifest('0.2.0', 'not a range'), manifest('0.2.0', '>=0.3.0-rc.1', 'wrong-name'), { version: '0.2.0' }]) {
+      const { fetchImpl } = fakeFetch({
+        latest: () => json(release('v0.2.0')),
+        manifest: () => json(bad),
+      })
+      await expect(
+        discoverUpdaterRelease({ ...base, fetchImpl, channel: 'stable', currentVersion: '0.1.0' }),
+      ).rejects.toMatchObject({ code: 'TARGET_MANIFEST_INVALID' })
+    }
+  })
+
+  it('maps rate limits, network failures, timeouts and invalid JSON to discovery errors (never "up to date")', async () => {
+    const rate = fakeFetch({ latest: () => json({ message: 'rate' }, 403) })
+    await expect(
+      discoverUpdaterRelease({ ...base, fetchImpl: rate.fetchImpl, channel: 'stable', currentVersion: '0.1.0' }),
+    ).rejects.toMatchObject({ code: 'GITHUB_RATE_LIMITED' })
+    expect(rate.urls.some(url => url.includes('/releases?'))).toBe(false)
+
+    const network = vi.fn(async () => {
+      throw new TypeError('fetch failed')
+    }) as unknown as typeof fetch
+    await expect(
+      discoverUpdaterRelease({ ...base, fetchImpl: network, channel: 'stable', currentVersion: '0.1.0' }),
+    ).rejects.toMatchObject({ code: 'UPDATE_CHECK_NETWORK' })
+
+    const hang = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new Error('aborted')))
+    })) as unknown as typeof fetch
+    await expect(
+      discoverUpdaterRelease({ ...base, timeoutMs: 20, fetchImpl: hang, channel: 'stable', currentVersion: '0.1.0' }),
+    ).rejects.toMatchObject({ code: 'UPDATE_CHECK_TIMEOUT' })
+
+    const invalidJson = vi.fn(async () => new Response('not-json', { status: 200 })) as unknown as typeof fetch
+    await expect(
+      discoverUpdaterRelease({ ...base, fetchImpl: invalidJson, channel: 'stable', currentVersion: '0.1.0' }),
+    ).rejects.toBeInstanceOf(UpdaterDiscoveryError)
+
+    const cancelled = new AbortController()
+    cancelled.abort()
+    await expect(
+      discoverUpdaterRelease({ ...base, fetchImpl: network, channel: 'stable', currentVersion: '0.1.0', signal: cancelled.signal }),
+    ).rejects.toMatchObject({ code: 'UPDATE_CHECK_CANCELLED' })
+  })
+
+  it('rejects an invalid current version before contacting GitHub', async () => {
+    const { fetchImpl, urls } = fakeFetch({})
+    await expect(
+      discoverUpdaterRelease({ ...base, fetchImpl, channel: 'stable', currentVersion: '0.1.0-r5' }),
+    ).rejects.toMatchObject({ code: 'CURRENT_VERSION_INVALID' })
+    expect(urls).toHaveLength(0)
+  })
+
+  it('sanitizes remote release text to bounded plain text', () => {
+    const sanitized = sanitizeReleaseText('A <script>evil()</script><b>bold</b>\u0000\r\n\r\n\r\nB', 1000)
+    expect(sanitized).toBe('A bold\n\nB')
+    expect(sanitizeReleaseText('x'.repeat(5000), 4000).length).toBe(4000)
+    expect(sanitizeReleaseText(null, 100)).toBe('')
+  })
+})
+
+describe('updater DSH compatibility preflight', () => {
+  it('passes verified DSH and allows declared-but-unverified DSH with the strategy B notice', () => {
+    expect(checkUpdaterCompatibility('0.3.0-rc.4', { requiredDshRange: '>=0.3.0-rc.1 <0.4.0-0' })).toMatchObject({
+      status: 'compatible',
+      currentDsh: '0.3.0-rc.4',
+      minimumDsh: '0.3.0-rc.1',
+    })
+    const unverified = checkUpdaterCompatibility('0.3.0-rc.5', { requiredDshRange: '>=0.3.0-rc.1 <0.4.0-0' })
+    expect(unverified).toMatchObject({
+      status: 'compatible-unverified',
+      currentDsh: '0.3.0-rc.5',
+      requiredDshRange: '>=0.3.0-rc.1 <0.4.0-0',
+    })
+    expect(unverified.message).toContain('当前 DSH 版本尚未经过我们验证')
+  })
+
+  it('refuses when the target requires a higher DSH and gives current/required/upgrade guidance', () => {
+    const result = checkUpdaterCompatibility('0.3.0-rc.2', { requiredDshRange: '>=0.3.0-rc.3 <0.4.0-0' })
+    expect(result).toMatchObject({
+      status: 'needs-dsh',
+      currentDsh: '0.3.0-rc.2',
+      requiredDshRange: '>=0.3.0-rc.3 <0.4.0-0',
+      minimumDsh: '0.3.0-rc.3',
+    })
+    expect(result.message).toContain('需要先升级 DeepSeek Harness')
+    expect(result.message).toContain('0.3.0-rc.2')
+    expect(result.message).toContain('>=0.3.0-rc.3 <0.4.0-0')
+    expect(result.upgradeMethod).toContain('升级')
+  })
+
+  it('distinguishes hosts above/outside the target range from hosts that need upgrading', () => {
+    const tooNew = checkUpdaterCompatibility('0.4.0-alpha.1', { requiredDshRange: '>=0.3.0-rc.1 <0.4.0-0' })
+    expect(tooNew.status).toBe('incompatible-dsh')
+    expect(tooNew.message).not.toContain('需要先升级 DeepSeek Harness')
+    expect(tooNew.upgradeMethod).toBeTruthy()
+  })
+
+  it('refuses unknown current DSH and invalid target ranges', () => {
+    expect(checkUpdaterCompatibility(null, { requiredDshRange: '>=0.3.0-rc.1 <0.4.0-0' }).status).toBe('unknown')
+    expect(checkUpdaterCompatibility('not-semver', { requiredDshRange: '>=0.3.0-rc.1 <0.4.0-0' }).status).toBe('unknown')
+    expect(checkUpdaterCompatibility('0.3.0-rc.4', { requiredDshRange: 'not a range' }).status).toBe('invalid-target')
+    expect(checkUpdaterCompatibility('0.3.0-rc.4', { requiredDshRange: '' }).status).toBe('invalid-target')
+  })
+})
+
+describe('updater candidate eligibility helper', () => {
+  it('keeps stable and next channel rules distinct', () => {
+    expect(isCandidateEligible('0.1.0', '0.2.0-next.20261225', 'stable')).toBe(false)
+    expect(isCandidateEligible('0.1.0', '0.2.0-next.20261225', 'next')).toBe(true)
+    expect(isCandidateEligible('0.1.0', '0.1.0', 'next')).toBe(false)
+    expect(UPDATER_REPOSITORY_OWNER).toBe('YangAeronautics')
+    expect(UPDATER_REPOSITORY_NAME).toBe('Werden-Science')
+  })
+})

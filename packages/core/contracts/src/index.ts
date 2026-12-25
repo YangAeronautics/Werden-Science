@@ -28,6 +28,7 @@ export * from './working-docs.ts'
 export * from './topic-intake.ts'
 export * from './experiment-runner.ts'
 export * from './dsh-compatibility.ts'
+export type * from './updater.ts'
 
 /** Internal specialist subagent presets dispatched exclusively by their parent domain coordinator. */
 export const BUILTIN_SUBAGENT_PRESET_IDS = Object.freeze([
