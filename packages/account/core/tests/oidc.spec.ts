@@ -33,15 +33,20 @@ function createInMemoryProvider(): { provider: CredentialProvider; store: Map<st
   return { provider, store }
 }
 
+// WHATWG fetch rejects a fixed set of "bad ports" (e.g. 6665-6669). The OS ephemeral pool can
+// occasionally hand one out, which would make the local OIDC callback fetch fail with `bad port`.
+const FETCH_BLOCKED_PORTS = new Set([6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080])
 async function freePort(): Promise<number> {
-  const server = createServer()
-  await new Promise<void>((resolve, reject) => {
-    server.once('error', reject)
-    server.listen(0, '127.0.0.1', () => resolve())
-  })
-  const port = (server.address() as AddressInfo).port
-  await new Promise<void>(resolve => server.close(() => resolve()))
-  return port
+  for (;;) {
+    const server = createServer()
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject)
+      server.listen(0, '127.0.0.1', () => resolve())
+    })
+    const port = (server.address() as AddressInfo).port
+    await new Promise<void>(resolve => server.close(() => resolve()))
+    if (!FETCH_BLOCKED_PORTS.has(port)) return port
+  }
 }
 
 async function waitFor(predicate: () => boolean | Promise<boolean>, timeoutMs = 2500): Promise<void> {

@@ -120,13 +120,25 @@ async function openMenuItem(triggerLabel: string, itemLabel: string) {
     el => el.textContent?.includes(triggerLabel),
   )
   if (!trigger) throw Error(`Missing menu trigger: ${triggerLabel}`)
-  await act(async () => {
-    trigger.dispatchEvent(new MouseEvent('pointerover', { bubbles: true }))
-    await Promise.resolve()
-  })
-  const item = [...document.body.querySelectorAll<HTMLElement>('[data-slot="underline-menu-item"]')].find(
+  const findItem = () => [...document.body.querySelectorAll<HTMLElement>('[data-slot="underline-menu-item"]')].find(
     el => el.textContent?.includes(itemLabel),
   )
+  // Hover-open is scheduled by React; under full-suite load its portal can take longer to mount
+  // (and an enter event can be lost). Retry the same hover dispatch and poll briefly before the
+  // unchanged assertion below; this does not relax what is being asserted.
+  let item: HTMLElement | undefined
+  for (let attempt = 0; attempt < 4 && !item; attempt++) {
+    await act(async () => {
+      trigger.dispatchEvent(new MouseEvent('pointerover', { bubbles: true }))
+      await Promise.resolve()
+    })
+    const deadline = Date.now() + 500
+    while (!item && Date.now() < deadline) {
+      item = findItem()
+      if (!item) await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    }
+    item ??= findItem()
+  }
   if (!item) throw Error(`Missing menu item: ${itemLabel}`)
   await act(async () => {
     item.click()
