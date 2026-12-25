@@ -18,6 +18,7 @@ For the open-source overview, installation, and feature tour, see the root [READ
 | [`docs/architecture/research-workbench-contract.md`](architecture/research-workbench-contract.md) | Research workbench screen & component contracts (`block-research-workbench`) |
 | [`docs/architecture/dsh-host-contract.md`](architecture/dsh-host-contract.md) | **DSH host contract cheat sheet** (evidence-backed source of truth for all DSH host extension points) |
 | [`docs/architecture/ecosystem-roadmap.md`](architecture/ecosystem-roadmap.md) | 4-tier plugin ecosystem (L0–L3), external open-source adoption matrix, and 8-step vertical plugin SOP |
+| [`docs/architecture/forum-and-community.md`](architecture/forum-and-community.md) | Flarum 论坛与社区基线：主题源码与预览、统一 OIDC 直接登录、`forum-auth` 适配器、原生论坛壳状态与本地验证 |
 | [`docs/architecture/workspace-spec.md`](architecture/workspace-spec.md) | Two-level monorepo topology (`packages/<group>/<pkg>`) and Host/Client dual-target build pipeline |
 | [`docs/architecture/science-storage-layout.md`](architecture/science-storage-layout.md) | Physical storage layout and SQLite WAL fact database conventions |
 | [`docs/architecture/experiment-runner-and-asset-registry.md`](architecture/experiment-runner-and-asset-registry.md) | Managed experiment runner, protocol locking, and asset registry |

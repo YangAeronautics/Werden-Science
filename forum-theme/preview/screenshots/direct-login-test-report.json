@@ -1,0 +1,110 @@
+{
+  "generatedAt": "2026-12-25T14:21:19.929Z",
+  "origin": "http://127.0.0.1:3093",
+  "script": "theme/direct-login.js",
+  "steps": {
+    "click": {
+      "clicked": ".item-logIn button",
+      "label": "登录",
+      "buttonSize": {
+        "w": 52,
+        "h": 36
+      },
+      "before": {
+        "cls": false,
+        "path": "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=click",
+        "label": "登录"
+      },
+      "targetHref": "http://127.0.0.1:3093/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dclick",
+      "finalHref": "http://127.0.0.1:3093/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dclick",
+      "href": "http://127.0.0.1:3093/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dclick",
+      "pathname": "/auth/oidc",
+      "provider": "werden",
+      "returnTo": "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=click",
+      "expectedReturnTo": "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=click",
+      "returnToMatches": true,
+      "providerOk": true,
+      "pathnameOk": true,
+      "ok": true
+    },
+    "baseUrl": {
+      "baseUrl": "http://127.0.0.1:3093/sub/",
+      "targetHref": "http://127.0.0.1:3093/sub/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dbaseurl",
+      "finalHref": "http://127.0.0.1:3093/sub/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dbaseurl",
+      "pathname": "/sub/auth/oidc",
+      "provider": "werden",
+      "returnTo": "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=baseurl",
+      "expectedPathname": "/sub/auth/oidc",
+      "ok": true
+    },
+    "observer": {
+      "injected": {
+        "modal": true,
+        "manager": true,
+        "backdrop": true
+      },
+      "targetHref": "http://127.0.0.1:3093/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dobserver",
+      "finalHref": "http://127.0.0.1:3093/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dobserver",
+      "href": "http://127.0.0.1:3093/auth/oidc?provider=werden&returnTo=%2Fpreview%2Fpages%2Findex-guest.html%3Fws-direct-test%3D1%26theme%3Dlight%26run%3Dobserver",
+      "pathname": "/auth/oidc",
+      "provider": "werden",
+      "returnTo": "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=observer",
+      "expectedReturnTo": "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=observer",
+      "returnToMatches": true,
+      "pendingState": {
+        "redirectClass": true,
+        "className": "guest-user ws-oidc-redirecting",
+        "modalManagerDisplay": "none",
+        "modalBackdropDisplay": "none",
+        "logInModalCount": 1,
+        "logInModalVisible": false
+      },
+      "ok": true
+    },
+    "cssHide": {
+      "beforeHide": {
+        "modalManager": "block",
+        "backdrop": "flex",
+        "modalVisible": true
+      },
+      "afterHide": {
+        "modalManager": "none",
+        "backdrop": "none",
+        "modalVisible": false,
+        "visibleOverlays": 0
+      },
+      "screenshot": "v122-direct-login-redirecting.png",
+      "ok": true
+    },
+    "nonLoginModal": {
+      "injected": ".ConfirmModal（不含 .LogInModal）",
+      "state": {
+        "redirectClass": false,
+        "path": "/preview/pages/index-guest.html?ws-direct-test=1&theme=light&run=confirm",
+        "managerDisplay": "block"
+      },
+      "newServerHits": 0,
+      "ok": true
+    },
+    "fallback": {
+      "startPath": "/preview/pages/login.html?theme=light&run=fallback",
+      "state": {
+        "scriptLoaded": false,
+        "redirectClass": false,
+        "path": "/preview/pages/login.html?theme=light&run=fallback",
+        "modalVisible": true,
+        "oidcVisible": true,
+        "oidcText": "使用 Werden 科研账号登录",
+        "oidcLeftInset": 30,
+        "oidcRightInset": 30,
+        "formDisplay": "none",
+        "modalManagerDisplay": "block"
+      },
+      "redirected": false,
+      "screenshot": "v122-direct-login-fallback.png",
+      "ok": true
+    }
+  },
+  "serverHits": [],
+  "allOk": true
+}

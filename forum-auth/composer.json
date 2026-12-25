@@ -1,0 +1,36 @@
+{
+    "name": "werden/forum-auth",
+    "version": "0.1.0",
+    "type": "flarum-extension",
+    "description": "Exchanges a verified Keycloak access token (JWKS, issuer, audience, role) for a scoped Flarum API token for the Werden native forum shell; reuses floxum OIDC mappings and auto-provisions first-time users from verified emails.",
+    "keywords": [
+        "flarum",
+        "oidc",
+        "keycloak",
+        "werden"
+    ],
+    "license": "MIT",
+    "autoload": {
+        "psr-4": {
+            "Werden\\ForumAuth\\": "src/"
+        }
+    },
+    "require": {
+        "php": ">=8.2",
+        "flarum/core": "^2.1",
+        "lcobucci/jwt": "^5.0",
+        "lcobucci/clock": "^3.0"
+    },
+    "extra": {
+        "flarum-extension": {
+            "title": "Werden Forum Auth",
+            "icon": {
+                "image": "resources/icon.svg",
+                "backgroundColor": "#1F2937",
+                "backgroundSize": "60%",
+                "backgroundRepeat": "no-repeat",
+                "backgroundPosition": "center"
+            }
+        }
+    }
+}

@@ -1,0 +1,18 @@
+{
+  "_说明": "本地预览用的 Flarum 后台配置，对应线上 /admin 里要填的值；tools/render.mjs 读取它。上线步骤见 README「上线需要的后台配置」。",
+  "welcomeTitle": "开创自由、热爱与审美的学术新时代",
+  "welcomeMessage": "共建科研人真正需要的智能体：你提需求、交 PR，我们快速迭代上线。<span class=\"ws-guest-only\">登录科研账号即可参与。</span>",
+  "primaryColor": "#1a2332",
+  "logoUrl": "/theme-assets/logo-light.png",
+  "logoDarkModeUrl": "/theme-assets/logo-dark.png",
+  "oidcButton": { "bg": "#1a2332", "text": "#fdfcf8", "title": "使用 Werden 科研账号登录", "icon": "fas fa-right-to-bracket" },
+  "tagColors": {
+    "announcements": "#1e3657",
+    "help": "#d0703c",
+    "experience": "#40b5bf",
+    "research": "#8f6bb0",
+    "showcase": "#259675",
+    "ideas": "#b08a50",
+    "solved": "#6b7a3a"
+  }
+}
