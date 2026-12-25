@@ -159,6 +159,24 @@ export function registerAccountRoutes(ctx: Context, account: WerdenAccountServic
         return
       }
 
+      if (method === 'POST' && subroute === 'oidc/login') {
+        const snapshot = await account.beginOidcLogin()
+        sendJson(res, 200, snapshot)
+        return
+      }
+
+      if (method === 'POST' && subroute === 'oidc/cancel') {
+        const snapshot = await account.cancelOidcLogin()
+        sendJson(res, 200, snapshot)
+        return
+      }
+
+      if (method === 'POST' && subroute === 'oidc/refresh') {
+        const snapshot = await account.refreshOidcSession()
+        sendJson(res, 200, snapshot)
+        return
+      }
+
       if (method === 'POST' && subroute === 'refresh') {
         const snapshot = await account.refreshProfile({ freshness: 'authoritative', signal })
         sendJson(res, 200, snapshot)

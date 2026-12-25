@@ -6,6 +6,10 @@ import {
   computeMicroCnyCost,
   formatMicroCny,
   isBeijingPeakWindow,
+  type AccountOidcError,
+  type AccountOidcPhase,
+  type AccountOidcState,
+  type AccountOidcUser,
   type AccountPricingRule,
   type AccountSnapshotSummary,
   type BridgeSnapshot,
@@ -15,6 +19,18 @@ import {
 describe('Werden Cloud CNY micro-unit pricing & margin contracts', () => {
   it('exposes optional account snapshot summary on BridgeSnapshot without requiring dsh-account', () => {
     expectTypeOf<BridgeSnapshot['account']>().toEqualTypeOf<AccountSnapshotSummary | null | undefined>()
+  })
+
+  it('exposes the optional four-state OIDC snapshot with a read-only user summary and no token fields', () => {
+    expectTypeOf<AccountSnapshotSummary['oidc']>().toEqualTypeOf<AccountOidcState | undefined>()
+    expectTypeOf<AccountOidcState['phase']>().toEqualTypeOf<AccountOidcPhase>()
+    expectTypeOf<AccountOidcState['user']>().toEqualTypeOf<AccountOidcUser | undefined>()
+    expectTypeOf<AccountOidcState['error']>().toEqualTypeOf<AccountOidcError | undefined>()
+    expectTypeOf<'accessToken' | 'refreshToken' | 'idToken' | 'codeVerifier'>().not.toMatchTypeOf<keyof AccountOidcState>()
+    const phases: readonly AccountOidcPhase[] = ['unauthenticated', 'pending', 'authenticated', 'error']
+    expect(phases).toHaveLength(4)
+    const cancelled: AccountOidcError = { code: 'OIDC_CANCELLED', message: '已取消登录。', cancelled: true }
+    expect(cancelled.cancelled).toBe(true)
   })
 
   it('evaluates DeepSeek official Beijing peak/off-peak windows including weekends and 2026 statutory holidays', () => {

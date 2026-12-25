@@ -20,12 +20,10 @@ import {
   Settings2Icon,
   SparklesIcon,
   Trash2Icon,
-  UserRoundCheckIcon,
-  WalletIcon,
   XIcon,
 } from "lucide-react"
 
-import { AuthCard } from "../auth-card.tsx"
+import { OidcAccountCard } from "../auth-card.tsx"
 import { useMotionConfig } from "../../../hooks/use-motion-config.ts"
 import { SideRays } from "../../../motion/backgrounds/side-rays.tsx"
 import { cn } from "../../../lib/utils.ts"
@@ -58,7 +56,6 @@ import {
   type ShowcaseSlide,
   type ToolProbePayload,
 } from "./research-first-run-data.ts"
-import { formatMicroCnyYuan } from "./research-account-dialog.tsx"
 import { WerdenLogo } from "./research-topbar.tsx"
 import type {
   ProfileAssistInput,
@@ -755,7 +752,7 @@ export function ResearchFirstRunModal({
   onOrganizeTopic,
   onPickFolder,
   onPickSession,
-  sampleFolders = ["~/research/3DGS-papers", "~/research/experiment-notes"],
+  sampleFolders = ["D:/科研资料/3DGS-论文集", "D:/实验笔记/2026-基线复现"],
   sampleSessions = ["文献初筛 · 扩散模型去噪", "实验脚本排错 · CUDA OOM"],
   mediaBaseUrl,
   visualVariant = "obsidian-glass",
@@ -783,7 +780,9 @@ export function ResearchFirstRunModal({
   // Stage 2 (M2 / M3): setup tab + per-item states + inline account & local background tasks
   const [setupTabId, setSetupTabId] = React.useState(setupItems[0]?.id ?? "account")
   const [itemStatus, setItemStatus] = React.useState<Record<string, SetupItemStatus>>(() => ({
-    account: account?.status === "authenticated" ? "ready" : "pending",
+    account: (account?.oidc ? account.oidc.phase === "authenticated" : account?.status === "authenticated")
+      ? "ready"
+      : "pending",
     model: setup.model.state === "available" && setup.model.current ? "ready" : "pending",
   }))
   const [selectedStrategy, setSelectedStrategy] = React.useState<Record<string, string>>({
@@ -815,11 +814,8 @@ export function ResearchFirstRunModal({
   const [localTasks, setLocalTasks] = React.useState<BackgroundSetupTask[]>([])
   const [showBgPopover, setShowBgPopover] = React.useState(false)
 
-  // Account auth state powered by native AuthCard
-  const [authMode, setAuthMode] = React.useState<"login" | "register">("login")
-  const [authNotice, setAuthNotice] = React.useState("")
-  const [localSignedIn, setLocalSignedIn] = React.useState(account?.status === "authenticated")
-  const [localAccountName, setLocalAccountName] = React.useState(account?.user?.username ?? "")
+  // Account auth state is driven by the host OIDC snapshot (four states); there is no local demo login.
+  const oidc = account?.oidc
 
   // Stage 3 (M4): Researcher Profile (8 cards + review, rail-driven)
   const [profileStep, setProfileStep] = React.useState<ProfileRailStepId>(PROFILE_CARDS[0].id)
@@ -846,7 +842,12 @@ export function ResearchFirstRunModal({
   const allBackgroundTasks = externalTasks ?? localTasks
   const runningTasks = allBackgroundTasks.filter((t) => t.status === "running")
   const profileAnsweredCount = PROFILE_CARDS.filter((c) => profileItems(answers[c.id]).length > 0).length
-  const isAuthenticated = account?.status === "authenticated" || localSignedIn
+  const isAuthenticated = oidc ? oidc.phase === "authenticated" : account?.status === "authenticated"
+
+  React.useEffect(() => {
+    if (!isAuthenticated) return
+    setItemStatus((prev) => (prev.account === "ready" ? prev : { ...prev, account: "ready" }))
+  }, [isAuthenticated])
 
   React.useEffect(() => {
     const firstClip = activeSlide.clips[0]?.id ?? ""
@@ -1069,39 +1070,6 @@ export function ResearchFirstRunModal({
       }
     } finally {
       setProbingId(null)
-    }
-  }
-
-  async function handleAccountSubmit(formData: FormData) {
-    const email = String(formData.get("email") ?? "").trim()
-    const password = String(formData.get("password") ?? "")
-    const username = String(formData.get("name") ?? "").trim()
-    if (!email || !password) {
-      setAuthNotice("请填写邮箱与密码。")
-      return
-    }
-    setAuthNotice("")
-    try {
-      if (authMode === "register" && accountActions?.onRegister) {
-        await accountActions.onRegister({
-          email,
-          username: username || email.split("@")[0] || "researcher",
-          password,
-        })
-        setAuthMode("login")
-        setAuthNotice("注册成功，请点击登录。")
-      } else if (accountActions?.onLogin) {
-        await accountActions.onLogin({ email, password })
-        setItemStatus((prev) => ({ ...prev, account: "ready" }))
-      } else {
-        await new Promise((resolve) => setTimeout(resolve, 350))
-        setLocalSignedIn(true)
-        setLocalAccountName(username || email.split("@")[0] || "科研用户")
-        setItemStatus((prev) => ({ ...prev, account: "ready" }))
-        setAuthNotice("已登录云账号，对话模型已解锁。")
-      }
-    } catch (err) {
-      setAuthNotice(err instanceof Error ? err.message : "登录失败，请稍后重试。")
     }
   }
 
@@ -1675,54 +1643,26 @@ export function ResearchFirstRunModal({
                           key={item.id}
                           className="flex min-h-full flex-1 flex-col items-center justify-center gap-3 py-1"
                         >
-                          {isAuthenticated ? (
-                            <div className="flex w-full max-w-md items-center justify-between gap-4 rounded-2xl border border-border/70 bg-card/80 p-5">
-                              <div className="flex min-w-0 items-center gap-3">
-                                <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
-                                  <UserRoundCheckIcon className="size-5" />
-                                </span>
-                                <div className="min-w-0">
-                                  <p className="truncate text-sm font-medium text-foreground">
-                                    {account?.user?.username || localAccountName || "已登录 Werden 账号"}
-                                  </p>
-                                  <p className="truncate text-xs text-muted-foreground">
-                                    当前余额：{formatMicroCnyYuan(account?.wallet?.totalMicroCny ?? 50_000_000)} · 云端模型路由已就绪
-                                  </p>
-                                </div>
-                              </div>
-                              <Badge variant="secondary">
-                                <WalletIcon />
-                                已连通
-                              </Badge>
-                            </div>
-                          ) : (
-                            <>
-                              <AuthCard
-                                mode={authMode === "login" ? "signin" : "signup"}
-                                title={authMode === "login" ? "登录 Werden 云账号" : "创建 Werden 云账号"}
-                                description={item.summary}
-                                providers={[]}
-                                headingLevel={3}
-                                footnote={authNotice || undefined}
-                                onSubmit={(data) => void handleAccountSubmit(data)}
-                                onSwitch={() => {
-                                  setAuthNotice("")
-                                  setAuthMode((m) => (m === "login" ? "register" : "login"))
-                                }}
-                              />
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => {
-                                  setItemStatus((prev) => ({ ...prev, account: "skipped" }))
-                                  setSetupTabId("model")
-                                }}
-                              >
-                                暂不登录，沿用 DSH 已有模型
-                              </Button>
-                            </>
-                          )}
+                          <div className="w-full max-w-md">
+                            <OidcAccountCard
+                              {...(oidc ? { oidc } : {})}
+                              actions={{
+                                ...(accountActions?.onOidcLogin ? { onOidcLogin: accountActions.onOidcLogin } : {}),
+                                ...(accountActions?.onOidcCancel ? { onOidcCancel: accountActions.onOidcCancel } : {}),
+                                ...(accountActions?.onLogout ? { onLogout: accountActions.onLogout } : {}),
+                              }}
+                              variant="compact"
+                              headingLevel={3}
+                              loginLabel="登录科研账号"
+                              onSkip={() => {
+                                setItemStatus((prev) => ({ ...prev, account: "skipped" }))
+                                setSetupTabId("model")
+                              }}
+                              skipLabel="暂不登录，沿用 DSH 已有模型"
+                              onContinue={() => setSetupTabId("model")}
+                              continueLabel="继续设置"
+                            />
+                          </div>
                         </div>
                       )
                     }

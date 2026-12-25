@@ -12,6 +12,7 @@ export * from './protocols.ts'
 export * from './service.ts'
 export * from './adapter.ts'
 export * from './routes.ts'
+export * from './oidc.ts'
 
 export const name = 'werden-account'
 export const inject: readonly string[] = []
@@ -25,6 +26,8 @@ export function apply(ctx: Context, rawConfig: AccountPluginOptions = {}): void 
   const service = new WerdenAccountService(ctx, config, {
     ...(rawConfig.fetchImpl ? { fetchImpl: rawConfig.fetchImpl } : {}),
     ...(rawConfig.now ? { now: rawConfig.now } : {}),
+    ...(rawConfig.oidcLibrary ? { oidcLibrary: rawConfig.oidcLibrary } : {}),
+    ...(rawConfig.openBrowser ? { openBrowser: rawConfig.openBrowser } : {}),
   })
   ctx.provide('werdenAccount', service)
   ctx.effect(() => () => service.dispose())

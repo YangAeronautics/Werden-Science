@@ -141,6 +141,35 @@ export interface AccountUserSummary {
   readonly emailVerified: boolean
 }
 
+/** Standard OIDC client phase rendered by the account UI (four states). */
+export type AccountOidcPhase = 'unauthenticated' | 'pending' | 'authenticated' | 'error'
+
+/** Read-only account summary safe to hand to the renderer (never contains tokens). */
+export interface AccountOidcUser {
+  readonly displayName: string
+  readonly email: string
+  readonly emailVerified: boolean
+  readonly username?: string | null
+}
+
+export interface AccountOidcError {
+  readonly code: string
+  readonly message: string
+  readonly cancelled?: boolean
+}
+
+export interface AccountOidcState {
+  readonly phase: AccountOidcPhase
+  readonly user?: AccountOidcUser
+  readonly error?: AccountOidcError
+  /** Present only while a browser login is pending, so the UI can reopen the same authorization request. */
+  readonly authorizationUrl?: string | null
+  readonly accountConsoleUrl?: string
+  readonly issuer?: string
+  readonly startedAt?: string | null
+  readonly expiresAt?: string | null
+}
+
 export interface AccountSnapshotSummary {
   readonly status: 'unauthenticated' | 'authenticated' | 'offline_degraded'
   readonly apiConfigured: boolean
@@ -152,6 +181,8 @@ export interface AccountSnapshotSummary {
   readonly usageSyncedAt?: string | null
   readonly paymentCapabilities?: AccountPaymentCapabilities
   readonly degradedReason?: string | null
+  /** DSH standard OIDC account state; absent when the host ran an older account plugin. */
+  readonly oidc?: AccountOidcState
 }
 
 export interface AccountUsageInput {

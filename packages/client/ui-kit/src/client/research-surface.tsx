@@ -790,6 +790,23 @@ function HostSurface({
   useEffect(() => {
     setLiveAccount(data?.account)
   }, [data?.account])
+  const oidcPending = liveAccount?.oidc?.phase === 'pending'
+  useEffect(() => {
+    if (!oidcPending) return
+    let stopped = false
+    const timer = window.setInterval(() => {
+      void request<ResearchAccountState>('account/state')
+        .then(next => {
+          if (stopped || !next) return
+          setLiveAccount(previous => (previous ? { ...previous, ...next } : next))
+        })
+        .catch(() => undefined)
+    }, 1000)
+    return () => {
+      stopped = true
+      window.clearInterval(timer)
+    }
+  }, [oidcPending])
   const [accountModalMode, setAccountModalMode] = useState<ResearchAccountModalMode | null>(null)
   const [dismissedRecoveryKey, setDismissedRecoveryKey] = useState<string | null>(null)
   const [selectedAgentId, setSelectedAgentId] = useState<string>('werden-supervisor')
@@ -2538,25 +2555,15 @@ function HostSurface({
   )
   const accountActions = useMemo<ResearchAccountActions>(
     () => ({
-      onLogin: async payload => {
-        const next = await request<ResearchAccountState>('account/login', payload, undefined, 'POST')
+      onOidcLogin: async () => {
+        const next = await request<ResearchAccountState>('account/oidc/login', {}, undefined, 'POST')
         setLiveAccount(next)
         setError('')
         setDismissedRecoveryKey(null)
-        void loadModelCatalog()
       },
-      onRegister: async payload => {
-        const res = await request<{ account?: ResearchAccountState } & Partial<ResearchAccountState>>(
-          'account/register',
-          payload,
-          undefined,
-          'POST',
-        )
-        const next = res.account ?? (res.status ? (res as ResearchAccountState) : undefined)
-        if (next) setLiveAccount(next)
-        setError('')
-        setDismissedRecoveryKey(null)
-        void loadModelCatalog()
+      onOidcCancel: async () => {
+        const next = await request<ResearchAccountState>('account/oidc/cancel', {}, undefined, 'POST')
+        setLiveAccount(next)
       },
       onLogout: async () => {
         await request('account/logout', {}, undefined, 'POST')

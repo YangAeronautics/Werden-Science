@@ -1,7 +1,16 @@
 "use client"
 
 import * as React from "react"
-import { MailCheckIcon } from "lucide-react"
+import {
+  CircleAlertIcon,
+  ExternalLinkIcon,
+  LoaderCircleIcon,
+  LogInIcon,
+  LogOutIcon,
+  MailCheckIcon,
+  ShieldCheckIcon,
+  UserRoundIcon,
+} from "lucide-react"
 
 import { useMotionConfig } from "../../hooks/use-motion-config.ts"
 import { cn } from "../../lib/utils.ts"
@@ -104,9 +113,9 @@ export function AuthCard({
   footnote,
   onSubmit,
   onProvider,
-  switchHref = "#",
+  switchHref,
   onSwitch,
-  forgotHref = "#",
+  forgotHref,
   onForgot,
   headingLevel = 1,
   className,
@@ -219,9 +228,14 @@ export function AuthCard({
                 记住我
               </Label>
             </div>
-            <TextAction href={forgotHref} {...(onForgot ? { onClick: onForgot } : {})}>
-              忘记密码？
-            </TextAction>
+            {onForgot || (forgotHref && forgotHref !== "#") ? (
+              <TextAction
+                {...(forgotHref && forgotHref !== "#" ? { href: forgotHref } : {})}
+                {...(onForgot ? { onClick: onForgot } : {})}
+              >
+                忘记密码？
+              </TextAction>
+            ) : null}
           </div>
         )}
 
@@ -266,19 +280,24 @@ export function AuthCard({
         </>
       ) : null}
 
-      <p className="mt-6 text-center text-sm text-muted-foreground">
-        {copy.switchLead}{" "}
-        {verify ? (
-          <TextAction {...(onResend ? { onClick: onResend } : {})}>{copy.switchAction}</TextAction>
-        ) : (
+      {verify ? (
+        onResend ? (
+          <p className="mt-6 text-center text-sm text-muted-foreground">
+            {copy.switchLead}{" "}
+            <TextAction onClick={onResend}>{copy.switchAction}</TextAction>
+          </p>
+        ) : null
+      ) : onSwitch || (switchHref && switchHref !== "#") ? (
+        <p className="mt-6 text-center text-sm text-muted-foreground">
+          {copy.switchLead}{" "}
           <TextAction
             {...(!onSwitch && switchHref ? { href: switchHref } : {})}
             {...(onSwitch ? { onClick: onSwitch } : {})}
           >
             {copy.switchAction}
           </TextAction>
-        )}
-      </p>
+        </p>
+      ) : null}
     </>
   )
 
@@ -306,6 +325,336 @@ export function AuthCard({
       {footnote ? (
         <p className="max-w-lg text-center text-xs text-muted-foreground">{footnote}</p>
       ) : null}
+    </div>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+/* OIDC account card                                                          */
+/* -------------------------------------------------------------------------- */
+
+export type OidcAccountPhase = "unauthenticated" | "pending" | "authenticated" | "error"
+
+export interface OidcAccountUser {
+  displayName: string
+  email: string
+  emailVerified: boolean
+  username?: string | null
+}
+
+export interface OidcAccountError {
+  code: string
+  message: string
+  cancelled?: boolean
+}
+
+/** Four-state standard OIDC account snapshot. Structurally matches `ResearchOidcState`; never carries tokens. */
+export interface OidcAccountState {
+  phase: OidcAccountPhase
+  user?: OidcAccountUser
+  error?: OidcAccountError
+  authorizationUrl?: string | null
+  accountConsoleUrl?: string
+  issuer?: string
+  startedAt?: string | null
+  expiresAt?: string | null
+}
+
+export interface OidcAccountCardActions {
+  onOidcLogin?: () => Promise<void>
+  onOidcCancel?: () => Promise<void>
+  onLogout?: () => Promise<void>
+}
+
+export interface OidcAccountCardProps {
+  oidc?: OidcAccountState | null
+  actions?: OidcAccountCardActions
+  /** `full` renders a bordered card (settings / dialog); `compact` centers the content (first-run step). */
+  variant?: "full" | "compact"
+  headingLevel?: 1 | 2 | 3 | 4 | 5 | 6
+  onSkip?: () => void
+  skipLabel?: string
+  /** Primary button label in the unauthenticated state (default: 登录 / 注册科研账号). */
+  loginLabel?: string
+  /** Shown only in the authenticated state (first-run continue action). */
+  onContinue?: () => void
+  continueLabel?: string
+  className?: string
+}
+
+/**
+ * Standard OIDC research-account entry with the four UI states:
+ * unauthenticated → pending (waiting for the browser) → authenticated → failed/cancelled.
+ * It never renders an email/password form or a `#` link; tokens stay in the host's credential store.
+ */
+export function OidcAccountCard({
+  oidc,
+  actions,
+  variant = "full",
+  headingLevel = 3,
+  onSkip,
+  skipLabel = "暂不登录，沿用 DSH 已有模型",
+  loginLabel = "登录 / 注册科研账号",
+  onContinue,
+  continueLabel = "继续",
+  className,
+}: OidcAccountCardProps) {
+  const [busy, setBusy] = React.useState<"login" | "cancel" | "logout" | null>(null)
+  const [actionError, setActionError] = React.useState<string | null>(null)
+  const TitleHeading = HEADING_TAG[headingLevel]
+  const phase: OidcAccountPhase = oidc?.phase ?? "unauthenticated"
+  const compact = variant === "compact"
+
+  React.useEffect(() => {
+    setActionError(null)
+  }, [oidc?.phase])
+
+  const run = async (kind: "login" | "cancel" | "logout", action?: () => Promise<void>) => {
+    if (!action || busy) return
+    setBusy(kind)
+    setActionError(null)
+    try {
+      await action()
+    } catch (error) {
+      setActionError(error instanceof Error && error.message ? error.message : "操作失败，请稍后重试。")
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const openExternal = (url: string | null | undefined) => {
+    if (!url || url === "#") return
+    window.open(url, "_blank", "noopener,noreferrer")
+  }
+
+  const rootClassName = cn(
+    "@container/oidc flex w-full flex-col gap-3",
+    !compact && "rounded-2xl border border-border/70 bg-card p-4 text-card-foreground",
+    compact && "items-center text-center",
+    className,
+  )
+
+  const skipButton = onSkip ? (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      disabled={busy !== null}
+      data-slot="oidc-skip-button"
+      onClick={onSkip}
+    >
+      {skipLabel}
+    </Button>
+  ) : null
+
+  const actionNotice = actionError ? (
+    <p
+      role="alert"
+      data-slot="oidc-action-error"
+      className="w-full rounded-xl border border-destructive/35 bg-destructive/10 px-3 py-2 text-left text-xs text-destructive"
+    >
+      {actionError}
+    </p>
+  ) : null
+
+  if (phase === "authenticated") {
+    const displayName = oidc?.user?.displayName || "已登录科研账号"
+    const email = oidc?.user?.email || ""
+    const verified = oidc?.user?.emailVerified === true
+    const initial = Array.from(displayName.trim())[0] ?? "科"
+    return (
+      <div data-slot="oidc-account-card" data-phase="authenticated" className={rootClassName}>
+        <div className={cn("flex w-full items-start gap-3", compact && "justify-center text-left")}>
+          <span
+            aria-hidden
+            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/12 text-sm font-semibold text-primary"
+          >
+            {initial}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <TitleHeading className="truncate text-base font-semibold tracking-tight text-foreground">
+                {displayName}
+              </TitleHeading>
+              <span
+                data-slot="oidc-verify-badge"
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
+                  verified ? "bg-success/12 text-success" : "bg-warning/12 text-warning",
+                )}
+              >
+                {verified ? (
+                  <ShieldCheckIcon className="size-3" aria-hidden />
+                ) : (
+                  <CircleAlertIcon className="size-3" aria-hidden />
+                )}
+                {verified ? "已验证" : "未验证"}
+              </span>
+            </div>
+            <p data-slot="oidc-account-email" className="truncate text-sm text-muted-foreground">
+              {email || "未提供邮箱"}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">已登录科研账号 · 只读资料来自统一账号</p>
+          </div>
+        </div>
+
+        {actionNotice}
+
+        <div className={cn("flex w-full flex-wrap items-center gap-2", compact && "justify-center")}>
+          {oidc?.accountConsoleUrl ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              data-slot="oidc-manage-account"
+              onClick={() => openExternal(oidc.accountConsoleUrl)}
+            >
+              管理科研账号（账户控制台）↗
+            </Button>
+          ) : null}
+          {actions?.onLogout ? (
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={busy !== null}
+              data-slot="oidc-logout"
+              onClick={() => void run("logout", actions.onLogout)}
+            >
+              <LogOutIcon className="size-3.5" aria-hidden />
+              {busy === "logout" ? "正在退出…" : "退出科研账号"}
+            </Button>
+          ) : null}
+          {onContinue ? (
+            <Button type="button" size="sm" data-slot="oidc-continue" onClick={onContinue}>
+              {continueLabel}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    )
+  }
+
+  if (phase === "pending") {
+    return (
+      <div data-slot="oidc-account-card" data-phase="pending" className={rootClassName} role="status" aria-live="polite">
+        <div className={cn("flex flex-col gap-1.5", compact && "items-center")}>
+          <div className="flex items-center gap-2.5">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/12 text-primary">
+              <LoaderCircleIcon className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
+            </span>
+            <TitleHeading className="text-base font-semibold tracking-tight text-foreground">
+              等待浏览器登录…
+            </TitleHeading>
+          </div>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            已在系统浏览器打开统一科研账号登录页。完成登录后这里会自动更新；若浏览器没有打开，可重新打开或取消。
+          </p>
+        </div>
+        {actionNotice}
+        <div className={cn("flex w-full flex-wrap items-center gap-2", compact && "justify-center")}>
+          {oidc?.authorizationUrl ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              data-slot="oidc-reopen-browser"
+              onClick={() => openExternal(oidc.authorizationUrl)}
+            >
+              <ExternalLinkIcon className="size-3.5" aria-hidden />
+              重新打开浏览器
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={busy !== null || !actions?.onOidcCancel}
+            data-slot="oidc-cancel-button"
+            onClick={() => void run("cancel", actions?.onOidcCancel)}
+          >
+            {busy === "cancel" ? "正在取消…" : "取消登录"}
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  if (phase === "error") {
+    const cancelled = oidc?.error?.cancelled === true
+    return (
+      <div data-slot="oidc-account-card" data-phase="error" className={rootClassName} role="alert">
+        <div className={cn("flex flex-col gap-1.5", compact && "items-center")}>
+          <div className="flex items-center gap-2.5">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-destructive/12 text-destructive">
+              <CircleAlertIcon className="size-4" aria-hidden />
+            </span>
+            <TitleHeading className="text-base font-semibold tracking-tight text-foreground">
+              {cancelled ? "已取消登录" : "登录未完成"}
+            </TitleHeading>
+          </div>
+          <p
+            data-slot="oidc-error-message"
+            className="text-sm leading-relaxed text-muted-foreground"
+          >
+            {actionError ?? oidc?.error?.message ?? "登录未完成，请重试。"}
+          </p>
+        </div>
+        <div className={cn("flex w-full flex-wrap items-center gap-2", compact && "justify-center")}>
+          <Button
+            type="button"
+            size="sm"
+            disabled={busy !== null || !actions?.onOidcLogin}
+            data-slot="oidc-login-button"
+            onClick={() => void run("login", actions?.onOidcLogin)}
+          >
+            {busy === "login" ? (
+              <LoaderCircleIcon className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+            ) : (
+              <LogInIcon className="size-3.5" aria-hidden />
+            )}
+            {busy === "login" ? "正在打开浏览器…" : "重新登录"}
+          </Button>
+          {skipButton}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div data-slot="oidc-account-card" data-phase="unauthenticated" className={rootClassName}>
+      <div className={cn("flex flex-col gap-1.5", compact && "items-center")}>
+        <div className="flex items-center gap-2.5">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/12 text-primary">
+            <UserRoundIcon className="size-4" aria-hidden />
+          </span>
+          <TitleHeading className="text-base font-semibold tracking-tight text-foreground">
+            登录科研账号
+          </TitleHeading>
+        </div>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          使用统一科研账号登录或注册；首次登录会自动创建账号，登录在系统浏览器中完成。
+        </p>
+      </div>
+      {actionNotice}
+      <div className={cn("flex w-full flex-col gap-2", compact ? "items-center" : "items-start")}>
+        <Button
+          type="button"
+          size={compact ? "default" : "sm"}
+          className={compact ? "w-full max-w-xs" : undefined}
+          disabled={busy !== null || !actions?.onOidcLogin}
+          data-slot="oidc-login-button"
+          onClick={() => void run("login", actions?.onOidcLogin)}
+        >
+          {busy === "login" ? (
+            <LoaderCircleIcon className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
+          ) : (
+            <LogInIcon className="size-4" aria-hidden />
+          )}
+          {busy === "login" ? "正在打开浏览器…" : loginLabel}
+        </Button>
+        {skipButton}
+      </div>
     </div>
   )
 }
