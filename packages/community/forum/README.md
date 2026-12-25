@@ -18,7 +18,7 @@ The bridge does not call an LLM and does not register tools or prompts; it only 
 
 ## Known Limitations and Deferred Work
 
-- The package is not yet wired into `packages/bundle/science/cordis.patch.yml`; bundle registration, release package-list inclusion (current public release baseline counts 24 packages) and UI integration of the native forum shell are planned for P2.
+- The package is not yet wired into `packages/bundle/science/cordis.patch.yml`; bundle registration, release package-list inclusion (current public release baseline counts 24 packages) and UI integration of the native forum shell are planned for P2. Until then the package is marked `"private": true` so `pnpm run release:check` / `release:pack` keep covering the existing 24-package public release baseline; remove `private` and update the release list/docs/bundle together in P2.
 - `contentHtml` sanitization/allowlisting and rich content rendering are deferred to the UI phase; the bridge returns the host-validated content fields only.
 - Discussion list pagination currently uses offset/limit with `page.total` left `null`; full pagination metadata is a P2 follow-up.
 - Automatic session refresh is triggered by the 401 probe path; proactive refresh based on the Flarum token's `expiresIn` is not implemented yet.
