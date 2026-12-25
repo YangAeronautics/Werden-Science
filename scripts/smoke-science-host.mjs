@@ -8,12 +8,13 @@ import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
+import { DSH_BUILD_BASELINE } from '../packages/core/contracts/src/dsh-compatibility.ts'
 
 const script = fileURLToPath(import.meta.url)
 const repo = dirname(dirname(script))
 const objectMode = ['--object-detail', '--object-detail-visual', '--object-detail-content'].find(mode => process.argv.includes(mode))
 const objectReceipt = objectMode && `${objectMode.slice(2)}-browser`
-export const version = '0.3.0-rc.4'
+export const version = DSH_BUILD_BASELINE
 const json = file => JSON.parse(readFileSync(file, 'utf8'))
 export function isolatedEnv(root, source, { mineruLive = false, digupLive = false, digupImport = false } = {}) {
   const env = {}

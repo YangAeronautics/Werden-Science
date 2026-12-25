@@ -6,6 +6,7 @@ import { resolveHostModelCatalog, SCIENCE_LAYOUT, SCIENCE_LAYOUT_VERSION, WORKSP
 import { accessSync, constants, existsSync, statSync } from 'node:fs'
 import { basename, isAbsolute, join, resolve } from 'node:path'
 import { findHostNativeVisionModel, readModelCatalog, type HostModelCatalog, type ModelHost } from './models.ts'
+import { detectDshVersion, dshCompatibilityCheck, resolveDshCompatibility } from './dsh-compatibility.ts'
 
 /**
  * `GET /werden/api/diagnostics` — the single read-only source for the settings page's
@@ -561,8 +562,13 @@ export async function handleDiagnostics(
   ws: WerdenWorkspaceService,
   host: ModelHost | undefined,
   signal: AbortSignal,
+  /** Test/diagnostic seam: undefined detects the running DSH version, null forces "unknown". */
+  dshVersion?: string | null,
 ): Promise<BridgeDiagnostics> {
   signal.throwIfAborted()
+  const detected = dshVersion === undefined ? detectDshVersion() : { version: dshVersion, source: null }
+  const dsh = resolveDshCompatibility(detected.version)
+  const dshCheck = dshCompatibilityCheck(dsh)
   const [model, mineru, vision, digup, tavotto] = await Promise.all([
     modelCheck(ctx, host, ws),
     mineruCheck(ctx, ws),
@@ -590,6 +596,7 @@ export async function handleDiagnostics(
         ...(ws.locations.reason ? [ws.locations.reason] : []),
       ],
     },
+    dshCheck,
     model.check,
     mineru,
     vision,
@@ -607,6 +614,7 @@ export async function handleDiagnostics(
     layoutVersion: SCIENCE_LAYOUT_VERSION,
     components: componentsOf(ctx),
     checks,
+    dsh,
     index: digup?.index ?? {figures:0,texts:0},
     degraded: pending.length > 0,
     reason: pending.length > 0 ? pending.map(check => check.label).join('、') : null,

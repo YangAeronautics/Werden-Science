@@ -10,6 +10,11 @@ import {
   packRelease,
   validatePackedPackage,
 } from '../release-preflight.mjs'
+import {
+  DSH_BUILD_BASELINE,
+  DSH_DECLARED_RANGE,
+  DSH_VERIFIED_RANGE,
+} from '../../packages/core/contracts/src/dsh-compatibility.ts'
 
 const tempDirs: string[] = []
 
@@ -56,7 +61,7 @@ function makeReleaseWorkspace(): string {
     version: '1.2.3',
     private: true,
     license: 'MIT',
-    engines: { dsh: '>=0.2.2-rc.5 <0.3.0-0', node: '>=24.9.0' },
+    engines: { dsh: DSH_DECLARED_RANGE, node: '>=24.9.0' },
     repository: { type: 'git', url: 'git+https://example.invalid/werden-fixture.git' },
   })
 
@@ -69,6 +74,7 @@ function makeReleaseWorkspace(): string {
     types: 'lib/types/index.d.ts',
     exports: { '.': { types: './lib/types/index.d.ts', default: './lib/index.js' } },
     files: ['lib/index.js', 'lib/types/**/*.d.ts', 'python'],
+    engines: { dsh: DSH_DECLARED_RANGE, node: '>=24.9.0' },
     publishConfig: { access: 'public' },
     peerDependencies: { '@deepseek-ai/cordis': '^4.0.0' },
     devDependencies: { '@deepseek-ai/cordis': '^4.0.0' },
@@ -91,7 +97,7 @@ function makeReleaseWorkspace(): string {
     },
     peerDependencies: { '@deepseek-ai/cordis': '^4.0.0' },
     devDependencies: { '@deepseek-ai/cordis': '^4.0.0' },
-    engines: { dsh: '>=0.2.2-rc.5 <0.3.0-0', node: '>=24.9.0' },
+    engines: { dsh: DSH_DECLARED_RANGE, node: '>=24.9.0' },
     dsh: { bundle: { patch: './cordis.patch.yml' } },
   }, {
     'cordis.patch.yml': '- insert:\n    - id: base\n      name: \'@werden-science/dsh-base\'\n',
@@ -133,6 +139,36 @@ describe('release preflight', () => {
   it('checks the public release closure without requiring workspace ranges in packed manifests', () => {
     const root = makeReleaseWorkspace()
     expect(checkReleaseReadiness(root)).toEqual([])
+  })
+
+  it('enforces strategy B manifests: declared 0.3 range in engines/peers, exact build baseline in devDependencies', () => {
+    const root = makeReleaseWorkspace()
+    const demoPath = join(root, 'packages/bundle/demo/package.json')
+    const demo = JSON.parse(readFileSync(demoPath, 'utf8'))
+    demo.peerDependencies['@deepseek-ai/dsh-error'] = DSH_VERIFIED_RANGE
+    demo.devDependencies['@deepseek-ai/dsh-error'] = DSH_DECLARED_RANGE
+    writeJson(demoPath, demo)
+    const errors = checkReleaseReadiness(root)
+    expect(errors.some(error => error.includes('peerDependencies["@deepseek-ai/dsh-error"] must be'))).toBe(true)
+    expect(errors.some(error => error.includes(`must stay pinned to build baseline "${DSH_BUILD_BASELINE}"`))).toBe(true)
+
+    demo.peerDependencies['@deepseek-ai/dsh-error'] = DSH_DECLARED_RANGE
+    demo.devDependencies['@deepseek-ai/dsh-error'] = DSH_BUILD_BASELINE
+    demo.engines.dsh = '>=0.2.2-rc.5 <0.3.0-0'
+    writeJson(demoPath, demo)
+    expect(checkReleaseReadiness(root).some(error => error.includes('engines.dsh must be'))).toBe(true)
+
+    // Declared 0.3 line accepts rc.5 (unverified at runtime) and rejects 0.4+ / pre-rc.1.
+    const base = {
+      name: '@werden-science/dsh-demo',
+      manifest: { name: '@werden-science/dsh-demo', engines: { dsh: DSH_DECLARED_RANGE } },
+    }
+    for (const version of ['0.3.0-rc.1', '0.3.0-rc.4', '0.3.0-rc.5', '0.3.0']) {
+      expect(checkDshCompatibility([base], version), version).toEqual([])
+    }
+    for (const version of ['0.3.0-alpha.1', '0.4.0-alpha.1', '0.4.0']) {
+      expect(checkDshCompatibility([base], version), version).toHaveLength(1)
+    }
   })
 
   it('requires the 24-package release size and exact project MIT copies beside third-party licenses', () => {

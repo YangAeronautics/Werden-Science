@@ -6,6 +6,13 @@ import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import * as agents from '@werden-science/dsh-agents'
 import * as workspace from '@werden-science/dsh-workspace'
+import {
+  DSH_DECLARED_RANGE,
+  DSH_UNVERIFIED_NOTICE,
+  DSH_VERIFIED_LABEL,
+  DSH_VERIFIED_RANGE,
+  DSH_VERIFIED_VERSIONS,
+} from '@werden-science/dsh-contracts'
 import { expect, it, vi } from 'vitest'
 import * as bridge from '../src/index.ts'
 
@@ -55,7 +62,19 @@ it('reports only the display location of an isolated real root, its schema versi
     expect(first.layoutVersion).toBe(workspace.SCIENCE_LAYOUT_VERSION)
     expect(first.index).toEqual({ figures: 0, texts: 0 })
     expect(first.components).toEqual(['workspace', 'bridge', 'agents'])
-    expect(checksOf(first).map(check => check.id)).toEqual(['workspace', 'model', 'mineru', 'vision', 'latex'])
+    expect(checksOf(first).map(check => check.id)).toEqual(['workspace', 'dsh', 'model', 'mineru', 'vision', 'latex'])
+    expect(first.dsh).toMatchObject({
+      declaredRange: DSH_DECLARED_RANGE,
+      verifiedRange: DSH_VERIFIED_RANGE,
+      verifiedLabel: DSH_VERIFIED_LABEL,
+      verifiedVersions: DSH_VERIFIED_VERSIONS,
+    })
+    const dshRow = checksOf(first).find(check => check.id === 'dsh')!
+    expect(dshRow.details).toEqual(expect.arrayContaining([
+      expect.stringContaining('当前 DSH 版本：'),
+      `已验证范围：${DSH_VERIFIED_LABEL}（${DSH_VERIFIED_RANGE}）`,
+      `声明兼容范围：${DSH_DECLARED_RANGE}`,
+    ]))
     expect(checksOf(first).find(check => check.id === 'workspace')).toMatchObject({ status: 'ready' })
     expect(checksOf(first).find(check => check.id === 'model')).toMatchObject({ status: 'ready', summary: '可用模型 1 个' })
     // No credentials service and no configured CLI: MinerU and vision must be honest about degrading.
@@ -63,6 +82,28 @@ it('reports only the display location of an isolated real root, its schema versi
     expect(checksOf(first).find(check => check.id === 'vision')).toMatchObject({ status: 'missing' })
     expect(first.degraded).toBe(true)
     expect(String(first.reason)).toContain('MinerU')
+
+    // Declared-but-unverified version (rc.5): load is allowed, diagnostics surface the non-blocking notice and ranges.
+    const previousDshVersion = process.env.WERDEN_DSH_VERSION
+    process.env.WERDEN_DSH_VERSION = '0.3.0-rc.5'
+    try {
+      const unverified = await (await request('diagnostics')).json() as Record<string, unknown>
+      expect(unverified.dsh).toMatchObject({
+        status: 'unverified',
+        version: '0.3.0-rc.5',
+        verifiedLabel: DSH_VERIFIED_LABEL,
+        notice: DSH_UNVERIFIED_NOTICE,
+      })
+      const row = checksOf(unverified).find(check => check.id === 'dsh')!
+      expect(row).toMatchObject({ status: 'missing', detail: expect.stringContaining(DSH_UNVERIFIED_NOTICE) })
+      expect(row.details).toEqual(expect.arrayContaining([
+        '当前 DSH 版本：0.3.0-rc.5',
+        `已验证范围：${DSH_VERIFIED_LABEL}（${DSH_VERIFIED_RANGE}）`,
+      ]))
+    } finally {
+      if (previousDshVersion === undefined) delete process.env.WERDEN_DSH_VERSION
+      else process.env.WERDEN_DSH_VERSION = previousDshVersion
+    }
 
     const diagnostic = async (id: string) => checksOf(await (await request('diagnostics')).json()).find(check => check.id === id)
     const testMineru = vi.fn()
@@ -107,7 +148,7 @@ it('reports only the display location of an isolated real root, its schema versi
     const second = await (await request('diagnostics')).json() as Record<string, unknown>
     expect(second.index).toEqual({figures:0,texts:7})
     expect(second.components).toEqual(['workspace', 'bridge', 'agents', 'literature', 'digup', 'figure-studio', 'math'])
-    expect(checksOf(second).map(check => check.id)).toEqual(['workspace', 'model', 'mineru', 'vision', 'latex', 'digup', 'tavotto', 'math'])
+    expect(checksOf(second).map(check => check.id)).toEqual(['workspace', 'dsh', 'model', 'mineru', 'vision', 'latex', 'digup', 'tavotto', 'math'])
     expect(checksOf(second).find(check => check.id === 'digup')).toMatchObject({ status: 'missing', action: { id: 'open-engines' } })
     expect(JSON.stringify(second)).not.toContain('weights missing')
     expect(checksOf(second).find(check => check.id === 'tavotto')).toMatchObject({ status: 'missing' })

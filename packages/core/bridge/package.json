@@ -30,22 +30,23 @@
   "license": "MIT",
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.2.1",
-    "@deepseek-ai/dsh-credentials": ">=0.3.0-rc.1 <=0.3.0-rc.4",
-    "@deepseek-ai/dsh-error": ">=0.3.0-rc.1 <=0.3.0-rc.4"
+    "@deepseek-ai/dsh-credentials": ">=0.3.0-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-error": ">=0.3.0-rc.1 <0.4.0-0"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "~4.2.1",
-    "@deepseek-ai/dsh-credentials": ">=0.3.0-rc.1 <=0.3.0-rc.4",
-    "@deepseek-ai/dsh-error": ">=0.3.0-rc.1 <=0.3.0-rc.4"
+    "@deepseek-ai/dsh-credentials": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-error": "0.3.0-rc.4"
   },
   "dependencies": {
     "@werden-science/dsh-contracts": "workspace:*",
     "pdfjs-dist": "4.10.38",
     "@werden-science/dsh-workspace": "workspace:*",
-    "@werden-science/dsh-agents": "workspace:*"
+    "@werden-science/dsh-agents": "workspace:*",
+    "semver": "^7.8.6"
   },
   "engines": {
-    "dsh": ">=0.3.0-rc.1 <=0.3.0-rc.4",
+    "dsh": ">=0.3.0-rc.1 <0.4.0-0",
     "node": "^24.22.3 || >=26.13.1"
   }
 }
