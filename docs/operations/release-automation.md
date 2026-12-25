@@ -55,6 +55,9 @@
 | [`scripts/release-changelog.mjs`](../../scripts/release-changelog.mjs) | 从 Git 历史生成 CHANGELOG 段落与 Release notes（Conventional Commits 分组） | `generate --version ... --channel stable|next [--from REF] [--to REF] [--write] [--notes-file FILE]`。默认只打印；`--write` 幂等插入/替换同版本段落；不提交/发布。 |
 | [`scripts/release-blockers.mjs`](../../scripts/release-blockers.mjs) | 发布门禁：查询开放 issues，禁止未关闭 `P0` / `release-blocker` 标签 | `--repo owner/name`（读 `GH_TOKEN`/`GITHUB_TOKEN`）或 `--fixture FILE` 离线；标签大小写不敏感，排除 PR 与 closed；有阻塞则 exit 1；绝不打印 token。 |
 | [`scripts/release-artifacts.mjs`](../../scripts/release-artifacts.mjs) | 校验本地 pack 目录与 GitHub Release API JSON 的附件/大小/SHA-256/标志 | `verify-dir --dir dist/release/<version> --version <v>`；`verify-release --tag v... --version ... --dir ... [--expect-draft true|false] [--expect-prerelease ...] [--expect-immutable ...] < release.json`。 |
+| [`scripts/github-bundle-delivery.mjs`](../../scripts/github-bundle-delivery.mjs) | 从 24 包 pack 输出生成自包含预构建分发树（策略 B：peer=声明范围、dev=精确编译基线） | 固定输入哈希、干净源提交、离线 vendor 与许可 supplement；详见 [`README-github-bundle-delivery.md`](../../scripts/README-github-bundle-delivery.md)。 |
+| [`scripts/validate-github-bundle-tool.mjs`](../../scripts/validate-github-bundle-tool.mjs) | 预构建工具规则自检（范围/基线、策略 B host 规则、资产路径、源 git 身份） | 无参数运行，exit 0 为通过；`release-tooling.yml` 与 Next/Stable workflow 均会运行。 |
+| [`scripts/audit-prebuilt.mjs`](../../scripts/audit-prebuilt.mjs) | 审计预构建分发树（全树 SHA-256、来源身份、24 包/依赖闭包/许可/策略 B 声明） | `node scripts/audit-prebuilt.mjs <树> <audit.sha256sums> <range> <baseline> <sourceCommit> <manifestSha> <lockSha>`；失败 exit 1。 |
 
 CHANGELOG 处理细节：
 
@@ -114,6 +117,12 @@ CHANGELOG 处理细节：
   10. 输出发布摘要。失败时不会提前标记 Latest；不移动/重建 tag，不覆盖已发布不可变 Release。
 - 手动 `dry_run=false, auto_publish=false` 只生成 PR，不合并/不发布；适合人工审查。稳定版一键发布用 `dry_run=false, auto_publish=true`。
 - **npm**：不包含；待决。
+
+### 3.3 预构建分发工具持久化（2026-12-25）
+
+- 预构建工具及回归已从 gitignored `deliverables/` 持久化到 tracked `scripts/`：`github-bundle-delivery.mjs`、`github-bundle-runtime.mjs`、`github-bundle-unpack.py`、`github-bundle-license-supplements.json` + `github-bundle-license-supplements/`、`audit-prebuilt.mjs`、`validate-github-bundle-tool.mjs`、`tests/github-bundle-delivery.spec.ts`、`README-github-bundle-delivery.md`、`github-bundle-license-review.md`。
+- 新增 `.github/workflows/release-tooling.yml`（PR/main push/手动，`contents: read`）；`next-release.yml` 与 `stable-release.yml` 在 `pnpm install --frozen-lockfile` 之后、gate 之前运行 `node scripts/validate-github-bundle-tool.mjs`。
+- **尚未接入发布 tagging**：当前 Next/Stable workflow 的 tag 指向源码 main 树（根为 private workspace `werden-science`，无 `dsh.bundle`），而 GitHub 安装/应用内更新需要自包含预构建分发树且更新器读取 `packages/bundle/science/package.json`。在真实“点击更新”验收前，必须先把发布的 tag 对齐到经审计的预构建分发提交（并解决更新器 manifest 路径/预构建树布局），或明确分离 source tag 与 distribution tag；在此之前不得把 workflow 跑成真实发布。
 
 ## 4. 验证与 dry-run 证据（2026-12-25）
 

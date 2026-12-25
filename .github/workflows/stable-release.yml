@@ -124,6 +124,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Validate prebuilt bundle tooling
+        run: node scripts/validate-github-bundle-tool.mjs
+
       - name: Bump versions and generate CHANGELOG on release branch
         id: stamp
         shell: bash

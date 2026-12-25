@@ -158,6 +158,10 @@ jobs:
         if: steps.plan.outputs.should_run == 'true'
         run: pnpm install --frozen-lockfile
 
+      - name: Validate prebuilt bundle tooling
+        if: steps.plan.outputs.should_run == 'true'
+        run: node scripts/validate-github-bundle-tool.mjs
+
       - name: Stamp Next version and CHANGELOG on detached commit
         id: stamp
         if: steps.plan.outputs.should_run == 'true'
