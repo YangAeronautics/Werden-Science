@@ -298,7 +298,7 @@ export function writeAnnouncementReadIds(
   if (!storage || !key) return
   try {
     storage.setItem(key, serializeReadAnnouncementIds(ids))
-  } catch {
+  } catch (_storageUnavailable) {
     // 隐私模式或配额限制：忽略持久化失败。
   }
 }

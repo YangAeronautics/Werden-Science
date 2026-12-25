@@ -1160,10 +1160,10 @@
     "research-announcement": {
       "files": {
         "registry/lib/research-announcement.ts": {
-          "sha256": "f0adf081798228fb950c1c9ad514489c18f2a48f6489ca49ce1b36ffd101e279",
-          "synced": "f0adf081798228fb950c1c9ad514489c18f2a48f6489ca49ce1b36ffd101e279",
-          "upstreamBase": "09cf5d5fc3a2479e577554dd8c339e39f4c9381b",
-          "upstreamCommit": "5ca0acfb2d7c329ecdc30380c92b86e4e2403b9b"
+          "sha256": "adae90b4cc27c93a412ca1db78a140202fe4f7c5ca23ca14ad4ca3123d89840d",
+          "synced": "adae90b4cc27c93a412ca1db78a140202fe4f7c5ca23ca14ad4ca3123d89840d",
+          "upstreamBase": "5ca0acfb2d7c329ecdc30380c92b86e4e2403b9b",
+          "upstreamCommit": "0638eec59e9929fe5d42546d7595e965396b5182"
         }
       }
     },

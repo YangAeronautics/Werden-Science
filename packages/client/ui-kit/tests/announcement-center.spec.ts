@@ -418,6 +418,33 @@ describe('announcement sources and sync invariants', () => {
     expect(rows[3]!.querySelector('[data-slot="announcement-item-channel"]')).toBeNull()
   })
 
+  it('keeps read state in memory when localStorage writing throws', async () => {
+    const host = await mount(
+      createElement(ResearchAnnouncementCenter, {
+        items: sampleResearchAnnouncements,
+        storageKey: STORAGE_KEY,
+      }),
+    )
+    await flushUi()
+    const trigger = query(host, 'announcement-trigger')
+    await openBell(trigger)
+    const proto = Object.getPrototypeOf(window.localStorage) as Storage
+    const write = vi.spyOn(proto, 'setItem').mockImplementation(() => {
+      throw new Error('quota')
+    })
+    try {
+      await act(async () => {
+        query(document, 'announcement-item-trigger').click()
+      })
+      // The write failed, but the in-memory read state still advances.
+      expect(trigger.getAttribute('aria-label')).toBe('公告与版本更新，2 条未读')
+      const rows = Array.from(document.querySelectorAll('[data-slot="announcement-item"]'))
+      expect(rows.filter(row => row.getAttribute('data-unread') === 'true')).toHaveLength(2)
+    } finally {
+      write.mockRestore()
+    }
+  })
+
   it('parses array or { items } manifests and rejects malformed feeds instead of faking an empty state', () => {
     expect(parseResearchAnnouncementFeed([])).toEqual([])
     expect(parseResearchAnnouncementFeed({ version: 1, items: [] })).toEqual([])
