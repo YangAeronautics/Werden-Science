@@ -8,6 +8,7 @@ import {
   validateAssetPaths,
   validateCompatRange,
   validateHostRanges,
+  validateReleaseVersion,
 } from '../github-bundle-delivery.mjs'
 
 const RANGE = '>=0.3.0-rc.1 <0.4.0-0'
@@ -31,6 +32,15 @@ function hostPkg() {
 }
 
 describe('github-bundle-delivery strategy B', () => {
+  it('accepts stable and Next release versions while rejecting non-canonical or build metadata', () => {
+    expect(validateReleaseVersion('0.1.0')).toBe(true)
+    expect(validateReleaseVersion('0.2.0')).toBe(true)
+    expect(validateReleaseVersion('0.2.0-next.20261226')).toBe(true)
+    expect(validateReleaseVersion('0.2.0-next.20261226.1')).toBe(true)
+    expect(() => validateReleaseVersion('v0.2.0')).toThrow(/invalid release version/)
+    expect(() => validateReleaseVersion('0.2.0+build')).toThrow(/invalid release version/)
+    expect(() => validateReleaseVersion(' 0.2.0')).toThrow(/invalid release version/)
+  })
   it('validates bounded declared ranges that cover the exact compile baseline', () => {
     expect(validateCompatRange(RANGE, BASELINE)).toBe(true)
     expect(validateCompatRange(RANGE, '0.3.0-rc.1')).toBe(true)

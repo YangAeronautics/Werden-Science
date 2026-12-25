@@ -188,6 +188,13 @@ export function loadLicenseSupplements(file, expectedSha256) {
   return supplements
 }
 
+/** Accept any canonical stable or prerelease SemVer (for example 0.2.0 or 0.2.0-next.20261226.1). */
+export function validateReleaseVersion(version) {
+  check(typeof version === 'string' && version === version.trim() && semver.valid(version) === version,
+    'invalid release version')
+  return true
+}
+
 function inputs(options) {
   const { sourceCommit, manifestSha256, lockSha256 } = options
   check(commitPattern.test(sourceCommit) && !/^0+$/.test(sourceCommit), 'expected fixed 40-hex source commit')
@@ -196,12 +203,15 @@ function inputs(options) {
   const root = plainDirectory(options.releaseDir)
   const release = JSON.parse(pinned(join(root, 'release-manifest.json'), manifestSha256, 'manifest'))
   check(release.name === 'werden-science' && release.repository === repository && release.schemaVersion === 1 &&
-    release.commit === sourceCommit && release.version === '0.1.0', 'wrong release identity')
+    release.commit === sourceCommit, 'wrong release identity')
+  validateReleaseVersion(release.version)
   check(release.dsh === options.dshRange && release.node === '^24.22.3 || >=26.13.1', 'wrong candidate engines')
   check(Array.isArray(release.packages) && release.packages.length === directories.size, 'expected 24 packages')
+  const escapedVersion = release.version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const checksumPattern = new RegExp(`^([0-9a-f]{64})  (werden-science-dsh-[a-z0-9-]+-${escapedVersion}\\.tgz)$`)
   const checksums = new Map()
   for (const line of text(readFileSync(regular(join(root, 'SHA256SUMS'), 65536))).trimEnd().split('\n')) {
-    const match = /^([0-9a-f]{64})  (werden-science-dsh-[a-z0-9-]+-0\.1\.0\.tgz)$/.exec(line)
+    const match = checksumPattern.exec(line)
     check(match && !checksums.has(match[2]), 'invalid or duplicate SHA256SUMS entry')
     checksums.set(match[2], match[1])
   }

@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { assertSourceGit, validateAssetPaths, validateCompatRange, validateHostRanges } from './github-bundle-delivery.mjs'
+import { assertSourceGit, validateAssetPaths, validateCompatRange, validateHostRanges, validateReleaseVersion } from './github-bundle-delivery.mjs'
 import { planRuntime } from './github-bundle-runtime.mjs'
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => {
@@ -37,6 +37,12 @@ const basePkg = () => ({
     '@deepseek-ai/dsh-scope': BASELINE, '@deepseek-ai/dsh-skill': BASELINE,
   },
 })
+
+// Release version validation (stable and Next).
+pass('version: stable 0.2.0 accepted', () => validateReleaseVersion('0.2.0'))
+pass('version: Next 0.2.0-next.20261226.1 accepted', () => validateReleaseVersion('0.2.0-next.20261226.1'))
+fail('version: v-prefixed version rejected', () => validateReleaseVersion('v0.2.0'), 'invalid release version')
+fail('version: build metadata rejected', () => validateReleaseVersion('0.2.0+build'), 'invalid release version')
 
 // Range validation.
 pass('range: valid bounded rc.1..<0.4 includes rc.4 baseline', () => validateCompatRange(RANGE, BASELINE))

@@ -9,13 +9,15 @@
 - `github-bundle-unpack.py`：只用 Python 标准库，验证 SHA-512/SHA-256 后手工按成员解包；拒绝符号链接/硬链接、设备文件、`..` 或绝对路径、大小写冲突、`node_modules` 嵌套、`__pycache__`/`.pyc`、凭据与密钥类文件，并限制压缩与展开体积。
 - `github-bundle-license-supplements.json` 与 `github-bundle-license-supplements/`：经上游 commit 与原文 SHA-256 核对的许可 supplement 清单和文本（当前仅 `@napi-rs/canvas-win32-x64-msvc@0.1.100`）。
 - `github-bundle-license-review.md`：许可 supplement 核对记录与未决项（含 `client-only@0.0.1` 的精确缺口）。
+- `github-bundle-vendor.mjs`：按锁文件 SHA-512 精确下载/校验离线第三方归档到 `--vendor-dir`（从 npm registry 获取元数据与 tarball，暂存后原子写入，不执行包脚本）。
+- `github-bundle-distribute.mjs`：串联构建预构建树 → `audit-prebuilt.mjs` 审计 → 用临时 Git index 在工作树对象库中创建无父提交的分发提交（不创建 ref、tag 或 push）；输出分发提交/tree/文件数/字节/审计哈希。
 - `audit-prebuilt.mjs`：对生成的分发树做独立全树 SHA-256 清单、来源/工具身份、包闭包、许可、策略 B host 声明核对。
-- `validate-github-bundle-tool.mjs`：工具自检（范围/基线、策略 B host 规则、资产路径、来源 git/身份、旧版放宽规则拒绝等）。
-- `tests/github-bundle-delivery.spec.ts`：策略 B 规则与回归测试。
+- `validate-github-bundle-tool.mjs`：工具自检（版本/范围/基线、策略 B host 规则、资产路径、来源 git/身份、旧版放宽规则拒绝等）。
+- `tests/github-bundle-delivery.spec.ts`：策略 B 与版本规则回归测试。
 
 ## 输入与固定来源
 
-`release-manifest.json` 必须声明 `version: 0.1.0`、`commit` 等于传入的 `--source-commit`（40 位小写 SHA-1，不能全 0）、`dsh` 等于 `--dsh-range` 且为显式上下界并覆盖 `--compile-baseline`（当前声明的可加载范围为 `>=0.3.0-rc.1 <0.4.0-0`，编译基线为 `0.3.0-rc.4`）、`node: ^24.22.3 || >=26.13.1`、仓库为 `git+https://github.com/YangAeronautics/Werden-Science.git`，并恰好列出 24 个 `@werden-science/dsh-*` 包，目录与 `packages/*` 对应表一致。`SHA256SUMS` 与 manifest 中的 SHA-256 必须与实际 `.tgz` 一致；额外文件或缺失文件都会被拒绝。
+`release-manifest.json` 必须声明规范 SemVer `version`（稳定版 `X.Y.Z` 或 Next `X.Y.Z-next.YYYYMMDD[.N]`，不接受 build metadata）、`commit` 等于传入的 `--source-commit`（40 位小写 SHA-1，不能全 0）、`dsh` 等于 `--dsh-range` 且为显式上下界并覆盖 `--compile-baseline`（当前声明的可加载范围为 `>=0.3.0-rc.1 <0.4.0-0`，编译基线为 `0.3.0-rc.4`）、`node: ^24.22.3 || >=26.13.1`、仓库为 `git+https://github.com/YangAeronautics/Werden-Science.git`，并恰好列出 24 个 `@werden-science/dsh-*` 包，目录与 `packages/*` 对应表一致。`SHA256SUMS` 与 manifest 中的 SHA-256 必须与实际 `.tgz` 一致（tarball 名按 manifest 版本校验）；额外文件或缺失文件都会被拒绝。
 
 兼容策略 B 的 host 声明规则：所有 `@werden-science/*` 的 `engines.dsh` 与 `@deepseek-ai/dsh*` 的 `peerDependencies` 必须等于声明的可加载范围（有界且覆盖编译基线）；`@deepseek-ai/dsh*` 的 `devDependencies` 必须全部是精确编译基线（包括同时声明 peer 的包，不再要求 dev 镜像 peer 范围）；`@deepseek-ai/cordis` 仍保持 peer/dev 同范围；host 包不得进入运行时 `dependencies`。`--source-git-dir` 必须是干净的源提交检出（HEAD 等于 `--source-commit` 且 status 干净）。
 
@@ -44,9 +46,24 @@ node scripts/github-bundle-delivery.mjs `
 # 3) 独立审计生成树（失败时 exit 1）
 node scripts/audit-prebuilt.mjs <新目录> <audit.sha256sums> ">=0.3.0-rc.1 <0.4.0-0" 0.3.0-rc.4 `
   <40位源码提交> <manifest-sha256> <lock-sha256>
+
+# 4) 下载/校验离线 vendor，然后一键构建 + 审计 + 创建无父分发提交
+node scripts/github-bundle-vendor.mjs `
+  --release-dir dist/release/0.2.0 --source-commit <40位源码提交> `
+  --manifest-sha256 <sha256> --lock-file pnpm-lock.yaml --lock-sha256 <sha256> `
+  --dsh-range ">=0.3.0-rc.1 <0.4.0-0" --compile-baseline 0.3.0-rc.4 `
+  --source-git-dir <干净源提交检出> --vendor-dir <vendor 目录>
+
+node scripts/github-bundle-distribute.mjs `
+  --release-dir dist/release/0.2.0 --source-commit <40位源码提交> `
+  --manifest-sha256 <sha256> --lock-file pnpm-lock.yaml --lock-sha256 <sha256> `
+  --dsh-range ">=0.3.0-rc.1 <0.4.0-0" --compile-baseline 0.3.0-rc.4 `
+  --source-git-dir <干净源提交检出> --vendor-dir <vendor 目录> `
+  --python <Python 3.12+ 可执行文件> --work-dir <不存在的新工作目录> --repo-dir <当前 Git 仓库> `
+  --out-json <结果 JSON>
 ```
 
-需要 Node 24.22.3+（与 manifest node 约束一致）+ `js-yaml` + `semver`（仓内 devDependencies）与 Python 3.12+ 标准库；工具本身不联网。调用子进程时请使用显式 Python 3.12+ 路径，避免命中非 3.12 的 `python` 别名。
+需要 Node 24.22.3+（与 manifest node 约束一致）+ `js-yaml` + `semver`（仓内 devDependencies）与 Python 3.12+ 标准库；`github-bundle-delivery.mjs`/`audit-prebuilt.mjs` 本身不联网，只有 `github-bundle-vendor.mjs` 按锁文件哈希从 `--registry`（默认 `https://registry.npmjs.org`，必须 HTTPS）下载精确归档并校验 SHA-512。调用子进程时请使用显式 Python 3.12+ 路径，避免命中非 3.12 的 `python` 别名。
 
 ## 输出内容
 
@@ -74,12 +91,13 @@ pnpm exec vitest run scripts/tests/github-bundle-delivery.spec.ts --reporter=dot
 
 `validate-github-bundle-tool.mjs` 覆盖范围/基线、策略 B host 规则（peer=声明范围、dev=精确基线，拒绝旧 peer 镜像 dev 范围、缺 dev、无界/不覆盖基线、host 运行时依赖）、资产路径（含 `jose` 通配符导出）、源 git 身份。`tests/github-bundle-delivery.spec.ts` 覆盖同一组策略 B 正负例及补充审计统计逻辑。
 
-- `.github/workflows/release-tooling.yml` 在相关脚本/测试/workflow 变更的 PR、main push 与手动触发时运行上述两项检查。
-- `next-release.yml` 与 `stable-release.yml` 在 `pnpm install --frozen-lockfile` 之后、仓库 gate 之前运行 `node scripts/validate-github-bundle-tool.mjs`；发布流水线不再依赖 gitignored `deliverables/` 中的本地工具副本。
-- 工具与测试是持久化事实源；macOS/Linux 与 Windows 的调用都需 Node 24.22.3+ 与 Python 3.12+（CI 中显式安装 Python 3.12 并通过 `--python python3`/`PYTHON` 传入）。在真实预构建分发与 tag 发布步骤接入前，必须在发布流水线中以固定哈希输入运行本工具并审计输出树；当前 workflow 只持久化验证，不自动推送预构建分发分支或 tag。
+- `.github/workflows/release-tooling.yml` 在相关脚本/测试/workflow 变更的 PR、main push 与手动触发时运行语法检查、`validate-github-bundle-tool.mjs` 与 vitest 回归。
+- `next-release.yml` 与 `stable-release.yml` 在 `pnpm install --frozen-lockfile` 之后、仓库 gate 之前运行 `node scripts/validate-github-bundle-tool.mjs`；发布 pack 后运行 `github-bundle-vendor.mjs`、`github-bundle-distribute.mjs` 生成并审计预构建树/无父分发提交，最后把 Next/Stable 的版本 tag 指向该分发提交（不是源码树），并回读远端 peeled commit 校验。`dry_run=true` 只做本地构建/审计/提交对象，不推 tag、不建 Release。
+- 工具与测试是持久化事实源；macOS/Linux 与 Windows 的调用都需 Node 24.22.3+ 与 Python 3.12+（CI 中显式安装 Python 3.12 并用 `--python python` 传入）。真实发布仍遵守 `draft → 校验全部附件 → publish → immutable → 最后 Latest` 流程。
 
 ## 当前边界
 
 - 本工具仅生成/审计预构建分发树，不判断真实宿主运行是否通过，也不替代 `pnpm run gate`、真实宿主 smoke、发布审批或不可变 tag/Release 流程。
 - 2026-12-25 的策略 B 修复已用干净的 `f20d6de8` 源提交与正确 release identity 生成分发树（10,988 文件 / 304,026,658 字节）并通过 `audit-prebuilt.mjs`（0 failures，24/24 engines、42/42 DSH peer 范围、42/42 DSH peer dev 基线、50/50 host dev 基线）。该证据属于发布候选验收材料，具体输入哈希与输出指纹以对应发布证据包为准。
-- 许可清权与整体公开分发仍以发布审批为准；本工具不做法律判断，也不自动创建 npm 发布、远程 tag 或分发分支。
+- 许可清权与整体公开分发仍以发布审批为准；本工具不自动创建 npm 发布、远程 tag 或公开分发分支（发布 workflow 负责推 tag，候选验收用的临时分发分支需单独授权后推送）。
+- `github-bundle-distribute.mjs` 只在 `--repo-dir` 的对象库写入 tree/commit 对象，不修改分支/索引/工作树；若中途失败不会创建 ref，可由 workflow 在创建 tag 前重新生成。

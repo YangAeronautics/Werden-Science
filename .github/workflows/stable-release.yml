@@ -84,6 +84,11 @@ jobs:
           node-version: '24'
           cache: pnpm
 
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Validate dispatch inputs and release base
         id: meta
         shell: bash
@@ -179,18 +184,78 @@ jobs:
           GITHUB_SHA="$HEAD_SHA" pnpm run release:pack -- --dsh "$DSH_TARGET"
           node scripts/release-artifacts.mjs verify-dir --dir "dist/release/$VERSION" --version "$VERSION" --json
 
+      - name: Build audited prebuilt distribution commit
+        id: distribution
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          SOURCE_COMMIT: ${{ steps.stamp.outputs.head_sha }}
+        run: |
+          set -euo pipefail
+          release_dir="dist/release/$VERSION"
+          source_dir="$RUNNER_TEMP/werden-release-source"
+          vendor_dir="$RUNNER_TEMP/werden-bundle-vendor"
+          work_dir="$RUNNER_TEMP/werden-dist-$VERSION"
+          rm -rf "$source_dir" "$vendor_dir" "$work_dir"
+          git worktree add --detach "$source_dir" "$SOURCE_COMMIT"
+          test -z "$(git -C "$source_dir" status --porcelain)"
+          manifest_sha="$(sha256sum "$release_dir/release-manifest.json" | awk '{print $1}')"
+          lock_sha="$(sha256sum "$source_dir/pnpm-lock.yaml" | awk '{print $1}')"
+          dsh_range="$(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).dsh)" "$release_dir/release-manifest.json")"
+          baseline="$(node --input-type=module -e "import { DSH_BUILD_BASELINE } from './packages/core/contracts/src/dsh-compatibility.ts'; console.log(DSH_BUILD_BASELINE)")"
+          supplements_sha="$(sha256sum scripts/github-bundle-license-supplements.json | awk '{print $1}')"
+          node scripts/github-bundle-vendor.mjs \
+            --release-dir "$release_dir" --source-commit "$SOURCE_COMMIT" --manifest-sha256 "$manifest_sha" \
+            --lock-file "$source_dir/pnpm-lock.yaml" --lock-sha256 "$lock_sha" \
+            --dsh-range "$dsh_range" --compile-baseline "$baseline" \
+            --source-git-dir "$source_dir" --vendor-dir "$vendor_dir" \
+            --out "$RUNNER_TEMP/werden-vendor.json" > "$RUNNER_TEMP/werden-vendor.stdout.json"
+          node scripts/github-bundle-distribute.mjs \
+            --release-dir "$release_dir" --source-commit "$SOURCE_COMMIT" --manifest-sha256 "$manifest_sha" \
+            --lock-file "$source_dir/pnpm-lock.yaml" --lock-sha256 "$lock_sha" \
+            --dsh-range "$dsh_range" --compile-baseline "$baseline" \
+            --source-git-dir "$source_dir" --vendor-dir "$vendor_dir" \
+            --python python --license-supplements scripts/github-bundle-license-supplements.json \
+            --license-supplements-sha256 "$supplements_sha" \
+            --work-dir "$work_dir" --repo-dir "$GITHUB_WORKSPACE" \
+            --out-json "$RUNNER_TEMP/werden-distribution.json" > "$RUNNER_TEMP/werden-distribution.stdout.json"
+          node - "$RUNNER_TEMP/werden-distribution.json" >> "$GITHUB_OUTPUT" <<'NODE'
+          import { readFileSync } from 'node:fs'
+          const r = JSON.parse(readFileSync(process.argv[2], 'utf8'))
+          for (const key of ['distributionCommit', 'distributionTree', 'files', 'totalBytes', 'auditFileSha256', 'sourceCommit', 'version']) {
+            const outKey = key.replace(/[A-Z]/g, m => '_' + m.toLowerCase())
+            console.log(`${outKey}=${r[key]}`)
+          }
+          NODE
+          node - "$RUNNER_TEMP/werden-distribution.json" >> "$GITHUB_STEP_SUMMARY" <<'NODE'
+          import { readFileSync } from 'node:fs'
+          const r = JSON.parse(readFileSync(process.argv[2], 'utf8'))
+          console.log('### Audited prebuilt distribution')
+          console.log(`- Distribution commit: \`${r.distributionCommit}\` (orphan commit)`)
+          console.log(`- Distribution tree: \`${r.distributionTree}\``)
+          console.log(`- Files / bytes: ${r.files} / ${r.totalBytes}`)
+          console.log(`- Source commit: \`${r.sourceCommit}\`; version: \`${r.version}\``)
+          console.log(`- Audit SHA-256: \`${r.auditFileSha256}\``)
+          NODE
+
       - name: Dry-run summary
         if: inputs.dry_run == true
         shell: bash
         env:
           VERSION: ${{ inputs.version }}
           HEAD_SHA: ${{ steps.stamp.outputs.head_sha }}
+          DIST_COMMIT: ${{ steps.distribution.outputs.distribution_commit }}
+          DIST_TREE: ${{ steps.distribution.outputs.distribution_tree }}
+          DIST_AUDIT: ${{ steps.distribution.outputs.audit_file_sha256 }}
         run: |
           {
             echo "### Stable release dry-run"
             echo "- Version: \`$VERSION\`"
             echo "- Release branch (local only): \`${{ steps.meta.outputs.branch }}\`"
             echo "- Commit (local only): \`$HEAD_SHA\`"
+            echo "- Prebuilt distribution commit (local only): \`$DIST_COMMIT\`"
+            echo "- Prebuilt distribution tree: \`$DIST_TREE\`"
+            echo "- Prebuilt audit SHA-256: \`$DIST_AUDIT\`"
             echo "- Artifacts verified at \`dist/release/$VERSION\`"
             echo "- No branch was pushed, no PR was opened, no tag or Release was created."
           } >> "$GITHUB_STEP_SUMMARY"
@@ -277,6 +342,8 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
           MERGE_SHA: ${{ steps.merge.outputs.merge_sha }}
+          DIST_COMMIT: ${{ steps.distribution.outputs.distribution_commit }}
+          DIST_TREE: ${{ steps.distribution.outputs.distribution_tree }}
         run: |
           set -euo pipefail
           git fetch origin main --tags --force
@@ -284,11 +351,14 @@ jobs:
             echo "::error::merge commit $MERGE_SHA is not on origin/main"
             exit 1
           fi
-          git tag -a "v$VERSION" -m "Werden Science $VERSION" "$MERGE_SHA"
+          test -n "$DIST_COMMIT"
+          test "$(git rev-list --parents -n1 "$DIST_COMMIT" | wc -w)" -eq 1
+          test "$(git rev-parse "$DIST_COMMIT^{tree}")" = "$DIST_TREE"
+          git tag -a "v$VERSION" -m "Werden Science $VERSION" "$DIST_COMMIT"
           git push origin "refs/tags/v$VERSION"
           remote_commit="$(git ls-remote --tags origin "refs/tags/v$VERSION^{}" | awk '{print $1}' | head -n1)"
-          if [ "$remote_commit" != "$MERGE_SHA" ]; then
-            echo "::error::remote tag v$VERSION peels to ${remote_commit:-<missing>}, expected $MERGE_SHA"
+          if [ "$remote_commit" != "$DIST_COMMIT" ]; then
+            echo "::error::remote tag v$VERSION peels to ${remote_commit:-<missing>}, expected distribution commit $DIST_COMMIT"
             exit 1
           fi
 

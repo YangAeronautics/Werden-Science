@@ -92,9 +92,10 @@ CHANGELOG 处理细节：
   - `pnpm install --frozen-lockfile`；
   - 在本地 release commit（不在 main 上推送）写入根+24 包版本、生成/写入 CHANGELOG 与 notes；校验只改允许的 manifest/CHANGELOG 文件；
   - `pnpm run gate`、`pnpm run release:check -- --dsh "$DSH_TARGET"`、`pnpm run release:pack -- --dsh "$DSH_TARGET"`、`release-artifacts.mjs verify-dir`；
-  - 手动 `dry_run=true` 到此停止，仅输出摘要（不推 tag、不建 Release）；scheduled run 为实际发布模式（`inputs.dry_run` 为空视为 false）。
+  - 随后用 `github-bundle-vendor.mjs` 按锁文件 SHA-512 准备离线第三方归档，再用 `github-bundle-distribute.mjs` 构建并审计预构建树、创建无父分发提交（source commit 为该 release commit；根包为入口 `@werden-science/dsh-science`；输出分发提交/树/文件数/字节/审计哈希）；
+  - 手动 `dry_run=true` 到此停止（仅本地构建/审计预构建提交对象，不推 tag、不建 Release）；scheduled run 为实际发布模式（`inputs.dry_run` 为空视为 false）。
 - **发布**（仅非 dry-run）：
-  - 打附注 tag `vX.Y.Z-next.YYYYMMDD[.N]` 指向本地 release commit 并推送一次，回读远端 peeled commit 校验；
+  - 打附注 tag `vX.Y.Z-next.YYYYMMDD[.N]` 指向**经审计的预构建分发提交**（不是源码 release commit；先校验无父提交与 tree 匹配），推送一次并回读远端 peeled commit == 分发提交；
   - 创建 **draft prerelease**（`--draft --prerelease --latest=false --verify-tag`），上传 `dist/release/<version>/*`（24 tgz + manifest + SHA256SUMS，共 26 个文件）；
   - 读取 Release API JSON，`release-artifacts.mjs verify-release --expect-draft true --expect-prerelease true --expect-immutable false` 验证全部附件；
   - PATCH `draft=false, make_latest=false` 发布；重试校验 `draft=false, prerelease=true, immutable=true`；最后确认 `releases/latest` 不是该 tag（**绝不改 Latest**）。
@@ -108,10 +109,10 @@ CHANGELOG 处理细节：
   1. `P0/release-blocker` 门禁（`release-blockers.mjs`）；
   2. `pnpm install --frozen-lockfile`；
   3. 从 main 切 `chore/release-v<version>`，`release-version.mjs bump --write` 同步根 + 24 包版本；`release-changelog.mjs generate --channel stable --write --notes-file ...`；显式暂存并校验只包含 `package.json` / `CHANGELOG.md` / 24 个公开包 manifest；提交 `release: v<version>`；
-  4. `pnpm run gate` → `pnpm run release:check -- --dsh "$DSH_TARGET"` → `pnpm run release:pack -- --dsh "$DSH_TARGET"` → `release-artifacts.mjs verify-dir`；
-  5. `dry_run=true` 到此停止（零推送、零 PR/tag/Release）；否则推送 release 分支并创建/更新 PR `release: v<version>`，记录 PR head SHA；
+  4. `pnpm run gate` → `pnpm run release:check -- --dsh "$DSH_TARGET"` → `pnpm run release:pack -- --dsh "$DSH_TARGET"` → `release-artifacts.mjs verify-dir`；随后 `github-bundle-vendor.mjs` + `github-bundle-distribute.mjs` 构建/审计预构建树并创建无父分发提交（source commit 为 release PR head commit，manifest commit 同步为该提交）；
+  5. `dry_run=true` 到此停止（本地构建/审计预构建提交对象，零推送、零 PR/tag/Release）；否则推送 release 分支并创建/更新 PR `release: v<version>`，记录 PR head SHA；
   6. 仅 `auto_publish=true`：等待 PR checks 注册；若存在 checks 则 `gh pr checks --watch`；`gh pr merge --squash --match-head-commit <已验证头>`；合并后回读 `origin/main` 并确认合并树等于已验证树；
-  7. 在合并提交上创建附注 tag `vX.Y.Z` 并推送一次，校验 peeled commit；
+  7. 在确认合并后的 main tree 等于已验证 tree 之后，创建附注 tag `vX.Y.Z` 指向经审计的预构建分发提交并推送一次，校验远端 peeled commit == 分发提交；
   8. 创建 **draft Release**（`--draft --latest=false --verify-tag`），上传全部 26 个附件；`verify-release --expect-draft true --expect-prerelease false --expect-immutable false`；
   9. PATCH `draft=false, make_latest=false` 发布；重试校验 `immutable=true` 和附件；**确认全部成功后** PATCH `make_latest=true` 并验证 `releases/latest == vX.Y.Z`；
   10. 输出发布摘要。失败时不会提前标记 Latest；不移动/重建 tag，不覆盖已发布不可变 Release。
@@ -122,7 +123,9 @@ CHANGELOG 处理细节：
 
 - 预构建工具及回归已从 gitignored `deliverables/` 持久化到 tracked `scripts/`：`github-bundle-delivery.mjs`、`github-bundle-runtime.mjs`、`github-bundle-unpack.py`、`github-bundle-license-supplements.json` + `github-bundle-license-supplements/`、`audit-prebuilt.mjs`、`validate-github-bundle-tool.mjs`、`tests/github-bundle-delivery.spec.ts`、`README-github-bundle-delivery.md`、`github-bundle-license-review.md`。
 - 新增 `.github/workflows/release-tooling.yml`（PR/main push/手动，`contents: read`）；`next-release.yml` 与 `stable-release.yml` 在 `pnpm install --frozen-lockfile` 之后、gate 之前运行 `node scripts/validate-github-bundle-tool.mjs`。
-- **尚未接入发布 tagging**：当前 Next/Stable workflow 的 tag 指向源码 main 树（根为 private workspace `werden-science`，无 `dsh.bundle`），而 GitHub 安装/应用内更新需要自包含预构建分发树且更新器读取 `packages/bundle/science/package.json`。在真实“点击更新”验收前，必须先把发布的 tag 对齐到经审计的预构建分发提交（并解决更新器 manifest 路径/预构建树布局），或明确分离 source tag 与 distribution tag；在此之前不得把 workflow 跑成真实发布。
+- **已接入发布 tagging（2026-12-25 W280）**：Next/Stable workflow 在 pack 后运行 `github-bundle-vendor.mjs` + `github-bundle-distribute.mjs`，构建并审计预构建树、创建无父分发提交；`dry_run=true` 只在本地构建/审计/生成提交对象（不推送），真实发布时版本 tag 指向该分发提交（不再指向源码树），tag 指向的树根 `package.json` 即入口 bundle `@werden-science/dsh-science`，可用 `github:…#tag` 安装。Release 附件仍为 26 个 pack 文件；发布仍保持 draft → 附件全部校验 → publish → immutable → 最后 Latest。
+- 更新器读取目标 manifest 时优先源码路径 `packages/bundle/science/package.json`，404 时回退到预构建树根 `package.json`（B2，研发分支 `fix/updater-prebuilt-root` 已合入候选），因此两种 tag 树均可发现；B2 与 B1/B3 共同构成新的冻结候选，真实“点击更新”需等合并 main 后按候选 E2E 方案执行。
+- 首次 stable 在未配置 `RELEASE_BOT_TOKEN` 时走 `dry_run=false, auto_publish=false` 人工路径：workflow 只创建发布 PR（本地构建/审计预构建提交但不推 tag/Release）；人工合并后需按同一工具在合并后的源码上重新生成/校验预构建分发提交，再创建 tag 与 Release（已获总负责人授权，操作前逐项核对）。
 
 ## 4. 验证与 dry-run 证据（2026-12-25）
 

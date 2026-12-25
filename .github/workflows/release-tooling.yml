@@ -9,6 +9,8 @@ on:
       - scripts/github-bundle-delivery.mjs
       - scripts/github-bundle-runtime.mjs
       - scripts/github-bundle-unpack.py
+      - scripts/github-bundle-vendor.mjs
+      - scripts/github-bundle-distribute.mjs
       - scripts/github-bundle-license-supplements.json
       - scripts/github-bundle-license-supplements/**
       - scripts/README-github-bundle-delivery.md
@@ -25,6 +27,8 @@ on:
       - scripts/github-bundle-delivery.mjs
       - scripts/github-bundle-runtime.mjs
       - scripts/github-bundle-unpack.py
+      - scripts/github-bundle-vendor.mjs
+      - scripts/github-bundle-distribute.mjs
       - scripts/github-bundle-license-supplements.json
       - scripts/github-bundle-license-supplements/**
       - scripts/README-github-bundle-delivery.md
@@ -63,6 +67,14 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Check release tooling syntax
+        shell: bash
+        run: |
+          node --check scripts/github-bundle-delivery.mjs
+          node --check scripts/github-bundle-vendor.mjs
+          node --check scripts/github-bundle-distribute.mjs
+          node --check scripts/audit-prebuilt.mjs
 
       - name: Validate delivery tool rules
         run: node scripts/validate-github-bundle-tool.mjs
