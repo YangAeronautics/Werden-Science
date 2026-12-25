@@ -843,6 +843,9 @@ export function ResearchFirstRunModal({
   const runningTasks = allBackgroundTasks.filter((t) => t.status === "running")
   const profileAnsweredCount = PROFILE_CARDS.filter((c) => profileItems(answers[c.id]).length > 0).length
   const isAuthenticated = oidc ? oidc.phase === "authenticated" : account?.status === "authenticated"
+  /** First-run account step: the top-right next arrow is disabled while the system browser login is pending. */
+  const accountSetupActive = stage === "setup" && activeSetupItem.kind === "account"
+  const accountLoginPending = accountSetupActive && oidc?.phase === "pending"
 
   React.useEffect(() => {
     if (!isAuthenticated) return
@@ -1113,7 +1116,13 @@ export function ResearchFirstRunModal({
 
     if (stage === "setup") {
       const item = activeSetupItem
-      if (item.kind === "model" && (modelChoice.key !== setup.model.current || modelChoice.effort !== setup.model.effort)) {
+      if (item.kind === "account") {
+        // Waiting for the system browser must not advance; leaving via the arrow counts as an explicit skip.
+        if (oidc?.phase === "pending") return
+        if (!isAuthenticated) {
+          setItemStatus((prev) => (prev.account === "skipped" ? prev : { ...prev, account: "skipped" }))
+        }
+      } else if (item.kind === "model" && (modelChoice.key !== setup.model.current || modelChoice.effort !== setup.model.effort)) {
         await setup.model.onSave(modelChoice.key, modelChoice.effort)
         setItemStatus((prev) => ({ ...prev, model: "ready" }))
       } else if (item.kind === "strategy") {
@@ -1465,7 +1474,7 @@ export function ResearchFirstRunModal({
                     <Button
                       type="button"
                       size="sm"
-                      disabled={creatingTopic}
+                      disabled={creatingTopic || accountLoginPending}
                       onClick={() => void handleNext()}
                     >
                       {creatingTopic ? "创建中…" : "创建课题"}
@@ -1476,7 +1485,7 @@ export function ResearchFirstRunModal({
                       icon={<ChevronRightIcon />}
                       size="small"
                       aria-label="下一步"
-                      disabled={creatingTopic}
+                      disabled={creatingTopic || accountLoginPending}
                       onClick={() => void handleNext()}
                     />
                   )}

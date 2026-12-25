@@ -1,5 +1,5 @@
 {
-  "upstreamCommit": "cb79df4c6e3b5938d623715940cbc05c55c40c9f",
+  "upstreamCommit": "3f365e37eb9658f46b7d692db7eeb698909f8f0e",
   "items": {
     "agent-avatar": {
       "files": {
@@ -118,8 +118,8 @@
     "block-auth-card": {
       "files": {
         "registry/blocks/agent-ui/auth-card.tsx": {
-          "sha256": "be1fe7b9e3d064d4e4c34db0619d5568060cdf881dc030280b690a6352bb8557",
-          "synced": "394d95edf003241c16e9dda5873b1269d56416ebf3b646516d3de51278208263"
+          "sha256": "6ee5eab5610e5943521c0ca02c3f9e6a006fdd95f8b95d18f4c341adee583695",
+          "synced": "584d0c921319f8127dbfe4b93b3663d27d1766c6f795aded9a7f34be4c44b648"
         }
       }
     },
@@ -334,8 +334,8 @@
     "block-research-account-dialog": {
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-account-dialog.tsx": {
-          "sha256": "7850525bdf8cbbc93045ad3e129ead356ced56e8149ee1ff206d3bf66665e147",
-          "synced": "7850525bdf8cbbc93045ad3e129ead356ced56e8149ee1ff206d3bf66665e147"
+          "sha256": "f0c496bb6f2daa62b9b68d64a675a17d4ce436dc2d52addee4b1e0968a364aad",
+          "synced": "f0c496bb6f2daa62b9b68d64a675a17d4ce436dc2d52addee4b1e0968a364aad"
         }
       }
     },
@@ -408,16 +408,16 @@
     "block-research-first-run-data": {
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-first-run-data.ts": {
-          "sha256": "43805e7676604b72384ac9362cbc58e87642a7459409fc074c367718c4a5c424",
-          "synced": "43805e7676604b72384ac9362cbc58e87642a7459409fc074c367718c4a5c424"
+          "sha256": "f1dfcdc0098b0ab8388f310b7322167f28d96c760658987ff05b837bb5914ef5",
+          "synced": "f1dfcdc0098b0ab8388f310b7322167f28d96c760658987ff05b837bb5914ef5"
         }
       }
     },
     "block-research-first-run-flow": {
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-first-run-flow.tsx": {
-          "sha256": "813be5ccba7872d7d387b188858e96c243096da599a5c05077093242871dd77f",
-          "synced": "01941238f86baa8d5ab8e61c3c5afbe886df0abdfc550e496bc9daa03614f570"
+          "sha256": "6a0b817338bf973c7a0fbdf0e805b552ce98bcf05d504c49d662d198f12c2c5f",
+          "synced": "5ffc85d2e0b3f59fb05242ddcafe8a128426b19a3f39a2c24f0e60248496c8ff"
         }
       }
     },
@@ -530,8 +530,8 @@
     "block-research-settings": {
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-settings.tsx": {
-          "sha256": "84cd8b8eaab27a3f18df3622106ff0456c3ef4a36f58f39c8098e8ba53e4c6bb",
-          "synced": "de679344b343a51644a030e36807853235fb2d83114bc0969c3dbdcbc4ae70f0"
+          "sha256": "d4aad48e37be310ae339ed8d2034faf60baf99949bce3b71ebc5cbde3a6e98d7",
+          "synced": "0007136d5d867e18eaf1c2bb70293236fc96ac270c7cd92cc983536c3af8e698"
         }
       }
     },
@@ -590,8 +590,8 @@
     "block-research-types": {
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-types.ts": {
-          "sha256": "023025526e7b5177228ce45d16c506894cb8eb5155522683ea360482e687c893",
-          "synced": "fa4048b28b8cf6e4c42d1dec2cd2f91d7f29d4a8c015fa83161cc01435a6023c"
+          "sha256": "d69f079024410abbc8d838e3ae13730337433489d48e18d8e05a75a5e8965bc8",
+          "synced": "b1135f5b6b2c93836f05264ab5a7b2a72087f1544e4b77c3be4feaaab4e61408"
         }
       }
     },
@@ -1452,14 +1452,14 @@
   },
   "globals": {
     "source": "app/globals.css",
-    "revision": "cb79df4c6e3b5938d623715940cbc05c55c40c9f",
+    "revision": "3f365e37eb9658f46b7d692db7eeb698909f8f0e",
     "sha256": "2c6c1a4417b197220ce774f9a5f0dd847a92f73fca3127dd9470106bce039fdf",
-    "synced": "27231fb0a35e6de721ea9fb7813d0a1f8d22a1c8998996d603a2f5126ad386b2"
+    "synced": "99d3d4ef08494f0060170600837bab49e9a1ea981fb748a7e3de586a64ef09ae"
   },
   "themes": {
     "source": "registry.json",
-    "revision": "cb79df4c6e3b5938d623715940cbc05c55c40c9f",
-    "css": "66b68f3292a5458d174306bf0edba62ef1a0e019a1940f795d321e9ba949e33e",
-    "ts": "79db569212c34f2b73d1d277d9d7b91d7d376523c3ef89cbdbde321c8985fc0a"
+    "revision": "3f365e37eb9658f46b7d692db7eeb698909f8f0e",
+    "css": "b9a629ed8a47ab292d945493630b5d4ef465e299bd481bfc511fd02d76c9e836",
+    "ts": "d7e5444b907221c1bc83fbae2cffe99ee81bd83dc6b7b8bbc697342e0a361eeb"
   }
 }

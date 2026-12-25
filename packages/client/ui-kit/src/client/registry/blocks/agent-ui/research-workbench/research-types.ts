@@ -109,6 +109,8 @@ export interface ResearchOidcState {
   error?: ResearchOidcError
   /** Present while pending so 「重新打开浏览器」 can reopen the same authorization request. */
   authorizationUrl?: string | null
+  /** Host capability: public registration is only promised when this is explicitly true. Defaults to false. */
+  registrationEnabled?: boolean
   accountConsoleUrl?: string
   issuer?: string
   startedAt?: string | null

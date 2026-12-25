@@ -3,6 +3,7 @@
 import * as React from "react"
 import {
   CircleAlertIcon,
+  CircleMinusIcon,
   ExternalLinkIcon,
   LoaderCircleIcon,
   LogInIcon,
@@ -353,7 +354,10 @@ export interface OidcAccountState {
   phase: OidcAccountPhase
   user?: OidcAccountUser
   error?: OidcAccountError
+  /** Present only while pending, so the UI can reopen the same authorization request. */
   authorizationUrl?: string | null
+  /** Host capability: registration is only promised in copy/CTA when explicitly enabled. */
+  registrationEnabled?: boolean
   accountConsoleUrl?: string
   issuer?: string
   startedAt?: string | null
@@ -374,7 +378,7 @@ export interface OidcAccountCardProps {
   headingLevel?: 1 | 2 | 3 | 4 | 5 | 6
   onSkip?: () => void
   skipLabel?: string
-  /** Primary button label in the unauthenticated state (default: 登录 / 注册科研账号). */
+  /** Primary button label in the unauthenticated state; defaults to login-only unless registration is enabled. */
   loginLabel?: string
   /** Shown only in the authenticated state (first-run continue action). */
   onContinue?: () => void
@@ -382,10 +386,36 @@ export interface OidcAccountCardProps {
   className?: string
 }
 
+/** Maps host error codes to user language; technical codes stay in logs/snapshots, never in the main message. */
+function userFacingOidcError(error: OidcAccountError | undefined): string {
+  switch (error?.code) {
+    case "OIDC_DISCOVERY_FAILED":
+    case "OIDC_CALLBACK_ERROR":
+    case "OIDC_CALLBACK_PORT_IN_USE":
+    case "OIDC_NOT_AVAILABLE":
+      return "科研账号服务暂时不可用，请稍后重试。"
+    case "OIDC_SESSION_EXPIRED":
+    case "OIDC_REFRESH_FAILED":
+      return "登录已过期，请重新登录。"
+    case "OIDC_STORAGE_FAILED":
+      return "无法保存登录状态，请稍后重试。"
+    case "OIDC_TIMEOUT":
+      return "等待登录超时，请重试。"
+    default:
+      return "登录未完成，请重试。"
+  }
+}
+
+const OIDC_CANCELLED_MESSAGE = "登录已取消，可随时重新登录。"
+
 /**
  * Standard OIDC research-account entry with the four UI states:
- * unauthenticated → pending (waiting for the browser) → authenticated → failed/cancelled.
- * It never renders an email/password form or a `#` link; tokens stay in the host's credential store.
+ * unauthenticated → pending (waiting for the system browser) → authenticated → failed/cancelled.
+ *
+ * Cancellation is rendered as a neutral result (`data-phase="cancelled"`, `role="status"`, no destructive colour),
+ * failures show user-facing copy mapped from `OIDC_*` codes, and logout goes through a confirmation dialog that
+ * spells out its scope before clearing host credentials. It never renders an email/password form or a `#` link;
+ * tokens stay in the host's credential store.
  */
 export function OidcAccountCard({
   oidc,
@@ -394,20 +424,39 @@ export function OidcAccountCard({
   headingLevel = 3,
   onSkip,
   skipLabel = "暂不登录，沿用 DSH 已有模型",
-  loginLabel = "登录 / 注册科研账号",
+  loginLabel,
   onContinue,
   continueLabel = "继续",
   className,
 }: OidcAccountCardProps) {
   const [busy, setBusy] = React.useState<"login" | "cancel" | "logout" | null>(null)
   const [actionError, setActionError] = React.useState<string | null>(null)
+  const [confirmLogout, setConfirmLogout] = React.useState(false)
+  const logoutTitleId = React.useId()
+  const logoutDescId = React.useId()
   const TitleHeading = HEADING_TAG[headingLevel]
   const phase: OidcAccountPhase = oidc?.phase ?? "unauthenticated"
   const compact = variant === "compact"
+  const registrationEnabled = oidc?.registrationEnabled === true
+  const effectiveLoginLabel = loginLabel ?? (registrationEnabled ? "登录 / 注册科研账号" : "登录科研账号")
+  const cancelled = phase === "error" && oidc?.error?.cancelled === true
 
   React.useEffect(() => {
     setActionError(null)
   }, [oidc?.phase])
+
+  React.useEffect(() => {
+    if (phase !== "authenticated") setConfirmLogout(false)
+  }, [phase])
+
+  React.useEffect(() => {
+    if (!confirmLogout) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && busy === null) setConfirmLogout(false)
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [confirmLogout, busy])
 
   const run = async (kind: "login" | "cancel" | "logout", action?: () => Promise<void>) => {
     if (!action || busy) return
@@ -415,8 +464,16 @@ export function OidcAccountCard({
     setActionError(null)
     try {
       await action()
+      if (kind === "logout") setConfirmLogout(false)
     } catch (error) {
-      setActionError(error instanceof Error && error.message ? error.message : "操作失败，请稍后重试。")
+      void error
+      setActionError(
+        kind === "login"
+          ? "登录未完成，请稍后重试。"
+          : kind === "cancel"
+            ? "取消登录失败，请稍后重试。"
+            : "退出未完成，请稍后重试。"
+      )
     } finally {
       setBusy(null)
     }
@@ -461,6 +518,7 @@ export function OidcAccountCard({
     const displayName = oidc?.user?.displayName || "已登录科研账号"
     const email = oidc?.user?.email || ""
     const verified = oidc?.user?.emailVerified === true
+    const consoleUrl = oidc?.accountConsoleUrl
     const initial = Array.from(displayName.trim())[0] ?? "科"
     return (
       <div data-slot="oidc-account-card" data-phase="authenticated" className={rootClassName}>
@@ -494,20 +552,32 @@ export function OidcAccountCard({
             <p data-slot="oidc-account-email" className="truncate text-sm text-muted-foreground">
               {email || "未提供邮箱"}
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">已登录科研账号 · 只读资料来自统一账号</p>
+            <p className="mt-1 text-xs text-muted-foreground">已登录科研账号 · 只读资料来自科研账号</p>
           </div>
         </div>
 
         {actionNotice}
 
         <div className={cn("flex w-full flex-wrap items-center gap-2", compact && "justify-center")}>
-          {oidc?.accountConsoleUrl ? (
+          {!verified && consoleUrl ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              data-slot="oidc-verify-email"
+              onClick={() => openExternal(consoleUrl)}
+            >
+              <MailCheckIcon className="size-3.5" aria-hidden />
+              去验证邮箱
+            </Button>
+          ) : null}
+          {consoleUrl ? (
             <Button
               type="button"
               variant="outline"
               size="sm"
               data-slot="oidc-manage-account"
-              onClick={() => openExternal(oidc.accountConsoleUrl)}
+              onClick={() => openExternal(consoleUrl)}
             >
               管理科研账号（账户控制台）↗
             </Button>
@@ -515,14 +585,17 @@ export function OidcAccountCard({
           {actions?.onLogout ? (
             <Button
               type="button"
-              variant="destructive"
+              variant="outline"
               size="sm"
               disabled={busy !== null}
               data-slot="oidc-logout"
-              onClick={() => void run("logout", actions.onLogout)}
+              onClick={() => {
+                setActionError(null)
+                setConfirmLogout(true)
+              }}
             >
               <LogOutIcon className="size-3.5" aria-hidden />
-              {busy === "logout" ? "正在退出…" : "退出科研账号"}
+              退出科研账号
             </Button>
           ) : null}
           {onContinue ? (
@@ -531,6 +604,82 @@ export function OidcAccountCard({
             </Button>
           ) : null}
         </div>
+
+        {confirmLogout ? (
+          <div
+            data-slot="oidc-logout-confirm-backdrop"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/35 p-4 backdrop-blur-xs"
+          >
+            <button
+              type="button"
+              aria-label="关闭退出确认"
+              className="absolute inset-0 cursor-default"
+              onClick={() => {
+                if (busy === null) setConfirmLogout(false)
+              }}
+            />
+            <div
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby={logoutTitleId}
+              aria-describedby={logoutDescId}
+              data-slot="oidc-logout-confirm"
+              className="relative z-10 flex w-full max-w-sm flex-col gap-3 rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-xl"
+            >
+              <div className="flex items-center gap-2.5">
+                <span
+                  aria-hidden
+                  className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
+                >
+                  <LogOutIcon className="size-4" />
+                </span>
+                <h3 id={logoutTitleId} className="text-base font-semibold tracking-tight text-foreground">
+                  退出科研账号？
+                </h3>
+              </div>
+              <ul
+                id={logoutDescId}
+                className="flex list-disc flex-col gap-1.5 pl-4 text-xs leading-relaxed text-muted-foreground"
+              >
+                <li>清除本机 DSH 中保存的科研账号凭据。</li>
+                <li>按当前配置结束科研账号会话（系统浏览器模式下会打开账号退出页）。</li>
+                <li>论坛本地会话由 Flarum 标准登出流程处理，不承诺所有端即时退出。</li>
+                <li>本地文件与科研数据不受影响。</li>
+              </ul>
+              {actionError ? (
+                <p
+                  role="alert"
+                  data-slot="oidc-logout-error"
+                  className="rounded-xl border border-destructive/35 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                >
+                  {actionError}
+                </p>
+              ) : null}
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-slot="oidc-logout-cancel"
+                  disabled={busy !== null}
+                  onClick={() => setConfirmLogout(false)}
+                >
+                  取消
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  data-slot="oidc-logout-confirm-button"
+                  disabled={busy !== null}
+                  onClick={() => void run("logout", actions?.onLogout)}
+                >
+                  {busy === "logout" ? "正在退出…" : "确认退出"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : null}
       </div>
     )
   }
@@ -548,7 +697,7 @@ export function OidcAccountCard({
             </TitleHeading>
           </div>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            已在系统浏览器打开统一科研账号登录页。完成登录后这里会自动更新；若浏览器没有打开，可重新打开或取消。
+            已在系统浏览器打开科研账号登录页。完成登录后这里会自动更新；若浏览器没有打开，可重新打开或取消。
           </p>
         </div>
         {actionNotice}
@@ -580,8 +729,52 @@ export function OidcAccountCard({
     )
   }
 
+  if (phase === "error" && cancelled) {
+    return (
+      <div
+        data-slot="oidc-account-card"
+        data-phase="cancelled"
+        className={rootClassName}
+        role="status"
+        aria-live="polite"
+      >
+        <div className={cn("flex flex-col gap-1.5", compact && "items-center")}>
+          <div className="flex items-center gap-2.5">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+              <CircleMinusIcon className="size-4" aria-hidden />
+            </span>
+            <TitleHeading className="text-base font-semibold tracking-tight text-foreground">
+              已取消登录
+            </TitleHeading>
+          </div>
+          <p data-slot="oidc-cancelled-message" className="text-sm leading-relaxed text-muted-foreground">
+            {OIDC_CANCELLED_MESSAGE}
+          </p>
+        </div>
+        {actionNotice}
+        <div className={cn("flex w-full flex-wrap items-center gap-2", compact && "justify-center")}>
+          <Button
+            type="button"
+            size="sm"
+            disabled={busy !== null || !actions?.onOidcLogin}
+            data-slot="oidc-login-button"
+            onClick={() => void run("login", actions?.onOidcLogin)}
+          >
+            {busy === "login" ? (
+              <LoaderCircleIcon className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+            ) : (
+              <LogInIcon className="size-3.5" aria-hidden />
+            )}
+            {busy === "login" ? "正在打开浏览器…" : "重新登录"}
+          </Button>
+          {skipButton}
+        </div>
+      </div>
+    )
+  }
+
   if (phase === "error") {
-    const cancelled = oidc?.error?.cancelled === true
+    const errorMessage = actionError ?? userFacingOidcError(oidc?.error)
     return (
       <div data-slot="oidc-account-card" data-phase="error" className={rootClassName} role="alert">
         <div className={cn("flex flex-col gap-1.5", compact && "items-center")}>
@@ -590,14 +783,11 @@ export function OidcAccountCard({
               <CircleAlertIcon className="size-4" aria-hidden />
             </span>
             <TitleHeading className="text-base font-semibold tracking-tight text-foreground">
-              {cancelled ? "已取消登录" : "登录未完成"}
+              登录未完成
             </TitleHeading>
           </div>
-          <p
-            data-slot="oidc-error-message"
-            className="text-sm leading-relaxed text-muted-foreground"
-          >
-            {actionError ?? oidc?.error?.message ?? "登录未完成，请重试。"}
+          <p data-slot="oidc-error-message" className="text-sm leading-relaxed text-muted-foreground">
+            {errorMessage}
           </p>
         </div>
         <div className={cn("flex w-full flex-wrap items-center gap-2", compact && "justify-center")}>
@@ -633,7 +823,9 @@ export function OidcAccountCard({
           </TitleHeading>
         </div>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          使用统一科研账号登录或注册；首次登录会自动创建账号，登录在系统浏览器中完成。
+          {registrationEnabled
+            ? "使用科研账号登录或注册；登录将在系统浏览器中打开，首次使用可在登录页注册科研账号。"
+            : "使用科研账号登录；登录将在系统浏览器中打开。"}
         </p>
       </div>
       {actionNotice}
@@ -651,7 +843,7 @@ export function OidcAccountCard({
           ) : (
             <LogInIcon className="size-4" aria-hidden />
           )}
-          {busy === "login" ? "正在打开浏览器…" : loginLabel}
+          {busy === "login" ? "正在打开浏览器…" : effectiveLoginLabel}
         </Button>
         {skipButton}
       </div>

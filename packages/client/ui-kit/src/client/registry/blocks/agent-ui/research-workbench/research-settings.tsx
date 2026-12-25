@@ -124,7 +124,7 @@ const PAGE_TITLES: Record<ResearchSettingsTab, string> = {
 }
 
 const TAB_HINTS: Partial<Record<ResearchSettingsTab, string>> = {
-  account: "统一科研账号登录、云钱包余额与兑换码",
+  account: "科研账号登录、云钱包余额与兑换码",
   profile: "统计自科研事实库与智能体运行账本",
   appearance: "皮肤、明暗与动效",
   workflow: "证据纪律、协作策略与写作体例",
@@ -1411,7 +1411,7 @@ function ResearchSettings({
     if (account === undefined || account === null) return navGroups
     return [
       {
-        label: "云账号与计费",
+        label: "科研账号与计费",
         items: [{ id: "account" as const, label: "科研账号与充值", icon: WalletIcon }],
       },
       ...navGroups,
@@ -1786,7 +1786,7 @@ function ResearchSettings({
                       <SettingsCard>
                         <SettingsRow
                           label="云钱包与充值"
-                          description="当前科研账号尚未接入云钱包；接入后将按统一账号 sub 关联余额、兑换码与充值记录。"
+                          description="云钱包服务接入后将自动关联本科研账号的余额、兑换码与充值记录。"
                         />
                       </SettingsCard>
                     ) : null}

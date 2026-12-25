@@ -221,7 +221,7 @@ describe('Werden Cloud account UI end-to-end surface wiring', () => {
           status: 'unauthenticated',
           oidc: {
             phase: 'error',
-            error: { code: 'OIDC_CANCELLED', message: '已取消登录。', cancelled: true },
+            error: { code: 'OIDC_CANCELLED', message: '登录已取消，可随时重新登录。', cancelled: true },
             accountConsoleUrl: 'https://accounts.werdenai.com/realms/werden/account/',
           },
         }
@@ -256,6 +256,7 @@ describe('Werden Cloud account UI end-to-end surface wiring', () => {
           paymentCapabilities: { redeemCode: true, offlineTransfer: true, wechatPay: false, alipay: false },
           oidc: {
             phase: 'unauthenticated',
+            registrationEnabled: false,
             accountConsoleUrl: 'https://accounts.werdenai.com/realms/werden/account/',
           },
         }
@@ -281,7 +282,11 @@ describe('Werden Cloud account UI end-to-end surface wiring', () => {
     apiConfigured: true,
     providerId: 'werden-cloud',
     paymentCapabilities: { redeemCode: true, offlineTransfer: true, wechatPay: false, alipay: false },
-    oidc: { phase: 'unauthenticated', accountConsoleUrl: 'https://accounts.werdenai.com/realms/werden/account/' },
+    oidc: {
+      phase: 'unauthenticated',
+      registrationEnabled: false,
+      accountConsoleUrl: 'https://accounts.werdenai.com/realms/werden/account/',
+    },
   }
   const OIDC_AUTH_STATE: NonNullable<ResearchSurfaceData['account']> = {
     status: 'authenticated',
@@ -301,6 +306,7 @@ describe('Werden Cloud account UI end-to-end surface wiring', () => {
     oidc: {
       phase: 'authenticated',
       user: { displayName: '林夏', email: 'lin@lab.edu.cn', emailVerified: true },
+      registrationEnabled: false,
       accountConsoleUrl: 'https://accounts.werdenai.com/realms/werden/account/',
     },
   }
@@ -355,7 +361,9 @@ describe('Werden Cloud account UI end-to-end surface wiring', () => {
     expect([...dialog.querySelectorAll('a')].filter(a => a.getAttribute('href') === '#')).toHaveLength(0)
     expect(dialog.textContent).not.toContain('忘记密码')
     expect(dialog.textContent).not.toContain('注册并登录')
-    expect(dialog.textContent).toContain('登录 / 注册科研账号')
+    expect(dialog.textContent).not.toContain('登录 / 注册科研账号')
+    expect(dialog.textContent).not.toContain('注册')
+    expect(dialog.textContent).toContain('登录科研账号')
 
     await act(async () => { dialog.querySelector<HTMLButtonElement>('[data-slot="oidc-login-button"]')!.click() })
     await flushUi()
@@ -370,8 +378,10 @@ describe('Werden Cloud account UI end-to-end surface wiring', () => {
     await flushUi()
     expect(calls.some(c => c.url.endsWith('/werden/api/account/oidc/cancel') && c.method === 'POST')).toBe(true)
     dialog = stage.querySelector('[data-slot="research-account-dialog"]')!
-    expect(dialog.querySelector('[data-slot="oidc-account-card"]')?.getAttribute('data-phase')).toBe('error')
+    expect(dialog.querySelector('[data-slot="oidc-account-card"]')?.getAttribute('data-phase')).toBe('cancelled')
+    expect(dialog.querySelector('[data-slot="oidc-account-card"]')?.getAttribute('role')).toBe('status')
     expect(dialog.textContent).toContain('已取消登录')
+    expect(dialog.textContent).toContain('登录已取消，可随时重新登录。')
     expect(dialog.textContent).toContain('重新登录')
   })
 
@@ -396,6 +406,7 @@ describe('Werden Cloud account UI end-to-end surface wiring', () => {
     expect(card.textContent).toContain('管理科研账号（账户控制台）↗')
     expect(card.querySelector('[data-slot="oidc-manage-account"]')).not.toBeNull()
     expect(card.querySelector('[data-slot="oidc-logout"]')?.textContent).toContain('退出科研账号')
+    expect(card.querySelector('[data-slot="oidc-logout"]')?.className).toContain('border')
     expect(dialog.querySelector('input[type="email"]')).toBeNull()
     expect(dialog.querySelector('input[type="password"]')).toBeNull()
     expect([...dialog.querySelectorAll('a')].filter(a => a.getAttribute('href') === '#')).toHaveLength(0)
@@ -416,6 +427,12 @@ describe('Werden Cloud account UI end-to-end surface wiring', () => {
     expect(dialog.textContent).toContain('办理中')
 
     await act(async () => { dialog.querySelector<HTMLButtonElement>('[data-slot="oidc-logout"]')!.click() })
+    dialog = stage.querySelector('[data-slot="research-account-dialog"]')!
+    expect(dialog.querySelector('[data-slot="oidc-logout-confirm"]')).not.toBeNull()
+    expect(dialog.textContent).toContain('清除本机 DSH')
+    expect(dialog.textContent).toContain('不承诺所有端即时退出')
+    expect(calls.some(c => c.url.endsWith('/werden/api/account/logout') && c.method === 'POST')).toBe(false)
+    await act(async () => { dialog.querySelector<HTMLButtonElement>('[data-slot="oidc-logout-confirm-button"]')!.click() })
     await flushUi()
     expect(calls.some(c => c.url.endsWith('/werden/api/account/logout') && c.method === 'POST')).toBe(true)
     expect(stage.querySelector('[data-slot="research-account-dialog"]')).toBeNull()

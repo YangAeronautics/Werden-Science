@@ -77,7 +77,12 @@ async function flushUi(): Promise<void> {
 const CONSOLE_URL = 'https://accounts.werdenai.com/realms/werden/account/'
 const USER = { displayName: '林夏', email: 'lin@lab.edu.cn', emailVerified: true, username: 'linxia' }
 
-const UNAUTH: ResearchOidcState = { phase: 'unauthenticated', accountConsoleUrl: CONSOLE_URL }
+const UNAUTH: ResearchOidcState = {
+  phase: 'unauthenticated',
+  registrationEnabled: false,
+  accountConsoleUrl: CONSOLE_URL,
+}
+const UNAUTH_REG: ResearchOidcState = { ...UNAUTH, registrationEnabled: true }
 const PENDING: ResearchOidcState = {
   phase: 'pending',
   authorizationUrl: 'https://accounts.werdenai.com/realms/werden/protocol/openid-connect/auth?state=s1',
@@ -86,12 +91,12 @@ const PENDING: ResearchOidcState = {
 const AUTH: ResearchOidcState = { phase: 'authenticated', user: USER, accountConsoleUrl: CONSOLE_URL }
 const ERROR: ResearchOidcState = {
   phase: 'error',
-  error: { code: 'OIDC_TOKEN_EXCHANGE_FAILED', message: '登录凭证换取失败，请重新登录。' },
+  error: { code: 'OIDC_TOKEN_EXCHANGE_FAILED', message: '登录未完成，请重试。' },
   accountConsoleUrl: CONSOLE_URL,
 }
 const CANCELLED: ResearchOidcState = {
   phase: 'error',
-  error: { code: 'OIDC_CANCELLED', message: '已取消登录。', cancelled: true },
+  error: { code: 'OIDC_CANCELLED', message: '登录已取消，可随时重新登录。', cancelled: true },
   accountConsoleUrl: CONSOLE_URL,
 }
 
@@ -131,7 +136,7 @@ function account(state: ResearchOidcState, extra: Partial<ResearchAccountState> 
 }
 
 describe('OidcAccountCard four states', () => {
-  it('unauthenticated: 登录 / 注册科研账号 (or loginLabel) and optional skip; no dead links or password fields', async () => {
+  it('unauthenticated: login-only by default (or loginLabel) with optional skip; no dead links or password fields', async () => {
     const actions = makeActions()
     const onSkip = vi.fn()
     const host = await mount(
@@ -155,6 +160,17 @@ describe('OidcAccountCard four states', () => {
     expect(actions.onOidcLogin).toHaveBeenCalledOnce()
     await act(async () => host.querySelector<HTMLButtonElement>('[data-slot="oidc-skip-button"]')!.click())
     expect(onSkip).toHaveBeenCalledOnce()
+  })
+
+  it('promises registration only when the host capability is explicitly enabled', async () => {
+    const off = await mount(
+      createElement(OidcAccountCard, { oidc: { phase: 'unauthenticated', accountConsoleUrl: CONSOLE_URL }, actions: makeActions() }),
+    )
+    expect(off.querySelector('[data-slot="oidc-login-button"]')?.textContent).toContain('登录科研账号')
+    expect(off.textContent).not.toContain('注册')
+    const on = await mount(createElement(OidcAccountCard, { oidc: UNAUTH_REG, actions: makeActions() }))
+    expect(on.querySelector('[data-slot="oidc-login-button"]')?.textContent).toContain('登录 / 注册科研账号')
+    expect(on.textContent).toContain('登录或注册')
   })
 
   it('pending: waiting copy, reopen browser uses authorizationUrl, cancel calls the host action', async () => {
@@ -186,36 +202,91 @@ describe('OidcAccountCard four states', () => {
     expect(host.querySelector('[data-slot="oidc-logout"]')?.textContent).toContain('退出科研账号')
     await act(async () => host.querySelector<HTMLButtonElement>('[data-slot="oidc-manage-account"]')!.click())
     expect(window.open).toHaveBeenCalledWith(CONSOLE_URL, '_blank', 'noopener,noreferrer')
+    const logoutTrigger = host.querySelector<HTMLButtonElement>('[data-slot="oidc-logout"]')!
+    expect(logoutTrigger.className).toContain('border')
+    expect(logoutTrigger.className).not.toContain('bg-destructive')
+    await act(async () => logoutTrigger.click())
+    const confirmDialog = host.querySelector('[data-slot="oidc-logout-confirm"]')!
+    expect(confirmDialog).not.toBeNull()
+    expect(confirmDialog.getAttribute('role')).toBe('alertdialog')
+    expect(confirmDialog.getAttribute('aria-modal')).toBe('true')
+    expect(confirmDialog.textContent).toContain('退出科研账号？')
+    expect(confirmDialog.textContent).toContain('清除本机 DSH')
+    expect(confirmDialog.textContent).toContain('按当前配置结束科研账号会话')
+    expect(confirmDialog.textContent).toContain('Flarum 标准登出流程处理')
+    expect(confirmDialog.textContent).toContain('不承诺所有端即时退出')
+    expect(confirmDialog.textContent).toContain('本地文件与科研数据不受影响')
+    expect(host.querySelector('[data-slot="oidc-logout-confirm-button"]')?.className).toContain('bg-destructive')
+    expect(actions.onLogout).not.toHaveBeenCalled()
+    // Cancel closes the confirmation without logging out.
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-slot="oidc-logout-cancel"]')!.click())
+    expect(host.querySelector('[data-slot="oidc-logout-confirm"]')).toBeNull()
+    expect(actions.onLogout).not.toHaveBeenCalled()
+    // Escape also closes the confirmation.
     await act(async () => host.querySelector<HTMLButtonElement>('[data-slot="oidc-logout"]')!.click())
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    })
+    expect(host.querySelector('[data-slot="oidc-logout-confirm"]')).toBeNull()
+    // Confirm actually calls logout and closes only after it resolves.
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-slot="oidc-logout"]')!.click())
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-slot="oidc-logout-confirm-button"]')!.click())
     await flushUi()
     expect(actions.onLogout).toHaveBeenCalledOnce()
+    expect(host.querySelector('[data-slot="oidc-logout-confirm"]')).toBeNull()
     await act(async () => host.querySelector<HTMLButtonElement>('[data-slot="oidc-continue"]')!.click())
     expect(onContinue).toHaveBeenCalledOnce()
   })
 
-  it('error: cancelled and failure states show distinct copy and a retry button; action rejection is surfaced locally', async () => {
+  it('cancelled is neutral (status, not alert) and failures map to user-facing copy; action rejection is generic', async () => {
     const actions = makeActions()
     actions.onOidcLogin.mockRejectedValueOnce(new Error('OIDC 登录接口暂不可用'))
     const cancelledHost = await mount(createElement(OidcAccountCard, { oidc: CANCELLED, actions }))
-    expect(cancelledHost.querySelector('[data-phase]')?.getAttribute('data-phase')).toBe('error')
+    const cancelledCard = cancelledHost.querySelector('[data-slot="oidc-account-card"]')!
+    expect(cancelledCard.getAttribute('data-phase')).toBe('cancelled')
+    expect(cancelledCard.getAttribute('role')).toBe('status')
+    expect(cancelledCard.getAttribute('role')).not.toBe('alert')
     expect(cancelledHost.textContent).toContain('已取消登录')
+    expect(cancelledHost.textContent).toContain('登录已取消，可随时重新登录。')
     expect(cancelledHost.textContent).toContain('重新登录')
+    expect(cancelledCard.innerHTML).not.toContain('bg-destructive')
+    expect(cancelledCard.innerHTML).not.toContain('text-destructive')
     await act(async () => cancelledHost.querySelector<HTMLButtonElement>('[data-slot="oidc-login-button"]')!.click())
     await flushUi()
-    expect(cancelledHost.querySelector('[data-slot="oidc-error-message"]')?.textContent).toContain('OIDC 登录接口暂不可用')
+    expect(cancelledHost.querySelector('[data-slot="oidc-action-error"]')?.textContent).toBe('登录未完成，请稍后重试。')
+    expect(cancelledHost.textContent).not.toContain('OIDC 登录接口暂不可用')
 
     const errorHost = await mount(createElement(OidcAccountCard, { oidc: ERROR, actions }))
+    const errorCard = errorHost.querySelector('[data-slot="oidc-account-card"]')!
+    expect(errorCard.getAttribute('data-phase')).toBe('error')
+    expect(errorCard.getAttribute('role')).toBe('alert')
     expect(errorHost.textContent).toContain('登录未完成')
-    expect(errorHost.textContent).toContain('登录凭证换取失败，请重新登录。')
+    expect(errorHost.querySelector('[data-slot="oidc-error-message"]')?.textContent).toBe('登录未完成，请重试。')
+    expect(errorHost.textContent).not.toMatch(/凭证|换取|token|回调|端口/)
+
+    const serviceErrorHost = await mount(
+      createElement(OidcAccountCard, {
+        oidc: { phase: 'error', error: { code: 'OIDC_DISCOVERY_FAILED', message: '无法连接科研账号服务，请检查网络后重试。' } },
+        actions: makeActions(),
+      }),
+    )
+    expect(serviceErrorHost.querySelector('[data-slot="oidc-error-message"]')?.textContent).toBe('科研账号服务暂时不可用，请稍后重试。')
+    expect(serviceErrorHost.textContent).not.toMatch(/无法连接|检查网络/)
   })
 
-  it('unverified email renders 未验证; after OIDC logout only the login entry remains', async () => {
+  it('unverified email renders 未验证 and a verify CTA; after OIDC logout only the login entry remains', async () => {
     const unverified = await mount(
       createElement(OidcAccountCard, {
         oidc: { phase: 'authenticated', user: { ...USER, emailVerified: false }, accountConsoleUrl: CONSOLE_URL },
+        actions: makeActions(),
       }),
     )
     expect(unverified.querySelector('[data-slot="oidc-verify-badge"]')?.textContent).toBe('未验证')
+    const verify = unverified.querySelector<HTMLButtonElement>('[data-slot="oidc-verify-email"]')!
+    expect(verify).not.toBeNull()
+    expect(verify.textContent).toContain('去验证邮箱')
+    await act(async () => verify.click())
+    expect(window.open).toHaveBeenCalledWith(CONSOLE_URL, '_blank', 'noopener,noreferrer')
     const loggedOut = await mount(createElement(OidcAccountCard, { oidc: UNAUTH, actions: makeActions() }))
     expect(loggedOut.querySelector('[data-slot="oidc-account-card"]')?.getAttribute('data-phase')).toBe('unauthenticated')
     expect(loggedOut.querySelector('[data-slot="oidc-manage-account"]')).toBeNull()
@@ -237,7 +308,8 @@ describe('ResearchSettings account tab (OIDC)', () => {
       [UNAUTH, 'unauthenticated'],
       [PENDING, 'pending'],
       [AUTH, 'authenticated'],
-      [CANCELLED, 'error'],
+      [ERROR, 'error'],
+      [CANCELLED, 'cancelled'],
     ] as const) {
       const actions = makeActions()
       const host = await mount(
@@ -250,17 +322,34 @@ describe('ResearchSettings account tab (OIDC)', () => {
         }),
       )
       const section = host.querySelector('[data-slot="research-settings-account"]')!
-      expect(section.querySelector('[data-slot="oidc-account-card"]')?.getAttribute('data-phase')).toBe(phase)
+      const card = section.querySelector('[data-slot="oidc-account-card"]')!
+      expect(card.getAttribute('data-phase')).toBe(phase)
       expect(section.querySelector('input[type="email"]')).toBeNull()
       expect(section.querySelector('input[type="password"]')).toBeNull()
       expect(section.textContent).not.toContain('忘记密码')
-      expect(section.textContent).not.toContain('登录 / 注册\n')
+      expect(section.textContent).not.toContain('统一账号')
+      expect(section.textContent).not.toContain('sub 关联')
       expect([...section.querySelectorAll('a')].filter(a => a.getAttribute('href') === '#')).toHaveLength(0)
+      expect(host.textContent).toContain('科研账号与计费')
+      expect(host.textContent).not.toContain('云账号与计费')
       if (phase === 'unauthenticated') {
-        expect(section.textContent).toContain('登录 / 注册科研账号')
+        expect(section.textContent).toContain('登录科研账号')
+        expect(section.textContent).not.toContain('登录 / 注册科研账号')
+        expect(section.textContent).not.toContain('注册')
         await act(async () => section.querySelector<HTMLButtonElement>('[data-slot="oidc-login-button"]')!.click())
         await flushUi()
         expect(actions.onOidcLogin).toHaveBeenCalledOnce()
+      }
+      if (phase === 'error') {
+        expect(card.getAttribute('role')).toBe('alert')
+        expect(card.textContent).toContain('登录未完成')
+        expect(card.textContent).not.toMatch(/凭证|换取|回调|端口/)
+      }
+      if (phase === 'cancelled') {
+        expect(card.getAttribute('role')).toBe('status')
+        expect(card.textContent).toContain('已取消登录')
+        expect(card.textContent).toContain('登录已取消，可随时重新登录。')
+        expect(card.innerHTML).not.toContain('bg-destructive')
       }
       if (phase === 'authenticated') {
         expect(section.textContent).toContain('林夏')
@@ -270,6 +359,7 @@ describe('ResearchSettings account tab (OIDC)', () => {
         expect(section.textContent).toContain('退出科研账号')
         // No cloud wallet is attached in this fixture: keep wallet/redeem absent instead of faking balances.
         expect(section.textContent).toContain('云钱包与充值')
+        expect(section.textContent).toContain('云钱包服务接入后将自动关联本科研账号的余额、兑换码与充值记录。')
         expect(section.querySelector('[data-slot="research-account-redeem-input"]')).toBeNull()
         expect(section.textContent).not.toContain('¥0.00')
       }
@@ -303,6 +393,10 @@ describe('ResearchSettings account tab (OIDC)', () => {
     expect(section.querySelector('input[placeholder="WD-XXXX-XXXX-XXXX"]')).not.toBeNull()
     expect(section.textContent).toContain('办理中')
     expect(section.textContent).not.toContain('体验金')
+    // Empty redeem input: the submit button is disabled and uses the shared Button disabled styling.
+    const redeemButton = section.querySelector<HTMLButtonElement>('form button[type="submit"]')!
+    expect(redeemButton).not.toBeNull()
+    expect(redeemButton.disabled).toBe(true)
     // Token-like payloads are never part of the account snapshot rendered by the UI.
     expect(JSON.stringify(account(AUTH))).not.toMatch(/access_token|refresh_token|id_token|verifier/)
   })
@@ -341,6 +435,7 @@ describe('ResearchFirstRunModal account step (OIDC)', () => {
       [PENDING, 'pending'],
       [AUTH, 'authenticated'],
       [ERROR, 'error'],
+      [CANCELLED, 'cancelled'],
     ] as const) {
       const actions = makeActions()
       const host = await mountFirstRun(state, actions)
@@ -358,10 +453,17 @@ describe('ResearchFirstRunModal account step (OIDC)', () => {
       expect(host.textContent).not.toContain('体验金')
       if (phase === 'unauthenticated') {
         expect(card.textContent).toContain('登录科研账号')
+        expect(card.textContent).not.toContain('注册')
         expect(card.querySelector('[data-slot="oidc-skip-button"]')?.textContent).toBe('暂不登录，沿用 DSH 已有模型')
         await act(async () => card.querySelector<HTMLButtonElement>('[data-slot="oidc-login-button"]')!.click())
         await flushUi()
         expect(actions.onOidcLogin).toHaveBeenCalledOnce()
+      }
+      if (phase === 'cancelled') {
+        expect(card.getAttribute('role')).toBe('status')
+        expect(card.textContent).toContain('已取消登录')
+        expect(card.textContent).not.toContain('登录未完成')
+        expect(card.innerHTML).not.toContain('bg-destructive')
       }
       if (phase === 'authenticated') {
         expect(card.textContent).toContain('林夏')
@@ -382,6 +484,32 @@ describe('ResearchFirstRunModal account step (OIDC)', () => {
     const actions = makeActions()
     const host = await mountFirstRun(UNAUTH, actions)
     await act(async () => host.querySelector<HTMLButtonElement>('[data-slot="oidc-skip-button"]')!.click())
+    await flushUi()
+    expect(actions.onOidcLogin).not.toHaveBeenCalled()
+    expect(host.querySelector('[data-slot="oidc-account-card"]')).toBeNull()
+    expect(host.textContent).toContain('默认科研对话模型')
+    expect(host.textContent).toContain('沿用 DSH 配置')
+  })
+
+  it('disables the top-right next arrow while the browser login is pending', async () => {
+    const actions = makeActions()
+    const host = await mountFirstRun(PENDING, actions)
+    const next = host.querySelector<HTMLButtonElement>('button[aria-label="下一步"]')!
+    expect(next).not.toBeNull()
+    expect(next.disabled).toBe(true)
+    await act(async () => next.click())
+    await flushUi()
+    // Still on the account step; pending must not advance or fake authentication.
+    expect(host.querySelector('[data-slot="oidc-account-card"]')?.getAttribute('data-phase')).toBe('pending')
+    expect(actions.onOidcLogin).not.toHaveBeenCalled()
+  })
+
+  it('leaving the account step with the next arrow advances to the model step without logging in', async () => {
+    const actions = makeActions()
+    const host = await mountFirstRun(UNAUTH, actions)
+    const next = host.querySelector<HTMLButtonElement>('button[aria-label="下一步"]')!
+    expect(next.disabled).toBe(false)
+    await act(async () => next.click())
     await flushUi()
     expect(actions.onOidcLogin).not.toHaveBeenCalled()
     expect(host.querySelector('[data-slot="oidc-account-card"]')).toBeNull()
@@ -422,5 +550,30 @@ describe('account UI source invariants (synced Agent-UI files)', () => {
     expect(authCard).not.toContain('forgotHref = "#"')
     expect(authCard).not.toContain('switchHref = "#"')
     expect(authCard).not.toContain('href="#"')
+  })
+
+  it('user-facing account sources carry no legacy registration promise or implementation jargon', () => {
+    const files = [
+      'auth-card.tsx',
+      'research-workbench/research-account-dialog.tsx',
+      'research-workbench/research-settings.tsx',
+      'research-workbench/research-first-run-data.ts',
+      'research-workbench/research-first-run-flow.tsx',
+    ].map(read)
+    for (const src of files) {
+      expect(src).not.toContain('统一科研账号')
+      expect(src).not.toContain('统一账号')
+      expect(src).not.toContain('sub 关联')
+      expect(src).not.toContain('登录凭证换取失败')
+      expect(src).not.toContain('登录回调缺少必要参数')
+      expect(src).not.toContain('登录回调服务异常')
+      expect(src).not.toContain('首次登录会自动创建账号')
+      expect(src).not.toContain('云账号与计费')
+    }
+    const authCard = files[0]!
+    expect(authCard).toContain('清除本机 DSH 中保存的科研账号凭据')
+    expect(authCard).toContain('Flarum 标准登出流程处理，不承诺所有端即时退出')
+    expect(authCard).toContain('data-phase="cancelled"')
+    expect(authCard).not.toContain('统一科研账号')
   })
 })

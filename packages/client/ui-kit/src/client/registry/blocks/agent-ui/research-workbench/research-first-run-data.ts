@@ -363,7 +363,7 @@ export const DEFAULT_SETUP_ITEMS: readonly SetupItemSpec[] = [
     tier: "account",
     railLabel: "账号登录",
     title: "登录科研账号",
-    summary: "使用统一科研账号登录或注册，解锁云端多模型路由与透明计费；也可暂不登录，沿用 DSH 已有模型。",
+    summary: "使用科研账号登录，解锁云端多模型路由与透明计费；也可暂不登录，沿用 DSH 已有模型。",
     mediaCaption: "",
     kind: "account",
   },

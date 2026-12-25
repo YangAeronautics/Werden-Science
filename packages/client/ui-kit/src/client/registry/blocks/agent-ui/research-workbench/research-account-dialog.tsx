@@ -203,7 +203,7 @@ function ResearchAccountDialog({
                   ? accountEmail || "已登录科研账号"
                   : authenticated
                     ? accountLabel
-                    : "统一科研账号 · 安全登录"}
+                    : "科研账号 · 安全登录"}
               </p>
             </div>
           </div>
@@ -316,7 +316,7 @@ function ResearchAccountDialog({
               data-slot="research-account-wallet-unavailable"
               className="rounded-xl border border-border/70 bg-muted/30 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground"
             >
-              云钱包与充值尚未接入当前科研账号；接入后将按统一账号 sub 关联，并在设置页显示余额、兑换码与充值入口。
+              云钱包服务接入后，本科研账号的余额、兑换码与充值记录将显示在这里。
             </p>
           ) : null}
 

@@ -223,7 +223,8 @@ describe('merged cloud-account line stays intact', () => {
     expect(account).not.toBeNull()
     expect(account!.querySelector('[data-slot="oidc-account-card"]')?.getAttribute('data-phase')).toBe('error')
     expect(account!.textContent).toContain('登录未完成')
-    expect(account!.textContent).toContain('无法连接科研账号服务，请检查网络后重试。')
+    expect(account!.textContent).toContain('科研账号服务暂时不可用，请稍后重试。')
+    expect(account!.textContent).not.toContain('无法连接科研账号服务，请检查网络后重试。')
 
     await view.unmount()
   })
