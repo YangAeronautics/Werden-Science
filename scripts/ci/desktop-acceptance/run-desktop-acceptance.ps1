@@ -1,10 +1,10 @@
-# Candidate defaults are the frozen v0.2.0 candidate (S3=4bcda948…,
-# D3=b7a2b8cb… on temporary branch test/v020-acceptance-4bcda948); the workflow
+# Candidate defaults are the frozen v0.2.0 candidate (S_final=888afef4…,
+# D3_final=3362f9ea… on temporary branch test/v020-acceptance-888afef4); the workflow
 # passes the same three values explicitly. Previous r4/rc.1 chains stay in git history.
 param(
-    [string]$Spec = 'github:YangAeronautics/Werden-Science#b7a2b8cb3be8c07cab931f43ae0712bd22be0d32',
-    [string]$SourceCommit = '4bcda948dc3e39dd9ada8bfdd18b5dfbad546a7a',
-    [string]$DistCommit = 'b7a2b8cb3be8c07cab931f43ae0712bd22be0d32',
+    [string]$Spec = 'github:YangAeronautics/Werden-Science#3362f9ea516144ac92e1b30e5de6e9e2aa05cfa9',
+    [string]$SourceCommit = '888afef4bd9f239d0d6d65ec735586a8e19df591',
+    [string]$DistCommit = '3362f9ea516144ac92e1b30e5de6e9e2aa05cfa9',
     [string]$HostVersion = '0.3.0-rc.4',
     [string]$PlaywrightCoreVersion = '1.66.1',
     [int]$InstallTimeoutSeconds = 1200,

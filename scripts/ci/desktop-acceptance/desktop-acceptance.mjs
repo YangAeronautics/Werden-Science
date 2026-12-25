@@ -45,9 +45,10 @@ const PNG_STATUS_ENUM = new Set(['OK', 'INPUT_INVALID', 'BASE64_INVALID', 'TRUNC
 const COLOR_ENUM = new Set(['NOT_DECODED', 'SINGLE_COLOR', 'FEW_COLORS', 'MANY_COLORS', 'NOT_OBSERVED']);
 const SCREENSHOT_MODE_ENUM = new Set(['PLAYWRIGHT_CARET_HIDDEN_ANIMATIONS_DISABLED', 'CDP_FALLBACK', 'NONE']);
 const MODES = new Set(['full', 'restart', 'after-uninstall']);
-const UI_PHASE_ENUM = new Set(['INIT', 'ENTRY', 'FIXTURE', 'COMPOSER', 'SUPERVISOR', 'COMPATIBILITY', 'MODELS', 'SEND', 'SPECIALIST', 'DECISION', 'SUMMARY', 'EXIT', 'DONE']);
+const UI_PHASE_ENUM = new Set(['INIT', 'ENTRY', 'FIXTURE', 'COMPOSER', 'SUPERVISOR', 'COMPATIBILITY', 'ANNOUNCEMENTS', 'MODELS', 'SEND', 'SPECIALIST', 'DECISION', 'SUMMARY', 'EXIT', 'DONE']);
 const DSH_COMPAT_STATUS_ENUM = new Set(['verified', 'unverified', 'unknown', 'outside', 'NONE']);
 const DSH_NOTICE_ROLE_ENUM = new Set(['status', 'alert', 'NONE']);
+const ANNOUNCEMENT_TYPE_ENUM = new Set(['release', 'link', 'announcement', 'NONE']);
 
 function parseArgs(argv) {
   const args = {};
@@ -214,6 +215,44 @@ function baseResult(mode) {
       noticeInAlertDialogOrModal: false,
       badgeText: '',
       workbenchPresent: false,
+      ok: false,
+    },
+    announcements: {
+      apiStatus: 0,
+      apiCacheControl: 'NONE',
+      apiNosniff: false,
+      apiItemCount: 0,
+      triggerPresent: false,
+      initialUnread: 0,
+      unreadDotPresent: false,
+      panelOpened: false,
+      itemCount: 0,
+      releaseCount: 0,
+      linkCount: 0,
+      announcementCount: 0,
+      stableChannelCount: 0,
+      nextChannelCount: 0,
+      pinnedCount: 0,
+      orderOk: false,
+      firstPinned: false,
+      firstType: 'NONE',
+      firstVersion: 'NONE',
+      firstExpanded: false,
+      detailsLinkPresent: false,
+      unreadAfterExpand: 0,
+      unreadAfterAllRead: 0,
+      markAllReadDisabledAfter: false,
+      triggerLabelAfterAllReadHasUnread: true,
+      unreadDotAfterAllRead: false,
+      reopenItemCount: 0,
+      reopenUnreadCount: 0,
+      storedReadIdCount: 0,
+      panelClosed: false,
+      persistenceChecked: false,
+      triggerLabelAfterRestartHasUnread: false,
+      unreadDotAfterRestart: false,
+      storedReadIdCountAfterRestart: 0,
+      persistenceOk: false,
       ok: false,
     },
     afterUninstall: {
@@ -1476,6 +1515,142 @@ async function checkDshCompatibility(page, cfg, result) {
   if (!ok) throw new SafeFailure('DSH_COMPATIBILITY_MISMATCH');
 }
 
+async function readAnnouncementStoredReadCount(page) {
+  return page.evaluate(() => {
+    try {
+      const raw = window.localStorage.getItem('werden.research.announcements.read.v1');
+      if (!raw) return 0;
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.length : -1;
+    } catch {
+      return -1;
+    }
+  }).catch(() => -1);
+}
+
+async function checkAnnouncements(page, cfg, result) {
+  const api = await page.evaluate(async () => {
+    try {
+      const r = await fetch('/werden/api/announcements', { cache: 'no-store' });
+      let j = null;
+      try { j = await r.json(); } catch { j = null; }
+      const items = j && Array.isArray(j.items) ? j.items.length : (Array.isArray(j) ? j.length : -1);
+      return {
+        status: r.status,
+        cacheControl: (r.headers.get('cache-control') || '').toLowerCase(),
+        xContentTypeOptions: (r.headers.get('x-content-type-options') || '').toLowerCase(),
+        items,
+      };
+    } catch {
+      return { status: 0, cacheControl: '', xContentTypeOptions: '', items: -1 };
+    }
+  });
+  result.announcements.apiStatus = safeInt(api.status);
+  result.announcements.apiCacheControl = api.cacheControl === 'no-store' ? 'no-store' : 'OTHER';
+  result.announcements.apiNosniff = api.xContentTypeOptions === 'nosniff';
+  result.announcements.apiItemCount = safeInt(api.items, 0, 0, 100);
+  const trigger = page.locator('[data-slot="announcement-trigger"]');
+  const triggerPresent = (await trigger.count().catch(() => 0)) > 0 && (await trigger.first().isVisible().catch(() => false));
+  result.announcements.triggerPresent = triggerPresent;
+  if (!triggerPresent) throw new SafeFailure('ANNOUNCEMENT_TRIGGER_MISSING');
+  await page.waitForFunction(() => {
+    const b = document.querySelector('[data-slot="announcement-trigger"]');
+    return Boolean(b && /条未读/.test(b.getAttribute('aria-label') || ''));
+  }, undefined, { timeout: 15000 }).catch(() => {});
+  const initialLabel = (await trigger.first().getAttribute('aria-label').catch(() => '')) || '';
+  const initialUnreadMatch = initialLabel.match(/(\d+)\s*条未读/);
+  result.announcements.initialUnread = safeInt(initialUnreadMatch ? Number(initialUnreadMatch[1]) : 0);
+  result.announcements.unreadDotPresent = (await trigger.first().locator('[data-slot="announcement-unread-dot"]').count().catch(() => 0)) > 0;
+  await trigger.first().click({ timeout: 10000 });
+  const panel = page.locator('[data-slot="announcement-panel"]');
+  await panel.first().waitFor({ state: 'visible', timeout: 10000 });
+  result.announcements.panelOpened = await panel.first().isVisible().catch(() => false);
+  await page.waitForFunction(() => document.querySelectorAll('[data-slot="announcement-item"]').length > 0 && !document.querySelector('[data-slot="announcement-loading"]'), undefined, { timeout: 15000 }).catch(() => {});
+  const items = await page.locator('[data-slot="announcement-item"]').evaluateAll((els) => els.map((el) => ({
+    type: el.getAttribute('data-type') || '',
+    unread: el.getAttribute('data-unread') === 'true',
+    pinned: el.getAttribute('data-pinned') === 'true',
+    version: el.getAttribute('data-version') || '',
+  })));
+  const itemCount = items.length;
+  const releaseCount = items.filter((item) => item.type === 'release').length;
+  const linkCount = items.filter((item) => item.type === 'link').length;
+  const announcementCount = items.filter((item) => item.type === 'announcement').length;
+  result.announcements.itemCount = safeInt(itemCount);
+  result.announcements.releaseCount = safeInt(releaseCount);
+  result.announcements.linkCount = safeInt(linkCount);
+  result.announcements.announcementCount = safeInt(announcementCount);
+  const channels = await page.locator('[data-slot="announcement-item-channel"]').evaluateAll((els) => els.map((el) => el.getAttribute('data-channel') || ''));
+  result.announcements.stableChannelCount = safeInt(channels.filter((c) => c === 'stable').length);
+  result.announcements.nextChannelCount = safeInt(channels.filter((c) => c === 'next').length);
+  const pinnedCount = items.filter((item) => item.pinned).length;
+  result.announcements.pinnedCount = safeInt(pinnedCount);
+  result.announcements.orderOk = itemCount === 6 && items.map((item) => item.type).join(',') === 'release,link,link,link,release,release'
+    && /r5$/.test(items[0]?.version || '') && /r4$/.test(items[4]?.version || '') && /r3$/.test(items[5]?.version || '');
+  result.announcements.firstPinned = Boolean(items[0]?.pinned);
+  result.announcements.firstType = safeEnum(items[0]?.type, ANNOUNCEMENT_TYPE_ENUM, 'NONE');
+  result.announcements.firstVersion = String(items[0]?.version || 'NONE').replace(/[^0-9A-Za-z._-]/g, '').slice(0, 40) || 'NONE';
+  const firstItem = page.locator('[data-slot="announcement-item"]').first();
+  await firstItem.locator('[data-slot="announcement-item-trigger"]').first().click({ timeout: 10000 });
+  await page.waitForFunction(() => {
+    const body = document.querySelector('[data-slot="announcement-item-body"]');
+    const first = document.querySelector('[data-slot="announcement-item"]');
+    return Boolean(body && first && first.getAttribute('data-unread') === 'false');
+  }, undefined, { timeout: 8000 }).catch(() => {});
+  result.announcements.firstExpanded = (await firstItem.locator('[data-slot="announcement-item-trigger"]').first().getAttribute('aria-expanded').catch(() => null)) === 'true';
+  result.announcements.detailsLinkPresent = (await page.locator('[data-slot="announcement-item-body"] [data-slot="announcement-item-link"]').count().catch(() => 0)) > 0;
+  result.announcements.unreadAfterExpand = safeInt(await page.locator('[data-slot="announcement-item"][data-unread="true"]').count().catch(() => 0));
+  const markAll = page.locator('[data-slot="announcement-mark-all-read"]').first();
+  await markAll.click({ timeout: 10000 });
+  await page.waitForFunction(() => document.querySelectorAll('[data-slot="announcement-item"][data-unread="true"]').length === 0, undefined, { timeout: 10000 }).catch(() => {});
+  result.announcements.unreadAfterAllRead = safeInt(await page.locator('[data-slot="announcement-item"][data-unread="true"]').count().catch(() => 0));
+  result.announcements.markAllReadDisabledAfter = await markAll.isDisabled().catch(() => false);
+  const labelAfter = (await trigger.first().getAttribute('aria-label').catch(() => '')) || '';
+  result.announcements.triggerLabelAfterAllReadHasUnread = /条未读/.test(labelAfter);
+  result.announcements.unreadDotAfterAllRead = (await trigger.first().locator('[data-slot="announcement-unread-dot"]').count().catch(() => 0)) > 0;
+  result.announcements.storedReadIdCount = safeInt(await readAnnouncementStoredReadCount(page));
+  const closeBtn = panel.first().locator('[data-slot="announcement-close"]');
+  if ((await closeBtn.count().catch(() => 0)) > 0) {
+    await closeBtn.first().click({ timeout: 10000 }).catch(() => {});
+  } else {
+    await page.keyboard.press('Escape');
+  }
+  await panel.first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+  await trigger.first().click({ timeout: 10000 });
+  await panel.first().waitFor({ state: 'visible', timeout: 10000 });
+  await page.waitForFunction(() => document.querySelectorAll('[data-slot="announcement-item"]').length > 0 && !document.querySelector('[data-slot="announcement-loading"]'), undefined, { timeout: 10000 }).catch(() => {});
+  result.announcements.reopenItemCount = safeInt(await page.locator('[data-slot="announcement-item"]').count().catch(() => 0));
+  result.announcements.reopenUnreadCount = safeInt(await page.locator('[data-slot="announcement-item"][data-unread="true"]').count().catch(() => 0));
+  await page.keyboard.press('Escape');
+  await panel.first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+  result.announcements.panelClosed = !(await panel.first().isVisible().catch(() => false));
+  const a = result.announcements;
+  a.ok = api.status === 200 && a.apiCacheControl === 'no-store' && a.apiNosniff && a.apiItemCount === 6
+    && triggerPresent && a.initialUnread === 6 && a.unreadDotPresent && a.panelOpened
+    && a.itemCount === 6 && a.releaseCount === 3 && a.linkCount === 3 && a.announcementCount === 0
+    && a.stableChannelCount === 3 && a.nextChannelCount === 0 && a.pinnedCount === 1 && a.orderOk
+    && a.firstPinned && a.firstType === 'release' && a.firstExpanded && a.detailsLinkPresent
+    && a.unreadAfterExpand === 5 && a.unreadAfterAllRead === 0 && a.markAllReadDisabledAfter
+    && !a.triggerLabelAfterAllReadHasUnread && !a.unreadDotAfterAllRead && a.storedReadIdCount === 6
+    && a.reopenItemCount === 6 && a.reopenUnreadCount === 0 && a.panelClosed;
+  if (!a.ok) throw new SafeFailure('ANNOUNCEMENT_ACCEPTANCE_FAILED');
+}
+
+async function checkAnnouncementPersistence(page, result) {
+  const trigger = page.locator('[data-slot="announcement-trigger"]');
+  const present = (await trigger.count().catch(() => 0)) > 0 && (await trigger.first().isVisible().catch(() => false));
+  const label = present ? ((await trigger.first().getAttribute('aria-label').catch(() => '')) || '') : '';
+  const unreadDot = present ? await trigger.first().locator('[data-slot="announcement-unread-dot"]').count().catch(() => 0) : 0;
+  const stored = await readAnnouncementStoredReadCount(page);
+  result.announcements.persistenceChecked = true;
+  result.announcements.triggerLabelAfterRestartHasUnread = /条未读/.test(label);
+  result.announcements.unreadDotAfterRestart = unreadDot > 0;
+  result.announcements.storedReadIdCountAfterRestart = safeInt(stored);
+  result.announcements.persistenceOk = present && !/条未读/.test(label) && unreadDot === 0 && stored === 6;
+  result.announcements.ok = result.announcements.persistenceOk;
+  if (!result.announcements.persistenceOk) throw new SafeFailure('ANNOUNCEMENT_PERSISTENCE_FAILED');
+}
+
 async function runFull(browser, cfg, welcomePath, result) {
   result.uiPhase = 'ENTRY';
   const page = await prepareAppView(browser, welcomePath, result, false);
@@ -1494,6 +1669,8 @@ async function runFull(browser, cfg, welcomePath, result) {
   result.entry.presetVisible = textNow.includes(cfg.customPresetName) || textNow.includes(cfg.customPresetId);
   result.uiPhase = 'COMPATIBILITY';
   await checkDshCompatibility(page, cfg, result);
+  result.uiPhase = 'ANNOUNCEMENTS';
+  await checkAnnouncements(page, cfg, result);
   result.uiPhase = 'MODELS';
   const catalog = await fetchModelCatalog(page, cfg);
   const modelEval = evaluateModelCatalog(catalog.status, catalog.payload, cfg.provider, cfg.model);
@@ -1549,6 +1726,7 @@ async function runRestart(browser, cfg, welcomePath, result) {
   if (!result.entry.supervisorSessionSelected) throw new SafeFailure('SUPERVISOR_SESSION_UNAVAILABLE');
   const textNow = await bodyText(page);
   result.entry.presetVisible = textNow.includes(cfg.customPresetName) || textNow.includes(cfg.customPresetId);
+  await checkAnnouncementPersistence(page, result);
   const snapshot = await fetchSnapshot(page);
   const payload = snapshot.payload;
   const topics = Array.isArray(payload?.topics) ? payload.topics : [];
