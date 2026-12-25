@@ -1409,11 +1409,11 @@ async function checkDshCompatibility(page, cfg, result) {
   const firstRunCleared = (await page.locator('[aria-label="科研工作台首启引导"], [aria-label="Werden 科研工作台引导"]').count().catch(() => 0)) === 0;
   const trigger = page.locator('[data-slot="research-sidebar-user-trigger"]');
   if ((await trigger.count().catch(() => 0)) === 0) throw new SafeFailure('DSH_COMPAT_USER_TRIGGER_MISSING');
-  await trigger.first.click({ timeout: 10000 });
+  await trigger.first().click({ timeout: 10000 });
   await page.locator('[data-slot="research-user-menu"]').first().waitFor({ state: 'visible', timeout: 10000 });
   const settingsAction = page.locator('[data-slot="research-user-menu-settings"]');
   if ((await settingsAction.count().catch(() => 0)) === 0) throw new SafeFailure('DSH_COMPAT_SETTINGS_ACTION_MISSING');
-  await settingsAction.first.click({ timeout: 10000 });
+  await settingsAction.first().click({ timeout: 10000 });
   await page.locator('[data-slot="research-settings"]').first().waitFor({ state: 'visible', timeout: 15000 });
   const runtimeTab = page.locator('[data-slot="research-settings-tab"]').filter({ hasText: '本地工具与运行时' }).first();
   if ((await runtimeTab.count().catch(() => 0)) === 0) throw new SafeFailure('DSH_COMPAT_RUNTIME_TAB_MISSING');
@@ -1421,17 +1421,17 @@ async function checkDshCompatibility(page, cfg, result) {
   await page.locator('[data-slot="research-env-runtime-settings"]').first().waitFor({ state: 'visible', timeout: 15000 });
   const compat = page.locator('[data-slot="dsh-compatibility"]');
   if ((await compat.count().catch(() => 0)) === 0) throw new SafeFailure('DSH_COMPAT_SECTION_MISSING');
-  await compat.first.waitFor({ state: 'visible', timeout: 15000 });
-  const rawStatus = await compat.first.getAttribute('data-status').catch(() => null);
+  await compat.first().waitFor({ state: 'visible', timeout: 15000 });
+  const rawStatus = await compat.first().getAttribute('data-status').catch(() => null);
   const actualStatus = safeEnum(rawStatus, DSH_COMPAT_STATUS_ENUM, 'NONE');
   const notice = page.locator('[data-slot="dsh-compatibility-notice"]');
   const noticeCount = await notice.count().catch(() => 0);
-  const noticeVisible = noticeCount > 0 && (await notice.first.isVisible().catch(() => false));
-  const noticeText = noticeCount > 0 ? (await notice.first.innerText().catch(() => '')).trim().slice(0, 400) : '';
-  const rawRole = noticeCount > 0 ? await notice.first.getAttribute('role').catch(() => null) : null;
+  const noticeVisible = noticeCount > 0 && (await notice.first().isVisible().catch(() => false));
+  const noticeText = noticeCount > 0 ? (await notice.first().innerText().catch(() => '')).trim().slice(0, 400) : '';
+  const rawRole = noticeCount > 0 ? await notice.first().getAttribute('role').catch(() => null) : null;
   const noticeRole = safeEnum(rawRole, DSH_NOTICE_ROLE_ENUM, 'NONE');
   const modalCtx = noticeCount > 0
-    ? await notice.first.evaluate((el) => {
+    ? await notice.first().evaluate((el) => {
         const anc = el.closest('[role="alertdialog"], [aria-modal="true"]');
         const settingsRoot = el.closest('[data-slot="research-settings"]');
         return {
@@ -1443,11 +1443,11 @@ async function checkDshCompatibility(page, cfg, result) {
   const noticeInExtraModal = Boolean(modalCtx.hasAncestor && !modalCtx.ancestorIsSettingsRoot);
   const warningBlocking = Boolean(noticeVisible && (noticeRole !== 'status' || noticeInExtraModal));
   const badge = page.locator('[data-slot="dsh-compatibility-status"]');
-  const badgeText = (await badge.count().catch(() => 0)) > 0 ? (await badge.first.innerText().catch(() => '')).trim().slice(0, 80) : '';
+  const badgeText = (await badge.count().catch(() => 0)) > 0 ? (await badge.first().innerText().catch(() => '')).trim().slice(0, 80) : '';
   const workbenchPresent = (await page.locator('[data-werden-ui]').count().catch(() => 0)) > 0;
   const closeBtn = page.locator('[data-slot="research-settings-close"]');
   if ((await closeBtn.count().catch(() => 0)) > 0) {
-    await closeBtn.first.click({ timeout: 10000 }).catch(() => {});
+    await closeBtn.first().click({ timeout: 10000 }).catch(() => {});
     await page.locator('[data-slot="research-settings"]').first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
     await sleep(250);
   }
