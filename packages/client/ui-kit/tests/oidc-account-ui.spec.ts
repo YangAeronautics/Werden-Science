@@ -400,6 +400,46 @@ describe('ResearchSettings account tab (OIDC)', () => {
     // Token-like payloads are never part of the account snapshot rendered by the UI.
     expect(JSON.stringify(account(AUTH))).not.toMatch(/access_token|refresh_token|id_token|verifier/)
   })
+
+  it('Esc closes only the logout confirmation, not the enclosing settings dialog (F5)', async () => {
+    const actions = makeActions()
+    const onOpenChange = vi.fn()
+    const host = await mount(
+      createElement(ResearchSettings, {
+        ...shell,
+        open: true,
+        onOpenChange,
+        initialTab: 'account',
+        account: account(AUTH),
+        accountActions: actions,
+      }),
+    )
+    const section = host.querySelector('[data-slot="research-settings-account"]')!
+    await act(async () => section.querySelector<HTMLButtonElement>('[data-slot="oidc-logout"]')!.click())
+    expect(section.querySelector('[data-slot="oidc-logout-confirm"]')).not.toBeNull()
+
+    const outerKeydown = vi.fn()
+    window.addEventListener('keydown', outerKeydown)
+    try {
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      })
+    } finally {
+      window.removeEventListener('keydown', outerKeydown)
+    }
+    // The confirmation consumed Esc: it closed itself, did not call logout, and the event never reached
+    // the enclosing settings dialog's Esc handler (which closes the settings window).
+    expect(section.querySelector('[data-slot="oidc-logout-confirm"]')).toBeNull()
+    expect(outerKeydown).not.toHaveBeenCalled()
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(actions.onLogout).not.toHaveBeenCalled()
+
+    // With the confirmation closed, Esc reaches the settings dialog as before.
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    })
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
 })
 
 describe('ResearchFirstRunModal account step (OIDC)', () => {

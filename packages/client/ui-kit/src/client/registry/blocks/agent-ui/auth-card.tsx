@@ -452,10 +452,16 @@ export function OidcAccountCard({
   React.useEffect(() => {
     if (!confirmLogout) return
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && busy === null) setConfirmLogout(false)
+      if (event.key !== "Escape") return
+      // Esc belongs to the confirmation dialog only: consume it in the capture phase so an enclosing
+      // settings/first-run dialog does not close as a side effect. While logout is busy, keep it open.
+      event.preventDefault()
+      event.stopPropagation()
+      event.stopImmediatePropagation()
+      if (busy === null) setConfirmLogout(false)
     }
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
+    window.addEventListener("keydown", onKeyDown, { capture: true })
+    return () => window.removeEventListener("keydown", onKeyDown, { capture: true })
   }, [confirmLogout, busy])
 
   const run = async (kind: "login" | "cancel" | "logout", action?: () => Promise<void>) => {

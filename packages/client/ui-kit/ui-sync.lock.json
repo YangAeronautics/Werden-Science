@@ -1,5 +1,5 @@
 {
-  "upstreamCommit": "3f365e37eb9658f46b7d692db7eeb698909f8f0e",
+  "upstreamCommit": "2b2dfbef79728daf26bf99147a913a6f88b56d90",
   "items": {
     "agent-avatar": {
       "files": {
@@ -118,8 +118,8 @@
     "block-auth-card": {
       "files": {
         "registry/blocks/agent-ui/auth-card.tsx": {
-          "sha256": "6ee5eab5610e5943521c0ca02c3f9e6a006fdd95f8b95d18f4c341adee583695",
-          "synced": "584d0c921319f8127dbfe4b93b3663d27d1766c6f795aded9a7f34be4c44b648"
+          "sha256": "723a5015ec6b21f99a7709d2d91b6a12f3dd63b987019b4202afc15e801a0d0e",
+          "synced": "0b472e146fa4cd01f1fb37655d52d4b0af6d8fcc5cec350cdd2b01c4f8797870"
         }
       }
     },
@@ -538,10 +538,8 @@
     "block-research-sidebar": {
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-sidebar.tsx": {
-          "sha256": "f538cb35b32c21ecf6bd5767d352ed3fe2cd3a8fa98c8b1a17522200779b23e1",
-          "synced": "eba1165e088f5217eff36e72db03aa64cda060a200f7b3364e4c54a306df5df4",
-          "upstreamBase": "b1db4cca7f1a2b6bc10cd24919ca2cb6980415a0",
-          "upstreamCommit": "15a3f67cf428d1fc2915e36d38fc8154329f0dfd"
+          "sha256": "eb92eaacf17abb97a65214060189393983b9b3bffd67b6e1c2a1db2989ac807e",
+          "synced": "02e46ec2fac3876490fabfaa923620055d86128c4bbd0423e7f0b94b5e797e25"
         }
       }
     },
@@ -1452,14 +1450,14 @@
   },
   "globals": {
     "source": "app/globals.css",
-    "revision": "3f365e37eb9658f46b7d692db7eeb698909f8f0e",
+    "revision": "2b2dfbef79728daf26bf99147a913a6f88b56d90",
     "sha256": "2c6c1a4417b197220ce774f9a5f0dd847a92f73fca3127dd9470106bce039fdf",
-    "synced": "99d3d4ef08494f0060170600837bab49e9a1ea981fb748a7e3de586a64ef09ae"
+    "synced": "8e37b16cb92ac82c210a85081049df5b830f980cb7539f2287cf7c75c26cc25a"
   },
   "themes": {
     "source": "registry.json",
-    "revision": "3f365e37eb9658f46b7d692db7eeb698909f8f0e",
-    "css": "b9a629ed8a47ab292d945493630b5d4ef465e299bd481bfc511fd02d76c9e836",
-    "ts": "d7e5444b907221c1bc83fbae2cffe99ee81bd83dc6b7b8bbc697342e0a361eeb"
+    "revision": "2b2dfbef79728daf26bf99147a913a6f88b56d90",
+    "css": "5e82e40584319c23548885196d8b0dd89e74c4c3aa365e672e069300f09c0ba3",
+    "ts": "b27d327b2f7166468b24be7d229f329bd7884b681031bca833fc3f0bea8ca39d"
   }
 }
