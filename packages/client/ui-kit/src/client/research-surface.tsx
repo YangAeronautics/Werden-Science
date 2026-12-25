@@ -144,6 +144,7 @@ import { AGENT_UI_CSS_VARS } from './theme-vars.generated.ts'
 import { useLibrarySearch } from './use-library-search.ts'
 import { useLibraryEngines } from './use-library-engines.ts'
 import { EnvRuntimeSettingsSection } from './env-settings-section.tsx'
+import { UpdaterSettingsSection } from './updater-settings-section.tsx'
 import { InstitutionalSettingsSection } from './institutional-settings-section.tsx'
 import { MarketHubPanel } from './market-hub-panel.tsx'
 import { EngineSettingsAutoEnhancer } from './mineru-key-helper.tsx'
@@ -3172,6 +3173,11 @@ function HostSurface({
               />
             </div>
           ),
+        },
+        {
+          id: 'about-update',
+          label: '关于与更新',
+          content: <UpdaterSettingsSection real={real} />,
         },
         ...point('settings.section'),
       ]}

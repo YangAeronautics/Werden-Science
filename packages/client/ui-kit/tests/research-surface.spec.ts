@@ -1016,6 +1016,62 @@ describe('research surface mount', () => {
     expect(document.body.getAttribute('style')).toBeNull()
   })
 
+  it('exposes 关于与更新 under settings and renders live updater status from the bridge', async () => {
+    const updaterStatus = {
+      phase: 'idle',
+      channel: 'stable',
+      defaultChannel: 'stable',
+      currentVersion: '0.1.0',
+      currentSource: 'github:YangAeronautics/Werden-Science#v0.1.0',
+      sourceKind: 'tag',
+      profileName: 'web',
+      dsh: {
+        status: 'verified',
+        version: '0.3.0-rc.4',
+        declaredRange: '>=0.3.0-rc.1 <0.4.0-0',
+        verifiedRange: '>=0.3.0-rc.1 <=0.3.0-rc.4',
+        verifiedLabel: '0.3.0-rc.1 ～ 0.3.0-rc.4',
+        verifiedVersions: ['0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4'],
+        buildBaseline: '0.3.0-rc.4',
+        notice: null,
+      },
+      candidate: null,
+      compatibility: null,
+      legacy: null,
+      progress: null,
+      error: null,
+      check: { status: 'never', checkedAt: null, errorCode: null, errorMessage: null },
+      lastUpdated: null,
+      message: null,
+    }
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(async url => {
+      const route = String(url).replace('/werden/api/', '')
+      if (route === 'updater') return Response.json(updaterStatus)
+      return Response.json({})
+    })
+    try {
+      const { sidebar, stage } = await mount({ colorMode: 'light', data: { topics: [] } })
+      await openSettingsFromUserMenu(sidebar)
+      expect(stage.querySelector('[data-slot="research-settings"]')).not.toBeNull()
+      const tab = [...stage.querySelectorAll<HTMLButtonElement>('[data-slot="research-settings-tab"]')].find(button =>
+        button.textContent?.includes('关于与更新'),
+      )
+      expect(tab).toBeDefined()
+      await act(async () => tab!.click())
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 30))
+      })
+      const section = stage.querySelector('[data-slot="updater-settings"]')
+      expect(section).not.toBeNull()
+      expect(section?.querySelector('[data-slot="updater-current-version"]')?.textContent).toContain('0.1.0')
+      expect(section?.textContent).toContain('检查更新')
+      expect(section?.textContent).toContain('更新完成后需要重启 DSH 生效')
+      expect(fetcher.mock.calls.some(([url]) => String(url).endsWith('/updater'))).toBe(true)
+    } finally {
+      fetcher.mockRestore()
+    }
+  })
+
   it('portals the user menu into the sidebar column, above the host drawer chrome', async () => {
     // rc.5 at 713px with the drawer open: shell.overlay is z=20 while the drawer column is z=71 and
     // the mask z=70. A menu portalled to the overlay layer hit-tested onto the sidebar's own scroll
