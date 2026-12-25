@@ -1,6 +1,7 @@
 import type { IngestSnapshot, LibraryData, LibraryView, ModelSettingsData } from "./library-contract.ts"
 import type { ReactNode } from "react"
 
+import type { ResearchAnnouncementConfig } from "../../../lib/research-announcement.ts"
 import type { DocumentFileTransfer, DocumentPreviewReader } from "./document-source.ts"
 
 /** 科研工作台的数据模型。字段说明见 Werden-Science 的 research-workbench-contract。 */
@@ -1283,6 +1284,8 @@ export interface ResearchTopbarProps {
   onViewChange?: (viewId: string) => void
   viewPillLabel?: string
   headerActions?: ReactNode
+  /** 顶栏右侧公告入口配置；`false` 隐藏铃铛，缺省使用本地公告数据源（默认空态）。 */
+  announcements?: ResearchAnnouncementConfig
   onToggleSidebar?: () => void
   onDetailOpenChange: (open: boolean) => void
   onExit: () => void
@@ -1976,6 +1979,11 @@ export interface ResearchWorkbenchProps extends ResearchCanvasActions, ResearchT
   onMinimizeWindow?: () => void
   onMaximizeWindow?: () => void
   onCloseWindow?: () => void
+  /**
+   * 顶栏右侧公告入口（公告与版本更新）：`false` 隐藏铃铛；省略时显示并使用本地公告数据源
+   * （默认空列表 → 空态）；宿主可传 `source` / `items` / `onOpenLink` 接入官方内容与系统浏览器。
+   */
+  announcements?: ResearchAnnouncementConfig
   /** 左栏宿主。见 `ResearchSidebarMode`。缺省为 `standalone`。 */
   sidebarMode?: ResearchSidebarMode
   /** 折叠或展开左栏。`host` 模式下由宿主决定宽度，这里只发请求。 */

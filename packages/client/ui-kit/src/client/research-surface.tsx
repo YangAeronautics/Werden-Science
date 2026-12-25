@@ -106,6 +106,10 @@ import type {
   ResearcherProfileData,
 } from './registry/blocks/agent-ui/research-workbench/research-types.ts'
 import { ResearchWorkbench } from './registry/blocks/agent-ui/research-workbench/research-workbench.tsx'
+import {
+  createStaticResearchAnnouncementSource,
+  type ResearchAnnouncementFeedOptions,
+} from './registry/lib/research-announcement.ts'
 import { QuestionEvolutionCanvas, type CanvasViewport } from './question-evolution-canvas.tsx'
 import { QuestionDetailPane } from './question-canvas-detail-panes.tsx'
 import { SkillEffectOverlay, useSkillEffectTrigger } from './skill-effect-overlay.tsx'
@@ -376,6 +380,18 @@ export interface MountedResearchSurface {
   setCollapsed: (collapsed: boolean) => void
   setDrawer?: (drawer: boolean) => void
   setOverlay?: (overlay: HTMLElement | null) => void
+}
+
+/**
+ * 顶栏「公告与版本更新」的数据源：宿主桥 `GET /werden/api/announcements` 读取随包静态 JSON
+ * （`packages/core/bridge/assets/announcements.json`，默认空 `items` → 面板空态；内容由内容与物料 +
+ * 发布与运维维护）。模块级常量保证 source 引用稳定，不会每次渲染重新加载。
+ */
+const RESEARCH_ANNOUNCEMENTS: ResearchAnnouncementFeedOptions = {
+  source: createStaticResearchAnnouncementSource({
+    url: '/werden/api/announcements',
+    id: 'werden-static',
+  }),
 }
 
 const DEFAULT_HOME_QUICK_ACTIONS: ResearchQuickAction[] = [
@@ -3132,6 +3148,7 @@ function HostSurface({
       {...(workbenchGraphNodes ? { graphNodes: workbenchGraphNodes } : {})}
       {...(data?.topics ? { topics: data.topics.map(item => item.id === topic ? item : { ...item, sessions: [] }) } : {})}
       onOpenTopics={() => navigateIntake('topics')}
+      announcements={RESEARCH_ANNOUNCEMENTS}
       {...(workspaceHint ? {workspaceHint} : {})}
       {...(topic && sessionLibrary ? { topicSessionLibrary: {
         active: intakeScreen === 'library', label: sessionLibrary.label,
