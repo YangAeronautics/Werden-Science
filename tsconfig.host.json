@@ -8,6 +8,9 @@
       "path": "./packages/bundle/science"
     },
     {
+      "path": "./packages/community/forum"
+    },
+    {
       "path": "./packages/core/agents"
     },
     {
