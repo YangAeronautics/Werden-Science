@@ -8,6 +8,7 @@ import {
   classifyCliOutcome,
   computeLatencyStats,
   DEFAULT_DSH_RELEASE,
+  RC5_ACCEPTANCE_RELEASE,
   discoverDshInstall,
   estimateTokens,
   loadPatchRowsFromFile,
@@ -18,6 +19,7 @@ import {
   resolveNativeCliExecutable,
   runClaudeInteractiveProbe,
   runCodexAppServerProbe,
+  SUPPORTED_DSH_RELEASES,
   verifyDshInstall,
 } from '../agent-ecosystem-lab-core.mjs'
 
@@ -137,6 +139,21 @@ describe('agent-ecosystem-lab core helpers', () => {
     expect(found).toMatchObject({ found: true, prefix: rc5Dir, version: DEFAULT_DSH_RELEASE, source: 'temp-cache' })
     expect(() => verifyDshInstall(rc5Dir, 'latest')).toThrow(/Unsupported/)
     expect(() => verifyDshInstall(rc5Dir, '0.2.3-alpha.3')).toThrow(/Unsupported/)
+
+    expect(DEFAULT_DSH_RELEASE).toBe('0.3.0-rc.4')
+    expect(RC5_ACCEPTANCE_RELEASE).toBe('0.3.0-rc.5')
+    expect(SUPPORTED_DSH_RELEASES).toEqual([DEFAULT_DSH_RELEASE, RC5_ACCEPTANCE_RELEASE])
+    const candidateDir = join(tempRoot, 'werden-host-cli-candidate-rc5')
+    const candidatePkgDir = join(candidateDir, 'node_modules', '@deepseek-ai', 'dsh')
+    mkdirSync(candidatePkgDir, { recursive: true })
+    writeFileSync(join(candidatePkgDir, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh', version: '0.3.0-rc.5' }))
+    expect(verifyDshInstall(candidateDir, '0.3.0-rc.5')).toMatchObject({ version: '0.3.0-rc.5' })
+    expect(() => verifyDshInstall(candidateDir, '0.3.0-rc.6')).toThrow(/Unsupported/)
+    expect(discoverDshInstall({ tempDir: tempRoot, env: {}, release: '0.3.0-rc.5' })).toMatchObject({
+      found: true,
+      prefix: candidateDir,
+      version: '0.3.0-rc.5',
+    })
   })
 
   it('classifies invalid CLI flags, strict config errors, auth failures, early EOF, and exit-nonzero-after-result accurately', () => {

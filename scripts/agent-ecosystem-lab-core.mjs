@@ -20,7 +20,9 @@ import { StringDecoder } from 'node:string_decoder'
 import { DSH_BUILD_BASELINE } from '../packages/core/contracts/src/dsh-compatibility.ts'
 
 export const DEFAULT_DSH_RELEASE = DSH_BUILD_BASELINE
-export const SUPPORTED_DSH_RELEASES = Object.freeze([DEFAULT_DSH_RELEASE])
+/** Acceptance-tool candidate host version; never added to the product's verified compatibility range. */
+export const RC5_ACCEPTANCE_RELEASE = '0.3.0-rc.5'
+export const SUPPORTED_DSH_RELEASES = Object.freeze([DEFAULT_DSH_RELEASE, RC5_ACCEPTANCE_RELEASE])
 
 export const PLUGIN_CLAUDE_ARGS = Object.freeze([
   '-p',
