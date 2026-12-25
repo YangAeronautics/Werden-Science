@@ -3,6 +3,7 @@ import type { WerdenUiContribution, WerdenUiRegistry } from './werden-ui.ts'
 import { createPortal } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { ComposerStatusBar } from './composer-status-bar.tsx'
+import { mergeLiveAccount } from './research-account-merge.ts'
 import { SessionHistoryMenu } from './session-history-menu.tsx'
 import { TopicIntakeSurface, type IntakeScreen, type TopicIntakeProps } from './topic-intake/index.tsx'
 import { Panel as IntakePanel } from './topic-intake/shared.tsx'
@@ -788,7 +789,9 @@ function HostSurface({
   )
   const [liveAccount, setLiveAccount] = useState<ResearchAccountState | null | undefined>(data?.account)
   useEffect(() => {
-    setLiveAccount(data?.account)
+    // Snapshot refreshes must not discard the live OIDC state: merge instead of overwriting, and keep the last
+    // known `oidc` when an older/partial snapshot payload omits it (see mergeLiveAccount).
+    setLiveAccount(previous => mergeLiveAccount(previous, data?.account))
   }, [data?.account])
   const oidcPending = liveAccount?.oidc?.phase === 'pending'
   useEffect(() => {
@@ -798,7 +801,7 @@ function HostSurface({
       void request<ResearchAccountState>('account/state')
         .then(next => {
           if (stopped || !next) return
-          setLiveAccount(previous => (previous ? { ...previous, ...next } : next))
+          setLiveAccount(previous => mergeLiveAccount(previous, next))
         })
         .catch(() => undefined)
     }, 1000)

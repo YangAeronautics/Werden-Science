@@ -468,6 +468,103 @@ describe('Werden Cloud account UI end-to-end surface wiring', () => {
   })
 
 
+  it('keeps registrationEnabled=true from the first snapshot and shows the register-capable login CTA (W264 F1)', async () => {
+    const state: NonNullable<ResearchSurfaceData['account']> = {
+      ...OIDC_UNAUTH_STATE,
+      oidc: {
+        phase: 'unauthenticated',
+        registrationEnabled: true,
+        accountConsoleUrl: 'https://accounts.werdenai.com/realms/werden/account/',
+      },
+    }
+    mockBridgeFetch(state)
+    const { sidebar, stage } = await mountWithAccount(state)
+    const trigger = sidebar.querySelector<HTMLButtonElement>('[data-slot="research-sidebar-user-trigger"]')!
+    await act(async () => {
+      trigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
+      trigger.click()
+    })
+    await act(async () => { document.querySelector<HTMLButtonElement>('[data-slot="research-user-menu-login"]')!.click() })
+    const card = stage.querySelector('[data-slot="research-account-dialog"] [data-slot="oidc-account-card"]')!
+    expect(card.getAttribute('data-phase')).toBe('unauthenticated')
+    expect(card.querySelector('[data-slot="oidc-login-button"]')?.textContent).toContain('登录 / 注册科研账号')
+  })
+
+  it('keeps the authenticated OIDC identity when a snapshot refresh omits oidc (W264 F1)', async () => {
+    const authNoWallet: NonNullable<ResearchSurfaceData['account']> = {
+      status: 'authenticated',
+      apiConfigured: false,
+      providerId: 'werden-cloud',
+      user: { id: 'oidc-researcher', email: 'lin@lab.edu.cn', username: '林夏', accountTier: 'regular', emailVerified: true },
+      oidc: {
+        phase: 'authenticated',
+        user: { displayName: '林夏', email: 'lin@lab.edu.cn', emailVerified: true, username: 'linxia' },
+        registrationEnabled: false,
+        accountConsoleUrl: 'https://accounts.werdenai.com/realms/werden/account/',
+      },
+    }
+    mockBridgeFetch(authNoWallet)
+    const { surface, sidebar } = await mountWithAccount(authNoWallet)
+    // Simulate a snapshot refresh payload from an older host that lacks account.oidc.
+    await act(async () => {
+      surface.setData({
+        topics: [],
+        graphNodes: [],
+        edges: [],
+        account: { status: 'unauthenticated', apiConfigured: false, providerId: 'werden-cloud' },
+      })
+    })
+    await flushUi()
+    const trigger = sidebar.querySelector<HTMLButtonElement>('[data-slot="research-sidebar-user-trigger"]')!
+    await act(async () => {
+      trigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
+      trigger.click()
+    })
+    const menu = document.querySelector<HTMLElement>('[data-slot="research-user-menu"]')!
+    expect(menu.querySelector('[data-slot="research-sidebar-account-badge"]')?.textContent).toBe('已登录')
+    expect(menu.textContent).toContain('lin@lab.edu.cn')
+    expect(menu.querySelector('[data-slot="research-user-menu-login"]')).toBeNull()
+  })
+
+  it('does not overwrite a cancelled OIDC result with a later snapshot that omits oidc (W264 F1)', async () => {
+    const cancelled: NonNullable<ResearchSurfaceData['account']> = {
+      status: 'unauthenticated',
+      apiConfigured: false,
+      providerId: 'werden-cloud',
+      oidc: {
+        phase: 'error',
+        error: { code: 'OIDC_CANCELLED', message: '登录已取消，可随时重新登录。', cancelled: true },
+        registrationEnabled: false,
+        accountConsoleUrl: 'https://accounts.werdenai.com/realms/werden/account/',
+      },
+    }
+    mockBridgeFetch(cancelled)
+    const { surface, sidebar, stage } = await mountWithAccount(cancelled)
+    const trigger = sidebar.querySelector<HTMLButtonElement>('[data-slot="research-sidebar-user-trigger"]')!
+    await act(async () => {
+      trigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
+      trigger.click()
+    })
+    await act(async () => { document.querySelector<HTMLButtonElement>('[data-slot="research-user-menu-login"]')!.click() })
+    let card = stage.querySelector('[data-slot="research-account-dialog"] [data-slot="oidc-account-card"]')!
+    expect(card.getAttribute('data-phase')).toBe('cancelled')
+    expect(card.getAttribute('role')).toBe('status')
+
+    await act(async () => {
+      surface.setData({
+        topics: [],
+        graphNodes: [],
+        edges: [],
+        account: { status: 'unauthenticated', apiConfigured: false, providerId: 'werden-cloud' },
+      })
+    })
+    await flushUi()
+    card = stage.querySelector('[data-slot="research-account-dialog"] [data-slot="oidc-account-card"]')!
+    expect(card.getAttribute('data-phase')).toBe('cancelled')
+    expect(card.getAttribute('role')).toBe('status')
+    expect(card.textContent).toContain('已取消登录')
+  })
+
   it('hides cloud account UI completely when account is null (werden-account plugin disabled)', async () => {
     mockBridgeFetch({
       status: 'unauthenticated',
