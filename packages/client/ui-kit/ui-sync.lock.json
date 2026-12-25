@@ -1,5 +1,5 @@
 {
-  "upstreamCommit": "b1db4cca7f1a2b6bc10cd24919ca2cb6980415a0",
+  "upstreamCommit": "2b2dfbef79728daf26bf99147a913a6f88b56d90",
   "items": {
     "agent-avatar": {
       "files": {
@@ -115,11 +115,21 @@
         }
       }
     },
+    "block-announcement-center": {
+      "files": {
+        "registry/blocks/agent-ui/announcement-center/announcement-center.tsx": {
+          "sha256": "217e0b58d824b769320f257a57bb0d5a9acf4c3047d675e88e4ea3302df072a0",
+          "synced": "b4babedf64d00dfd902c7559e8acaecd161520a10f389791e9cb35fa5972d205",
+          "upstreamBase": "0638eec59e9929fe5d42546d7595e965396b5182",
+          "upstreamCommit": "6c3b51ccdf461c727fa6921376376bbea6ec1436"
+        }
+      }
+    },
     "block-auth-card": {
       "files": {
         "registry/blocks/agent-ui/auth-card.tsx": {
-          "sha256": "0052323908cdd02333aa7bcb18c6c3f7ea6b50b1cd876437b59a67d463abd8ea",
-          "synced": "276594fff268e3c78ba39ef543bd2ef85db66ef29d61338edac04c47d054c3e1"
+          "sha256": "723a5015ec6b21f99a7709d2d91b6a12f3dd63b987019b4202afc15e801a0d0e",
+          "synced": "0b472e146fa4cd01f1fb37655d52d4b0af6d8fcc5cec350cdd2b01c4f8797870"
         }
       }
     },
@@ -334,8 +344,8 @@
     "block-research-account-dialog": {
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-account-dialog.tsx": {
-          "sha256": "e692c047c1fef5e902ef06ce24604dc69de3d06eed4dc3662b772315bdc6f0bb",
-          "synced": "3b7f708140ef2e48db6c27dfcd4e3004bcb5fcfe4dd1e375f94ecaa69ef24bf7"
+          "sha256": "f0c496bb6f2daa62b9b68d64a675a17d4ce436dc2d52addee4b1e0968a364aad",
+          "synced": "f0c496bb6f2daa62b9b68d64a675a17d4ce436dc2d52addee4b1e0968a364aad"
         }
       }
     },
@@ -408,16 +418,16 @@
     "block-research-first-run-data": {
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-first-run-data.ts": {
-          "sha256": "30dfd53036febafe414584cfbcbb98d39d5256d1052285775dafe7b2c48d138f",
-          "synced": "794d2b025a8ad33984f8517863239d099f0292c0423d06dacb4411dcd6bc5830"
+          "sha256": "f1dfcdc0098b0ab8388f310b7322167f28d96c760658987ff05b837bb5914ef5",
+          "synced": "f1dfcdc0098b0ab8388f310b7322167f28d96c760658987ff05b837bb5914ef5"
         }
       }
     },
     "block-research-first-run-flow": {
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-first-run-flow.tsx": {
-          "sha256": "6f410a9623a9677d95e79bc39d301398f7ae0319a55d02edc4ba204ebd8e8531",
-          "synced": "8ff863b4f255e9a6f775d2739c40806cdff3d0eadfe58ff36101592839e3011d"
+          "sha256": "6a0b817338bf973c7a0fbdf0e805b552ce98bcf05d504c49d662d198f12c2c5f",
+          "synced": "5ffc85d2e0b3f59fb05242ddcafe8a128426b19a3f39a2c24f0e60248496c8ff"
         }
       }
     },
@@ -530,18 +540,16 @@
     "block-research-settings": {
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-settings.tsx": {
-          "sha256": "0e125c642d90d0bfb3e1afffb2d6780672a3164aa898cee2e8be115a11b047e7",
-          "synced": "b3a7af1555a23fc89fb38817b0c79d5e5f57952a7492265e9adeda5d4482263b"
+          "sha256": "d4aad48e37be310ae339ed8d2034faf60baf99949bce3b71ebc5cbde3a6e98d7",
+          "synced": "0007136d5d867e18eaf1c2bb70293236fc96ac270c7cd92cc983536c3af8e698"
         }
       }
     },
     "block-research-sidebar": {
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-sidebar.tsx": {
-          "sha256": "f538cb35b32c21ecf6bd5767d352ed3fe2cd3a8fa98c8b1a17522200779b23e1",
-          "synced": "eba1165e088f5217eff36e72db03aa64cda060a200f7b3364e4c54a306df5df4",
-          "upstreamBase": "b1db4cca7f1a2b6bc10cd24919ca2cb6980415a0",
-          "upstreamCommit": "15a3f67cf428d1fc2915e36d38fc8154329f0dfd"
+          "sha256": "eb92eaacf17abb97a65214060189393983b9b3bffd67b6e1c2a1db2989ac807e",
+          "synced": "02e46ec2fac3876490fabfaa923620055d86128c4bbd0423e7f0b94b5e797e25"
         }
       }
     },
@@ -582,28 +590,30 @@
     "block-research-topbar": {
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-topbar.tsx": {
-          "sha256": "312199e4b63430d710503cbb3300f9c1ab6570ce7780d0f0c9e3d54f2c85c847",
-          "synced": "570464820953b83630096e10440ce73f38d9eb2f25d700ec53104bb153822c1e"
+          "sha256": "9ea5376a1aae163882f674e6a1fa10c372d8391b019f48b45445fdb0e90afa96",
+          "synced": "3599f06582f8487abe35780e234b6336762df90e4a67f98cb81e743a988c7d8a",
+          "upstreamBase": "09cf5d5fc3a2479e577554dd8c339e39f4c9381b",
+          "upstreamCommit": "5ca0acfb2d7c329ecdc30380c92b86e4e2403b9b"
         }
       }
     },
     "block-research-types": {
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-types.ts": {
-          "sha256": "94fcb7547d6ac47b80347c3b3ff90fd3aaab047dc62bdd0df2d191b3f55953d1",
-          "synced": "5de86bd5a437248466ad202d8a0e9efa83d78cf0fe235dba29d90d60729e57cd",
-          "upstreamBase": "b1db4cca7f1a2b6bc10cd24919ca2cb6980415a0",
-          "upstreamCommit": "15a3f67cf428d1fc2915e36d38fc8154329f0dfd"
+          "sha256": "d7ed873c54a358871c68cddc704cc6084f1ca84c69b62d8fbb6aad58f683672c",
+          "synced": "c7320250c8909a733693123b13d37c2006f9ba0405ba8b4891b1b8936dfc138a",
+          "upstreamBase": "09cf5d5fc3a2479e577554dd8c339e39f4c9381b",
+          "upstreamCommit": "5ca0acfb2d7c329ecdc30380c92b86e4e2403b9b"
         }
       }
     },
     "block-research-workbench": {
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-workbench.tsx": {
-          "sha256": "562145e876dc0e941b68237a4e27f516e52461f52101a1b5d25194a4a7fd6147",
-          "synced": "29c084e9a6a8ee4f83b4671c52cdde5c41d72bd610e3e77391c54c21468728a8",
-          "upstreamBase": "6e4135ef913497a6274bc6fce40f9f29c105e9de",
-          "upstreamCommit": "a00d808dd1eaba6a9fe226186a99243c57e9a317"
+          "sha256": "5854ac9e88e45488bff6dedfba82411ad69140f673368638bb59216c2592dddc",
+          "synced": "ce60f44d4d2169498402e14f41aa395296e837bf29a33ebc6b2bb3b71d3119fa",
+          "upstreamBase": "09cf5d5fc3a2479e577554dd8c339e39f4c9381b",
+          "upstreamCommit": "5ca0acfb2d7c329ecdc30380c92b86e4e2403b9b"
         }
       }
     },
@@ -1147,6 +1157,16 @@
         }
       }
     },
+    "research-announcement": {
+      "files": {
+        "registry/lib/research-announcement.ts": {
+          "sha256": "fd298ecfa7757c17d7d04b57174f425a9743e6eeffacf8c8e3b2fc059e3c8760",
+          "synced": "fd298ecfa7757c17d7d04b57174f425a9743e6eeffacf8c8e3b2fc059e3c8760",
+          "upstreamBase": "0638eec59e9929fe5d42546d7595e965396b5182",
+          "upstreamCommit": "6c3b51ccdf461c727fa6921376376bbea6ec1436"
+        }
+      }
+    },
     "scroll-area": {
       "files": {
         "registry/ui/scroll-area.tsx": {
@@ -1454,14 +1474,14 @@
   },
   "globals": {
     "source": "app/globals.css",
-    "revision": "b1db4cca7f1a2b6bc10cd24919ca2cb6980415a0",
+    "revision": "2b2dfbef79728daf26bf99147a913a6f88b56d90",
     "sha256": "2c6c1a4417b197220ce774f9a5f0dd847a92f73fca3127dd9470106bce039fdf",
-    "synced": "69726c02d1e346470c4dc4a33d97ceed24c9b0350d7e1ed8174362eed68ff8e7"
+    "synced": "8e37b16cb92ac82c210a85081049df5b830f980cb7539f2287cf7c75c26cc25a"
   },
   "themes": {
     "source": "registry.json",
-    "revision": "b1db4cca7f1a2b6bc10cd24919ca2cb6980415a0",
-    "css": "76c0a87aaea0f6e8e288a3420cb29483f8d338be50d249f9d09d857356dc57b4",
-    "ts": "db7763da40e6a7c43902a9fe721baafc340f7fc01163157a9dd207751b4adc9f"
+    "revision": "2b2dfbef79728daf26bf99147a913a6f88b56d90",
+    "css": "5e82e40584319c23548885196d8b0dd89e74c4c3aa365e672e069300f09c0ba3",
+    "ts": "b27d327b2f7166468b24be7d229f329bd7884b681031bca833fc3f0bea8ca39d"
   }
 }

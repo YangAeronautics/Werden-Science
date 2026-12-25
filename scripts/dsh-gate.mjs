@@ -31,6 +31,12 @@ import postcss from 'postcss'
 import semver from 'semver'
 import { HOST_SEED_MODULES } from './client-host-modules.mjs'
 import { checkUiSyncLock } from './sync-shadcn-ui.mjs'
+import {
+  DSH_BUILD_BASELINE,
+  DSH_DECLARED_RANGE,
+  DSH_VERIFIED_LABEL,
+  DSH_VERIFIED_RANGE,
+} from '../packages/core/contracts/src/dsh-compatibility.ts'
 
 const DEFAULT_ROOT = resolve(import.meta.dirname, '..')
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
@@ -299,6 +305,12 @@ export function checkManifests(rootDir) {
   if (rootEngines.dsh !== undefined && !boundedDshRange(rootEngines.dsh)) {
     errors.push(`package.json: engines.dsh must be an exact or bounded SemVer range, got ${JSON.stringify(rootEngines.dsh)}`)
   }
+  if (rootEngines.dsh !== undefined && rootEngines.dsh !== DSH_DECLARED_RANGE) {
+    errors.push(
+      `package.json: engines.dsh must equal the canonical declared DSH range ${DSH_DECLARED_RANGE} ` +
+        `(verified ${DSH_VERIFIED_LABEL} / ${DSH_VERIFIED_RANGE}), got ${JSON.stringify(rootEngines.dsh)}`,
+    )
+  }
   if (rootEngines.node !== undefined && (typeof rootEngines.node !== 'string' || !semver.validRange(rootEngines.node))) {
     errors.push(`package.json: engines.node must be a valid SemVer range, got ${JSON.stringify(rootEngines.node)}`)
   }
@@ -396,16 +408,21 @@ export function checkManifests(rootDir) {
         if (!boundedDshRange(peerRange)) {
           errors.push(`${label}: DSH peer dependency "${depName}" (${peerRange}) must be an exact or bounded SemVer range`)
         }
-        if (devDeps[depName] !== peerRange) {
+        if (peerRange !== DSH_DECLARED_RANGE) {
           errors.push(
-            `${label}: DSH peer dependency "${depName}" (${peerRange}) must be mirrored with identical range in devDependencies`,
+            `${label}: DSH peer dependency "${depName}" (${peerRange}) must match the canonical declared DSH range ${DSH_DECLARED_RANGE}`,
+          )
+        }
+        if (devDeps[depName] !== DSH_BUILD_BASELINE) {
+          errors.push(
+            `${label}: DSH devDependency "${depName}" must stay pinned to the build baseline ${DSH_BUILD_BASELINE}, got ${JSON.stringify(devDeps[depName])}`,
           )
         }
       }
     }
     for (const [depName, devRange] of Object.entries(devDeps)) {
-      if ((depName === '@deepseek-ai/dsh' || depName.startsWith('@deepseek-ai/dsh-')) && !(depName in peerDeps) && !exactSemver(devRange)) {
-        errors.push(`${label}: DSH devDependency "${depName}" must pin an exact build baseline, got ${JSON.stringify(devRange)}`)
+      if ((depName === '@deepseek-ai/dsh' || depName.startsWith('@deepseek-ai/dsh-')) && !(depName in peerDeps) && devRange !== DSH_BUILD_BASELINE) {
+        errors.push(`${label}: DSH devDependency "${depName}" must pin the build baseline ${DSH_BUILD_BASELINE}, got ${JSON.stringify(devRange)}`)
       }
     }
 
@@ -1310,7 +1327,7 @@ export function scaffoldPackage(rootDir, { group, name, role = 'plugin', descrip
     ...(isBundle ? { dsh: { bundle: { patch: './cordis.patch.yml' } } } : {}),
     ...(isClient ? { dsh: { client: { platform: 'web' } } } : {}),
     engines: {
-      dsh: rootPkg.engines?.dsh ?? '0.3.0-rc.4',
+      dsh: rootPkg.engines?.dsh ?? DSH_DECLARED_RANGE,
       node: rootPkg.engines?.node ?? '^24.22.3 || >=26.13.1',
     },
     license: 'MIT',

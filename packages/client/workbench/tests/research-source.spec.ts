@@ -52,6 +52,84 @@ describe('research snapshot mapping', () => {
     expect(data?.edges).toMatchObject([{ id: 'reference', topicId: 'topic-b', crossTopic: true }, { id: 'pair', objectIds: ['shared', 'external'] }])
     expect(data?.topics?.find(t => t.id === 'topic-b')?.nodes.map(n => n.id)).toEqual(['shared'])
   })
+  it('maps OIDC account state from snapshot refreshes without leaking token fields', () => {
+    const consoleUrl = 'https://accounts.werdenai.com/realms/werden/account/'
+    const auth = surfaceDataFromSnapshot({
+      ...snapshot,
+      account: {
+        status: 'authenticated',
+        apiConfigured: false,
+        providerId: 'werden-cloud',
+        user: { id: 'oidc-researcher', email: 'lin@lab.edu.cn', username: '林夏', accountTier: 'regular', emailVerified: true },
+        oidc: {
+          phase: 'authenticated',
+          user: { displayName: '林夏', email: 'lin@lab.edu.cn', emailVerified: true, username: 'linxia' },
+          registrationEnabled: true,
+          accountConsoleUrl: consoleUrl,
+          issuer: 'https://accounts.werdenai.com/realms/werden',
+          expiresAt: '2026-12-25T07:05:00.000Z',
+          // Malformed/legacy payloads must never carry secrets into renderer state.
+          accessToken: 'secret-access-token',
+          refreshToken: 'secret-refresh-token',
+          idToken: 'secret-id-token',
+          codeVerifier: 'secret-verifier',
+        },
+      },
+    })
+    expect(auth?.account?.oidc).toEqual({
+      phase: 'authenticated',
+      user: { displayName: '林夏', email: 'lin@lab.edu.cn', emailVerified: true, username: 'linxia' },
+      registrationEnabled: true,
+      accountConsoleUrl: consoleUrl,
+      issuer: 'https://accounts.werdenai.com/realms/werden',
+      expiresAt: '2026-12-25T07:05:00.000Z',
+    })
+    expect(JSON.stringify(auth?.account)).not.toMatch(/secret-|accessToken|refreshToken|idToken|codeVerifier/)
+
+    // Cancelled state survives the snapshot mapping as an error/cancelled OIDC state, not as plain unauthenticated.
+    const cancelled = surfaceDataFromSnapshot({
+      ...snapshot,
+      account: {
+        status: 'unauthenticated',
+        apiConfigured: false,
+        providerId: 'werden-cloud',
+        oidc: {
+          phase: 'error',
+          error: { code: 'OIDC_CANCELLED', message: '登录已取消，可随时重新登录。', cancelled: true },
+          registrationEnabled: false,
+          accountConsoleUrl: consoleUrl,
+        },
+      },
+    })
+    expect(cancelled?.account?.oidc).toEqual({
+      phase: 'error',
+      error: { code: 'OIDC_CANCELLED', message: '登录已取消，可随时重新登录。', cancelled: true },
+      registrationEnabled: false,
+      accountConsoleUrl: consoleUrl,
+    })
+
+    // First-screen registration capability and pending authorization URL are preserved.
+    const pending = surfaceDataFromSnapshot({
+      ...snapshot,
+      account: {
+        status: 'unauthenticated',
+        apiConfigured: false,
+        providerId: 'werden-cloud',
+        oidc: {
+          phase: 'pending',
+          authorizationUrl: 'https://accounts.werdenai.com/realms/werden/protocol/openid-connect/auth?state=s1',
+          registrationEnabled: true,
+          accountConsoleUrl: consoleUrl,
+        },
+      },
+    })
+    expect(pending?.account?.oidc).toMatchObject({
+      phase: 'pending',
+      registrationEnabled: true,
+      authorizationUrl: 'https://accounts.werdenai.com/realms/werden/protocol/openid-connect/auth?state=s1',
+    })
+  })
+
   it('maps topics, nodes, edges, bindings and enabled presets into the workbench seam', () => {
     const data = surfaceDataFromSnapshot(snapshot)
     expect(data).toBeDefined()

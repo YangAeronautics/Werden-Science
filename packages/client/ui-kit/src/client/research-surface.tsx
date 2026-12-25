@@ -3,6 +3,7 @@ import type { WerdenUiContribution, WerdenUiRegistry } from './werden-ui.ts'
 import { createPortal } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { ComposerStatusBar } from './composer-status-bar.tsx'
+import { mergeLiveAccount } from './research-account-merge.ts'
 import { SessionHistoryMenu } from './session-history-menu.tsx'
 import { TopicIntakeSurface, type IntakeScreen, type TopicIntakeProps } from './topic-intake/index.tsx'
 import { Panel as IntakePanel } from './topic-intake/shared.tsx'
@@ -105,6 +106,10 @@ import type {
   ResearcherProfileData,
 } from './registry/blocks/agent-ui/research-workbench/research-types.ts'
 import { ResearchWorkbench } from './registry/blocks/agent-ui/research-workbench/research-workbench.tsx'
+import {
+  createStaticResearchAnnouncementSource,
+  type ResearchAnnouncementFeedOptions,
+} from './registry/lib/research-announcement.ts'
 import { QuestionEvolutionCanvas, type CanvasViewport } from './question-evolution-canvas.tsx'
 import { QuestionDetailPane } from './question-canvas-detail-panes.tsx'
 import { SkillEffectOverlay, useSkillEffectTrigger } from './skill-effect-overlay.tsx'
@@ -143,6 +148,7 @@ import { AGENT_UI_CSS_VARS } from './theme-vars.generated.ts'
 import { useLibrarySearch } from './use-library-search.ts'
 import { useLibraryEngines } from './use-library-engines.ts'
 import { EnvRuntimeSettingsSection } from './env-settings-section.tsx'
+import { UpdaterSettingsSection } from './updater-settings-section.tsx'
 import { InstitutionalSettingsSection } from './institutional-settings-section.tsx'
 import { MarketHubPanel } from './market-hub-panel.tsx'
 import { EngineSettingsAutoEnhancer } from './mineru-key-helper.tsx'
@@ -374,6 +380,19 @@ export interface MountedResearchSurface {
   setCollapsed: (collapsed: boolean) => void
   setDrawer?: (drawer: boolean) => void
   setOverlay?: (overlay: HTMLElement | null) => void
+}
+
+/**
+ * 顶栏「公告与版本更新」的数据源：宿主桥 `GET /werden/api/announcements` 读取随包静态 JSON
+ * （`packages/core/bridge/assets/announcements.json`，当前为已核实的 stable 版本更新 + 公开链接，
+ * 无已核实内容时 `items: []` → 面板空态；内容由内容与物料维护、事实由发布与运维确认）。
+ * 模块级常量保证 source 引用稳定，不会每次渲染重新加载。
+ */
+const RESEARCH_ANNOUNCEMENTS: ResearchAnnouncementFeedOptions = {
+  source: createStaticResearchAnnouncementSource({
+    url: '/werden/api/announcements',
+    id: 'werden-static',
+  }),
 }
 
 const DEFAULT_HOME_QUICK_ACTIONS: ResearchQuickAction[] = [
@@ -788,8 +807,27 @@ function HostSurface({
   )
   const [liveAccount, setLiveAccount] = useState<ResearchAccountState | null | undefined>(data?.account)
   useEffect(() => {
-    setLiveAccount(data?.account)
+    // Snapshot refreshes must not discard the live OIDC state: merge instead of overwriting, and keep the last
+    // known `oidc` when an older/partial snapshot payload omits it (see mergeLiveAccount).
+    setLiveAccount(previous => mergeLiveAccount(previous, data?.account))
   }, [data?.account])
+  const oidcPending = liveAccount?.oidc?.phase === 'pending'
+  useEffect(() => {
+    if (!oidcPending) return
+    let stopped = false
+    const timer = window.setInterval(() => {
+      void request<ResearchAccountState>('account/state')
+        .then(next => {
+          if (stopped || !next) return
+          setLiveAccount(previous => mergeLiveAccount(previous, next))
+        })
+        .catch(() => undefined)
+    }, 1000)
+    return () => {
+      stopped = true
+      window.clearInterval(timer)
+    }
+  }, [oidcPending])
   const [accountModalMode, setAccountModalMode] = useState<ResearchAccountModalMode | null>(null)
   const [dismissedRecoveryKey, setDismissedRecoveryKey] = useState<string | null>(null)
   const [selectedAgentId, setSelectedAgentId] = useState<string>('werden-supervisor')
@@ -2538,25 +2576,15 @@ function HostSurface({
   )
   const accountActions = useMemo<ResearchAccountActions>(
     () => ({
-      onLogin: async payload => {
-        const next = await request<ResearchAccountState>('account/login', payload, undefined, 'POST')
+      onOidcLogin: async () => {
+        const next = await request<ResearchAccountState>('account/oidc/login', {}, undefined, 'POST')
         setLiveAccount(next)
         setError('')
         setDismissedRecoveryKey(null)
-        void loadModelCatalog()
       },
-      onRegister: async payload => {
-        const res = await request<{ account?: ResearchAccountState } & Partial<ResearchAccountState>>(
-          'account/register',
-          payload,
-          undefined,
-          'POST',
-        )
-        const next = res.account ?? (res.status ? (res as ResearchAccountState) : undefined)
-        if (next) setLiveAccount(next)
-        setError('')
-        setDismissedRecoveryKey(null)
-        void loadModelCatalog()
+      onOidcCancel: async () => {
+        const next = await request<ResearchAccountState>('account/oidc/cancel', {}, undefined, 'POST')
+        setLiveAccount(next)
       },
       onLogout: async () => {
         await request('account/logout', {}, undefined, 'POST')
@@ -3121,6 +3149,7 @@ function HostSurface({
       {...(workbenchGraphNodes ? { graphNodes: workbenchGraphNodes } : {})}
       {...(data?.topics ? { topics: data.topics.map(item => item.id === topic ? item : { ...item, sessions: [] }) } : {})}
       onOpenTopics={() => navigateIntake('topics')}
+      announcements={RESEARCH_ANNOUNCEMENTS}
       {...(workspaceHint ? {workspaceHint} : {})}
       {...(topic && sessionLibrary ? { topicSessionLibrary: {
         active: intakeScreen === 'library', label: sessionLibrary.label,
@@ -3162,6 +3191,11 @@ function HostSurface({
               />
             </div>
           ),
+        },
+        {
+          id: 'about-update',
+          label: '关于与更新',
+          content: <UpdaterSettingsSection real={real} />,
         },
         ...point('settings.section'),
       ]}

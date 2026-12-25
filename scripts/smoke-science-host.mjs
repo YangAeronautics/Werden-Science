@@ -8,12 +8,20 @@ import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
+import { DSH_BUILD_BASELINE } from '../packages/core/contracts/src/dsh-compatibility.ts'
 
 const script = fileURLToPath(import.meta.url)
 const repo = dirname(dirname(script))
 const objectMode = ['--object-detail', '--object-detail-visual', '--object-detail-content'].find(mode => process.argv.includes(mode))
 const objectReceipt = objectMode && `${objectMode.slice(2)}-browser`
-export const version = '0.3.0-rc.4'
+export const version = DSH_BUILD_BASELINE
+/** Acceptance-tool acceptance host version; real Web+Desktop acceptance made rc.5 part of the verified range via dsh-compatibility.ts. */
+export const RC5_ACCEPTANCE_RELEASE = '0.3.0-rc.5'
+/** Smoke modes may target the build baseline or the rc.5 acceptance candidate. */
+export const supportedReleases = Object.freeze([version, RC5_ACCEPTANCE_RELEASE])
+export function isSupportedRelease(release = version) {
+  return supportedReleases.includes(release)
+}
 const json = file => JSON.parse(readFileSync(file, 'utf8'))
 export function isolatedEnv(root, source, { mineruLive = false, digupLive = false, digupImport = false } = {}) {
   const env = {}
@@ -30,9 +38,8 @@ export function isolatedEnv(root, source, { mineruLive = false, digupLive = fals
     ...(digupImport ? { DIGUP_MODELS: join(root, 'empty-models'), WERDEN_SMOKE_DIGUP_IMPORT: source.WERDEN_SMOKE_DIGUP_MODELS }
       : (mineruLive || digupLive) && source.WERDEN_SMOKE_DIGUP_MODELS ? { DIGUP_MODELS: source.WERDEN_SMOKE_DIGUP_MODELS } : {}) }
 }
-export const supportedReleases = Object.freeze([version])
 export function verifyInstall(prefix, expected=version) {
-  assert(supportedReleases.includes(expected), 'Unsupported smoke target')
+  assert(isSupportedRelease(expected), 'Unsupported smoke target')
   const manifest = join(resolve(prefix), 'node_modules/@deepseek-ai/dsh/package.json')
   const pkg = json(manifest)
   assert.equal(pkg.name, '@deepseek-ai/dsh'); assert.equal(pkg.version, expected, 'Wrong DSH release')
@@ -641,13 +648,13 @@ async function launch() {
   if (skills) {
     assert(!process.env.WERDEN_SMOKE_API_KEY, '--skills runs offline')
     assert(!process.argv.includes('--baseline'), '--skills requires the science bundle')
-    assert.equal(process.env.WERDEN_SMOKE_RELEASE ?? version, version, `--skills requires ${version}`)
+    assert(isSupportedRelease(process.env.WERDEN_SMOKE_RELEASE ?? version), `--skills requires a supported DSH release (${supportedReleases.join(', ')})`)
   }
   const hub = process.argv.includes('--hub-runtime')
   if (hub) {
     assert(!process.env.WERDEN_SMOKE_API_KEY, '--hub-runtime requires an offline scripted model')
     assert(!process.argv.includes('--baseline') && !process.argv.includes('--scripted-model'), '--hub-runtime is a standalone science-bundle scenario')
-    assert.equal(process.env.WERDEN_SMOKE_RELEASE ?? version, version, `--hub-runtime requires ${version}`)
+    assert(isSupportedRelease(process.env.WERDEN_SMOKE_RELEASE ?? version), `--hub-runtime requires a supported DSH release (${supportedReleases.join(', ')})`)
   }
   const prefix = process.env.WERDEN_SMOKE_INSTALL
   if (process.argv.includes('--library') || objectMode) {
@@ -655,15 +662,15 @@ async function launch() {
     const options = process.argv.slice(objectMode && process.argv[2] === '--' ? 3 : 2)
     assert.deepEqual(options, [mode], `${mode} is a standalone real-browser scenario`)
     assert(!process.env.WERDEN_SMOKE_API_KEY, `${mode} runs offline`)
-    if (objectMode) assert.equal(process.env.WERDEN_SMOKE_RELEASE ?? version, version, `${mode} requires ${version}`)
+    if (objectMode) assert(isSupportedRelease(process.env.WERDEN_SMOKE_RELEASE ?? version), `${mode} requires a supported DSH release (${supportedReleases.join(', ')})`)
     try {
       assert(prefix, 'Set WERDEN_SMOKE_INSTALL to a supported standalone npm prefix')
       verifyInstall(prefix, process.env.WERDEN_SMOKE_RELEASE ?? version).resolve('playwright-core')
       assert(process.env.WERDEN_SMOKE_BROWSER && existsSync(process.env.WERDEN_SMOKE_BROWSER), 'Set WERDEN_SMOKE_BROWSER to the Chromium executable')
     } catch (error) { mark(`${mode.slice(2)}-browser`, 'EXTERNAL_REQUIRED', error.message); return 1 }
   }
-  if (!prefix) throw new Error(`Set WERDEN_SMOKE_INSTALL to a separate npm prefix containing @deepseek-ai/dsh@${version}`)
   const release = process.env.WERDEN_SMOKE_RELEASE ?? version
+  if (!prefix) throw new Error(`Set WERDEN_SMOKE_INSTALL to a separate npm prefix containing @deepseek-ai/dsh@${release}`)
   verifyInstall(prefix,release)
   let screenshots
   if (objectMode && objectMode !== '--object-detail' && process.env.WERDEN_SMOKE_SCREENSHOTS) {

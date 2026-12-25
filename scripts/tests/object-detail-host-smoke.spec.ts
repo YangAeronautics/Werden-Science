@@ -108,7 +108,7 @@ describe('object-detail host scenario', () => {
       name: '--object-detail with an unsupported release',
       flags: ['--object-detail'],
       env: { WERDEN_SMOKE_RELEASE: '0.2.3-alpha.3' },
-      expected: 'requires 0.3.0-rc.4',
+      expected: 'requires a supported DSH release',
     },
     {
       name: '--object-detail-content with --native-job-probe',
@@ -124,6 +124,14 @@ describe('object-detail host scenario', () => {
     },
   ])('never boots a combined, networked or unsupported-release scenario: $name', ({ flags, env, expected }) => {
     expect(run(flags, env).stderr).toContain(expected)
+  })
+
+  it('accepts the rc.5 acceptance candidate for the object-detail smoke gate without claiming a browser PASS', () => {
+    const result = run(['--object-detail'], { WERDEN_SMOKE_RELEASE: '0.3.0-rc.5' })
+    expect(result.status).toBe(1)
+    expect(result.stderr).not.toContain('requires a supported DSH release')
+    expect(result.stdout).toContain('"check":"object-detail-browser","status":"EXTERNAL_REQUIRED"')
+    expect(result.stdout).not.toContain('PASS')
   })
 
   it('derives an actual row count, run hashes, split scan and bound figure from the synthetic input', async () => {

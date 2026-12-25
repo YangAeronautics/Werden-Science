@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { checkLiveDigupSettings, checkOfflineDigupImport, checkLiveModelSettings, isolatedEnv, verifyInstall, version, eventReader, makePdf, redactSecrets, savedNoteReceipt } from '../smoke-science-host.mjs'
+import { checkLiveDigupSettings, checkOfflineDigupImport, checkLiveModelSettings, isSupportedRelease, isolatedEnv, RC5_ACCEPTANCE_RELEASE, supportedReleases, verifyInstall, version, eventReader, makePdf, redactSecrets, savedNoteReceipt } from '../smoke-science-host.mjs'
 
 import { checkDistillState, distinctKnowledgeModels, verifyLiveClaim, verifyPreciseParse } from '../mineru-host-smoke.mjs'
 import { verifyContributionLedger } from '../insights-host-smoke.mjs'
@@ -203,5 +203,26 @@ describe('real-host smoke isolation', () => {
       }
       const unsupported='0.2.3-alpha.3'; writeFileSync(join(dir,'package.json'),JSON.stringify({name:'@deepseek-ai/dsh',version:unsupported})); expect(()=>verifyInstall(root)).toThrow(); expect(()=>verifyInstall(root,unsupported)).toThrow(/Unsupported/); expect(()=>verifyInstall(root,'alpha')).toThrow(/Unsupported/)
     } finally { rmSync(root,{recursive:true}) }
+  })
+  it('allows the rc.5 acceptance candidate while keeping the default baseline and rejecting unknown releases', () => {
+    expect(version).toBe('0.3.0-rc.4')
+    expect(RC5_ACCEPTANCE_RELEASE).toBe('0.3.0-rc.5')
+    expect(supportedReleases).toEqual([version, RC5_ACCEPTANCE_RELEASE])
+    expect(isSupportedRelease()).toBe(true)
+    expect(isSupportedRelease('0.3.0-rc.5')).toBe(true)
+    expect(isSupportedRelease('0.3.0-rc.6')).toBe(false)
+    expect(isSupportedRelease('0.4.0')).toBe(false)
+
+    const root = mkdtempSync(join(tmpdir(), 'werden-test-release-rc5-'))
+    try {
+      const dir = join(root, 'node_modules/@deepseek-ai/dsh')
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh', version: '0.3.0-rc.5' }))
+      expect(() => verifyInstall(root, '0.3.0-rc.5')).not.toThrow()
+      expect(() => verifyInstall(root)).toThrow(/Wrong DSH release/)
+      expect(() => verifyInstall(root, '0.3.0-rc.6')).toThrow(/Unsupported/)
+    } finally {
+      rmSync(root, { recursive: true })
+    }
   })
 })

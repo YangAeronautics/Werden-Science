@@ -1,139 +1,108 @@
 # DSH 版本管理与兼容策略
 
-> 初版核对：2026-12-18；2026-12-24 更新（当前公开分发修订 v0.1.0-r5）。这里讨论的是**插件版本**、**DSH 宿主兼容范围**和**真实宿主验证矩阵**三件不同的事。
+> 初版核对：2026-12-18；2026-12-24 复核；**2026-12-26 更新（策略 B；下一候选已验证范围更新为 `0.3.0-rc.1`–`0.3.0-rc.5`，D3_final 待复验）**。这里讨论的是**插件版本**、**声明可加载范围**、**已验证范围**和**真实宿主验证矩阵**四件不同的事。
 
-## 当前状态（2026-12-24，v0.1.0-r5）
+## 当前状态（2026-12-26）
 
-- 24 个公开包统一版本 `0.1.0`；`engines.dsh` 统一为 `>=0.3.0-rc.1 <=0.3.0-rc.4`；DSH `peerDependencies` 共 42 处均使用同一区间；与 peer 同名的 `devDependencies` 镜像同一区间，仅构建/测试使用、不在 peer 中的 8 处 DSH `devDependencies` 精确固定 `0.3.0-rc.4`，锁文件统一解析为 `0.3.0-rc.4` 编译基线；`engines.node` 为 `^24.22.3 || >=26.13.1`；Cordis/Schemastery 声明不变。
-- 当前连续支持区间：**`0.3.0-rc.1 → 0.3.0-rc.4`**，仅 **Windows x64**；Web 与 Desktop 两端在四版真实宿主均验收 PASS（使用离线脚本模型 fixture；Web 使用官方 `github:` 固定提交安装、Desktop 使用官方 Windows x64 安装包矩阵；Web `/werden/api/models` 200、发送、g1/g2 审批、冷重启持久化、严格卸载、数据保留等均通过）。当前公开分发修订为 **v0.1.0-r5**（包内版本 `0.1.0`，源码提交 `f9500e48c7f570dc15eee1ee7dc19e5a500895d0`，分发提交 `def56ed3a5586e0cc363acd0f506e41ed30524ae`，tag / Release `v0.1.0-r5`）；`v0.1.0-r4` 仍可访问、仅声明 `0.3.0-rc.2`–`0.3.0-rc.4`、不自动升级；`v0.1.0-r3` 仍可访问、仅声明 `0.3.0-rc.4`、不自动升级；旧的 `v0.1.0` / `v0.1.0-r2` 不再在本仓提供。
-- 未验证且不声明：`0.3.0-rc.5`、`0.3.0` 正式版、`0.4.0-alpha.1`、`0.2.x`（含 `0.2.2-rc.5` 等旧族，历史阻断记录保留）、低于 rc.1 的 `0.3.0-alpha.*`（无官方 Windows 安装包且未验证）、其他操作系统/架构、真实外部模型、npm 发布与 post-npm 安装、从旧修订原地升级、TUI/headless。
-- npm 尚未发布；按单仓发布分支策略，公开安装源为 `github:YangAeronautics/Werden-Science#def56ed3a5586e0cc363acd0f506e41ed30524ae`（tag / Release `v0.1.0-r5`）。源码根不是安装源；本版本不保留未发布的 0.2 线；扩大支持区间只能按本文规则逐版本真实验收。
+- **当前已发布公开修订**：`v0.1.0-r5`（包版本 `0.1.0`；源码 `f9500e48c7f570dc15eee1ee7dc19e5a500895d0`；分发 `def56ed3a5586e0cc363acd0f506e41ed30524ae`；tag / Release `v0.1.0-r5`）。其已发布 manifest 仍为 `engines.dsh: ">=0.3.0-rc.1 <=0.3.0-rc.4"`，真实 Web + Desktop 已验证范围为 `0.3.0-rc.1`–`0.3.0-rc.4`；**已发布版本不追溯改范围**。`v0.1.0-r4` 仍仅声明 rc.2–rc.4，`v0.1.0-r3` 仍仅声明 rc.4。
+- **下一候选（尚未发布）**：根与 24 个公开包统一 `version=0.1.0`；`engines.dsh` 与 42 处 DSH peer 均为 **`>=0.3.0-rc.1 <0.4.0-0`**；8 处非 peer 的构建/测试 DSH dev 仍精确固定 `0.3.0-rc.4`（编译基线 `0.3.0-rc.4`）；`engines.node: "^24.22.3 || >=26.13.1"`；Cordis/Schemastery 声明不变。
+- **下一候选单源 verified**（`packages/core/contracts/src/dsh-compatibility.ts`）：`DSH_VERIFIED_RANGE='>=0.3.0-rc.1 <=0.3.0-rc.5'`、`DSH_VERIFIED_VERSIONS=['0.3.0-rc.1'..'0.3.0-rc.5']`、`DSH_VERIFIED_LABEL='0.3.0-rc.1 ～ 0.3.0-rc.5'`。依据：冻结候选 `S3=4bcda948dc3e39dd9ada8bfdd18b5dfbad546a7a` / `D3=b7a2b8cb3be8c07cab931f43ae0712bd22be0d32` 上 `0.3.0-rc.1`–`rc.5` 的真实 Web 与 Desktop 双端验收均 PASS（含 rc.5 非阻断未验证警告、安全边界、最小科研路径、重启、卸载/数据保留）；五版 `release:check` 均 exit 0。
+- **D3_final 状态**：公告栏分支 `7d24b836` 与上述 verified 更新合并后的最终候选尚未重建/复验；发布前必须对 D3_final 重跑完整门禁/打包/预构建及至少 rc.5 双端与公告栏验证（建议 rc.1–rc.4 同候选完整回归）。在 D3_final 复验与正式发布前，不得把已验证范围写成“已发布 v0.2.0 支持 rc.5”。
+- **npm**：`@werden-science/*` 仍未发布到 npm（`@werden-science/dsh-science` 为 404）；当前公开安装源仍是 r5 固定提交 `github:YangAeronautics/Werden-Science#def56ed3a5586e0cc363acd0f506e41ed30524ae`，下一候选未发布前不得作为公开安装源宣传。
 
-## 先记住结论
+## 策略 B：声明可加载范围 ≠ 已验证范围
 
-1. **插件有自己的 SemVer，不要把它绑成 DSH 的版本号。** `@werden-science/dsh-science@0.2.0` 可以声明支持多个 DSH 小版本线，也可以在支持新宿主线时只升插件版本。
-2. **宿主兼容性写在每个包的 manifest 里，不是写在 README 的表格里。** 推荐用所有包共享的 `engines.dsh` 作为套件级准入范围；`peerDependencies` 仍用于声明实际需要宿主提供的包，但必须同步覆盖目标范围。
-3. **范围只能在真实宿主验证后扩大。** 声明范围是准入门槛，不是“应该能跑”的承诺。每一条纳入范围的小版本线至少要有一次真实 DSH 安装、启动和插件行激活验证。
-4. **多宿主线同时维护时，保留旧 npm 版本并发新版本，不要原地修改旧版本的范围。** 插件索引按每个版本的 `engines.dsh` 选最高兼容版本；npm dist-tag 只是发布渠道，不是兼容匹配器。
+### 声明可加载范围（engines.dsh / DSH peer）
+
+- 给 DSH 宿主的准入 semver 范围；宿主用 `semver.satisfies(..., { includePrerelease: true })` 判断是否允许 bundle/插件行加载。
+- 策略 B 建议/当前声明：**`>=0.3.0-rc.1 <0.4.0-0`**（覆盖整个 0.3 线，含 rc.5、`0.3.0` 正式版及后续 0.3.x；`<0.4.0-0` 排除所有 0.4.0 预发布/正式版）。
+- 下界保留 `0.3.0-rc.1`（最低已验证且官方 Windows 安装包可取得、可双端验收的下界）；不为 `0.3.0-alpha.*` 或 0.2.x 声明可加载。
+- 不使用 `<=0.3.0-rc.4`（会阻断 rc.5），不使用 `*`、无上界 `>=` 或 `<0.4.0`（可能误收 0.4 预发布）；`<0.4.0-0` 是排除 0.4.0 预发布的标准上界。
+
+### 已验证范围（Verified range）
+
+- 只记录真实 Web + Desktop 整包安装验收通过的连续版本；不是 semver 推断，不是组件/单测/夹具或旧候选证据。当前单源为 `0.3.0-rc.1`–`0.3.0-rc.5`（基于 S3/D3 证据；D3_final 发布前复验中）。
+- 对外 README、安装文档、Release Notes、官网矩阵只把已验证范围写成“已验证/支持”；旧 r5 仍只写 rc.1–rc.4。
+
+### 行为矩阵（策略 B）
+
+| 宿主版本 | 声明范围 `>=0.3.0-rc.1 <0.4.0-0` | 已验证 | 行为 |
+| --- | --- | --- | --- |
+| `0.3.0-rc.1`–`0.3.0-rc.5` | 是 | 是（当前单源） | 正常加载；不显示未验证警告 |
+| `0.3.0` 正式版及后续 0.3.x | 是 | 否 | 允许加载；界面显示不阻断警告“当前 DSH 版本尚未经过我们验证”；不承诺完整功能/不写成已验证 |
+| `0.4.0-alpha.1` / 0.4.x | 否 | 否 | 超出声明范围，由宿主禁用/拒绝（`disabling profile plugin`）；不提供豁免 |
+| `0.3.0-alpha.1` 及更低 / `0.2.x` | 否 | 否 | 同上，由宿主禁用/拒绝 |
+
+- 警告必须**不阻断**进入工作台，但不能省略；文案取单源 `DSH_UNVERIFIED_NOTICE`，不要多处手写。
+- **不追溯**：已发布 r3/r4/r5 的范围、README/Release Notes、历史矩阵不改；策略 B 新范围/verified 更新只随新版本发布。
 
 ## DSH 实际如何判定兼容性
 
-官方兼容求值器 [plugin-compatibility.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/boot/app-boot/src/plugin-compatibility.ts) 的规则是：
+官方兼容求值器 [plugin-compatibility.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/boot/app-boot/src/plugin-compatibility.ts)：
 
-1. 如果 manifest 有 `engines.dsh`，**只**检查这个范围，`peerDependencies` 里的 DSH 范围被忽略。
-2. 如果没有 `engines.dsh`，检查 `peerDependencies` 中每一个 `@deepseek-ai/dsh` 或 `@deepseek-ai/dsh-*` 的范围。`@deepseek-ai/cordis`、`@deepseek-ai/schemastery` 不是这套版本门槛的一部分。
-3. 宿主使用 `semver.satisfies(..., { includePrerelease: true })`。因此 `^0.2.2-rc.5` 不是跨 0.3 的宽范围：按 semver，它到 `<0.3.0-0` 就结束；`>=0.2.2-rc.5 <0.3.0-0` 也不包含 `0.3.0-rc.3`。
-4. `engines.dsh` 为空、非法、`workspace:` 或非字符串会被判为不兼容；完全没有要求声明则会放行任何版本。
-
-更关键的是它检查**两层**：
-
-- bundle 本身在 profile 装载时检查（[profile.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/boot/app-boot/src/profile.ts) 的 `evaluatePluginCompatibility(bundleManifest, …)`）；
-- **bundle patch 里的每个插件行**在组合前也按自己的包 manifest 检查（[compatibility-preflight.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/boot/app-boot/src/compatibility-preflight.ts)）；不通过的行会被设置 `disabled`，stderr 出现 `dsh: disabling profile plugin ...`。
-
-所以对 Werden-Science 这种“一个 bundle 里放多个 `@werden-science/*` 包”的结构，**只改入口包的 `engines.dsh` 不够**。被 bundle 插入的每个包都是下一层的插件行，必须有自己的合格声明。
-
-官方文档参见 [Package and install a plugin](https://deepseek-harness.github.io/deepseek-harness/en/develop/basic/publish) 与 [Plugin indexes](https://deepseek-harness.github.io/deepseek-harness/en/guide/plugin-market)。官方另有 [Stable API policy（proposed）](https://github.com/deepseek-ai/deepseek-harness/blob/master/.agents/notes/proposed/process/2026-11-05-stable-api-policy.md)：截至该提案，DSH 的公开 API 仍是 **pre-stable**，没有稳定的 API seam 版本号可供插件声明。`engines.dsh` 只是粗粒度的准入检查，不能证明 API 行为没有变。
-
-## Werden-Science 的现状与影响
-
-- 当前 v0.1.0-r5 现状（2026-12-24）：24 个公开包同一版本 `0.1.0`；根、bundle 与全部公开包的 `engines.dsh` 均为 `>=0.3.0-rc.1 <=0.3.0-rc.4`；DSH `peerDependencies` 同区间，与 peer 同名的 `devDependencies` 镜像同一区间，仅构建/测试使用的 8 处 DSH `devDependencies` 精确固定 `0.3.0-rc.4`；`engines.node` 为 `^24.22.3 || >=26.13.1`。本候选仅 manifest 与锁文件范围更新，无业务源码、测试或脚本改动。
-- 迁移前（2026-12-20）曾有 19 个包写 **40 处精确的 `0.2.2-rc.5`** peer，导致 `pnpm run release:check -- --dsh 0.3.0-rc.4` 拒绝 24 个包中的 20 个（41 条不匹配）。DSH 0.3 迁移已消除这些旧声明，并通过 `release:check` 对 `0.3.0-rc.4` / `0.3.0-rc.3` / `0.3.0-rc.2` / `0.3.0-rc.1` 与 `release:pack -- --dsh 0.3.0-rc.4`；历史记录不再代表当前状态，当前分发修订为 v0.1.0-r5。
-- `engines.node` 也属于兼容面：DSH `0.3.0-rc.4` 要求 Node `^24.22.3 || >=26.13.1`，本仓已同步到该范围。
-- 我们自己的 `scripts/release-preflight.mjs --dsh <version>` 复现了官方的 `engines.dsh` / peer 判定，继续作为发布前检查；但它只模拟 manifest 准入，不能证明宿主能启动。
+1. 有 `engines.dsh` 时**只**检查该范围，忽略 `peerDependencies` 中 DSH 范围；没有时才逐个检查 DSH peer。
+2. 使用 `semver.satisfies(..., { includePrerelease: true })`；`^0.2.2-rc.5` 不跨 0.3，`<0.4.0-0` 才是排除 0.4.0 预发布的正确上界。
+3. `engines.dsh` 为空、非法、`workspace:` 或非字符串判为不兼容；完全没声明会放行任何版本。
+4. 检查两层：bundle 在 profile 装载时检查；bundle patch 中每个插件行组合前也按自己的包 manifest 检查；不通过的行会 `disabled`，stderr 出现 `dsh: disabling profile plugin ...`。因此 24 个可能成为插件行的包都要有合格声明；不能只改入口包。
+5. `engines.dsh` 只是粗粒度准入；DSH 公开 API 仍是 pre-stable。真实宿主验收与界面警告不能由 semver 替代。
 
 ## 推荐配置
 
-### 1. 所有公开包使用同一个 DSH 支持范围
+### 1. 声明范围：所有公开包统一
 
-不要让 24 个包各自写不同区间，也不要把 `devDependencies` 的精确构建基线和兼容范围混为一谈。当前 v0.1.0-r5 声明 `0.3.0-rc.1`–`0.3.0-rc.4`（Windows x64，编译基线 `0.3.0-rc.4`），因此 24 个公开包统一声明：
+把声明范围放在单一事实源，24 个公开包 `engines.dsh`、根 `package.json`、42 处 DSH peer 及同名 dev 镜像必须逐字一致（由 `scripts/dsh-gate.mjs` / `scripts/release-preflight.mjs` 校验）：
 
 ```json
 {
   "engines": {
-    "dsh": ">=0.3.0-rc.1 <=0.3.0-rc.4",
+    "dsh": ">=0.3.0-rc.1 <0.4.0-0",
     "node": "^24.22.3 || >=26.13.1"
   }
 }
 ```
 
-只有从当期目标版本开始、逐版本完成真实 Web/Desktop 验收后，才可把 `engines.dsh` 与所有 DSH peer 同步扩大为覆盖“最低连续通过版本 → 目标版本”的区间；不得仅凭 semver 预推未来版本或其他平台。
+### 2. 已验证范围与构建基线分开
 
-只有为**每个可能成为插件行的包**声明 `engines.dsh`（最省心的办法是 24 个公开包统一写同一段范围）才真正覆盖整个套件；只给入口 bundle 加 `engines.dsh` 不行。不要停留在只有入口包有 `engines.dsh` 的状态。
-
-### 2. 把构建基线和兼容范围分开
-
-- `peerDependencies` 中的 DSH 包范围要覆盖声明支持的所有宿主小版本线。
-- `devDependencies`/lockfile 中与 peer 同名的 DSH 依赖镜像同一区间；仅构建/测试使用（不在 peer 中）的 DSH 包固定在同一构建基线（当前为 `0.3.0-rc.4`），锁文件统一解析到 `0.3.0-rc.4`，避免不同 DSH 包版本混装。
-- 当前 24 个公开包的 DSH peer 与 `engines.dsh` 表达已验证区间 `>=0.3.0-rc.1 <=0.3.0-rc.4`；与 peer 同名的 dev 镜像同一区间，仅构建/测试使用、不在 peer 中的 8 处 DSH dev 依赖固定 `0.3.0-rc.4`；`checkManifests` 与 `release:preflight` 共同校验同源一致，并断言 dev 构建基线位于声明区间内。
-- 既然 `engines.dsh` 存在时 DSH 会忽略 peer 范围，发布检查仍要单独验证 **所有 DSH peer 也接受目标版本**，否则可能出现 `engines.dsh` 通过而 npm peer 警告仍指向旧版本的“假绿”。
+- `engines.dsh` / DSH peer 是声明可加载范围（可含未验证的 0.3.x）；**已验证范围**是 `packages/core/contracts/src/dsh-compatibility.ts` 的单源常量（当前 rc.1–rc.5），只有同一候选真实双端验收通过后才更新。
+- `devDependencies`/lockfile 中仅构建/测试使用、不在 peer 中的 8 处 DSH dev 固定精确 `0.3.0-rc.4`（编译基线）；与 peer 同名的 dev 镜像 peer 声明范围。不要为了“支持多版本”把非 peer dev 改成宽范围。
+- 不把已验证范围写进 `engines.dsh`；不把声明范围写成已验证/支持。
 
 ### 3. 版本号规则
 
-24 个包继续**锁步版本**：包内 `workspace:*` 在打包时变成同一个版本号，避免入口包引用一个不存在或过时的内部包。
+- 24 包锁步版本（当前 `0.1.0`）；修 bug 用补丁版本，新增 DSH 小版本线保留旧线用 minor；删除线/不兼容改动用更高版本并标 `Breaking`。
+- 不把 `0.3.0-rc.X` 当插件版本号一部分；已发布版本不改范围；不靠 npm dist-tag 冒充兼容匹配。
+- 发布/命名版本与包内版本必须一致后再对外宣称；当前下一候选包版本仍是 `0.1.0`，不要未经版本变更/重验就写成 `0.2.0` 包版本。
 
-- 修 bug、保持宿主范围不变：补丁版本，例如 `0.2.1 → 0.2.2`。
-- 增加一个新 DSH 小版本线，仍保留旧线：插件 minor 版本，并写清支持矩阵；不要修改已发布版本的 `engines.dsh`。
-- 删除一个 DSH 支持线、或需要不兼容地更改插件 API：pre-1.0 的 minor / 1.0 后的 major 版本；release notes 标 `Breaking`。
-- 如果两条 DSH 线的运行时 API 无法由同一个构建同时兼容，**拆两条发布线**（例如 `0.1.x` 给 0.2.2、`0.2.x` 给 0.3），旧版本保留在 npm。插件索引会按 `engines.dsh` 选择最高兼容版本；npm 的 `latest`/`next` dist-tag 不参与这件事，不要用 dist-tag 冒充兼容匹配。
-- 不要把 `0.3.0-rc.3` 这类宿主版本当作插件版本号的一部分；否则宿主升到正式版或下一 rc 时，插件会被迫跟着改号，并把插件自身 API 的语义弄乱。
+### 4. 真实宿主矩阵与滚动窗口
 
-### 4. 真实宿主矩阵，而不是只做 semver 运算
-
-当前生效的验证基线（2026-12-24）：
-
-| 列 | 当前值 | 说明 |
-| --- | --- | --- |
-| 目标/支持版本 | `0.3.0-rc.1`、`0.3.0-rc.2`、`0.3.0-rc.3`、`0.3.0-rc.4`（Windows x64） | v0.1.0-r5 声明的连续区间 `0.3.0-rc.1 → 0.3.0-rc.4`；编译基线 `0.3.0-rc.4`；Web 与 Desktop 两端在四版均 PASS（离线脚本模型 fixture；Web 使用官方 `github:` 安装、Desktop 使用官方 Windows x64 安装包矩阵） |
-| 上一修订 | `v0.1.0-r4`：`0.3.0-rc.2`–`0.3.0-rc.4`；`v0.1.0-r3`：仅 `0.3.0-rc.4`（Windows x64） | 两者均仍可访问、不自动升级 |
-| 上游 `latest` / `next` / `alpha` | `latest=0.3.0-rc.4`、`next=0.3.0-rc.5`、`alpha=0.4.0-alpha.1` | 2026-12-24 实查；后续新版本发布不自动进入支持区间 |
-| 未验证/不声明 | `0.3.0-rc.5`、`0.3.0` 正式版、`0.4.0-alpha.1`、`0.2.x`（含 `0.2.2-rc.5` 等旧族）、低于 rc.1 的 `0.3.0-alpha.*`（无官方 Windows 安装包）、其他 OS/架构、真实外部模型、npm 发布与 post-npm 安装、旧修订原地升级、TUI/headless | 其中 `0.2.2-rc.5` / `0.2.3-alpha.3` 等 0.2 旧记录仅保留历史；DSH `0.3.0-rc.5` 未验证且不支持 |
-
-每一列都在**独立 DSH 前缀和临时 profile** 上做真实宿主验证：安装 DSH 本身 → 从固定安装源安装 `@werden-science/dsh-science` → 启动 Web/Desktop → 检查 stderr 没有 `skipping profile bundle` / `disabling profile plugin` → 确认关键插件行真的激活，并跑至少一条能力冒烟。`--dump-config` 只能证明组合层存在，不是加载成功。
-
-本仓 `scripts/smoke-science-host.mjs` 与 `scripts/agent-ecosystem-lab-core.mjs` 默认目标已切到 `0.3.0-rc.4`（编译基线）；当前公开分发修订为 v0.1.0-r5，`v0.1.0-r4` 仍可访问、仅声明 `0.3.0-rc.2`–`0.3.0-rc.4`、不自动升级，`v0.1.0-r3` 仍可访问、仅声明 `0.3.0-rc.4`、不自动升级，旧 `v0.1.0` / `v0.1.0-r2` 不再在本仓提供。后续扩大支持区间时，必须按版本顺序逐个执行真实 Web/Desktop 验证，不能只更新版本字符串。
+- 滚动窗口：最近约 4–5 个已发布 DSH 版本（当前 `0.3.0-rc.1`–`0.3.0-rc.5`）× 最近约 5 个插件分发修订；窗口内每版在独立 DSH 前缀/临时 profile/临时科研根做真实 Web + Desktop 整包验收：安装 → 启动/激活（无 `skipping profile bundle`/`disabling profile plugin`）→ 入口/工作台 → 最小科研路径（离线脚本模型 fixture，非外部模型）→ 安全边界 → 重启持久化 → 卸载/数据保留 → 策略 B 警告行为；窗口外不承诺、不无限下探。
+- 当前生效矩阵（下一候选）：DSH `0.3.0-rc.1`、`rc.2`、`rc.3`、`rc.4`、`rc.5` 的 Web 与 Desktop 均真实验收 PASS（S3/D3）；`0.3.0` 正式版/后续 0.3.x 仍在声明范围内但未验证；`0.4.0-alpha.1`、`0.2.x`、低于 rc.1 的 `0.3.0-alpha.*` 不在声明范围。
+- `scripts/smoke-science-host.mjs` / `scripts/agent-ecosystem-lab-core.mjs` 默认目标仍为编译基线 `0.3.0-rc.4`，允许列表同时包含 `0.3.0-rc.5` 作为验收目标；这只是验收工具允许列表，不等于扩大声明范围。
 
 ### 5. 两层 CI 守卫
 
-**离线单元守卫（每次提交）**
+**离线单元/门禁（每次提交）**
 
-- 直接调用已安装的 `@deepseek-ai/dsh-app-boot` 的 `evaluatePluginCompatibility()`，传入**每个**公开包的真实 manifest 与开发基线版本；不要只检查入口包或手抄范围算法。
-- 断言每个 DSH peer/engines 范围各自覆盖开发基线；要求有上界；拒绝 `*`、无上界 `>=` 和非法/空范围。
-- 断言 `src/` 里值导入的每个 `@deepseek-ai/dsh*` 都声明在 `peerDependencies`，仅类型导入至少在 `devDependencies`；并断言所有 DSH 开发依赖与 `dsh-app-boot` 的实际安装版本同源。
-- 这些断言不应依赖网络版本号，也不应写死“当前 latest 是多少”——它应随升级开发基线自动改变。
+- 调用宿主 `evaluatePluginCompatibility`（或 `scripts/release-preflight.mjs`）校验每个公开包/每个插件行；断言声明范围有上界（拒绝 `*`、无上界 `>=`）、`engines.dsh` 与 peer/dev 镜像一致、非 peer dev 精确基线。
+- 断言单源 verified 范围/版本是 declared 的子集，并有测试覆盖：`0.3.0-rc.5` 为 verified、`0.3.0`/`0.3.1-rc.1` 为 unverified（不阻断警告）、`0.4.0-alpha.1`/`0.2.x`/`0.3.0-alpha.1` 为 outside。
+- 不把 `0.3.0-rc.4` 写成硬编码上限；新增测试要区分“声明可加载”和“已验证”。
 
-**联网版本探测（定时 / 手动）**
+**联网版本探测（定时/手动）**
 
-- 查询 `@deepseek-ai/dsh*` 与 `dsh-app-boot` 的 npm dist-tags，报告是否有新版本；
-- 有新版本时给出升级命令与待改的 manifest 字段，**不要让普通单测因为上游发版而变红**。
+- 查询 npm dist-tags/stable feed 是否有新 0.3.x；报告是否在声明范围、是否需要真实双端验收；不要让普通单测因上游发版自动变红。rc.5 已按 S3/D3 真实验收纳入 verified；后续新版本（如 0.3.0 正式版/新补丁）在真实双端通过前只能显示未验证警告。
 
-`dsh-providers-hub` 的做法值得直接借鉴：离线用例调用宿主自己的 `evaluatePluginCompatibility`，联网脚本专门做“上游有没有更新”的探测。`dsh-market` 则展示了更重的方案：在 CI 中用真实 DSH 矩阵跑安装和 Web e2e，并把兼容矩阵公开在官网；对新插件不必一上来复制 13 个版本 × 2 个 OS，但“至少覆盖最低支持线、latest、next，且做真实启动”的原则应照做。
+## 当前验证与发布流程
 
-## 成熟插件怎么做（截至本次核对）
+1. 目标 DSH 版本及其官方材料（npm/Windows 安装包 URL、大小、SHA-512、签名、Node/pnpm 运行时）核验。
+2. 冻结候选完成完整 `pnpm run gate`、五版 `release:check`、`release:pack` 24 包与预构建审计/扫描；生成临时公开分发 D3；记录 S/D3 身份。
+3. Web（质量与验收）与 Desktop（发布与运维 CI + 质量与验收）在 D3 上分别对五版做真实安装验收；策略 B 警告 C8 需双端真实 UI 证据（rc.5 unverified 非阻断；rc.1–rc.4 无警告）。失败先归因产品 vs harness；harness 修复保留 attempt，产品改码需新候选重验。
+4. PASS 后更新单源 verified（本次 rc.1–rc.5），重建最终候选 D3_final 并复验（至少 rc.5 双端全项 + 公告栏；建议 rc.1–rc.4 同候选完整回归），之后才更新 README/安装文档/Release Notes/官网矩阵并发布。
+5. 未通过时不更新 verified；rc.5 保持“声明范围内未验证”，界面显示未验证警告；对外不写成支持；P0 问题必须修复或暂缓发布，不能用策略 B 掩盖。
 
-| 仓库 / 配置 | 做法 | 对 Werden-Science 的取舍 |
-| --- | --- | --- |
-| [dsh-market](https://github.com/dsh-market/dsh-market) `1.88.3` | 没有 `engines.dsh`；用 `peerDependencies["@deepseek-ai/dsh-settings"]` 的显式 OR 区间覆盖 0.1–0.3；CI 真实宿主矩阵包含 13 个 DSH 版本（Linux 全量、Windows 选几条），并在站点展示兼容矩阵。 | **吸收**：显式按 minor 线写范围、真实宿主矩阵、对外公布支持表。**不必照抄**：13 个版本全矩阵成本很高。 |
-| [dsh-providers-hub](https://github.com/iJetLi/dsh-providers-hub) | `peerDependencies` 用 OR 范围；单测调用 `evaluatePluginCompatibility` 对真实 manifest + 实际安装版本做准入守卫，检查上界、声明完整性和依赖同源；联网 `check:dsh-versions` 与离线单测分离。 | **最推荐吸收**：官方求值器测试、dev 与兼容范围分离、离线/联网分离。 |
-| [dsh-openpencil](https://github.com/ZSeven-W/dsh-openpencil) `0.1.0-rc.15` | 有意不声明任何 `@deepseek-ai/dsh*` peer；宿主包只在 devDependencies；用惰性文档字段 `dshHostRuntime` 说明所需的 service/package。测试验证宿主 gate 会接受该 manifest。 | **只在插件只依赖很薄、很稳定的接口时可考虑**。Werden 直接使用 Session、Slot、Preset、Tools、Bridge 等深层能力，不能靠“没有范围就不会被拒”来冒充兼容。 |
-| [dsh-blender-plugin](https://github.com/sixtysevenlf/dsh-blender-plugin) `3.1.0-alpha.1` | 对 `dsh-llm`、`dsh-tools` 等 peer 使用很宽的 `>=0.0.1-rc <2`；兼容面集中在少数 Cordis 基础和独立协议/扩展版本上。 | **不要照抄宽范围**。它的 API 面积窄且有自己的协议版本；我们的 24 包套件一旦宿主 API 变动，宽范围只会把崩溃推迟到运行时。可借鉴的是把插件、协议/扩展的版本分开管理。 |
-| [dsh-plugin-hub](https://github.com/dshplugin/dsh-plugin-hub) `2.4.5` | manifest 不列 DSH peer（只约束 `cordis`），兼容性更像由安装器和运行时诊断承担。 | 证明“宿主不一定拒绝你”，不能证明运行正确；不作为我们的兼容契约。 |
-
-## 对 Werden-Science 的落地结果与后续
-
-1. **不再保留未发布的 0.2 线。** v0.1.0-r5 支持 DSH `0.3.0-rc.1`–`0.3.0-rc.4`（Windows x64），24 个公开包不再声明 `0.2.2-rc.5`；`v0.1.0-r4` 仍可访问、仅声明 `0.3.0-rc.2`–`0.3.0-rc.4`、不自动升级；`v0.1.0-r3` 仍可访问、仅声明 `0.3.0-rc.4`、不自动升级；旧 `v0.1.0` / `v0.1.0-r2` 不再在本仓提供。
-2. **0.3 API 迁移与构建验证已完成：** 源码提交 `f9500e48c7f570dc15eee1ee7dc19e5a500895d0` 已完成完整 `pnpm run gate`（六门 PASS，1453.5s），并通过 `release:check -- --dsh 0.3.0-rc.4`、`--dsh 0.3.0-rc.3`、`--dsh 0.3.0-rc.2`、`--dsh 0.3.0-rc.1` 与 `release:pack -- --dsh 0.3.0-rc.4`（24 包，tarball 合计 36,525,034 字节）；当前公开分发修订 v0.1.0-r5 的分发提交为 `def56ed3a5586e0cc363acd0f506e41ed30524ae`。本候选无业务源码/测试/脚本改动，仅 manifest 与锁文件范围更新。
-3. **24 包清单统一落盘：** 根与 24 个公开包均声明 `engines.dsh: ">=0.3.0-rc.1 <=0.3.0-rc.4"`、`engines.node: "^24.22.3 || >=26.13.1"`；DSH peer 使用同一区间，与 peer 同名的 dev 镜像同一区间，仅构建/测试使用的 8 处 DSH dev 依赖精确固定 `0.3.0-rc.4`；`release:preflight` 与离线准入测试继续校验声明一致性。
-4. **当前公开分发修订 v0.1.0-r5：** 支持 DSH `0.3.0-rc.1`–`0.3.0-rc.4`（Windows x64，编译基线 `0.3.0-rc.4`）；Web 与 Desktop 两端在四版真实宿主均验收 PASS（离线脚本模型 fixture；Web 使用官方 `github:` 安装、Desktop 使用官方 Windows x64 安装包矩阵；Web `/werden/api/models` 200、发送、g1/g2 审批、冷重启持久化、严格卸载、数据保留等均通过）。真实外部模型、npm 发布与 post-npm 安装、旧修订原地升级、`0.3.0-rc.5`、`0.3.0` 正式版、`0.4.0-alpha.1`、`0.2.x`、低于 rc.1 的 `0.3.0-alpha.*`、TUI/headless 等仍为未验证。`v0.1.0-r4` 仍可访问、仅声明 rc.2–rc.4、不自动升级；`v0.1.0-r3` 仍可访问、仅声明 rc.4、不自动升级；旧 `v0.1.0` / `v0.1.0-r2` 不再在本仓提供。
-5. **扩大支持区间或添加新宿主版本时：** 从当期目标版本重新开始，逐版本完成真实 Web/Desktop 验收后再更新 manifest、README、兼容说明与 Release notes；发布新版本而不修改已发布版本的范围。
-6. **当前发布状态：** 当前公开分发修订 v0.1.0-r5 已通过本仓 Release `v0.1.0-r5`（固定提交 `def56ed3a5586e0cc363acd0f506e41ed30524ae`）提供；`v0.1.0-r4` 仍可访问、仅声明 rc.2–rc.4、不自动升级；`v0.1.0-r3` 仍可访问、仅声明 rc.4、不自动升级；npm 24 包发布身份/scope 仍待处理；旧 `v0.1.0` / `v0.1.0-r2` 不再在本仓提供。
-
-### 参考
+## 参考
 
 - DSH 官方发布/安装说明：<https://deepseek-harness.github.io/deepseek-harness/en/develop/basic/publish>
 - DSH 官方插件索引说明：<https://deepseek-harness.github.io/deepseek-harness/en/guide/plugin-market>
 - DSH 兼容求值器源码：[plugin-compatibility.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/boot/app-boot/src/plugin-compatibility.ts)、[profile.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/boot/app-boot/src/profile.ts)、[compatibility-preflight.ts](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/boot/app-boot/src/compatibility-preflight.ts)
-- [DSH 插件索引服务说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/boot/plugin-market/README.md)
 - [DSH Stable API policy（proposed）](https://github.com/deepseek-ai/deepseek-harness/blob/master/.agents/notes/proposed/process/2026-11-05-stable-api-policy.md)
-- [dsh-market CI 宿主矩阵](https://github.com/dsh-market/dsh-market/blob/main/.github/workflows/ci.yml)、[包兼容字段](https://github.com/dsh-market/dsh-market/blob/main/package.json)
-- [dsh-providers-hub 版本准入守卫](https://github.com/iJetLi/dsh-providers-hub/blob/master/tests/unit/dsh-version-admission.spec.ts)、[联网版本探测](https://github.com/iJetLi/dsh-providers-hub/blob/master/scripts/check-dsh-versions.mjs)
-- [dsh-openpencil 的 host peer 策略测试](https://github.com/ZSeven-W/dsh-openpencil/blob/main/tests/package-compatibility.test.mjs)、[dsh-blender-plugin 版本 ADR](https://github.com/sixtysevenlf/dsh-blender-plugin/blob/main/docs/adr/0013-version-and-compatibility.md)
+- [发布通道与更新机制可行性核实（2026-12）](release-channels-feasibility-2026-12.md)、[发布与安装收尾](publishing.md)、[安装提示词设计](install-prompt-design.md)、[应用内更新](plugin-updater.md)

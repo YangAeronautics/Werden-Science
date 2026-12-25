@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { ExternalLinkIcon, FolderTreeIcon, RefreshCwIcon, TerminalIcon, TestTube2Icon } from 'lucide-react'
-import { MINERU_OFFICIAL_API_KEY_URL } from '@werden-science/dsh-contracts'
+import { MINERU_OFFICIAL_API_KEY_URL, type DshCompatibilityInfo } from '@werden-science/dsh-contracts'
 import { request } from './hub-http.ts'
 import { useDigupSetup } from './use-digup-setup.ts'
 import type { UseRuntimeBootstrapResult } from './use-runtime-bootstrap.ts'
@@ -30,12 +30,67 @@ export interface EnvRuntimePrefs {
 
 type EnvPrefKey = keyof EnvRuntimePrefs
 
+type EnvironmentDiagnostics = ResearchDiagnostics & { dsh?: DshCompatibilityInfo | null | undefined }
+
 type EnvironmentSettingsProps = {
   real: boolean
   digupSetup?: ReturnType<typeof useDigupSetup>
   runtimeBootstrap?: UseRuntimeBootstrapResult | undefined
-  diagnostics?: ResearchDiagnostics | null | undefined
+  diagnostics?: EnvironmentDiagnostics | null | undefined
   onSaved?: (() => void) | undefined
+}
+
+/**
+ * Strategy B DSH host compatibility: verified versions are silent; declared-but-unverified versions keep working
+ * (non-blocking `role="status"` notice); a version outside the declared range is surfaced clearly. The version
+ * and verified range are always shown so the diagnostics stay truthful even when the host version is unknown.
+ */
+function DshCompatibilitySection({ dsh }: { dsh: DshCompatibilityInfo }) {
+  const statusText =
+    dsh.status === 'verified'
+      ? '已验证'
+      : dsh.status === 'unverified'
+        ? '未验证（可继续使用）'
+        : dsh.status === 'outside'
+          ? '超出声明范围'
+          : '版本未知'
+  const warning = dsh.status === 'unverified' || dsh.status === 'outside'
+  const tone =
+    dsh.status === 'outside'
+      ? 'border-destructive/35 bg-destructive/10'
+      : 'border-warning/35 bg-warning/10'
+  return (
+    <div className="flex flex-col gap-2" data-slot="dsh-compatibility" data-status={dsh.status}>
+      {warning ? (
+        <div
+          role="status"
+          data-slot="dsh-compatibility-notice"
+          className={`rounded-xl border px-4 py-3 text-xs leading-relaxed ${tone}`}
+        >
+          <p className="text-sm font-medium text-foreground">
+            {dsh.notice ??
+              (dsh.status === 'unverified'
+                ? '当前 DSH 版本尚未经过我们验证'
+                : '当前 DSH 版本不在本版本声明的兼容范围内')}
+          </p>
+          <p className="mt-1 text-muted-foreground">
+            当前 DSH 版本：{dsh.version ?? '未知'}；已验证范围：{dsh.verifiedLabel}。
+            {dsh.status === 'unverified' ? '可继续使用；如遇异常请反馈。' : '继续使用可能遇到不兼容。'}
+          </p>
+        </div>
+      ) : null}
+      <SettingsCard>
+        <SettingsRow
+          label="DSH 宿主版本与兼容范围"
+          description={`当前 DSH 版本：${dsh.version ?? '未知（无法读取宿主版本）'}；已验证范围：${dsh.verifiedLabel}；声明兼容范围：${dsh.declaredRange}。`}
+        >
+          <span data-slot="dsh-compatibility-status">
+            <Badge variant={dsh.status === 'verified' ? 'secondary' : 'outline'}>{statusText}</Badge>
+          </span>
+        </SettingsRow>
+      </SettingsCard>
+    </div>
+  )
 }
 
 const EMPTY_ENV_PREFS: EnvRuntimePrefs = {
@@ -202,6 +257,8 @@ function RuntimeFields({
           {feedback}
         </p>
       ) : null}
+
+      {diagnostics?.dsh ? <DshCompatibilitySection dsh={diagnostics.dsh} /> : null}
 
       {runtimeBootstrap ? (
         <div className="flex flex-col gap-2" data-slot="runtime-auto-bootstrap">

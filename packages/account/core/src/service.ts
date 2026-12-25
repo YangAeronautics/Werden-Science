@@ -8,6 +8,7 @@ import {
   type AccountCostQuoteResult,
   type AccountModelCatalogItem,
   type AccountModelCatalogResponse,
+  type AccountOidcState,
   type AccountOrgSummary,
   type AccountPaymentCapabilities,
   type AccountRedeemResult,
@@ -24,6 +25,7 @@ import {
   type StoredAccountSession,
   type StoredGatewayToken,
 } from './credentials.ts'
+import { OidcAccountClient, type OidcClientLibrary } from './oidc.ts'
 
 export class AccountError extends HarnessError {
   constructor(
@@ -58,6 +60,9 @@ export interface GatewayAuthResolution {
 export interface WerdenAccountServiceDeps {
   readonly fetchImpl?: typeof fetch
   readonly now?: () => Date
+  /** Test seams for the OIDC client; production uses openid-client and the OS browser. */
+  readonly oidcLibrary?: OidcClientLibrary
+  readonly openBrowser?: (url: string) => void
 }
 
 interface RemoteMeResponse {
@@ -100,6 +105,7 @@ export class WerdenAccountService {
   readonly ctx: Context
   readonly config: AccountConfig
   readonly credentials: AccountCredentialStore
+  readonly oidc: OidcAccountClient | undefined = undefined
   private readonly fetchImpl: typeof fetch
   private readonly nowFn: () => Date
   private readonly lifetime = new AbortController()
@@ -117,6 +123,15 @@ export class WerdenAccountService {
     this.credentials = new AccountCredentialStore(
       () => ctx.get('credentials' as never) as CredentialProvider | undefined,
     )
+    if (this.config.oidcEnabled) {
+      this.oidc = new OidcAccountClient({
+        credentials: this.credentials,
+        config: this.config,
+        ...(deps.oidcLibrary ? { library: deps.oidcLibrary } : {}),
+        ...(deps.openBrowser ? { openBrowser: deps.openBrowser } : {}),
+        now: () => this.nowFn().getTime(),
+      })
+    }
   }
 
   get apiBaseUrl(): string {
@@ -141,9 +156,92 @@ export class WerdenAccountService {
 
   dispose(): void {
     this.lifetime.abort()
+    this.oidc?.dispose()
     this.cachedProfile = undefined
     this.cachedModels = undefined
     this.cachedModelsFetchedAt = 0
+  }
+
+  /** Synchronous read-only OIDC state (four states + read-only account summary, no tokens). */
+  getOidcState(): AccountOidcState | undefined {
+    return this.oidc?.snapshot()
+  }
+
+  private requireOidc(): OidcAccountClient {
+    if (!this.oidc) {
+      throw new AccountError(503, 'OIDC_NOT_CONFIGURED', '当前宿主未启用科研账号 OIDC 登录')
+    }
+    return this.oidc
+  }
+
+  /** Starts (or joins) the loopback Authorization Code + PKCE login; returns the four-state snapshot. */
+  async beginOidcLogin(): Promise<AccountSnapshotSummary> {
+    const oidc = this.requireOidc()
+    await oidc.beginLogin()
+    return this.getSnapshotSummary(this.lifetime.signal)
+  }
+
+  /** Cancels a pending browser login (cancelled error state); returns the four-state snapshot. */
+  async cancelOidcLogin(): Promise<AccountSnapshotSummary> {
+    const oidc = this.requireOidc()
+    await oidc.cancelLogin()
+    return this.getSnapshotSummary(this.lifetime.signal)
+  }
+
+  /** Forces a single-flight refresh of the stored OIDC tokens (used by tests/ops; UI polls state). */
+  async refreshOidcSession(): Promise<AccountSnapshotSummary> {
+    const oidc = this.requireOidc()
+    await oidc.ensureFreshAccessToken({ force: true })
+    return this.getSnapshotSummary(this.lifetime.signal)
+  }
+
+  private finalizeSnapshot(base: AccountSnapshotSummary): AccountSnapshotSummary {
+    const oidc = this.oidc
+    if (!oidc) return base
+    oidc.refreshIfNeeded()
+    const state = oidc.snapshot()
+    if (state.phase === 'authenticated' && state.user) {
+      const oidcEmail = state.user.email.trim().toLowerCase()
+      const baseEmail = base.user?.email?.trim().toLowerCase() ?? ''
+      // Conservative same-subject gate: legacy cloud wallet/orgs are only carried over when the legacy cloud
+      // identity's email matches the authenticated OIDC identity; otherwise another identity's wallet/email
+      // would appear on the OIDC account screen. (Wallet bound to the OIDC sub itself is a later backend change.)
+      const sameSubject =
+        (base.status === 'authenticated' || base.status === 'offline_degraded') &&
+        oidcEmail.length > 0 &&
+        baseEmail === oidcEmail
+      const derivedId = state.user.email || state.user.username || 'oidc-account'
+      if (sameSubject) {
+        const user: AccountUserSummary = {
+          id: base.user?.id ?? derivedId,
+          email: state.user.email,
+          username: state.user.displayName,
+          accountTier: base.user?.accountTier ?? 'regular',
+          emailVerified: state.user.emailVerified,
+        }
+        return {
+          ...base,
+          status: base.status === 'offline_degraded' ? 'offline_degraded' : 'authenticated',
+          user,
+          oidc: state,
+        }
+      }
+      return {
+        status: 'authenticated',
+        apiConfigured: base.apiConfigured,
+        providerId: base.providerId,
+        paymentCapabilities: DEFAULT_PAYMENT_CAPABILITIES,
+        user: {
+          id: derivedId,
+          email: state.user.email,
+          username: state.user.displayName,
+          accountTier: 'regular',
+          emailVerified: state.user.emailVerified,
+        },
+        oidc: state,
+      }
+    }
+    return { ...base, oidc: state }
   }
 
   private emitModelsUpdated(): void {
@@ -287,7 +385,7 @@ export class WerdenAccountService {
     this.cachedDegradedReason = null
     this.cachedModelsFetchedAt = 0
     this.emitModelsUpdated()
-    return this.buildAuthenticatedSnapshot(me)
+    return this.finalizeSnapshot(this.buildAuthenticatedSnapshot(me))
   }
 
   /**
@@ -296,7 +394,7 @@ export class WerdenAccountService {
    * 2) Revoke the account session server-side (idempotent);
    * 3) Clear both local DSH credential records even if remote calls fail offline.
    */
-  async logout(signal?: AbortSignal): Promise<{ loggedOut: true; gatewayRevoked: boolean; degradedReason?: string }> {
+  async logout(signal?: AbortSignal): Promise<{ loggedOut: true; gatewayRevoked: boolean; degradedReason?: string; oidcLoggedOut?: boolean }> {
     const session = await this.credentials.readSession()
     let gatewayRevoked = false
     let remoteWarning: string | undefined
@@ -328,14 +426,28 @@ export class WerdenAccountService {
     this.cachedDegradedReason = null
     this.cachedModelsFetchedAt = 0
     this.emitModelsUpdated()
+    let oidcLoggedOut = false
+    if (this.oidc) {
+      await this.oidc.logout()
+      oidcLoggedOut = true
+    }
     return {
       loggedOut: true,
       gatewayRevoked,
+      ...(oidcLoggedOut ? { oidcLoggedOut: true } : {}),
       ...(remoteWarning ? { degradedReason: remoteWarning } : {}),
     }
   }
 
   async refreshProfile(
+    options: { freshness?: 'cached' | 'authoritative'; signal?: AbortSignal } = {},
+  ): Promise<AccountSnapshotSummary> {
+    await this.oidc?.ready()
+    const base = await this.refreshCloudProfile(options)
+    return this.finalizeSnapshot(base)
+  }
+
+  private async refreshCloudProfile(
     options: { freshness?: 'cached' | 'authoritative'; signal?: AbortSignal } = {},
   ): Promise<AccountSnapshotSummary> {
     if (!this.isConfigured()) {
@@ -410,6 +522,12 @@ export class WerdenAccountService {
   }
 
   async getSnapshotSummary(signal?: AbortSignal): Promise<AccountSnapshotSummary> {
+    await this.oidc?.ready()
+    const base = await this.getCloudSnapshotSummary(signal)
+    return this.finalizeSnapshot(base)
+  }
+
+  private async getCloudSnapshotSummary(signal?: AbortSignal): Promise<AccountSnapshotSummary> {
     if (!this.isConfigured()) {
       return {
         status: 'unauthenticated',
@@ -434,7 +552,7 @@ export class WerdenAccountService {
         ...(this.cachedDegradedReason ? { status: 'offline_degraded' as const, degradedReason: this.cachedDegradedReason } : {}),
       }
     }
-    return this.refreshProfile({ freshness: 'cached', ...(signal ? { signal } : {}) })
+    return this.refreshCloudProfile({ freshness: 'cached', ...(signal ? { signal } : {}) })
   }
 
   async switchOrg(orgId: string, signal?: AbortSignal): Promise<AccountSnapshotSummary> {
@@ -456,7 +574,7 @@ export class WerdenAccountService {
       activeOrg: profile.orgs.find(o => o.id === trimmed) ?? profile.activeOrg,
     }
     this.emitModelsUpdated()
-    return this.buildAuthenticatedSnapshot(this.cachedProfile, trimmed)
+    return this.finalizeSnapshot(this.buildAuthenticatedSnapshot(this.cachedProfile, trimmed))
   }
 
   async redeemCode(code: string, signal?: AbortSignal): Promise<AccountRedeemResult> {

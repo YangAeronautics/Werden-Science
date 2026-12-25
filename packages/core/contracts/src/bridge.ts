@@ -3,6 +3,7 @@ import type { AccountSnapshotSummary } from './account.ts'
 import type { GhostObjectNode, TopicObjectPlacement } from './objects.ts'
 import type { CanvasIntent, QuestionCanvasSnapshot } from './question-canvas.ts'
 import type { KnowledgeModelSelection } from './knowledge.ts'
+import type { DshCompatibilityInfo } from './dsh-compatibility.ts'
 
 export interface BridgeTopic { id:string; slug:string; title:string; phase:string; updatedAt:number; summary?:string | undefined }
 export interface BridgeNode { id:string; topicId:string; kind:string; title:string; status:string; artifactPaths:readonly string[]; position:{readonly x:number;readonly y:number}; updatedAt:number; objectId?:string; sharedTopicCount?:number }
@@ -431,6 +432,8 @@ export interface BridgeDiagnostics {
   layoutVersion: number
   components: readonly string[]
   checks: readonly BridgeDiagnosticCheck[]
+  /** DSH host version vs declared/verified compatibility ranges (strategy B; absent on older hosts). */
+  dsh?: DshCompatibilityInfo
   index: { readonly figures: number; readonly texts: number }
   degraded: boolean
   reason: string | null

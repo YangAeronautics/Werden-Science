@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "supplements": [
+    {
+      "name": "@napi-rs/canvas-win32-x64-msvc",
+      "version": "0.1.100",
+      "integrity": "sha512-MyT1j3mHC2+Lu4pBi9mKyMJhtP6U7k7EldY7sj/uS5gJA65gTXt8MefJQXLJo5d/vZbuWmfxzkEUNc/urV3pHA==",
+      "license": "MIT",
+      "file": "LICENSE",
+      "path": "github-bundle-license-supplements/napi-rs-canvas-win32-x64-msvc-0.1.100-LICENSE.txt",
+      "sha256": "8802fecf9da4367bc23bcf20b21cc143785fc6c92b152f3fa7fbe6ce08d344d6",
+      "source": {
+        "repository": "https://github.com/Brooooooklyn/canvas",
+        "commit": "db337893b9b53483050ca7b24c6d306e4da06741",
+        "url": "https://raw.githubusercontent.com/Brooooooklyn/canvas/db337893b9b53483050ca7b24c6d306e4da06741/LICENSE",
+        "method": "npm registry version metadata gitHead and SLSA provenance resolvedDependencies both pin commit db337893b9b53483050ca7b24c6d306e4da06741; commit root package.json is version 0.1.100 and npm/win32-x64-msvc/package.json is @napi-rs/canvas-win32-x64-msvc@0.1.100 (MIT); raw LICENSE at that commit downloaded 2026-12-20 (1075 bytes, copyright 2020 lynweklm@gmail.com, SHA-256 8802fecf9da4367bc23bcf20b21cc143785fc6c92b152f3fa7fbe6ce08d344d6)."
+      },
+      "retrievedAt": "2026-12-20"
+    }
+  ]
+}

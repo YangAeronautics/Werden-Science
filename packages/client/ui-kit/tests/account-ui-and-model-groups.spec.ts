@@ -203,19 +203,27 @@ describe('Werden Cloud account UI end-to-end surface wiring', () => {
 
       if (url.endsWith('/werden/api/models')) return Response.json(catalog)
       if (url.endsWith('/werden/api/models/default') && method === 'PUT') return Response.json({ selected: body })
-      if (url.endsWith('/werden/api/account/register') && method === 'POST') {
-        return Response.json({ registered: true }, { status: 201 })
-      }
-      if (url.endsWith('/werden/api/account/login') && method === 'POST') {
+      if (url.endsWith('/werden/api/account/oidc/login') && method === 'POST') {
         accountState = {
-          status: 'authenticated',
-          apiConfigured: true,
-          providerId: 'werden-cloud',
-          user: { id: 'u-1', email: body.email, username: 'Dr. Lin', accountTier: 'regular', emailVerified: true },
-          activeOrg: { id: 'org-p', kind: 'personal', name: '个人钱包', role: 'owner' },
-          orgs: [{ id: 'org-p', kind: 'personal', name: '个人钱包', role: 'owner' }],
-          wallet: { promoMicroCny: 0, planMicroCny: 0, cashMicroCny: 0, totalMicroCny: 0, invoiceableMicroCny: 0 },
-          paymentCapabilities: { redeemCode: true, offlineTransfer: true, wechatPay: false, alipay: false },
+          ...accountState,
+          status: 'unauthenticated',
+          oidc: {
+            phase: 'pending',
+            authorizationUrl: 'https://accounts.werdenai.com/realms/werden/protocol/openid-connect/auth?response_type=code&client_id=dsh-web&code_challenge_method=S256&state=test-state',
+            accountConsoleUrl: 'https://accounts.werdenai.com/realms/werden/account/',
+          },
+        }
+        return Response.json(accountState)
+      }
+      if (url.endsWith('/werden/api/account/oidc/cancel') && method === 'POST') {
+        accountState = {
+          ...accountState,
+          status: 'unauthenticated',
+          oidc: {
+            phase: 'error',
+            error: { code: 'OIDC_CANCELLED', message: '登录已取消，可随时重新登录。', cancelled: true },
+            accountConsoleUrl: 'https://accounts.werdenai.com/realms/werden/account/',
+          },
         }
         return Response.json(accountState)
       }
@@ -238,14 +246,21 @@ describe('Werden Cloud account UI end-to-end surface wiring', () => {
           wallet: accountState.wallet,
         })
       }
+      if (url.endsWith('/werden/api/account/refresh') && method === 'POST') return Response.json(accountState)
+      if (url.endsWith('/werden/api/account/org') && method === 'POST') return Response.json(accountState)
       if (url.endsWith('/werden/api/account/logout') && method === 'POST') {
         accountState = {
           status: 'unauthenticated',
           apiConfigured: true,
           providerId: 'werden-cloud',
           paymentCapabilities: { redeemCode: true, offlineTransfer: true, wechatPay: false, alipay: false },
+          oidc: {
+            phase: 'unauthenticated',
+            registrationEnabled: false,
+            accountConsoleUrl: 'https://accounts.werdenai.com/realms/werden/account/',
+          },
         }
-        return Response.json({ loggedOut: true, remoteRevoked: true })
+        return Response.json({ loggedOut: true, remoteRevoked: true, oidcLoggedOut: true })
       }
       if (url.endsWith('/werden/api/account/state')) return Response.json(accountState)
       if (url.endsWith('/werden/api/sessions')) return Response.json([])
@@ -253,7 +268,52 @@ describe('Werden Cloud account UI end-to-end surface wiring', () => {
       return Response.json({})
     })
 
-    return { calls }
+    return {
+      calls,
+      completeLogin: () => {
+        accountState = structuredClone(OIDC_AUTH_STATE)
+        return accountState
+      },
+    }
+  }
+
+  const OIDC_UNAUTH_STATE: NonNullable<ResearchSurfaceData['account']> = {
+    status: 'unauthenticated',
+    apiConfigured: true,
+    providerId: 'werden-cloud',
+    paymentCapabilities: { redeemCode: true, offlineTransfer: true, wechatPay: false, alipay: false },
+    oidc: {
+      phase: 'unauthenticated',
+      registrationEnabled: false,
+      accountConsoleUrl: 'https://accounts.werdenai.com/realms/werden/account/',
+    },
+  }
+  const OIDC_AUTH_STATE: NonNullable<ResearchSurfaceData['account']> = {
+    status: 'authenticated',
+    apiConfigured: true,
+    providerId: 'werden-cloud',
+    user: {
+      id: 'oidc-researcher',
+      email: 'lin@lab.edu.cn',
+      username: '林夏',
+      accountTier: 'regular',
+      emailVerified: true,
+    },
+    activeOrg: { id: 'org-p', kind: 'personal', name: '个人钱包', role: 'owner' },
+    orgs: [{ id: 'org-p', kind: 'personal', name: '个人钱包', role: 'owner' }],
+    wallet: { promoMicroCny: 0, planMicroCny: 0, cashMicroCny: 0, totalMicroCny: 0, invoiceableMicroCny: 0 },
+    paymentCapabilities: { redeemCode: true, offlineTransfer: true, wechatPay: false, alipay: false },
+    oidc: {
+      phase: 'authenticated',
+      user: { displayName: '林夏', email: 'lin@lab.edu.cn', emailVerified: true },
+      registrationEnabled: false,
+      accountConsoleUrl: 'https://accounts.werdenai.com/realms/werden/account/',
+    },
+  }
+  const flushUi = async () => {
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 25))
+    })
   }
 
   async function mountWithAccount(account: ResearchSurfaceData['account']) {
@@ -280,121 +340,229 @@ describe('Werden Cloud account UI end-to-end surface wiring', () => {
     return { surface, sidebar, stage }
   }
 
-  it('creates an account, then requires explicit login instead of claiming registration authenticated the user', async () => {
-    const { calls } = mockBridgeFetch({
-      status: 'unauthenticated',
-      apiConfigured: true,
-      providerId: 'werden-cloud',
-      paymentCapabilities: { redeemCode: true, offlineTransfer: true, wechatPay: false, alipay: false },
-    })
-    const { sidebar, stage } = await mountWithAccount({
-      status: 'unauthenticated',
-      apiConfigured: true,
-      providerId: 'werden-cloud',
-      paymentCapabilities: { redeemCode: true, offlineTransfer: true, wechatPay: false, alipay: false },
-    })
+  it('uses the standard OIDC flow in the account dialog: no legacy forms or # links, pending and cancel states', async () => {
+    const { calls } = mockBridgeFetch(OIDC_UNAUTH_STATE)
+    const { sidebar, stage } = await mountWithAccount(OIDC_UNAUTH_STATE)
     const userTrigger = sidebar.querySelector<HTMLButtonElement>('[data-slot="research-sidebar-user-trigger"]')!
     await act(async () => {
       userTrigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
       userTrigger.click()
     })
     await act(async () => { document.querySelector<HTMLButtonElement>('[data-slot="research-user-menu-login"]')!.click() })
-    const dialog = stage.querySelector('[data-slot="research-account-dialog"]')!
-    const registerTab = dialog.querySelector<HTMLButtonElement>('[data-slot="research-account-tab-register"]')!
-    await act(async () => { registerTab.click() })
-    const email = dialog.querySelector<HTMLInputElement>('input[type="email"]')!
-    const username = dialog.querySelector<HTMLInputElement>('input[type="text"]')!
-    const password = dialog.querySelector<HTMLInputElement>('input[type="password"]')!
-    await act(async () => {
-      setNativeInputValue(email, 'newuser@lab.edu.cn')
-      setNativeInputValue(username, 'new_user_1')
-      setNativeInputValue(password, 'NewUserStrong123!')
-    })
-    await act(async () => {
-      dialog.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
-    })
-    expect(calls.some(c => c.url.endsWith('/werden/api/account/register') && c.method === 'POST')).toBe(true)
-    expect(calls.some(c => c.url.endsWith('/werden/api/account/login'))).toBe(false)
-    expect(dialog.textContent).toContain('账号已创建，请用刚设置的密码登录')
-    await act(async () => {
-      const pwAfterRegister = dialog.querySelector<HTMLInputElement>('input[type="password"]')!
-      setNativeInputValue(pwAfterRegister, 'NewUserStrong123!')
-      dialog.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
-    })
-    expect(calls.some(c => c.url.endsWith('/werden/api/account/login') && c.method === 'POST')).toBe(true)
+    let dialog = stage.querySelector('[data-slot="research-account-dialog"]')!
+    expect(dialog).toBeTruthy()
+    expect(dialog.querySelector('[data-slot="oidc-account-card"]')?.getAttribute('data-phase')).toBe('unauthenticated')
+
+    // The self-built email/password/register form and dead '#' links are gone.
+    expect(dialog.querySelector('input[type="email"]')).toBeNull()
+    expect(dialog.querySelector('input[type="password"]')).toBeNull()
+    expect(dialog.querySelector('[data-slot="research-account-tab-register"]')).toBeNull()
+    expect(dialog.querySelector('[data-slot="research-account-tab-login"]')).toBeNull()
+    expect([...dialog.querySelectorAll('a')].filter(a => a.getAttribute('href') === '#')).toHaveLength(0)
+    expect(dialog.textContent).not.toContain('忘记密码')
+    expect(dialog.textContent).not.toContain('注册并登录')
+    expect(dialog.textContent).not.toContain('登录 / 注册科研账号')
+    expect(dialog.textContent).not.toContain('注册')
+    expect(dialog.textContent).toContain('登录科研账号')
+
+    await act(async () => { dialog.querySelector<HTMLButtonElement>('[data-slot="oidc-login-button"]')!.click() })
+    await flushUi()
+    expect(calls.some(c => c.url.endsWith('/werden/api/account/oidc/login') && c.method === 'POST')).toBe(true)
+    dialog = stage.querySelector('[data-slot="research-account-dialog"]')!
+    expect(dialog.querySelector('[data-slot="oidc-account-card"]')?.getAttribute('data-phase')).toBe('pending')
+    expect(dialog.textContent).toContain('等待浏览器登录…')
+    expect(dialog.querySelector('[data-slot="oidc-reopen-browser"]')).not.toBeNull()
+    expect(dialog.querySelector('[data-slot="oidc-cancel-button"]')).not.toBeNull()
+
+    await act(async () => { dialog.querySelector<HTMLButtonElement>('[data-slot="oidc-cancel-button"]')!.click() })
+    await flushUi()
+    expect(calls.some(c => c.url.endsWith('/werden/api/account/oidc/cancel') && c.method === 'POST')).toBe(true)
+    dialog = stage.querySelector('[data-slot="research-account-dialog"]')!
+    expect(dialog.querySelector('[data-slot="oidc-account-card"]')?.getAttribute('data-phase')).toBe('cancelled')
+    expect(dialog.querySelector('[data-slot="oidc-account-card"]')?.getAttribute('role')).toBe('status')
+    expect(dialog.textContent).toContain('已取消登录')
+    expect(dialog.textContent).toContain('登录已取消，可随时重新登录。')
+    expect(dialog.textContent).toContain('重新登录')
   })
 
-  it('logs in from sidebar user menu, displays zero signup bonus copy, redeems CNY code, and triggers sign-in recovery when logged out', async () => {
-    const { calls } = mockBridgeFetch({
-      status: 'unauthenticated',
-      apiConfigured: true,
-      providerId: 'werden-cloud',
-      paymentCapabilities: { redeemCode: true, offlineTransfer: true, wechatPay: false, alipay: false },
-    })
-    const { sidebar, stage } = await mountWithAccount({
-      status: 'unauthenticated',
-      apiConfigured: true,
-      providerId: 'werden-cloud',
-      paymentCapabilities: { redeemCode: true, offlineTransfer: true, wechatPay: false, alipay: false },
-    })
+  it('shows the read-only OIDC research account card, keeps wallet/redeem honest, and logs out through the host', async () => {
+    const { calls } = mockBridgeFetch(OIDC_AUTH_STATE)
+    const { sidebar, stage } = await mountWithAccount(OIDC_AUTH_STATE)
 
-    // Open user menu and verify logged-out badge + login action
     const userTrigger = sidebar.querySelector<HTMLButtonElement>('[data-slot="research-sidebar-user-trigger"]')!
     await act(async () => {
       userTrigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
       userTrigger.click()
     })
-    expect(document.querySelector('[data-slot="research-sidebar-account-badge"]')?.textContent).toBe('登录云账号')
-    const loginBtn = document.querySelector<HTMLButtonElement>('[data-slot="research-user-menu-login"]')!
-    expect(loginBtn).toBeTruthy()
-    await act(async () => { loginBtn.click() })
+    expect(document.querySelector('[data-slot="research-sidebar-account-badge"]')?.textContent).toBe('¥0.00')
+    await act(async () => { document.querySelector<HTMLButtonElement>('[data-slot="research-user-menu-recharge"]')!.click() })
 
-    // Verify register tab strictly states zero signup bonus (¥0.00)
-    const dialog = stage.querySelector('[data-slot="research-account-dialog"]')!
-    expect(dialog).toBeTruthy()
-    const registerTab = dialog.querySelector<HTMLButtonElement>('[data-slot="research-account-tab-register"]')!
-    await act(async () => { registerTab.click() })
-    expect(dialog.textContent).toContain('初始余额为 ¥0.00')
-    expect(dialog.textContent).toContain('不自动赠送体验金')
+    let dialog = stage.querySelector('[data-slot="research-account-dialog"]')!
+    const card = dialog.querySelector('[data-slot="oidc-account-card"]')!
+    expect(card.getAttribute('data-phase')).toBe('authenticated')
+    expect(card.textContent).toContain('林夏')
+    expect(card.textContent).toContain('lin@lab.edu.cn')
+    expect(card.textContent).toContain('已验证')
+    expect(card.textContent).toContain('管理科研账号（账户控制台）↗')
+    expect(card.querySelector('[data-slot="oidc-manage-account"]')).not.toBeNull()
+    expect(card.querySelector('[data-slot="oidc-logout"]')?.textContent).toContain('退出科研账号')
+    expect(card.querySelector('[data-slot="oidc-logout"]')?.className).toContain('border')
+    expect(dialog.querySelector('input[type="email"]')).toBeNull()
+    expect(dialog.querySelector('input[type="password"]')).toBeNull()
+    expect([...dialog.querySelectorAll('a')].filter(a => a.getAttribute('href') === '#')).toHaveLength(0)
+    expect(dialog.textContent).not.toContain('退出云账号')
 
-    // Switch back to login tab and submit credentials
-    const loginTab = dialog.querySelector<HTMLButtonElement>('[data-slot="research-account-tab-login"]')!
-    await act(async () => { loginTab.click() })
-    const emailInput = dialog.querySelector<HTMLInputElement>('input[type="email"]')!
-    const pwInput = dialog.querySelector<HTMLInputElement>('input[type="password"]')!
-    await act(async () => {
-      setNativeInputValue(emailInput, 'lin@lab.edu.cn')
-      setNativeInputValue(pwInput, 'strongpass123')
-    })
+    const redeemInput = dialog.querySelector<HTMLInputElement>('[data-slot="research-account-redeem-input"]')!
+    await act(async () => { setNativeInputValue(redeemInput, 'WD-TEST-100') })
     await act(async () => {
       dialog.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     })
+    await flushUi()
+    expect(calls.some(c => c.url.endsWith('/werden/api/account/redeem'))).toBe(true)
+    expect(stage.querySelector('[data-slot="research-account-balance-total"]')?.textContent).toBe('¥100.00')
 
-    expect(calls.some(c => c.url.endsWith('/werden/api/account/login'))).toBe(true)
+    dialog = stage.querySelector('[data-slot="research-account-dialog"]')!
+    const onlineTab = [...dialog.querySelectorAll('button')].find(b => b.textContent?.includes('在线充值'))!
+    await act(async () => { onlineTab.click() })
+    expect(dialog.textContent).toContain('办理中')
 
-    // Open recharge modal from sidebar user menu, verify ¥0.00 balance badge, and redeem a code
+    await act(async () => { dialog.querySelector<HTMLButtonElement>('[data-slot="oidc-logout"]')!.click() })
+    dialog = stage.querySelector('[data-slot="research-account-dialog"]')!
+    expect(dialog.querySelector('[data-slot="oidc-logout-confirm"]')).not.toBeNull()
+    expect(dialog.textContent).toContain('清除本机 DSH')
+    expect(dialog.textContent).toContain('不承诺所有端即时退出')
+    expect(calls.some(c => c.url.endsWith('/werden/api/account/logout') && c.method === 'POST')).toBe(false)
+    await act(async () => { dialog.querySelector<HTMLButtonElement>('[data-slot="oidc-logout-confirm-button"]')!.click() })
+    await flushUi()
+    expect(calls.some(c => c.url.endsWith('/werden/api/account/logout') && c.method === 'POST')).toBe(true)
+    expect(stage.querySelector('[data-slot="research-account-dialog"]')).toBeNull()
+  })
+
+  it('polls account/state while OIDC login is pending and switches to the authenticated card automatically', async () => {
+    const { calls, completeLogin } = mockBridgeFetch(OIDC_UNAUTH_STATE)
+    const { sidebar, stage } = await mountWithAccount(OIDC_UNAUTH_STATE)
+    const userTrigger = sidebar.querySelector<HTMLButtonElement>('[data-slot="research-sidebar-user-trigger"]')!
     await act(async () => {
       userTrigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
       userTrigger.click()
     })
-    expect(document.querySelector('[data-slot="research-sidebar-account-badge"]')?.textContent).toBe('¥0.00')
-    const rechargeBtn = document.querySelector<HTMLButtonElement>('[data-slot="research-user-menu-recharge"]')!
-    await act(async () => { rechargeBtn.click() })
-
-    const rechargeDialog = stage.querySelector('[data-slot="research-account-dialog"]')!
-    const redeemInput = rechargeDialog.querySelector<HTMLInputElement>('[data-slot="research-account-redeem-input"]')!
-    await act(async () => { setNativeInputValue(redeemInput, 'WD-TEST-100') })
+    await act(async () => { document.querySelector<HTMLButtonElement>('[data-slot="research-user-menu-login"]')!.click() })
     await act(async () => {
-      rechargeDialog.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      stage.querySelector<HTMLButtonElement>('[data-slot="oidc-login-button"]')!.click()
     })
+    await flushUi()
+    expect(stage.querySelector('[data-slot="oidc-account-card"]')?.getAttribute('data-phase')).toBe('pending')
 
-    expect(calls.some(c => c.url.endsWith('/werden/api/account/redeem'))).toBe(true)
-    expect(rechargeDialog.querySelector('[data-slot="research-account-balance-total"]')?.textContent).toBe('¥100.00')
+    completeLogin()
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 1250))
+    })
+    const card = stage.querySelector('[data-slot="oidc-account-card"]')!
+    expect(card.getAttribute('data-phase')).toBe('authenticated')
+    expect(card.textContent).toContain('林夏')
+    expect(card.textContent).toContain('lin@lab.edu.cn')
+    const statePolls = calls.filter(c => c.url.endsWith('/werden/api/account/state'))
+    expect(statePolls.length).toBeGreaterThan(0)
+    // Tokens never belong to the renderer snapshot.
+    expect(JSON.stringify(completeLogin())).not.toMatch(/access_token|refresh_token|id_token/)
+  })
 
-    // Online payment tab reports honest status when wechatPay/alipay are disabled
-    const onlineTab = [...rechargeDialog.querySelectorAll('button')].find(b => b.textContent?.includes('在线充值'))!
-    await act(async () => { onlineTab.click() })
-    expect(rechargeDialog.textContent).toContain('办理中')
+
+  it('keeps registrationEnabled=true from the first snapshot and shows the register-capable login CTA (W264 F1)', async () => {
+    const state: NonNullable<ResearchSurfaceData['account']> = {
+      ...OIDC_UNAUTH_STATE,
+      oidc: {
+        phase: 'unauthenticated',
+        registrationEnabled: true,
+        accountConsoleUrl: 'https://accounts.werdenai.com/realms/werden/account/',
+      },
+    }
+    mockBridgeFetch(state)
+    const { sidebar, stage } = await mountWithAccount(state)
+    const trigger = sidebar.querySelector<HTMLButtonElement>('[data-slot="research-sidebar-user-trigger"]')!
+    await act(async () => {
+      trigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
+      trigger.click()
+    })
+    await act(async () => { document.querySelector<HTMLButtonElement>('[data-slot="research-user-menu-login"]')!.click() })
+    const card = stage.querySelector('[data-slot="research-account-dialog"] [data-slot="oidc-account-card"]')!
+    expect(card.getAttribute('data-phase')).toBe('unauthenticated')
+    expect(card.querySelector('[data-slot="oidc-login-button"]')?.textContent).toContain('登录 / 注册科研账号')
+  })
+
+  it('keeps the authenticated OIDC identity when a snapshot refresh omits oidc (W264 F1)', async () => {
+    const authNoWallet: NonNullable<ResearchSurfaceData['account']> = {
+      status: 'authenticated',
+      apiConfigured: false,
+      providerId: 'werden-cloud',
+      user: { id: 'oidc-researcher', email: 'lin@lab.edu.cn', username: '林夏', accountTier: 'regular', emailVerified: true },
+      oidc: {
+        phase: 'authenticated',
+        user: { displayName: '林夏', email: 'lin@lab.edu.cn', emailVerified: true, username: 'linxia' },
+        registrationEnabled: false,
+        accountConsoleUrl: 'https://accounts.werdenai.com/realms/werden/account/',
+      },
+    }
+    mockBridgeFetch(authNoWallet)
+    const { surface, sidebar } = await mountWithAccount(authNoWallet)
+    // Simulate a snapshot refresh payload from an older host that lacks account.oidc.
+    await act(async () => {
+      surface.setData({
+        topics: [],
+        graphNodes: [],
+        edges: [],
+        account: { status: 'unauthenticated', apiConfigured: false, providerId: 'werden-cloud' },
+      })
+    })
+    await flushUi()
+    const trigger = sidebar.querySelector<HTMLButtonElement>('[data-slot="research-sidebar-user-trigger"]')!
+    await act(async () => {
+      trigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
+      trigger.click()
+    })
+    const menu = document.querySelector<HTMLElement>('[data-slot="research-user-menu"]')!
+    expect(menu.querySelector('[data-slot="research-sidebar-account-badge"]')?.textContent).toBe('已登录')
+    expect(menu.textContent).toContain('lin@lab.edu.cn')
+    expect(menu.querySelector('[data-slot="research-user-menu-login"]')).toBeNull()
+  })
+
+  it('does not overwrite a cancelled OIDC result with a later snapshot that omits oidc (W264 F1)', async () => {
+    const cancelled: NonNullable<ResearchSurfaceData['account']> = {
+      status: 'unauthenticated',
+      apiConfigured: false,
+      providerId: 'werden-cloud',
+      oidc: {
+        phase: 'error',
+        error: { code: 'OIDC_CANCELLED', message: '登录已取消，可随时重新登录。', cancelled: true },
+        registrationEnabled: false,
+        accountConsoleUrl: 'https://accounts.werdenai.com/realms/werden/account/',
+      },
+    }
+    mockBridgeFetch(cancelled)
+    const { surface, sidebar, stage } = await mountWithAccount(cancelled)
+    const trigger = sidebar.querySelector<HTMLButtonElement>('[data-slot="research-sidebar-user-trigger"]')!
+    await act(async () => {
+      trigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
+      trigger.click()
+    })
+    await act(async () => { document.querySelector<HTMLButtonElement>('[data-slot="research-user-menu-login"]')!.click() })
+    let card = stage.querySelector('[data-slot="research-account-dialog"] [data-slot="oidc-account-card"]')!
+    expect(card.getAttribute('data-phase')).toBe('cancelled')
+    expect(card.getAttribute('role')).toBe('status')
+
+    await act(async () => {
+      surface.setData({
+        topics: [],
+        graphNodes: [],
+        edges: [],
+        account: { status: 'unauthenticated', apiConfigured: false, providerId: 'werden-cloud' },
+      })
+    })
+    await flushUi()
+    card = stage.querySelector('[data-slot="research-account-dialog"] [data-slot="oidc-account-card"]')!
+    expect(card.getAttribute('data-phase')).toBe('cancelled')
+    expect(card.getAttribute('role')).toBe('status')
+    expect(card.textContent).toContain('已取消登录')
   })
 
   it('hides cloud account UI completely when account is null (werden-account plugin disabled)', async () => {

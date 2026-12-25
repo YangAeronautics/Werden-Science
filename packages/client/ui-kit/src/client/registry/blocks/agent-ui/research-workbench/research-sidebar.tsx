@@ -143,7 +143,15 @@ function ResearchSidebar({
   className,
 }: ResearchSidebarProps) {
   const [menuOpen, setMenuOpen] = React.useState(false)
-  const displayUserName = userName.trim() || "研究者"
+  const oidc = account?.oidc
+  const signedIn = oidc ? oidc.phase === "authenticated" : account?.status === "authenticated"
+  const registrationEnabled = oidc?.registrationEnabled === true
+  const displayUserName = signedIn
+    ? oidc?.user?.displayName || account?.user?.username || userName.trim() || "研究者"
+    : userName.trim() || "研究者"
+  const signedInEmail = signedIn ? oidc?.user?.email || account?.user?.email || "" : ""
+  const hasWallet = signedIn && Boolean(account?.wallet)
+  const accountOffline = account?.status === "offline_degraded" && !signedIn
   // `system` has no toggle direction of its own; resolve it to the host's current palette.
   const effectiveMode = resolvedColorMode ?? (colorMode === "dark" ? "dark" : "light")
 
@@ -461,8 +469,10 @@ function ResearchSidebar({
                   {displayUserName}
                 </span>
                 <span className="block truncate text-xs text-muted-foreground">
-                  {account?.status === "authenticated"
-                    ? formatSidebarYuan(account.wallet?.totalMicroCny)
+                  {signedIn
+                    ? hasWallet
+                      ? formatSidebarYuan(account?.wallet?.totalMicroCny)
+                      : "云钱包尚未接入"
                     : userRole}
                 </span>
               </span>
@@ -488,11 +498,11 @@ function ResearchSidebar({
                       aria-hidden
                       className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground"
                     >
-                      {userName.slice(0, 1)}
+                      {displayUserName.slice(0, 1)}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-xs font-medium text-foreground">
-                        {userName}
+                        {displayUserName}
                       </span>
                       <span className="block truncate text-xs text-muted-foreground">
                         {userRole}
@@ -502,22 +512,24 @@ function ResearchSidebar({
                       data-slot="research-sidebar-account-badge"
                       className={cn(
                         "max-w-24 shrink-0 truncate rounded-md px-1.5 py-0.5 text-xs font-medium ring-1 tabular-nums",
-                        account.status === "authenticated"
-                          ? (account.wallet?.totalMicroCny ?? 0) <= 0
+                        signedIn && hasWallet
+                          ? (account?.wallet?.totalMicroCny ?? 0) <= 0
                             ? "bg-destructive/12 text-destructive ring-destructive/30"
-                            : (account.wallet?.totalMicroCny ?? 0) < 5_000_000
+                            : (account?.wallet?.totalMicroCny ?? 0) < 5_000_000
                               ? "bg-warning/15 text-warning ring-warning/35"
                               : "bg-muted text-foreground ring-border"
-                          : account.status === "offline_degraded"
+                          : accountOffline
                             ? "bg-warning/15 text-warning ring-warning/35"
                             : "bg-primary/12 text-primary ring-primary/25"
                       )}
                     >
-                      {account.status === "authenticated"
-                        ? formatSidebarYuan(account.wallet?.totalMicroCny)
-                        : account.status === "offline_degraded"
-                          ? "云离线"
-                          : "登录云账号"}
+                      {signedIn
+                        ? hasWallet
+                          ? formatSidebarYuan(account?.wallet?.totalMicroCny)
+                          : "已登录"
+                        : accountOffline
+                          ? "科研账号离线"
+                          : "登录科研账号"}
                     </span>
                   </div>
 
@@ -525,11 +537,12 @@ function ResearchSidebar({
                     data-slot="research-user-menu-account"
                     className="mb-1 flex flex-col gap-2 rounded-lg border border-border/80 bg-muted/40 p-2 text-xs"
                   >
-                    {account.status === "authenticated" ? (
+                    {signedIn ? (
+                      hasWallet ? (
                       <>
                         <div className="flex items-center justify-between gap-2">
                           <span className="truncate font-medium text-foreground">
-                            {account.user?.email ?? "Werden 云账号"}
+                            {signedInEmail || displayUserName}
                           </span>
                           <span
                             className={cn(
@@ -584,12 +597,31 @@ function ResearchSidebar({
                           <span>充值 / 兑换码</span>
                         </button>
                       </>
+                      ) : (
+                        <>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate font-medium text-foreground">
+                              {signedInEmail || displayUserName}
+                            </span>
+                            <span className="shrink-0 text-xs text-muted-foreground">已登录</span>
+                          </div>
+                          <p className="text-muted-foreground">
+                            云钱包服务接入后将自动关联本科研账号的余额与充值记录。
+                          </p>
+                        </>
+                      )
                     ) : (
                       <>
                         <p className="text-muted-foreground">
-                          {account.status === "offline_degraded"
-                            ? "云账号服务暂不可达，仍可使用 DSH 与自配模型。"
-                            : "登录后即可按人民币余额使用 Werden 云聚合大模型。"}
+                          {accountOffline
+                            ? "科研账号服务暂不可达，仍可使用 DSH 与自配模型。"
+                            : oidc?.phase === "pending"
+                              ? "等待科研账号登录完成，可在设置中查看或取消。"
+                              : oidc?.phase === "error"
+                                ? "科研账号登录未完成，可在设置中重试。"
+                                : registrationEnabled
+                                  ? "登录或注册科研账号，使用云端多模型与余额计费。"
+                                  : "登录科研账号，使用云端多模型与余额计费。"}
                         </p>
                         <button
                           type="button"
@@ -601,11 +633,13 @@ function ResearchSidebar({
                           }}
                           className="flex h-7 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md bg-primary px-2 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
                         >
-                          <WalletIcon strokeWidth={1.5} className="size-3.5" aria-hidden />
+                          <UserRoundIcon strokeWidth={1.5} className="size-3.5" aria-hidden />
                           <span>
-                            {account.status === "offline_degraded"
-                              ? "查看云账号状态"
-                              : "登录 / 注册云账号"}
+                            {accountOffline || oidc?.phase === "error" || oidc?.phase === "pending"
+                              ? "查看科研账号状态"
+                              : registrationEnabled
+                                ? "登录 / 注册科研账号"
+                                : "登录科研账号"}
                           </span>
                         </button>
                       </>
@@ -629,7 +663,7 @@ function ResearchSidebar({
                       className="flex h-7 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-xs text-popover-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
                     >
                       <WalletIcon strokeWidth={1.5} className="size-3.5 shrink-0 text-muted-foreground" />
-                      <span className="truncate">云账号与充值</span>
+                      <span className="truncate">科研账号与计费</span>
                     </button>
                   </li>
                 ) : null}
@@ -688,22 +722,8 @@ function ResearchSidebar({
               </ul>
 
               <ul className="mt-0.5 flex flex-col gap-0.5 border-t border-border/60 pt-1">
-                {account?.status === "authenticated" && accountActions?.onLogout ? (
-                  <li className="list-none">
-                    <button
-                      type="button"
-                      data-slot="research-user-menu-cloud-logout"
-                      onClick={() => {
-                        setMenuOpen(false)
-                        void accountActions.onLogout?.()
-                      }}
-                      className="flex h-7 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-xs text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
-                    >
-                      <LogOutIcon strokeWidth={1.5} className="size-3.5 shrink-0" />
-                      <span className="truncate">退出云账号</span>
-                    </button>
-                  </li>
-                ) : null}
+                {/* Logout lives only in the OIDC account card, behind its confirmation dialog. The sidebar
+                    deliberately has no one-click logout entry that could bypass that confirmation. */}
                 <li className="list-none">
                   <button
                     type="button"

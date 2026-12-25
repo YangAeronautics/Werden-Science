@@ -23,6 +23,7 @@ import {
   validateBranchName,
   validateCommitMessage,
 } from '../dsh-gate.mjs'
+import { DSH_BUILD_BASELINE, DSH_DECLARED_RANGE, DSH_VERIFIED_RANGE } from '../../packages/core/contracts/src/dsh-compatibility.ts'
 
 const WORKSPACE_ROOT = resolve(import.meta.dirname, '../..')
 const tempDirs: string[] = []
@@ -119,7 +120,7 @@ describe('dsh-gate CLI static & invariant checks', () => {
     const root = makeTempWorkspace()
     const file = join(root,'package.json')
     const pkg = JSON.parse(readFileSync(file,'utf8'))
-    pkg.engines = { node: '^24.22.3 || >=26.13.1', dsh: '0.3.0-rc.4' }
+    pkg.engines = { node: '^24.22.3 || >=26.13.1', dsh: DSH_DECLARED_RANGE }
     writeFileSync(file, JSON.stringify(pkg))
     scaffoldPackage(root, { group:'bundle', name:'sample', role:'bundle' })
     expect(checkManifests(root)).toEqual([])
@@ -130,11 +131,11 @@ describe('dsh-gate CLI static & invariant checks', () => {
     expect(checkManifests(root).some(error => error.includes('engines.node must match'))).toBe(true)
   })
 
-  it('requires shared workspace engines and identical DSH peer/dev ranges', () => {
+  it('requires shared workspace engines, canonical DSH peer ranges and baseline-pinned devDependencies', () => {
     const root = makeTempWorkspace()
     const rootFile = join(root, 'package.json')
     const pkg = JSON.parse(readFileSync(rootFile, 'utf8'))
-    pkg.engines = { node: '^24.22.3 || >=26.13.1', dsh: '0.3.0-rc.4' }
+    pkg.engines = { node: '^24.22.3 || >=26.13.1', dsh: DSH_DECLARED_RANGE }
     writeFileSync(rootFile, JSON.stringify(pkg))
     scaffoldPackage(root, { group: 'core', name: 'seam', role: 'service' })
     scaffoldPackage(root, { group: 'bundle', name: 'bundle-a', role: 'bundle' })
@@ -142,19 +143,30 @@ describe('dsh-gate CLI static & invariant checks', () => {
 
     const seamFile = join(root, 'packages/core/seam/package.json')
     const seam = JSON.parse(readFileSync(seamFile, 'utf8'))
-    seam.peerDependencies['@deepseek-ai/dsh-tools'] = '0.3.0-rc.4'
-    seam.devDependencies['@deepseek-ai/dsh-tools'] = '0.3.0-rc.4'
+    seam.peerDependencies['@deepseek-ai/dsh-tools'] = DSH_DECLARED_RANGE
+    seam.devDependencies['@deepseek-ai/dsh-tools'] = DSH_BUILD_BASELINE
     writeFileSync(seamFile, JSON.stringify(seam))
     expect(checkManifests(root)).toEqual([])
 
-    seam.devDependencies['@deepseek-ai/dsh-tools'] = '0.2.2-rc.5'
+    // DevDependencies must stay pinned to the exact build baseline, never mirror the declared peer range.
+    seam.devDependencies['@deepseek-ai/dsh-tools'] = DSH_DECLARED_RANGE
     writeFileSync(seamFile, JSON.stringify(seam))
-    expect(checkManifests(root).some(error => error.includes('mirrored with identical range'))).toBe(true)
+    expect(checkManifests(root).some(error => error.includes(`must stay pinned to the build baseline ${DSH_BUILD_BASELINE}`))).toBe(true)
 
-    seam.peerDependencies['@deepseek-ai/dsh-tools'] = '>=0.3.0-rc.4 <0.4.0-0'
-    seam.devDependencies['@deepseek-ai/dsh-tools'] = '>=0.3.0-rc.4 <0.4.0-0'
+    // DSH peers must cover the canonical declared 0.3 line, not only the verified sub-range.
+    seam.devDependencies['@deepseek-ai/dsh-tools'] = DSH_BUILD_BASELINE
+    seam.peerDependencies['@deepseek-ai/dsh-tools'] = DSH_VERIFIED_RANGE
+    writeFileSync(seamFile, JSON.stringify(seam))
+    expect(checkManifests(root).some(error => error.includes('must match the canonical declared DSH range'))).toBe(true)
+
+    // A non-peer DSH devDependency must pin the same exact build baseline.
+    seam.peerDependencies['@deepseek-ai/dsh-tools'] = DSH_DECLARED_RANGE
+    seam.devDependencies['@deepseek-ai/dsh-extra'] = DSH_BUILD_BASELINE
     writeFileSync(seamFile, JSON.stringify(seam))
     expect(checkManifests(root)).toEqual([])
+    seam.devDependencies['@deepseek-ai/dsh-extra'] = '0.3.0-rc.3'
+    writeFileSync(seamFile, JSON.stringify(seam))
+    expect(checkManifests(root).some(error => error.includes(`must pin the build baseline ${DSH_BUILD_BASELINE}`))).toBe(true)
 
     seam.peerDependencies['@deepseek-ai/dsh-tools'] = '>=0.3.0-rc.4'
     seam.devDependencies['@deepseek-ai/dsh-tools'] = '>=0.3.0-rc.4'
@@ -163,6 +175,11 @@ describe('dsh-gate CLI static & invariant checks', () => {
     const errors = checkManifests(root)
     expect(errors.some(error => error.includes('bounded SemVer range'))).toBe(true)
     expect(errors.some(error => error.includes('engines.dsh must match'))).toBe(true)
+
+    // The root engines.dsh itself must stay on the canonical declared 0.3 line.
+    pkg.engines.dsh = '0.3.0-rc.4'
+    writeFileSync(rootFile, JSON.stringify(pkg))
+    expect(checkManifests(root).some(error => error.includes('must equal the canonical declared DSH range'))).toBe(true)
   })
 
   it('rejects standalone global packages that depend on Werden and core packages that depend back', () => {

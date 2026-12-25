@@ -17,6 +17,7 @@ import {
 import { cn } from "../../../lib/utils.ts"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../../ui/tooltip.tsx"
 
+import { ResearchAnnouncementCenter } from "../announcement-center/announcement-center.tsx"
 import type { ResearchTopbarProps } from "./research-types.ts"
 
 /** WERDEN IDENTITY 03 — A · Flow (渐宽连弧)，使用语义图表色阶自动适配明暗与皮肤。 */
@@ -141,6 +142,7 @@ function ResearchTopbar({
   onViewChange,
   viewPillLabel,
   headerActions,
+  announcements,
   onToggleSidebar,
   onDetailOpenChange,
   onExit,
@@ -276,11 +278,15 @@ function ResearchTopbar({
         ) : null}
       </div>
 
-      {/* 右段：轻量页面操作 + 右侧详情栏折叠/展开键 + 最小化/最大化/关闭三键 */}
+      {/* 右段：轻量页面操作 + 公告铃铛 + 右侧详情栏折叠/展开键 + 最小化/最大化/关闭三键 */}
       <div className="flex min-w-0 items-center justify-end gap-1">
         {headerActions ? (
           <div className="flex min-w-0 items-center gap-1.5">{headerActions}</div>
         ) : null}
+
+        {announcements === false ? null : (
+          <ResearchAnnouncementCenter {...(announcements ?? {})} />
+        )}
 
         {showDetailToggle ? (
           <button

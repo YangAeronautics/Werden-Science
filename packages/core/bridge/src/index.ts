@@ -39,9 +39,16 @@ import { registerHubRpc } from './hub-rpc.ts'
 import { handleIngestAndEngines, isIngestAndEnginesRoute, EngineRouteError } from './ingest-and-engines.ts'
 import { handleDiagnostics, isDiagnosticsRoute } from './diagnostics.ts'
 import { handleFirstRunRoute, isFirstRunRoute } from './first-run-routes.ts'
+import {
+  createContextUpdaterController,
+  handleUpdaterRoute,
+  UpdaterRequestError,
+  type UpdaterControllerOptions,
+} from './updater.ts'
 import { cancelActiveInstitutionLogin, handleInstitutionRoute, isInstitutionRoute } from './institutions.ts'
 import { serveOnboardingMedia } from './onboarding-media.ts'
 import { serveResearchAgentAvatar } from './research-agent-avatars.ts'
+import { serveAnnouncements } from './announcements.ts'
 import { handleToolProbeRoute, isToolProbeRoute } from './tool-probes.ts'
 import { handleRuntimeBootstrapRoute, RuntimeBootstrapController, type RuntimeBootstrapRunners } from './runtime-bootstrap.ts'
 import { handleInsights, insightsService, InsightsRouteError, isInsightsRoute, noteInsightInteraction } from './insights.ts'
@@ -89,6 +96,13 @@ export { snapshotRetrieval, snapshotRetrieverStatus }
 
 export { projectComposerState, projectRecord, projectTurns }
 export { hubOperation, hubRoutes } from './hub-operations.ts'
+export {
+  UpdaterController,
+  UpdaterRequestError,
+  createContextUpdaterController,
+  handleUpdaterRoute,
+  type UpdaterControllerOptions,
+} from './updater.ts'
 
 export const name = 'werden-bridge'
 /** Pinned pdf.js worker bytes; null when the asset cannot be resolved in this install. */
@@ -334,6 +348,7 @@ export interface BridgeOptions {
   textCurator?: TextCuratorProvider
   experimentExtractor?: ExperimentExtractorProvider
   runtimeBootstrapRunners?: RuntimeBootstrapRunners
+  updater?: UpdaterControllerOptions | undefined
 }
 
 declare module '@deepseek-ai/cordis' {
@@ -349,6 +364,11 @@ export function apply(ctx: Context, options: BridgeOptions = {}) {
   const catalogSource = () => resolveHostModelCatalog<HostModelCatalog>(ctx, host as unknown as ModelHost | undefined)
   ctx.effect(() => () => clearPackagePreviews(ctx))
   const runtimeBootstrap = new RuntimeBootstrapController(ctx, ws, options.runtimeBootstrapRunners)
+  const updater = createContextUpdaterController(ctx, {
+    ...(options.updater ?? {}),
+    autoCheck: options.updater?.autoCheck ?? true,
+  })
+  ctx.effect(() => () => updater.dispose())
   const decisions = agents.objectDecisions
   if (decisions?.attachAuthority) {
     ctx.effect(() => decisions.attachAuthority(decisionAuthority(host as unknown as StreamHost)))
@@ -466,6 +486,7 @@ export function apply(ctx: Context, options: BridgeOptions = {}) {
       if ((get || req.method === 'HEAD') && await serveSkillEffect(route, req, res, signal)) return
       if ((get || req.method === 'HEAD') && await serveOnboardingMedia(route, req, res, signal)) return
       if ((get || req.method === 'HEAD') && await serveResearchAgentAvatar(route, req, res, signal)) return
+      if ((get || req.method === 'HEAD') && await serveAnnouncements(route, req, res, signal)) return
       if (get && await serveWorkspaceFiles(ws, route, q, res, signal)) return
 
       const imgMatch = get ? /^materials\/([^/]+)\/image$/.exec(route) : null
@@ -719,6 +740,13 @@ export function apply(ctx: Context, options: BridgeOptions = {}) {
         value = await composerMcp(ctx.get('mcpManager' as never))
       } else if (get && route === 'graph') {
         value = ws.snapshot(q.get('topicId') ?? undefined, q.get('includeArchived') === 'true')
+      } else if (route === 'updater' || route.startsWith('updater/')) {
+        try {
+          value = await handleUpdaterRoute(updater, route, req.method ?? '', () => optionalBody(req), signal)
+        } catch (cause) {
+          if (cause instanceof UpdaterRequestError) throw new RequestError(cause.status, cause.code, cause.message)
+          throw cause
+        }
       } else if (isDiagnosticsRoute(route)) {
         if (!get) throw new RequestError(405, 'METHOD_NOT_ALLOWED', '不支持此操作')
         value = await handleDiagnostics(ctx, ws, host as unknown as ModelHost, signal)

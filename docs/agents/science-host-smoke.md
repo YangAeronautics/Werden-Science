@@ -1,8 +1,8 @@
 # 在临时 profile 复验科研工作台
 
-> **当前目标（2026-12-24）：** 脚本默认目标为 `@deepseek-ai/dsh@0.3.0-rc.4`（编译基线；Node `^24.22.3 || >=26.13.1`）。当前公开分发修订 **v0.1.0-r5** 已在真实 Web 与 Desktop 宿主对 DSH `0.3.0-rc.1` / `0.3.0-rc.2` / `0.3.0-rc.3` / `0.3.0-rc.4`（Windows x64）全部验收通过，使用离线脚本模型 fixture（Web 使用官方 `github:` 固定提交安装，Desktop 使用官方 Windows x64 安装包矩阵）；真实外部模型、npm 发布与 post-npm 安装、旧修订原地升级、TUI/headless 与其他平台仍未验证。`v0.1.0-r4` 仍可访问、仅声明 `0.3.0-rc.2`–`0.3.0-rc.4`、不自动升级；`v0.1.0-r3` 仍可访问、仅声明 `0.3.0-rc.4`、不自动升级；旧的 `v0.1.0` / `v0.1.0-r2` 不再提供；npm 尚未发布。DSH `0.3.0-rc.5`、`0.3.0` 正式版、`0.4.0-alpha.1`、`0.2.x` 以及低于 rc.1 的 `0.3.0-alpha.*`（无官方 Windows 安装包）均未验证、不支持。下文标注 `0.2.2-rc.5` / `0.2.3-alpha.3` 的历史段落仅作证据保留，不再代表当前支持范围。
+> **当前目标（2026-12-26）：** 脚本默认目标仍为 `@deepseek-ai/dsh@0.3.0-rc.4`（编译基线；Node `^24.22.3 || >=26.13.1`），并允许 `0.3.0-rc.5` 作为验收目标。下一候选已在真实 Web 与 Desktop 宿主对 DSH `0.3.0-rc.1`–`0.3.0-rc.5`（Windows x64）全部验收通过，单源已验证范围更新为 rc.1–rc.5（离线脚本模型 fixture；Web 使用官方 `github:` 固定提交安装，Desktop 使用官方 Windows x64 安装包矩阵；策略 B 警告 C8 双端均已验证）。当前公开分发修订 **v0.1.0-r5** 仍只验证 `0.3.0-rc.1`–`0.3.0-rc.4`。下一候选 D3_final 复验与发布待完成；真实外部模型、npm 发布与 post-npm 安装、旧修订原地升级、TUI/headless 与其他平台仍未验证。`v0.1.0-r4` 仅声明 rc.2–rc.4、`v0.1.0-r3` 仅声明 rc.4；旧 `v0.1.0` / `v0.1.0-r2` 不再提供；npm 尚未发布。`0.3.0` 正式版及后续 0.3.x 属声明范围内未验证（显示不阻断警告）；`0.4.0-alpha.1`、`0.2.x` 以及低于 rc.1 的 `0.3.0-alpha.*`（无官方 Windows 安装包）不在声明范围/不支持。下文标注 `0.2.2-rc.5` / `0.2.3-alpha.3` 的历史段落仅作证据保留，不再代表当前支持范围。
 
-脚本调用 npm 发行版 `@deepseek-ai/dsh@0.3.0-rc.4` 的 `runProfile`，从自带的 `web` 模板创建 profile，让 OS 在 `127.0.0.1` 分配端口。不是访问当前桌面 GUI，也不是在测试里拼一个 Cordis 替身。
+脚本调用 npm 发行版 `@deepseek-ai/dsh@0.3.0-rc.4`（或显式 `WERDEN_SMOKE_RELEASE=0.3.0-rc.5` 的验收前缀）的 `runProfile`，从自带的 `web` 模板创建 profile，让 OS 在 `127.0.0.1` 分配端口。不是访问当前桌面 GUI，也不是在测试里拼一个 Cordis 替身。
 
 ## Windows 示例
 
@@ -30,7 +30,7 @@ Linux/macOS 同样设置两个环境变量；浏览器路径改为本机 Chromiu
 pnpm run smoke:science-host --object-detail
 ```
 
-也可使用 `node scripts/smoke-science-host.mjs --object-detail`。这是单独的离线场景，不能与 `--backend-only`、其他场景或 `WERDEN_SMOKE_API_KEY` 合用。缺少浏览器、对应的 `0.3.0-rc.4` 安装或 `playwright-core` 报 `EXTERNAL_REQUIRED`，非零退出。不要指向个人 profile 或连接正在使用的浏览器。
+也可使用 `node scripts/smoke-science-host.mjs --object-detail`。这是单独的离线场景，不能与 `--backend-only`、其他场景或 `WERDEN_SMOKE_API_KEY` 合用。缺少浏览器、对应的 `0.3.0-rc.4`/`0.3.0-rc.5` 隔离安装或 `playwright-core` 报 `EXTERNAL_REQUIRED`，非零退出。不要指向个人 profile 或连接正在使用的浏览器。
 
 - 数据准备仅在新建的空科研根中进行。通过 `ctx.werdenWorkspace`、对象存储及问题画布公开服务写入标为测试的两课题、三个问题和八类对象；公共实验条目与实验对象特意使用相同 UUID，但来源为未锚定的合成条目。它们不是科研证据，不会进入个人科研根。未发布调研保持空白，不绕过审计发布。
 - 脚本通过真实宿主签发的登录链接进入新浏览器，使用首启说明的「继续」和可选 Key 引导的「关闭」，不代答宿主审批。点击科研入口及画布节点，同时核对页面发起的鉴权请求、课题、类型、版本、角色和右栏内容。实验验证结构化方案与运行记录、经问题详情再次打开并仅带入引用；公共库从「素材库 → 实验指标 → 搜索测试条目 → 查看出处」进入另一条路由。演示验证多文件、v2 → v1 → 默认 → v1、原标签、窄栏、全宽与输入坞，取消冻结不写入。另查共享只读构想、CSV 样本、TeX 源文、未发布调研、空专利和 Tavotto 无成图状态。
@@ -51,7 +51,7 @@ pnpm run smoke:science-host --object-detail-content
 
 ## 验证 alpha.3（历史）
 
-`WERDEN_SMOKE_RELEASE` 默认值为 `0.3.0-rc.4`（当前构建/编译基线，且只接受精确目标值；浮动 tag 和与安装包版本不符的值均拒绝）。当前公开分发修订 v0.1.0-r5 已声明并在真实 Web/Desktop 验收 `0.3.0-rc.1`–`0.3.0-rc.4`（Windows x64，离线脚本模型 fixture；Web 使用官方 `github:` 安装、Desktop 使用官方 Windows x64 安装包矩阵）。DSH `0.3.0-rc.5`、`0.3.0` 正式版、`0.4.0-alpha.1`、`0.2.x` 及低于 rc.1 的 `0.3.0-alpha.*` 不在当前支持范围。用独立 npm 前缀和该发行版支持的 Node（`^24.22.3 || >=26.13.1`），不覆盖其他安装的依赖。下面的旧版本段落仅保留为历史记录，当前构建已不再声明支持 `0.2.2-rc.5` / `0.2.3-alpha.3`：
+`WERDEN_SMOKE_RELEASE` 默认值为 `0.3.0-rc.4`（当前构建/编译基线），验收工具允许列表包含精确目标 `0.3.0-rc.4` 与 `0.3.0-rc.5`；浮动 tag 和与安装包版本不符的值均拒绝。下一候选已在真实 Web/Desktop 验收 `0.3.0-rc.1`–`0.3.0-rc.5`（Windows x64，离线脚本模型 fixture；Web 使用官方 `github:` 安装、Desktop 使用官方 Windows x64 安装包矩阵；单源 verified 已到 rc.5）；当前公开 r5 仍只验证到 rc.4。DSH `0.3.0` 正式版及后续 0.3.x 属声明范围内未验证（界面显示不阻断警告）；`0.4.0-alpha.1`、`0.2.x` 及低于 rc.1 的 `0.3.0-alpha.*` 不在声明范围/不支持。用独立 npm 前缀和该发行版支持的 Node（`^24.22.3 || >=26.13.1`），不覆盖其他安装的依赖。下面的旧版本段落仅保留为历史记录，当前构建已不再声明支持 `0.2.2-rc.5` / `0.2.3-alpha.3`：
 
 ```powershell
 $env:WERDEN_SMOKE_RELEASE = '0.2.3-alpha.3'

@@ -1,6 +1,6 @@
 import { awaitParsedPaper } from './parse-fixtures.ts'
 import { ParseJobQueue } from '../src/parse-job-queue.ts'
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
@@ -615,6 +615,40 @@ describe('figure & table extraction, OCR, glossary, and vision enrichment pipeli
       expect(qa.reason).toBe('TEXT_ONLY_QA')
       expect(qa.answer).toContain('双分支编码器')
       expect(capturedBody?.messages?.some(m => m.role === 'assistant' && m.content === '上一轮回答')).toBe(true)
+
+      // A table may carry a rendered crop (imageName), but table dialogue must stay text-only: never send image_url.
+      const tableFigureDir = join(ws.pathFor('libraryDerived'), paper.paperId, 'parse', 'p2', 'figures')
+      mkdirSync(tableFigureDir, { recursive: true })
+      writeFileSync(
+        join(tableFigureDir, 'table.png'),
+        Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=', 'base64'),
+      )
+      ws.materialGallery.upsertParsedFigure({
+        materialId: mat.materialId,
+        anchorId: mat.anchorId,
+        paperId: paper.paperId,
+        parseId: 'p2',
+        kind: 'table',
+        title: '结果对比表',
+        caption: 'Table 1. Results comparison.',
+        summaryTagZh: '结果对比表',
+        paperType: 'method',
+        figureTaxonomy: 'result_table',
+        imageName: 'table.png',
+      })
+      capturedBody = null
+      const tableQa = await provider.answerPaperDialogue!(
+        paper.paperId,
+        '表 1 的主要结果是什么？',
+        new AbortController().signal,
+        { materialId: mat.materialId, figureLabel: 'Table 1' },
+      )
+      expect(tableQa.degraded).toBe(true)
+      expect(tableQa.reason).toBe('TEXT_ONLY_QA')
+      expect(tableQa.answer).toContain('双分支编码器')
+      const tableUserContent = capturedBody?.messages?.find(m => m.role === 'user')?.content
+      expect(typeof tableUserContent).toBe('string')
+      expect(JSON.stringify(tableUserContent)).not.toContain('image_url')
 
       const termExp = await provider.explainMaterialTerm!(
         'PoseEstimation',

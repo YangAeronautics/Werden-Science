@@ -241,7 +241,9 @@ export class WerdenLiteratureService extends Service {
           throw new HarnessError('未找到该论文对应的图表素材', 'MATERIAL_NOT_FOUND')
         }
         let imageBytes: Buffer | undefined
-        if (target.imageName) {
+        // Tables are answered from their caption/notes/text only: even when a rendered table crop exists
+        // (`imageName`), never send it as an `image_url`; `TEXT_ONLY_QA` is the explicit table-dialogue contract.
+        if (target.kind !== 'table' && target.imageName) {
           try {
             imageBytes = await readFigureImage(workspace, target.paperId, target.parseId, target.imageName, signal)
           } catch (err) {

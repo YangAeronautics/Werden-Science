@@ -17,9 +17,12 @@ import { tmpdir } from 'node:os'
 import { basename, delimiter, dirname, join, resolve } from 'node:path'
 import { createRequire } from 'node:module'
 import { StringDecoder } from 'node:string_decoder'
+import { DSH_BUILD_BASELINE } from '../packages/core/contracts/src/dsh-compatibility.ts'
 
-export const DEFAULT_DSH_RELEASE = '0.3.0-rc.4'
-export const SUPPORTED_DSH_RELEASES = Object.freeze([DEFAULT_DSH_RELEASE])
+export const DEFAULT_DSH_RELEASE = DSH_BUILD_BASELINE
+/** Acceptance-tool acceptance host version; real Web+Desktop acceptance made rc.5 part of the verified range via dsh-compatibility.ts. */
+export const RC5_ACCEPTANCE_RELEASE = '0.3.0-rc.5'
+export const SUPPORTED_DSH_RELEASES = Object.freeze([DEFAULT_DSH_RELEASE, RC5_ACCEPTANCE_RELEASE])
 
 export const PLUGIN_CLAUDE_ARGS = Object.freeze([
   '-p',

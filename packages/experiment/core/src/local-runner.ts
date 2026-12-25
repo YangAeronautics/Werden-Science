@@ -270,6 +270,29 @@ export function isProcessGroupAlive(pgid: number | undefined): boolean {
   }
 }
 
+/**
+ * Terminate one local Windows PID: prefer `taskkill /T /F` so the whole tree goes, but fall back to
+ * native TerminateProcess (`process.kill(..., 'SIGKILL')`) when taskkill errors or hangs. Some Windows
+ * hosts leave taskkill blocked for seconds; stop() must still be able to confirm the run stopped.
+ * A cancelled stop never sends the fallback signal.
+ */
+export async function terminateWindowsPid(pid: number, signalErrors: string[], signal?: AbortSignal): Promise<void> {
+  if (!isPidAlive(pid)) return
+  signal?.throwIfAborted()
+  try {
+    await execFileAsync('taskkill', ['/T', '/F', '/PID', String(pid)], { timeout: 1500, windowsHide: true, signal })
+  } catch (error) {
+    signalErrors.push(`taskkill PID ${pid}: ${error instanceof Error ? error.message : String(error)}`)
+    signal?.throwIfAborted()
+    if (!isPidAlive(pid)) return
+    try {
+      process.kill(pid, 'SIGKILL')
+    } catch (fallbackError) {
+      signalErrors.push(`kill PID ${pid}: ${fallbackError instanceof Error ? fallbackError.message : String(fallbackError)}`)
+    }
+  }
+}
+
 export function parseNvidiaSmiCsv(output: string): ComputeGpuInfo[] {
   const out: ComputeGpuInfo[] = []
   for (const raw of output.split(/\r?\n/)) {
@@ -784,11 +807,7 @@ export class LocalComputeRunner implements ComputeRunner {
       // Supervisor first: it must not outlive the child and record a "failed" terminal state caused by our own kill.
       for (const pid of [supPid, childPid]) {
         if (pid === undefined || !isPidAlive(pid)) continue
-        try {
-          await execFileAsync('taskkill', ['/T', '/F', '/PID', String(pid)], { timeout: 5000, windowsHide: true, signal })
-        } catch (error) {
-          signalErrors.push(`taskkill PID ${pid}: ${error instanceof Error ? error.message : String(error)}`)
-        }
+        await terminateWindowsPid(pid, signalErrors, signal)
       }
       // The caller's cancellation is reported even though some signals may already have been delivered.
       signal?.throwIfAborted()

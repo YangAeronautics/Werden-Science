@@ -1,0 +1,85 @@
+name: Release Tooling
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/release-tooling.yml
+      - .github/workflows/next-release.yml
+      - .github/workflows/stable-release.yml
+      - scripts/github-bundle-delivery.mjs
+      - scripts/github-bundle-runtime.mjs
+      - scripts/github-bundle-unpack.py
+      - scripts/github-bundle-vendor.mjs
+      - scripts/github-bundle-distribute.mjs
+      - scripts/github-bundle-license-supplements.json
+      - scripts/github-bundle-license-supplements/**
+      - scripts/README-github-bundle-delivery.md
+      - scripts/github-bundle-license-review.md
+      - scripts/audit-prebuilt.mjs
+      - scripts/validate-github-bundle-tool.mjs
+      - scripts/tests/github-bundle-delivery.spec.ts
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/release-tooling.yml
+      - .github/workflows/next-release.yml
+      - .github/workflows/stable-release.yml
+      - scripts/github-bundle-delivery.mjs
+      - scripts/github-bundle-runtime.mjs
+      - scripts/github-bundle-unpack.py
+      - scripts/github-bundle-vendor.mjs
+      - scripts/github-bundle-distribute.mjs
+      - scripts/github-bundle-license-supplements.json
+      - scripts/github-bundle-license-supplements/**
+      - scripts/README-github-bundle-delivery.md
+      - scripts/github-bundle-license-review.md
+      - scripts/audit-prebuilt.mjs
+      - scripts/validate-github-bundle-tool.mjs
+      - scripts/tests/github-bundle-delivery.spec.ts
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-tooling-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate prebuilt bundle tooling
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check release tooling syntax
+        shell: bash
+        run: |
+          node --check scripts/github-bundle-delivery.mjs
+          node --check scripts/github-bundle-vendor.mjs
+          node --check scripts/github-bundle-distribute.mjs
+          node --check scripts/audit-prebuilt.mjs
+
+      - name: Validate delivery tool rules
+        run: node scripts/validate-github-bundle-tool.mjs
+
+      - name: Run delivery tooling tests
+        env:
+          PYTHON: python3
+        run: pnpm exec vitest run scripts/tests/github-bundle-delivery.spec.ts --reporter=dot

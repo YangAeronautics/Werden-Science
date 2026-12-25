@@ -15,9 +15,16 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import semver from 'semver'
 import { listPackageEntries, readJsonOrJsonc } from './dsh-gate.mjs'
+import {
+  DSH_BUILD_BASELINE,
+  DSH_DECLARED_RANGE,
+  DSH_VERIFIED_LABEL,
+  DSH_VERIFIED_RANGE,
+} from '../packages/core/contracts/src/dsh-compatibility.ts'
 
 const INTERNAL_SCOPE = '@werden-science/'
 const DSH_PACKAGE_PREFIX = '@deepseek-ai/dsh'
+const isDshDependency = name => name === DSH_PACKAGE_PREFIX || name.startsWith(`${DSH_PACKAGE_PREFIX}-`)
 const DEPENDENCY_SECTIONS = [
   'dependencies',
   'peerDependencies',
@@ -112,9 +119,29 @@ export function checkReleaseReadiness(rootDir) {
   }
   if (publicEntries.length === 0) errors.push('no public packages found under packages/*/*')
 
+  // Strategy B manifest policy: engines.dsh + DSH peerDependencies declare the whole 0.3 line; devDependencies
+  // stay pinned to the exact build baseline. The canonical ranges live in
+  // packages/core/contracts/src/dsh-compatibility.ts and are imported by both release and source gates.
+  if (rootPkg.engines?.dsh !== DSH_DECLARED_RANGE) {
+    errors.push(`root package.json: engines.dsh must be "${DSH_DECLARED_RANGE}", got ${JSON.stringify(rootPkg.engines?.dsh)}`)
+  }
+
   for (const entry of publicEntries) {
     const { manifest, dir } = entry
     const name = manifest.name
+    if (manifest.engines?.dsh !== DSH_DECLARED_RANGE) {
+      errors.push(`${name}: engines.dsh must be "${DSH_DECLARED_RANGE}", got ${JSON.stringify(manifest.engines?.dsh)}`)
+    }
+    for (const [dependency, range] of Object.entries(manifest.peerDependencies ?? {})) {
+      if (isDshDependency(dependency) && range !== DSH_DECLARED_RANGE) {
+        errors.push(`${name}: peerDependencies["${dependency}"] must be "${DSH_DECLARED_RANGE}", got ${JSON.stringify(range)}`)
+      }
+    }
+    for (const [dependency, range] of Object.entries(manifest.devDependencies ?? {})) {
+      if (isDshDependency(dependency) && range !== DSH_BUILD_BASELINE) {
+        errors.push(`${name}: devDependencies["${dependency}"] must stay pinned to build baseline "${DSH_BUILD_BASELINE}", got ${JSON.stringify(range)}`)
+      }
+    }
     if (manifest.version !== rootPkg.version) {
       errors.push(`${name}: version ${manifest.version ?? '(missing)'} does not match root ${rootPkg.version ?? '(missing)'}`)
     }
@@ -499,8 +526,11 @@ async function main() {
   } else {
     console.log(`[PASS] release manifests: ${entries.length} public packages at ${rootPkg.version}`)
     console.log(`       declared DSH range: ${rootPkg.engines?.dsh ?? '(none)'}`)
-    if (options.dsh) console.log(`       DSH ${options.dsh}: all published package manifests accept it`)
-    else console.log('       pass --dsh <version> to verify the DSH compatibility rule')
+    console.log(`       verified DSH range: ${DSH_VERIFIED_LABEL} (${DSH_VERIFIED_RANGE}); build baseline ${DSH_BUILD_BASELINE}`)
+    if (options.dsh) {
+      const verified = semver.valid(options.dsh) && semver.satisfies(options.dsh, DSH_VERIFIED_RANGE, { includePrerelease: true })
+      console.log(`       DSH ${options.dsh}: all published package manifests accept it (${verified ? 'verified range' : 'declared range, unverified — runtime notice expected'})`)
+    } else console.log('       pass --dsh <version> to verify the DSH compatibility rule')
   }
 
   if (readabilityErrors.length > 0) {

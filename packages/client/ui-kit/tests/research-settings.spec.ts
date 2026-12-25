@@ -209,6 +209,11 @@ describe('merged cloud-account line stays intact', () => {
           apiConfigured: true,
           providerId: 'werden-cloud',
           degradedReason: '云账号服务不可达',
+          oidc: {
+            phase: 'error',
+            error: { code: 'OIDC_DISCOVERY_FAILED', message: '无法连接科研账号服务，请检查网络后重试。' },
+            accountConsoleUrl: 'https://accounts.werdenai.com/realms/werden/account/',
+          },
         },
       })
     )
@@ -216,8 +221,10 @@ describe('merged cloud-account line stays intact', () => {
     expect(view.host.querySelector('[data-slot="research-settings-drawer-notice"]')).not.toBeNull()
     const account = view.host.querySelector('[data-slot="research-settings-account"]')
     expect(account).not.toBeNull()
-    expect(account!.textContent).toContain('云账号服务暂不可达')
-    expect(account!.textContent).toContain('云账号服务不可达')
+    expect(account!.querySelector('[data-slot="oidc-account-card"]')?.getAttribute('data-phase')).toBe('error')
+    expect(account!.textContent).toContain('登录未完成')
+    expect(account!.textContent).toContain('科研账号服务暂时不可用，请稍后重试。')
+    expect(account!.textContent).not.toContain('无法连接科研账号服务，请检查网络后重试。')
 
     await view.unmount()
   })

@@ -1,8 +1,8 @@
-import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it, vi } from 'vitest'
 import * as plugin from '../src/index.ts'
+import { listenFetchSafe } from './fetch-safe-server.ts'
 import {
   ensureRoutableSessionModel,
   isClearDefaultModelRequest,
@@ -223,9 +223,11 @@ async function createBridgeModelFixture(options: { catalogSource?: 'session' | '
   const catalogSource = options.catalogSource ?? 'session'
   const ctx = new Context()
   let handler: ((req: IncomingMessage, res: ServerResponse) => Promise<void>) | undefined
-  const server = createServer((req, res) => (handler ? void handler(req, res) : res.writeHead(404).end()))
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
-  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/werden/api/`
+  const server = await listenFetchSafe((req, res) => {
+    if (handler) void handler(req, res)
+    else res.writeHead(404).end()
+  })
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/werden/api/`
 
   let activeSelection: HostModelSelection | null = null
   let defaultSelection: HostModelSelection = { ...SAMPLE_CATALOG.default }

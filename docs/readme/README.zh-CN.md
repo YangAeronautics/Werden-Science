@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="#核心能力"><img src="https://img.shields.io/badge/%E2%9C%A6%20AI%20Research%20Lab-6e40c9?style=flat" alt="AI Research Lab" /></a>
-  <a href="#兼容性"><img src="https://img.shields.io/badge/DSH-0.3.0--rc.1--rc.4-7c5cff?style=flat" alt="已在 DeepSeek Harness 0.3.0-rc.1 至 0.3.0-rc.4（Windows x64）验证" /></a>
+  <a href="#兼容性"><img src="https://img.shields.io/badge/DSH-0.3.0--rc.1--rc.5-7c5cff?style=flat" alt="已在 DeepSeek Harness 0.3.0-rc.1 至 0.3.0-rc.5（Windows x64）验证" /></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-MIT-1f6feb?style=flat" alt="License: MIT" /></a>
   <a href="#wechat"><img src="https://img.shields.io/badge/%E5%BE%AE%E4%BF%A1%E7%BE%A4-%E6%89%AB%E7%A0%81%E5%8A%A0%E5%85%A5-2da44e?style=flat&amp;logo=wechat&amp;logoColor=white" alt="扫码加入 Werden Science 微信交流群" /></a>
 </p>
@@ -21,7 +21,7 @@
 <!-- Hero：最终选择 15B（Aureate Cobalt · Cobalt Engraving），来源见 ../../docs/assets/readme/hero/README.md -->
 <p align="center"><a href="../../docs/assets/readme/hero.png"><img src="../../docs/assets/readme/hero.png" alt="Werden Science Hero：官方蓝渐变轨道笔尖 Logo 与 Werden Science 字标，深墨蓝底上的钴蓝雕刻轨道线，以及标语 Your open-source multi-agent research lab inside DeepSeek Harness." width="920" /></a></p>
 
-<p align="center"><sub><a href="#在-deepseek-harness-中安装">安装与源码</a> · <a href="#兼容性">兼容性</a> · <a href="../README.md">架构文档</a> · <a href="../../packages/core/bridge/assets/onboarding/G01.gif">观看画布动图演示 ↗</a> · DSH <code>0.3.0-rc.1–rc.4</code> · Windows x64 已验证（Web 与 Desktop）· npm 尚未发布</sub></p>
+<p align="center"><sub><a href="#在-deepseek-harness-中安装">安装与源码</a> · <a href="#兼容性">兼容性</a> · <a href="../README.md">架构文档</a> · <a href="../../packages/core/bridge/assets/onboarding/G01.gif">观看画布动图演示 ↗</a> · DSH <code>0.3.0-rc.1–rc.5</code> · Windows x64 已验证（Web 与 Desktop）· npm 尚未发布</sub></p>
 
 ## 核心能力
 
@@ -172,11 +172,13 @@
 
 ## 在 DeepSeek Harness 中安装
 
-> **发布状态（2026-12-24）：** `@werden-science/*` 尚未发布到 npm。当前公开分发修订为 **v0.1.0-r5**（包内版本 `0.1.0`，分发提交 `def56ed3a5586e0cc363acd0f506e41ed30524ae`，源码提交 `f9500e48c7f570dc15eee1ee7dc19e5a500895d0`，tag / Release `v0.1.0-r5`），面向 **`@deepseek-ai/dsh@0.3.0-rc.1` 至 `0.3.0-rc.4` 的 Windows x64**（编译基线 `0.3.0-rc.4`）。上一修订 `v0.1.0-r4` 仍可访问，仅声明 `0.3.0-rc.2`–`0.3.0-rc.4`，不自动升级；`v0.1.0-r3` 仍可访问，仅声明 `0.3.0-rc.4`，不自动升级；旧的 `v0.1.0` / `v0.1.0-r2` 修订不再在本仓提供。真实外部模型、原地升级、`0.3.0-rc.5`、`0.3.0` 正式版、`0.4.0-alpha.1`、0.2 线（含 `0.2.2-rc.5` / `0.2.3-alpha.3`）、低于 rc.1 的 `0.3.0-alpha.*`（无官方 Windows 安装包且未验证）、TUI/headless 以及其他操作系统/架构均未验证或支持。当前发布状态、单仓发布分支安装路径与验收边界见 [docs/operations/publishing.md](../operations/publishing.md)。
+> **发布状态（2026-12-26）：** `@werden-science/*` 尚未发布到 npm。当前公开分发修订仍是 **v0.1.0-r5**（包内版本 `0.1.0`，分发提交 `def56ed3a5586e0cc363acd0f506e41ed30524ae`，源码提交 `f9500e48c7f570dc15eee1ee7dc19e5a500895d0`，tag / Release `v0.1.0-r5`），已在 Windows x64 上对 `@deepseek-ai/dsh@0.3.0-rc.1`–`0.3.0-rc.4` 验证。**下一未发布候选**（包内版本仍为 `0.1.0`）声明 `engines.dsh: ">=0.3.0-rc.1 <0.4.0-0"`；其 rc.5 双端验收证据基线为源码 `4bcda948dc3e39dd9ada8bfdd18b5dfbad546a7a` / 临时分发 `b7a2b8cb3be8c07cab931f43ae0712bd22be0d32`，单源已验证范围已更新为 `0.3.0-rc.1`–`0.3.0-rc.5`；公告栏分支已并入，最终 `D3_final` 复验仍待完成，尚未发布。旧 `v0.1.0-r4`（rc.2–rc.4）与 `v0.1.0-r3`（rc.4）仍可访问且不追溯改范围。`0.3.0` 正式版属声明范围内未验证（显示不阻断警告）；真实外部模型、npm/post-npm 安装、原地升级、`0.4.0-alpha.1`、0.2 线、低于 rc.1 的 `0.3.0-alpha.*`、TUI/headless 与其他操作系统/架构均未验证或支持。
 
-**前置环境：** [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.3.0-rc.1`、`0.3.0-rc.2`、`0.3.0-rc.3` 或 `0.3.0-rc.4`（Windows x64 上已验证的宿主范围；构建基线 `0.3.0-rc.4`）、Node.js `^24.22.3 || >=26.13.1`、以及 `pnpm >= 10.0.0`（DSH `0.3.0-rc.4` 自带 pnpm 11.x）。
+**前置环境：** [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.3.0-rc.1`–`0.3.0-rc.5`（下一候选的已验证宿主范围；当前公开 r5 仍只验证到 rc.4）的 Windows x64、Node.js `^24.22.3 || >=26.13.1`、以及 `pnpm >= 10.0.0`（DSH `0.3.0-rc.4` 自带 pnpm 11.x；编译基线仍为 `0.3.0-rc.4`）。
 
-**1. 隔离贡献者 smoke（目标 `0.3.0-rc.4`）：** `smoke:science-host` 运行在临时隔离安装的 `@deepseek-ai/dsh@0.3.0-rc.4` 上（需 Node.js `^24.22.3 || >=26.13.1`、`pnpm >= 10` 与本机 Chromium/Edge 预览界面；若加 `--backend-only --scripted-model` 则**无需 LLM API Key**，且**完全不改动你的日常 DSH 配置**；完整环境变量与命令见 [docs/agents/science-host-smoke.md](../agents/science-host-smoke.md)）。当前发行已在 `0.3.0-rc.1`、`0.3.0-rc.2`、`0.3.0-rc.3`、`0.3.0-rc.4`（Windows x64）的真实 Web 与 Desktop 宿主用离线脚本模型 fixture 验收通过（Web 使用官方 `github:` 固定提交安装，Desktop 使用官方 Windows x64 安装包矩阵）；真实外部模型未验证。这是贡献者 smoke，不是公开安装渠道：
+> **DSH 版本前提：** DSH 会在加载插件前按插件声明的 `engines.dsh` 范围做准入。若当前 DSH 低于所安装插件版本声明的最低兼容版本，DSH 会直接禁用该插件，插件界面（包括应用内更新器）也无法给出升级提示。因此完整安装包/发布包必须保证携带或要求的 DSH 版本满足声明范围；安装要求更高 DSH 的插件版本前，请先通过 DSH 官方渠道升级 DSH。插件已在运行时，应用内更新器（**设置 → 关于与更新**）会在安装前把目标版本的 `engines.dsh` 与当前 DSH 比较，要求更高 DSH 时拒绝安装并展示当前 DSH 版本、要求版本与升级方法。详见 [docs/operations/plugin-updater.md](../../docs/operations/plugin-updater.md)。
+
+**1. 隔离贡献者 smoke（目标 `0.3.0-rc.4`）：** `smoke:science-host` 运行在临时隔离安装的 `@deepseek-ai/dsh@0.3.0-rc.4` 上（需 Node.js `^24.22.3 || >=26.13.1`、`pnpm >= 10` 与本机 Chromium/Edge 预览界面；若加 `--backend-only --scripted-model` 则**无需 LLM API Key**，且**完全不改动你的日常 DSH 配置**；完整环境变量与命令见 [docs/agents/science-host-smoke.md](../agents/science-host-smoke.md)）。下一候选已在 `0.3.0-rc.1`–`0.3.0-rc.5`（Windows x64）的真实 Web 与 Desktop 宿主用离线脚本模型 fixture 验收通过（Web 使用官方 `github:` 固定提交安装，Desktop 使用官方 Windows x64 安装包矩阵；含已验证范围更新前 rc.5 的非阻断未验证提示）；当前公开 r5 仍只验证 rc.1–rc.4；真实外部模型未验证。这是贡献者 smoke，不是公开安装渠道：
 
 ```bash
 git clone https://github.com/YangAeronautics/Werden-Science.git && cd Werden-Science
@@ -192,7 +194,7 @@ dsh plugin --profile <scratch-profile> add ./packages/bundle/science
 <details>
 <summary>当前发布安装（单仓发布分支）与计划中的 npm 安装</summary>
 
-当前公开的 **v0.1.0-r5**（包内版本 `0.1.0`）由本仓专用发布分支分发为预构建、自包含的 DSH bundle，分发提交为 `def56ed3a5586e0cc363acd0f506e41ed30524ae`（tag / Release `v0.1.0-r5`）。上一修订 `v0.1.0-r4` 仍可访问，仅声明 `0.3.0-rc.2`–`0.3.0-rc.4`，不自动升级；`v0.1.0-r3` 仍可访问，仅声明 `0.3.0-rc.4`，不自动升级；旧 `v0.1.0` / `v0.1.0-r2` 不再在本仓提供。仓库根目录是 24 包 monorepo，**不能**直接作为 DSH 插件安装：
+当前公开的 **v0.1.0-r5**（包内版本 `0.1.0`）由本仓专用发布分支分发为预构建、自包含的 DSH bundle，分发提交为 `def56ed3a5586e0cc363acd0f506e41ed30524ae`（tag / Release `v0.1.0-r5`）。下一候选（包版本 `0.1.0`；rc.5 双端证据基线 `4bcda948…` / 临时 `b7a2b8cb…`，公告栏分支已并入）已有 rc.1–rc.5 双端证据并更新已验证范围，但 **`D3_final` 复验与发布尚待完成**，当前不是公开安装源。上一修订 `v0.1.0-r4` 仍可访问，仅声明 `0.3.0-rc.2`–`0.3.0-rc.4`，不自动升级；`v0.1.0-r3` 仍可访问，仅声明 `0.3.0-rc.4`，不自动升级；旧 `v0.1.0` / `v0.1.0-r2` 不再在本仓提供。仓库根目录是 24 包 monorepo，**不能**直接作为 DSH 插件安装：
 
 ```bash
 dsh plugin --profile <实际-profile> add github:YangAeronautics/Werden-Science#def56ed3a5586e0cc363acd0f506e41ed30524ae
@@ -225,9 +227,9 @@ dsh plugin --profile <实际-profile> add @werden-science/dsh-science@<version>
 | --- | --- |
 | 插件套件 | `@werden-science/dsh-science`（`0.1.0`，24 子包 · 14 角色 · 110 工具 · 34 方法手册） |
 | 编译/构建基线 | **`@deepseek-ai/dsh@0.3.0-rc.4`** — 全部 24 个包使用这一单一基线构建与打包 |
-| 支持宿主 | **`@deepseek-ai/dsh@0.3.0-rc.1`、`0.3.0-rc.2`、`0.3.0-rc.3`、`0.3.0-rc.4` 的 Windows x64** — 当前公开分发修订 **v0.1.0-r5**（包内版本 `0.1.0`）；四版均已在真实 Web 与 Desktop 宿主用离线脚本模型 fixture 验收通过；真实外部模型、原地升级、npm 发布/post-npm 安装与 TUI/headless 未验证 |
-| 上一修订 | **`v0.1.0-r4`** 仍可访问，仅声明 `0.3.0-rc.2`–`0.3.0-rc.4`，不自动升级；**`v0.1.0-r3`** 仍可访问，仅声明 `0.3.0-rc.4`，不自动升级 |
-| 其他宿主版本 | 未验证/不支持：`0.3.0-rc.5`、`0.3.0` 正式版、`0.4.0-alpha.1`、0.2 线（含 `0.2.2-rc.5`、`0.2.3-alpha.3`）、低于 rc.1 的 `0.3.0-alpha.*`（无官方 Windows 安装包且未验证）、其他操作系统/架构、原地升级、真实外部模型与 npm 安装；旧 `0.2.2-rc.5` / `0.2.3-alpha.3` 记录仅作历史；详见 [发布状态](../operations/publishing.md) |
+| 支持宿主 | **`@deepseek-ai/dsh@0.3.0-rc.1`–`0.3.0-rc.5` 的 Windows x64** — 下一候选（S3/D3，包版本 `0.1.0`）已验证范围；五版均已在真实 Web 与 Desktop 宿主用离线脚本模型 fixture 验收通过；当前公开 **v0.1.0-r5** 仍只验证 rc.1–rc.4 |
+| 上一修订 | **`v0.1.0-r4`** 仍可访问，仅声明 `0.3.0-rc.2`–`0.3.0-rc.4`，不自动升级；**`v0.1.0-r3`** 仍可访问，仅声明 `0.3.0-rc.4`，不自动升级；旧范围不追溯 |
+| 其他宿主版本 | 声明范围内未验证（显示不阻断警告）：`0.3.0` 正式版及后续 0.3.x；不在声明范围/宿主禁用：`0.4.0-alpha.1`、0.2 线（含 `0.2.2-rc.5`、`0.2.3-alpha.3`）、低于 rc.1 的 `0.3.0-alpha.*`；其他操作系统/架构、原地升级、真实外部模型、npm 安装与 TUI/headless 未验证；详见 [发布状态](../operations/publishing.md) |
 | Node.js | `^24.22.3 || >=26.13.1`（匹配 DSH `0.3.0-rc.4` 构建基线） |
 
 ### 演进路线

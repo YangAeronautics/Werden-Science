@@ -5,7 +5,6 @@ import {
   Building2Icon,
   CheckCircle2Icon,
   CreditCardIcon,
-  LogOutIcon,
   RefreshCwIcon,
   ShieldAlertIcon,
   TicketIcon,
@@ -18,6 +17,7 @@ import { cn } from "../../../lib/utils.ts"
 import { Badge } from "../../../ui/badge.tsx"
 import { Button } from "../../../ui/button.tsx"
 import { Input } from "../../../ui/input.tsx"
+import { OidcAccountCard, type OidcAccountCardActions } from "../auth-card.tsx"
 
 import type {
   ResearchAccountActions,
@@ -53,12 +53,7 @@ function ResearchAccountDialog({
   onOpenChange,
   onModeChange: _onModeChange,
 }: ResearchAccountDialogProps) {
-  const [authTab, setAuthTab] = React.useState<"login" | "register">("login")
   const [rechargeTab, setRechargeTab] = React.useState<RechargeTab>("redeem")
-  const [email, setEmail] = React.useState("")
-  const [username, setUsername] = React.useState("")
-  const [password, setPassword] = React.useState("")
-  const [inviteCode, setInviteCode] = React.useState("")
   const [redeemCode, setRedeemCode] = React.useState("")
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -81,9 +76,12 @@ function ResearchAccountDialog({
 
   if (!open) return null
 
-  const authenticated = account.status === "authenticated"
-  const showingRecharge = authenticated && mode === "recharge"
+  const oidc = account.oidc
+  const legacyAuthenticated = account.status === "authenticated"
+  const authenticated = oidc ? oidc.phase === "authenticated" : legacyAuthenticated
   const wallet = account.wallet
+  const hasWallet = Boolean(wallet || (account.orgs && account.orgs.length > 0))
+  const showingRecharge = authenticated && mode === "recharge" && hasWallet
   const caps = account.paymentCapabilities ?? {
     redeemCode: true,
     offlineTransfer: true,
@@ -94,40 +92,20 @@ function ResearchAccountDialog({
   const totalMicro = wallet?.totalMicroCny ?? 0
   const lowBalance = totalMicro > 0 && totalMicro < 5 * MICRO_CNY_PER_YUAN
   const zeroBalance = totalMicro <= 0
+  const accountLabel = oidc?.user?.displayName || account.user?.username || account.user?.email || "已登录科研账号"
+  const accountEmail = oidc?.user?.email || account.user?.email || ""
 
-  async function handleAuthSubmit(event: React.FormEvent) {
-    event.preventDefault()
-    setError(null)
-    setNotice(null)
-    const trimmedEmail = email.trim()
-    if (!trimmedEmail || !password) {
-      setError("请填写邮箱与密码。")
-      return
-    }
-    setBusy(true)
-    try {
-      if (authTab === "register") {
-        if (!actions?.onRegister) throw new Error("当前宿主未接入云账号注册接口")
-        await actions.onRegister({
-          email: trimmedEmail,
-          username: username.trim() || trimmedEmail.split("@")[0] || "researcher",
-          password,
-          ...(inviteCode.trim() ? { inviteCode: inviteCode.trim() } : {}),
-        })
-        setPassword("")
-        setAuthTab("login")
-        setNotice("账号已创建，请用刚设置的密码登录。")
-      } else {
-        if (!actions?.onLogin) throw new Error("当前宿主未接入云账号登录接口")
-        await actions.onLogin({ email: trimmedEmail, password })
-        setPassword("")
-        onOpenChange(false)
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusy(false)
-    }
+  const oidcActions: OidcAccountCardActions = {
+    ...(actions?.onOidcLogin ? { onOidcLogin: actions.onOidcLogin } : {}),
+    ...(actions?.onOidcCancel ? { onOidcCancel: actions.onOidcCancel } : {}),
+    ...(actions?.onLogout
+      ? {
+          onLogout: async () => {
+            await actions.onLogout?.()
+            onOpenChange(false)
+          },
+        }
+      : {}),
   }
 
   async function handleRedeemSubmit(event: React.FormEvent) {
@@ -172,20 +150,6 @@ function ResearchAccountDialog({
     }
   }
 
-  async function handleLogout() {
-    if (!actions?.onLogout) return
-    setError(null)
-    setBusy(true)
-    try {
-      await actions.onLogout()
-      onOpenChange(false)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
   async function handleSwitchOrg(orgId: string) {
     if (!actions?.onSwitchOrg || orgId === account.activeOrg?.id) return
     setError(null)
@@ -200,6 +164,9 @@ function ResearchAccountDialog({
     }
   }
 
+  const showOidcCard = oidc !== undefined || !authenticated
+  const showLegacySignedIn = !oidc && authenticated
+
   return (
     <div
       data-slot="research-account-dialog-backdrop"
@@ -207,16 +174,16 @@ function ResearchAccountDialog({
     >
       <button
         type="button"
-        aria-label="关闭云账号弹窗"
+        aria-label="关闭账号弹窗"
         onClick={() => onOpenChange(false)}
         className="absolute inset-0 bg-foreground/35 backdrop-blur-xs"
       />
       <section
         role="dialog"
         aria-modal="true"
-        aria-label={showingRecharge ? "Werden 云钱包与充值" : "登录或注册 Werden 云账号"}
+        aria-label={showingRecharge ? "科研账号云钱包与充值" : "科研账号"}
         data-slot="research-account-dialog"
-        className="relative z-10 flex w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-xl"
+        className="relative z-10 flex max-h-[min(88vh,720px)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-xl"
       >
         <header className="flex items-center justify-between gap-2 border-b border-border/70 px-5 py-3.5">
           <div className="flex min-w-0 items-center gap-2">
@@ -229,12 +196,14 @@ function ResearchAccountDialog({
             </span>
             <div className="min-w-0">
               <h2 className="truncate text-sm font-semibold">
-                {showingRecharge ? "Werden 云钱包与充值" : "Werden 云账号"}
+                {showingRecharge ? "Werden 云钱包与充值" : "科研账号"}
               </h2>
               <p className="truncate text-xs text-muted-foreground">
                 {showingRecharge
-                  ? account.user?.email ?? "已登录云账号"
-                  : "人民币余额透明计费 · 接入主流科研大模型"}
+                  ? accountEmail || "已登录科研账号"
+                  : authenticated
+                    ? accountLabel
+                    : "科研账号 · 安全登录"}
               </p>
             </div>
           </div>
@@ -242,7 +211,7 @@ function ResearchAccountDialog({
             type="button"
             variant="ghost"
             size="icon-xs"
-            aria-label="关闭云账号弹窗"
+            aria-label="关闭账号弹窗"
             data-slot="research-account-dialog-close"
             onClick={() => onOpenChange(false)}
           >
@@ -250,8 +219,8 @@ function ResearchAccountDialog({
           </Button>
         </header>
 
-        <div className="flex flex-col gap-4 p-5">
-          {!account.apiConfigured || account.status === "offline_degraded" ? (
+        <div className="flex flex-col gap-4 overflow-y-auto p-5">
+          {!account.apiConfigured && (authenticated || legacyAuthenticated) && !account.oidc ? (
             <div
               role="status"
               data-slot="research-account-degraded"
@@ -259,12 +228,25 @@ function ResearchAccountDialog({
             >
               <ShieldAlertIcon className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
               <div className="min-w-0">
-                <p className="font-medium">
-                  {!account.apiConfigured ? "尚未配置 Werden 云服务地址" : "云账号服务暂不可达"}
-                </p>
+                <p className="font-medium">尚未配置 Werden 云服务地址</p>
                 <p className="mt-0.5 text-muted-foreground">
                   {account.degradedReason ??
                     "不影响使用 DSH 官方与本地自配模型；配置云服务地址后即可登录充值。"}
+                </p>
+              </div>
+            </div>
+          ) : null}
+          {account.status === "offline_degraded" && hasWallet ? (
+            <div
+              role="status"
+              data-slot="research-account-degraded"
+              className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs text-foreground"
+            >
+              <ShieldAlertIcon className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+              <div className="min-w-0">
+                <p className="font-medium">云钱包服务暂不可达</p>
+                <p className="mt-0.5 text-muted-foreground">
+                  {account.degradedReason ?? "仍可使用 DSH 官方与本地自配模型。"}
                 </p>
               </div>
             </div>
@@ -291,117 +273,54 @@ function ResearchAccountDialog({
             </p>
           ) : null}
 
-          {!authenticated ? (
-            <>
-              <div
-                role="tablist"
-                aria-label="登录或注册"
-                className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={authTab === "login"}
-                  data-slot="research-account-tab-login"
-                  onClick={() => setAuthTab("login")}
-                  className={cn(
-                    "h-8 cursor-pointer rounded-lg text-xs font-medium transition-colors",
-                    authTab === "login"
-                      ? "bg-card text-foreground shadow-2xs"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  邮箱登录
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={authTab === "register"}
-                  data-slot="research-account-tab-register"
-                  onClick={() => setAuthTab("register")}
-                  className={cn(
-                    "h-8 cursor-pointer rounded-lg text-xs font-medium transition-colors",
-                    authTab === "register"
-                      ? "bg-card text-foreground shadow-2xs"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  注册账号
-                </button>
+          {showOidcCard ? (
+            <OidcAccountCard
+              {...(account.oidc ? { oidc: account.oidc } : {})}
+              actions={oidcActions}
+              variant="full"
+              headingLevel={3}
+            />
+          ) : null}
+
+          {showLegacySignedIn ? (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-border/70 bg-muted/35 p-3.5">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-foreground">{accountLabel}</p>
+                <p className="truncate text-xs text-muted-foreground">{accountEmail || "已登录科研账号"}</p>
               </div>
-
-              <form onSubmit={handleAuthSubmit} className="flex flex-col gap-3">
-                <label className="grid gap-1 text-xs font-medium text-muted-foreground">
-                  邮箱地址
-                  <Input
-                    type="email"
-                    required
-                    autoComplete="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="name@university.edu.cn"
-                  />
-                </label>
-
-                {authTab === "register" ? (
-                  <label className="grid gap-1 text-xs font-medium text-muted-foreground">
-                    用户名
-                    <Input
-                      type="text"
-                      name="username"
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      placeholder="科研昵称或姓名"
-                    />
-                  </label>
-                ) : null}
-
-                <label className="grid gap-1 text-xs font-medium text-muted-foreground">
-                  密码
-                  <Input
-                    type="password"
-                    required
-                    minLength={8}
-                    autoComplete={authTab === "register" ? "new-password" : "current-password"}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="至少 8 位密码"
-                  />
-                </label>
-
-                {authTab === "register" ? (
-                  <label className="grid gap-1 text-xs font-medium text-muted-foreground">
-                    邀请码（可选）
-                    <Input
-                      type="text"
-                      value={inviteCode}
-                      onChange={(e) => setInviteCode(e.target.value)}
-                      placeholder="如有课题组邀请码可填写"
-                    />
-                  </label>
-                ) : null}
-
-                {authTab === "register" ? (
-                  <p className="rounded-xl bg-muted/50 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-                    注册后初始余额为 ¥0.00，不自动赠送体验金；充值兑换码或对公入账后即可使用全部 Werden 云模型。
-                  </p>
-                ) : null}
-
+              {actions?.onLogout ? (
                 <Button
-                  type="submit"
-                  disabled={busy || !account.apiConfigured}
-                  data-slot="research-account-submit"
-                  className="mt-1 w-full"
+                  type="button"
+                  variant="destructive"
+                  size="xs"
+                  disabled={busy}
+                  data-slot="oidc-legacy-logout"
+                  onClick={() => {
+                    setBusy(true)
+                    setError(null)
+                    void actions
+                      .onLogout?.()
+                      .then(() => onOpenChange(false))
+                      .catch((err) => setError(err instanceof Error ? err.message : String(err)))
+                      .finally(() => setBusy(false))
+                  }}
                 >
-                  {busy
-                    ? "请稍候…"
-                    : authTab === "register"
-                      ? "注册并登录"
-                      : "登录云账号"}
+                  退出科研账号
                 </Button>
-              </form>
-            </>
-          ) : (
+              ) : null}
+            </div>
+          ) : null}
+
+          {authenticated && !hasWallet ? (
+            <p
+              data-slot="research-account-wallet-unavailable"
+              className="rounded-xl border border-border/70 bg-muted/30 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground"
+            >
+              云钱包服务接入后，本科研账号的余额、兑换码与充值记录将显示在这里。
+            </p>
+          ) : null}
+
+          {authenticated && hasWallet ? (
             <>
               <div className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-muted/35 p-3.5">
                 <div className="flex items-start justify-between gap-2">
@@ -431,17 +350,6 @@ function ResearchAccountDialog({
                       onClick={handleRefresh}
                     >
                       <RefreshCwIcon className="size-3.5" aria-hidden />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="xs"
-                      disabled={busy}
-                      data-slot="research-account-logout"
-                      onClick={handleLogout}
-                    >
-                      <LogOutIcon className="size-3.5" aria-hidden />
-                      退出
                     </Button>
                   </div>
                 </div>
@@ -604,7 +512,7 @@ function ResearchAccountDialog({
                 </div>
               ) : null}
             </>
-          )}
+          ) : null}
         </div>
       </section>
     </div>

@@ -1,8 +1,18 @@
 // @vitest-environment jsdom
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EnvRuntimeSettingsSection, type EnvRuntimePrefs } from '../src/client/env-settings-section.tsx'
+import {
+  DSH_BUILD_BASELINE,
+  DSH_DECLARED_RANGE,
+  DSH_OUTSIDE_RANGE_NOTICE,
+  DSH_UNVERIFIED_NOTICE,
+  DSH_VERIFIED_LABEL,
+  DSH_VERIFIED_RANGE,
+  DSH_VERIFIED_VERSIONS,
+  type DshCompatibilityInfo,
+} from '@werden-science/dsh-contracts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 const roots = new Set<ReturnType<typeof createRoot>>()
@@ -422,4 +432,89 @@ it('survives unmounting with a save still in flight', async () => {
   await settle()
   expect(document.querySelector('[data-slot="research-env-runtime-settings"]')).toBeNull()
   expect(document.querySelector('[role="status"]')).toBeNull()
+})
+
+describe('DSH host compatibility notice (strategy B)', () => {
+  function dshInfo(status: DshCompatibilityInfo['status'], version: string | null): DshCompatibilityInfo {
+    return {
+      status,
+      version,
+      declaredRange: DSH_DECLARED_RANGE,
+      verifiedRange: DSH_VERIFIED_RANGE,
+      verifiedLabel: DSH_VERIFIED_LABEL,
+      verifiedVersions: DSH_VERIFIED_VERSIONS,
+      buildBaseline: DSH_BUILD_BASELINE,
+      notice:
+        status === 'unverified'
+          ? DSH_UNVERIFIED_NOTICE
+          : status === 'outside'
+            ? DSH_OUTSIDE_RANGE_NOTICE
+            : null,
+    }
+  }
+
+  async function mountWithDsh(dsh: DshCompatibilityInfo): Promise<HTMLElement> {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    roots.add(root)
+    const diagnostics = {
+      storageRoot: '$DATA_ROOT',
+      schemaVersion: 1,
+      layoutVersion: 1,
+      components: ['workspace', 'bridge'],
+      checks: [],
+      index: { figures: 0, texts: 0 },
+      degraded: dsh.status !== 'verified',
+      reason: null,
+      generatedAt: 1,
+      dsh,
+    }
+    await act(async () => {
+      root.render(createElement(EnvRuntimeSettingsSection, { real: false, diagnostics, onSaved: vi.fn() }))
+    })
+    await settle()
+    return host
+  }
+
+  it('shows no warning for a verified version while still displaying version and verified range', async () => {
+    const host = await mountWithDsh(dshInfo('verified', '0.3.0-rc.5'))
+    expect(host.querySelector('[data-slot="dsh-compatibility"]')?.getAttribute('data-status')).toBe('verified')
+    expect(host.querySelector('[data-slot="dsh-compatibility-notice"]')).toBeNull()
+    expect(host.querySelector('[data-slot="dsh-compatibility-status"]')?.textContent).toBe('已验证')
+    const text = host.querySelector('[data-slot="dsh-compatibility"]')?.textContent ?? ''
+    expect(text).toContain('当前 DSH 版本：0.3.0-rc.5')
+    expect(text).toContain(`已验证范围：${DSH_VERIFIED_LABEL}`)
+    expect(text).toContain(DSH_DECLARED_RANGE)
+  })
+
+  it('shows the non-blocking unverified notice for 0.3.0 with current version and verified range', async () => {
+    const host = await mountWithDsh(dshInfo('unverified', '0.3.0'))
+    expect(host.querySelector('[data-slot="dsh-compatibility"]')?.getAttribute('data-status')).toBe('unverified')
+    const notice = host.querySelector('[data-slot="dsh-compatibility-notice"]')!
+    expect(notice).not.toBeNull()
+    expect(notice.getAttribute('role')).toBe('status')
+    expect(notice.getAttribute('role')).not.toBe('alert')
+    expect(notice.textContent).toContain('当前 DSH 版本尚未经过我们验证')
+    expect(notice.textContent).toContain('当前 DSH 版本：0.3.0')
+    expect(notice.textContent).toContain(`已验证范围：${DSH_VERIFIED_LABEL}`)
+    expect(host.querySelector('[data-slot="dsh-compatibility-status"]')?.textContent).toBe('未验证（可继续使用）')
+    // The settings fields stay available; the notice never blocks the workbench.
+    expect(host.querySelector('[data-slot="research-env-runtime-settings"]')).not.toBeNull()
+  })
+
+  it('clearly flags a version outside the declared range and reports unknown versions without guessing', async () => {
+    const outside = await mountWithDsh(dshInfo('outside', '0.4.0'))
+    expect(outside.querySelector('[data-slot="dsh-compatibility"]')?.getAttribute('data-status')).toBe('outside')
+    expect(outside.querySelector('[data-slot="dsh-compatibility-notice"]')?.textContent).toContain('当前 DSH 版本不在本版本声明的兼容范围内')
+    expect(outside.querySelector('[data-slot="dsh-compatibility-notice"]')?.textContent).toContain('当前 DSH 版本：0.4.0')
+    expect(outside.querySelector('[data-slot="dsh-compatibility-status"]')?.textContent).toBe('超出声明范围')
+
+    const unknown = await mountWithDsh(dshInfo('unknown', null))
+    expect(unknown.querySelector('[data-slot="dsh-compatibility"]')?.getAttribute('data-status')).toBe('unknown')
+    expect(unknown.querySelector('[data-slot="dsh-compatibility-notice"]')).toBeNull()
+    expect(unknown.querySelector('[data-slot="dsh-compatibility-status"]')?.textContent).toBe('版本未知')
+    expect(unknown.querySelector('[data-slot="dsh-compatibility"]')?.textContent).toContain('当前 DSH 版本：未知（无法读取宿主版本）')
+    expect(unknown.querySelector('[data-slot="dsh-compatibility"]')?.textContent).toContain(`已验证范围：${DSH_VERIFIED_LABEL}`)
+  })
 })

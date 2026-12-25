@@ -145,6 +145,77 @@ describe('research surface mount', () => {
       expect(search(stage, '轨迹洞察测试')).toBeUndefined()
     } finally { fetch.mockRestore() }
   })
+  it('injects the static announcement provider (GET /werden/api/announcements) and renders the feed in the topbar', async () => {
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+      const url = String(input)
+      if (url.endsWith('/werden/api/announcements')) {
+        return Response.json({
+          schemaVersion: 1,
+          kind: 'werden-research-announcements',
+          channels: { stable: { latestTag: 'v0.1.0-r5' }, next: null },
+          items: [
+            { id: 'rel-next', type: 'release', channel: 'next', version: '0.2.0-next.1', title: 'Next 预览版', publishedAt: '2026-12-24' },
+            { id: 'rel-stable', type: 'release', channel: 'stable', version: '0.1.0-r5', title: 'Stable 稳定版', publishedAt: '2026-12-23' },
+          ],
+        })
+      }
+      if (url.endsWith('/werden/api/sessions')) return Response.json([])
+      if (url.endsWith('/werden/api/storage/locations')) return Response.json({ workspace: '$DSH_HOME/data/werden-science/workspace' })
+      return Response.json({})
+    })
+    try {
+      const { stage } = await mount({ colorMode: 'light', data: { topics: [] } })
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
+      expect(fetcher.mock.calls.some(([url]) => String(url).endsWith('/werden/api/announcements'))).toBe(true)
+      const bell = stage.querySelector<HTMLButtonElement>('[data-slot="announcement-trigger"]')
+      expect(bell).toBeTruthy()
+      expect(bell!.getAttribute('aria-label')).toBe('公告与版本更新，2 条未读')
+      expect(bell!.querySelector('[data-slot="announcement-unread-dot"]')).toBeTruthy()
+      await act(async () => {
+        bell!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
+        bell!.click()
+      })
+      const panel = document.querySelector('[data-slot="announcement-panel"]')
+      expect(panel).toBeTruthy()
+      const rows = Array.from(panel!.querySelectorAll<HTMLElement>('[data-slot="announcement-item"]'))
+      expect(rows).toHaveLength(2)
+      expect(rows[0]!.querySelector('[data-slot="announcement-item-channel"]')?.textContent).toBe('Next')
+      expect(rows[1]!.querySelector('[data-slot="announcement-item-channel"]')?.textContent).toBe('Stable')
+      expect(rows[0]!.getAttribute('data-version')).toBe('0.2.0-next.1')
+      expect(rows[1]!.getAttribute('data-version')).toBe('0.1.0-r5')
+      expect(panel!.querySelector('[data-slot="announcement-error"]')).toBeNull()
+    } finally { fetcher.mockRestore() }
+  })
+  it('shows the announcement error state (not a fake empty state) when the static feed request fails', async () => {
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+      const url = String(input)
+      if (url.endsWith('/werden/api/announcements')) {
+        return new Response(JSON.stringify({ code: 'ANNOUNCEMENTS_UNAVAILABLE' }), { status: 503 })
+      }
+      if (url.endsWith('/werden/api/sessions')) return Response.json([])
+      if (url.endsWith('/werden/api/storage/locations')) return Response.json({ workspace: '$DSH_HOME/data/werden-science/workspace' })
+      return Response.json({})
+    })
+    try {
+      const { stage } = await mount({ colorMode: 'light', data: { topics: [] } })
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
+      const bell = stage.querySelector<HTMLButtonElement>('[data-slot="announcement-trigger"]')
+      expect(bell).toBeTruthy()
+      expect(bell!.getAttribute('aria-label')).toBe('公告与版本更新')
+      expect(bell!.querySelector('[data-slot="announcement-unread-dot"]')).toBeNull()
+      await act(async () => {
+        bell!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
+        bell!.click()
+      })
+      const panel = document.querySelector('[data-slot="announcement-panel"]')
+      expect(panel).toBeTruthy()
+      const error = panel!.querySelector('[data-slot="announcement-error"]')
+      expect(error).toBeTruthy()
+      expect(error!.getAttribute('role')).toBe('alert')
+      expect(panel!.querySelector('[data-slot="announcement-empty"]')).toBeNull()
+      expect(panel!.querySelector('[data-slot="announcement-retry"]')).toBeTruthy()
+    } finally { fetcher.mockRestore() }
+  })
   it('opens the chosen topic directly in the workbench and keeps management a separate action', async () => {
     const registry = new WerdenUiRegistry()
     const off = registerTopicViews(registry)
@@ -1014,6 +1085,62 @@ describe('research surface mount', () => {
     expect(sidebar.querySelector('[data-slot="research-sidebar-modal-mask"]')).not.toBeNull()
     expect(document.body.style.overflow).toBe('')
     expect(document.body.getAttribute('style')).toBeNull()
+  })
+
+  it('exposes 关于与更新 under settings and renders live updater status from the bridge', async () => {
+    const updaterStatus = {
+      phase: 'idle',
+      channel: 'stable',
+      defaultChannel: 'stable',
+      currentVersion: '0.1.0',
+      currentSource: 'github:YangAeronautics/Werden-Science#v0.1.0',
+      sourceKind: 'tag',
+      profileName: 'web',
+      dsh: {
+        status: 'verified',
+        version: '0.3.0-rc.4',
+        declaredRange: '>=0.3.0-rc.1 <0.4.0-0',
+        verifiedRange: '>=0.3.0-rc.1 <=0.3.0-rc.5',
+        verifiedLabel: '0.3.0-rc.1 ～ 0.3.0-rc.5',
+        verifiedVersions: ['0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4', '0.3.0-rc.5'],
+        buildBaseline: '0.3.0-rc.4',
+        notice: null,
+      },
+      candidate: null,
+      compatibility: null,
+      legacy: null,
+      progress: null,
+      error: null,
+      check: { status: 'never', checkedAt: null, errorCode: null, errorMessage: null },
+      lastUpdated: null,
+      message: null,
+    }
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(async url => {
+      const route = String(url).replace('/werden/api/', '')
+      if (route === 'updater') return Response.json(updaterStatus)
+      return Response.json({})
+    })
+    try {
+      const { sidebar, stage } = await mount({ colorMode: 'light', data: { topics: [] } })
+      await openSettingsFromUserMenu(sidebar)
+      expect(stage.querySelector('[data-slot="research-settings"]')).not.toBeNull()
+      const tab = [...stage.querySelectorAll<HTMLButtonElement>('[data-slot="research-settings-tab"]')].find(button =>
+        button.textContent?.includes('关于与更新'),
+      )
+      expect(tab).toBeDefined()
+      await act(async () => tab!.click())
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 30))
+      })
+      const section = stage.querySelector('[data-slot="updater-settings"]')
+      expect(section).not.toBeNull()
+      expect(section?.querySelector('[data-slot="updater-current-version"]')?.textContent).toContain('0.1.0')
+      expect(section?.textContent).toContain('检查更新')
+      expect(section?.textContent).toContain('更新完成后需要重启 DSH 生效')
+      expect(fetcher.mock.calls.some(([url]) => String(url).endsWith('/updater'))).toBe(true)
+    } finally {
+      fetcher.mockRestore()
+    }
   })
 
   it('portals the user menu into the sidebar column, above the host drawer chrome', async () => {

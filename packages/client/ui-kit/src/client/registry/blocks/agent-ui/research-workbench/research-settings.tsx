@@ -26,6 +26,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
+import { OidcAccountCard } from "../auth-card.tsx"
 import { EngineSettings, ModelRoutingSettings } from "./model-settings.tsx"
 import { cn } from "../../../lib/utils.ts"
 import { Alert, AlertDescription, AlertTitle } from "../../../ui/alert.tsx"
@@ -113,7 +114,7 @@ const NAV_GROUPS: Array<{
 ]
 
 const PAGE_TITLES: Record<ResearchSettingsTab, string> = {
-  account: "Werden 云账号与充值",
+  account: "科研账号与充值",
   profile: "研究者画像与 AI 贡献档案",
   appearance: "外观与阅读",
   workflow: "科研偏好与严谨度",
@@ -123,7 +124,7 @@ const PAGE_TITLES: Record<ResearchSettingsTab, string> = {
 }
 
 const TAB_HINTS: Partial<Record<ResearchSettingsTab, string>> = {
-  account: "云钱包余额、兑换码与支付渠道",
+  account: "科研账号登录、云钱包余额与兑换码",
   profile: "统计自科研事实库与智能体运行账本",
   appearance: "皮肤、明暗与动效",
   workflow: "证据纪律、协作策略与写作体例",
@@ -1410,8 +1411,8 @@ function ResearchSettings({
     if (account === undefined || account === null) return navGroups
     return [
       {
-        label: "云账号与计费",
-        items: [{ id: "account" as const, label: "云账号与充值", icon: WalletIcon }],
+        label: "科研账号与计费",
+        items: [{ id: "account" as const, label: "科研账号与充值", icon: WalletIcon }],
       },
       ...navGroups,
     ]
@@ -1567,212 +1568,229 @@ function ResearchSettings({
               {!account ? (
                 <SettingsCard>
                   <SettingsRow
-                    label="Werden 云账号插件未启用"
+                    label="科研账号插件未启用"
                     description="当前仅使用 DSH 官方与本地自配模型。"
                   />
                 </SettingsCard>
-              ) : account.status !== "authenticated" ? (
-                <div className="flex flex-col gap-3">
-                  <SectionLabel>Werden 云聚合模型账号</SectionLabel>
-                  <SettingsCard>
-                    <SettingsRow
-                      label={account.status === "offline_degraded" ? "云账号服务暂不可达" : "尚未登录云账号"}
-                      description={
-                        account.degradedReason ??
-                        "登录后可按人民币余额透明计费调用 Claude、OpenAI、Gemini、DeepSeek 等聚合模型；注册初始余额为 ¥0.00，可通过兑换码或对公转账充值。"
-                      }
-                    >
-                      <Button
-                        type="button"
-                        size="sm"
-                        data-slot="research-settings-account-login"
-                        onClick={() => onOpenAccountModal?.("auth")}
-                      >
-                        登录 / 注册
-                      </Button>
-                    </SettingsRow>
-                  </SettingsCard>
-                </div>
-              ) : (
-                <>
-                  <div className="flex flex-col gap-2">
-                    <SectionLabel>账户与人民币钱包</SectionLabel>
-                    <SettingsCard>
-                      <SettingsRow
-                        label={account.user?.email ?? "已登录云账号"}
-                        description={
-                          account.activeOrg
-                            ? `当前计费钱包：${account.activeOrg.name}（${account.activeOrg.kind === "lab" ? "课题组" : "个人"}）`
-                            : "个人人民币钱包"
-                        }
-                      >
-                        <div className="flex items-center gap-2">
-                          <span className="text-base font-semibold text-foreground tabular-nums">
-                            {formatSettingsYuan(account.wallet?.totalMicroCny)}
-                          </span>
-                          <Button
-                            type="button"
-                            size="xs"
-                            onClick={() => onOpenAccountModal?.("recharge")}
+              ) : (() => {
+                const oidc = account.oidc
+                const signedIn = oidc ? oidc.phase === "authenticated" : account.status === "authenticated"
+                const hasWallet = Boolean(account.wallet || (account.orgs && account.orgs.length > 0))
+                return (
+                  <>
+                    <div className="flex flex-col gap-2">
+                      <SectionLabel>科研账号</SectionLabel>
+                      <OidcAccountCard
+                        {...(oidc ? { oidc } : {})}
+                        actions={{
+                          ...(accountActions?.onOidcLogin ? { onOidcLogin: accountActions.onOidcLogin } : {}),
+                          ...(accountActions?.onOidcCancel ? { onOidcCancel: accountActions.onOidcCancel } : {}),
+                          ...(accountActions?.onLogout ? { onLogout: accountActions.onLogout } : {}),
+                        }}
+                        variant="full"
+                        headingLevel={3}
+                      />
+                      {!oidc && signedIn ? (
+                        <SettingsCard>
+                          <SettingsRow
+                            label={account.user?.username || account.user?.email || "已登录科研账号"}
+                            description={account.user?.email ?? "已登录科研账号"}
                           >
-                            充值
-                          </Button>
-                        </div>
-                      </SettingsRow>
-                      <SettingsRow
-                        label="余额构成（扣费顺序：赠金优先 → 实充）"
-                        description="仅实充余额计入可开具增值税发票额度"
-                      >
-                        <div className="flex items-center gap-2 text-xs tabular-nums">
-                          <Badge variant="secondary">
-                            实充 {formatSettingsYuan(account.wallet?.cashMicroCny)}
-                          </Badge>
-                          <Badge variant="outline">
-                            赠金 {formatSettingsYuan(account.wallet?.promoMicroCny)}
-                          </Badge>
-                        </div>
-                      </SettingsRow>
-                      {account.orgs && account.orgs.length > 1 ? (
-                        <SettingsRow
-                          label="切换计费钱包"
-                          description="在个人钱包与课题组共享钱包之间切换"
-                        >
-                          <div className="flex flex-wrap gap-1">
-                            {account.orgs.map((org) => (
+                            {accountActions?.onLogout ? (
                               <Button
-                                key={org.id}
                                 type="button"
+                                variant="destructive"
                                 size="xs"
-                                variant={org.id === account.activeOrg?.id ? "default" : "outline"}
                                 disabled={accountBusy}
+                                data-slot="research-settings-account-legacy-logout"
                                 onClick={() => {
-                                  if (!accountActions?.onSwitchOrg) return
                                   setAccountBusy(true)
                                   setAccountError(null)
                                   void accountActions
-                                    .onSwitchOrg(org.id)
-                                    .then(() => flashFeedback(`已切换至 ${org.name}`))
+                                    .onLogout?.()
+                                    .then(() => flashFeedback("已退出科研账号"))
                                     .catch((err) =>
                                       setAccountError(err instanceof Error ? err.message : String(err))
                                     )
                                     .finally(() => setAccountBusy(false))
                                 }}
                               >
-                                {org.name}
+                                退出科研账号
                               </Button>
-                            ))}
-                          </div>
-                        </SettingsRow>
+                            ) : null}
+                          </SettingsRow>
+                        </SettingsCard>
                       ) : null}
-                    </SettingsCard>
-                  </div>
+                    </div>
 
-                  <div className="flex flex-col gap-2">
-                    <SectionLabel>兑换码充值与支付渠道</SectionLabel>
-                    <SettingsCard>
-                      <SettingsRow
-                        label="输入兑换码立即入账"
-                        description="输入管理员发放的充值码（如 WD-XXXX-XXXX-XXXX）"
-                      >
-                        <form
-                          className="flex items-center gap-1.5"
-                          onSubmit={(event) => {
-                            event.preventDefault()
-                            const code = redeemInput.trim()
-                            if (!code || !accountActions?.onRedeem) return
-                            setAccountBusy(true)
-                            setAccountError(null)
-                            setAccountFeedback(null)
-                            void accountActions
-                              .onRedeem(code)
-                              .then((res) => {
-                                setRedeemInput("")
-                                setAccountFeedback(
-                                  `已入账 ${formatSettingsYuan(res.creditedMicroCny)}，当前余额 ${formatSettingsYuan(res.wallet.totalMicroCny)}`
-                                )
-                                flashFeedback("兑换码核销成功")
-                              })
-                              .catch((err) =>
-                                setAccountError(err instanceof Error ? err.message : String(err))
-                              )
-                              .finally(() => setAccountBusy(false))
-                          }}
-                        >
-                          <Input
-                            value={redeemInput}
-                            onChange={(e) => setRedeemInput(e.target.value)}
-                            placeholder="WD-XXXX-XXXX-XXXX"
-                            className="h-8 w-44"
-                          />
-                          <Button type="submit" size="xs" disabled={accountBusy || !redeemInput.trim()}>
-                            兑换
-                          </Button>
-                        </form>
-                      </SettingsRow>
-                      <SettingsRow
-                        label="在线支付状态"
-                        description={
-                          account.paymentCapabilities?.wechatPay || account.paymentCapabilities?.alipay
-                            ? "已开通在线扫码充值，可在充值弹窗发起支付。"
-                            : "微信支付 / 支付宝正在接入办理中，当前支持兑换码与高校科研经费对公转账。"
-                        }
-                      >
-                        <Badge variant="outline">
-                          {account.paymentCapabilities?.wechatPay || account.paymentCapabilities?.alipay
-                            ? "已开通"
-                            : "办理中"}
-                        </Badge>
-                      </SettingsRow>
-                      <SettingsRow
-                        label="会话安全"
-                        description="退出登录将同步吊销本地凭据与云端会话令牌"
-                      >
-                        <div className="flex items-center gap-1.5">
-                          {accountActions?.onRefresh ? (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="xs"
-                              disabled={accountBusy}
-                              onClick={() => {
-                                setAccountBusy(true)
-                                setAccountError(null)
-                                void accountActions
-                                  .onRefresh?.()
-                                  .then(() => flashFeedback("余额已刷新"))
-                                  .catch((err) =>
-                                    setAccountError(err instanceof Error ? err.message : String(err))
-                                  )
-                                  .finally(() => setAccountBusy(false))
-                              }}
+                    {signedIn && hasWallet ? (
+                      <>
+                        <div className="flex flex-col gap-2">
+                          <SectionLabel>账户与人民币钱包</SectionLabel>
+                          <SettingsCard>
+                            <SettingsRow
+                              label={account.user?.email ?? "已登录科研账号"}
+                              description={
+                                account.activeOrg
+                                  ? `当前计费钱包：${account.activeOrg.name}（${account.activeOrg.kind === "lab" ? "课题组" : "个人"}）`
+                                  : "个人人民币钱包"
+                              }
                             >
-                              刷新余额
-                            </Button>
-                          ) : null}
-                          {accountActions?.onLogout ? (
-                            <Button
-                              type="button"
-                              variant="destructive"
-                              size="xs"
-                              disabled={accountBusy}
-                              onClick={() => {
-                                setAccountBusy(true)
-                                setAccountError(null)
-                                void accountActions
-                                  .onLogout?.()
-                                  .then(() => flashFeedback("已退出云账号"))
-                                  .catch((err) =>
-                                    setAccountError(err instanceof Error ? err.message : String(err))
-                                  )
-                                  .finally(() => setAccountBusy(false))
-                              }}
+                              <div className="flex items-center gap-2">
+                                <span className="text-base font-semibold text-foreground tabular-nums">
+                                  {formatSettingsYuan(account.wallet?.totalMicroCny)}
+                                </span>
+                                <Button
+                                  type="button"
+                                  size="xs"
+                                  onClick={() => onOpenAccountModal?.("recharge")}
+                                >
+                                  充值
+                                </Button>
+                              </div>
+                            </SettingsRow>
+                            <SettingsRow
+                              label="余额构成（扣费顺序：赠金优先 → 实充）"
+                              description="仅实充余额计入可开具增值税发票额度"
                             >
-                              退出云账号
-                            </Button>
-                          ) : null}
+                              <div className="flex items-center gap-2 text-xs tabular-nums">
+                                <Badge variant="secondary">
+                                  实充 {formatSettingsYuan(account.wallet?.cashMicroCny)}
+                                </Badge>
+                                <Badge variant="outline">
+                                  赠金 {formatSettingsYuan(account.wallet?.promoMicroCny)}
+                                </Badge>
+                              </div>
+                            </SettingsRow>
+                            {account.orgs && account.orgs.length > 1 ? (
+                              <SettingsRow
+                                label="切换计费钱包"
+                                description="在个人钱包与课题组共享钱包之间切换"
+                              >
+                                <div className="flex flex-wrap gap-1">
+                                  {account.orgs.map((org) => (
+                                    <Button
+                                      key={org.id}
+                                      type="button"
+                                      size="xs"
+                                      variant={org.id === account.activeOrg?.id ? "default" : "outline"}
+                                      disabled={accountBusy}
+                                      onClick={() => {
+                                        if (!accountActions?.onSwitchOrg) return
+                                        setAccountBusy(true)
+                                        setAccountError(null)
+                                        void accountActions
+                                          .onSwitchOrg(org.id)
+                                          .then(() => flashFeedback(`已切换至 ${org.name}`))
+                                          .catch((err) =>
+                                            setAccountError(err instanceof Error ? err.message : String(err))
+                                          )
+                                          .finally(() => setAccountBusy(false))
+                                      }}
+                                    >
+                                      {org.name}
+                                    </Button>
+                                  ))}
+                                </div>
+                              </SettingsRow>
+                            ) : null}
+                            {accountActions?.onRefresh ? (
+                              <SettingsRow
+                                label="余额同步"
+                                description="刷新云钱包余额与计费钱包状态；不会退出科研账号"
+                              >
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="xs"
+                                  disabled={accountBusy}
+                                  onClick={() => {
+                                    setAccountBusy(true)
+                                    setAccountError(null)
+                                    void accountActions
+                                      .onRefresh?.()
+                                      .then(() => flashFeedback("余额已刷新"))
+                                      .catch((err) =>
+                                        setAccountError(err instanceof Error ? err.message : String(err))
+                                      )
+                                      .finally(() => setAccountBusy(false))
+                                  }}
+                                >
+                                  刷新余额
+                                </Button>
+                              </SettingsRow>
+                            ) : null}
+                          </SettingsCard>
                         </div>
-                      </SettingsRow>
-                    </SettingsCard>
+
+                        <div className="flex flex-col gap-2">
+                          <SectionLabel>兑换码充值与支付渠道</SectionLabel>
+                          <SettingsCard>
+                            <SettingsRow
+                              label="输入兑换码立即入账"
+                              description="输入管理员发放的充值码（如 WD-XXXX-XXXX-XXXX）"
+                            >
+                              <form
+                                className="flex items-center gap-1.5"
+                                onSubmit={(event) => {
+                                  event.preventDefault()
+                                  const code = redeemInput.trim()
+                                  if (!code || !accountActions?.onRedeem) return
+                                  setAccountBusy(true)
+                                  setAccountError(null)
+                                  setAccountFeedback(null)
+                                  void accountActions
+                                    .onRedeem(code)
+                                    .then((res) => {
+                                      setRedeemInput("")
+                                      setAccountFeedback(
+                                        `已入账 ${formatSettingsYuan(res.creditedMicroCny)}，当前余额 ${formatSettingsYuan(res.wallet.totalMicroCny)}`
+                                      )
+                                      flashFeedback("兑换码核销成功")
+                                    })
+                                    .catch((err) =>
+                                      setAccountError(err instanceof Error ? err.message : String(err))
+                                    )
+                                    .finally(() => setAccountBusy(false))
+                                }}
+                              >
+                                <Input
+                                  value={redeemInput}
+                                  onChange={(e) => setRedeemInput(e.target.value)}
+                                  placeholder="WD-XXXX-XXXX-XXXX"
+                                  className="h-8 w-44"
+                                />
+                                <Button type="submit" size="xs" disabled={accountBusy || !redeemInput.trim()}>
+                                  兑换
+                                </Button>
+                              </form>
+                            </SettingsRow>
+                            <SettingsRow
+                              label="在线支付状态"
+                              description={
+                                account.paymentCapabilities?.wechatPay || account.paymentCapabilities?.alipay
+                                  ? "已开通在线扫码充值，可在充值弹窗发起支付。"
+                                  : "微信支付 / 支付宝正在接入办理中，当前支持兑换码与高校科研经费对公转账。"
+                              }
+                            >
+                              <Badge variant="outline">
+                                {account.paymentCapabilities?.wechatPay || account.paymentCapabilities?.alipay
+                                  ? "已开通"
+                                  : "办理中"}
+                              </Badge>
+                            </SettingsRow>
+                          </SettingsCard>
+                        </div>
+                      </>
+                    ) : signedIn ? (
+                      <SettingsCard>
+                        <SettingsRow
+                          label="云钱包与充值"
+                          description="云钱包服务接入后将自动关联本科研账号的余额、兑换码与充值记录。"
+                        />
+                      </SettingsCard>
+                    ) : null}
+
                     {accountError ? (
                       <p role="alert" className="text-xs text-destructive">
                         {accountError}
@@ -1783,9 +1801,9 @@ function ResearchSettings({
                         {accountFeedback}
                       </p>
                     ) : null}
-                  </div>
-                </>
-              )}
+                  </>
+                )
+              })()}
             </div>
           ) : null}
 

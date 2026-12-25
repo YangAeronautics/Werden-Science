@@ -1,6 +1,7 @@
 import type { IngestSnapshot, LibraryData, LibraryView, ModelSettingsData } from "./library-contract.ts"
 import type { ReactNode } from "react"
 
+import type { ResearchAnnouncementConfig } from "../../../lib/research-announcement.ts"
 import type { DocumentFileTransfer, DocumentPreviewReader } from "./document-source.ts"
 
 /** 科研工作台的数据模型。字段说明见 Werden-Science 的 research-workbench-contract。 */
@@ -87,6 +88,36 @@ export interface ResearchAccountUser {
   emailVerified: boolean
 }
 
+export type ResearchOidcPhase = "unauthenticated" | "pending" | "authenticated" | "error"
+
+export interface ResearchOidcUser {
+  displayName: string
+  email: string
+  emailVerified: boolean
+  username?: string | null
+}
+
+export interface ResearchOidcError {
+  code: string
+  message: string
+  cancelled?: boolean
+}
+
+/** Four-state standard OIDC account snapshot. Never carries tokens. */
+export interface ResearchOidcState {
+  phase: ResearchOidcPhase
+  user?: ResearchOidcUser
+  error?: ResearchOidcError
+  /** Present while pending so 「重新打开浏览器」 can reopen the same authorization request. */
+  authorizationUrl?: string | null
+  /** Host capability: public registration is only promised when this is explicitly true. Defaults to false. */
+  registrationEnabled?: boolean
+  accountConsoleUrl?: string
+  issuer?: string
+  startedAt?: string | null
+  expiresAt?: string | null
+}
+
 export interface ResearchAccountState {
   status: "unauthenticated" | "authenticated" | "offline_degraded"
   apiConfigured: boolean
@@ -98,6 +129,8 @@ export interface ResearchAccountState {
   usageSyncedAt?: string | null
   paymentCapabilities?: ResearchAccountPaymentCapabilities
   degradedReason?: string | null
+  /** DSH standard OIDC account state; absent when the host ran an older account plugin. */
+  oidc?: ResearchOidcState
 }
 
 export interface ResearchAccountRedeemResult {
@@ -109,13 +142,11 @@ export interface ResearchAccountRedeemResult {
 }
 
 export interface ResearchAccountActions {
-  onLogin?: (payload: { email: string; password: string }) => Promise<void>
-  onRegister?: (payload: {
-    email: string
-    username: string
-    password: string
-    inviteCode?: string
-  }) => Promise<void>
+  /** Starts (or joins) the host-side OIDC login (Authorization Code + PKCE through the system browser). */
+  onOidcLogin?: () => Promise<void>
+  /** Cancels a pending browser login; the snapshot moves to the failed/cancelled state. */
+  onOidcCancel?: () => Promise<void>
+  /** Logs out of the research account (clears host credentials and ends the browser login where possible). */
   onLogout?: () => Promise<void>
   onRedeem?: (code: string) => Promise<ResearchAccountRedeemResult>
   onSwitchOrg?: (orgId: string) => Promise<void>
@@ -1253,6 +1284,8 @@ export interface ResearchTopbarProps {
   onViewChange?: (viewId: string) => void
   viewPillLabel?: string
   headerActions?: ReactNode
+  /** 顶栏右侧公告入口配置；`false` 隐藏铃铛，缺省使用本地公告数据源（默认空态）。 */
+  announcements?: ResearchAnnouncementConfig
   onToggleSidebar?: () => void
   onDetailOpenChange: (open: boolean) => void
   onExit: () => void
@@ -1946,6 +1979,11 @@ export interface ResearchWorkbenchProps extends ResearchCanvasActions, ResearchT
   onMinimizeWindow?: () => void
   onMaximizeWindow?: () => void
   onCloseWindow?: () => void
+  /**
+   * 顶栏右侧公告入口（公告与版本更新）：`false` 隐藏铃铛；省略时显示并使用本地公告数据源
+   * （默认空列表 → 空态）；宿主可传 `source` / `items` / `onOpenLink` 接入官方内容与系统浏览器。
+   */
+  announcements?: ResearchAnnouncementConfig
   /** 左栏宿主。见 `ResearchSidebarMode`。缺省为 `standalone`。 */
   sidebarMode?: ResearchSidebarMode
   /** 折叠或展开左栏。`host` 模式下由宿主决定宽度，这里只发请求。 */

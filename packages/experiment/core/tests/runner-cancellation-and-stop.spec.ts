@@ -24,6 +24,7 @@ import {
   rethrowIfCancelled,
   resolveStopOutcome,
   resolveVanishedRun,
+  terminateWindowsPid,
   type DiskStatusFile,
 } from '../src/local-runner.ts'
 
@@ -36,10 +37,19 @@ function tempRoot(): string {
   return dir
 }
 
-afterEach(() => {
+afterEach(async () => {
   while (dirs.length) {
     const dir = dirs.pop()!
-    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+    // On Windows a killed supervisor/child can keep a directory handle briefly after exit.
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        rmSync(dir, { recursive: true, force: true })
+        break
+      } catch (error) {
+        if (attempt >= 20) throw error
+        await new Promise(resolve => setTimeout(resolve, 250))
+      }
+    }
   }
 })
 
@@ -183,6 +193,30 @@ describe('cancellation helpers', () => {
     expect(isProcessGroupAlive(undefined)).toBe(false)
     // Negative PIDs address process groups on POSIX only, so Windows must not probe them.
     if (process.platform === 'win32') expect(isProcessGroupAlive(process.pid)).toBe(false)
+  })
+
+  it('terminates a real local child process on Windows via taskkill with a native fallback', async () => {
+    if (process.platform !== 'win32') return
+    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore', windowsHide: true })
+    try {
+      await new Promise<void>((resolve, reject) => {
+        child.once('spawn', () => resolve())
+        child.once('error', reject)
+      })
+      expect(isPidAlive(child.pid)).toBe(true)
+      const errors: string[] = []
+      await terminateWindowsPid(child.pid!, errors)
+      for (let i = 0; i < 50 && isPidAlive(child.pid); i += 1) await sleep(50)
+      expect(isPidAlive(child.pid)).toBe(false)
+    } finally {
+      if (child.pid && isPidAlive(child.pid)) {
+        try {
+          process.kill(child.pid, 'SIGKILL')
+        } catch (error) {
+          void error
+        }
+      }
+    }
   })
 
   it('makes every local runner operation observe a cancelled call before touching the run', async () => {
