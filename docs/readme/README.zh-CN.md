@@ -176,6 +176,8 @@
 
 **前置环境：** [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.3.0-rc.1`、`0.3.0-rc.2`、`0.3.0-rc.3` 或 `0.3.0-rc.4`（Windows x64 上已验证的宿主范围；构建基线 `0.3.0-rc.4`）、Node.js `^24.22.3 || >=26.13.1`、以及 `pnpm >= 10.0.0`（DSH `0.3.0-rc.4` 自带 pnpm 11.x）。
 
+> **DSH 版本前提：** DSH 会在加载插件前按插件声明的 `engines.dsh` 范围做准入。若当前 DSH 低于所安装插件版本声明的最低兼容版本，DSH 会直接禁用该插件，插件界面（包括应用内更新器）也无法给出升级提示。因此完整安装包/发布包必须保证携带或要求的 DSH 版本满足声明范围；安装要求更高 DSH 的插件版本前，请先通过 DSH 官方渠道升级 DSH。插件已在运行时，应用内更新器（**设置 → 关于与更新**）会在安装前把目标版本的 `engines.dsh` 与当前 DSH 比较，要求更高 DSH 时拒绝安装并展示当前 DSH 版本、要求版本与升级方法。详见 [docs/operations/plugin-updater.md](../../docs/operations/plugin-updater.md)。
+
 **1. 隔离贡献者 smoke（目标 `0.3.0-rc.4`）：** `smoke:science-host` 运行在临时隔离安装的 `@deepseek-ai/dsh@0.3.0-rc.4` 上（需 Node.js `^24.22.3 || >=26.13.1`、`pnpm >= 10` 与本机 Chromium/Edge 预览界面；若加 `--backend-only --scripted-model` 则**无需 LLM API Key**，且**完全不改动你的日常 DSH 配置**；完整环境变量与命令见 [docs/agents/science-host-smoke.md](../agents/science-host-smoke.md)）。当前发行已在 `0.3.0-rc.1`、`0.3.0-rc.2`、`0.3.0-rc.3`、`0.3.0-rc.4`（Windows x64）的真实 Web 与 Desktop 宿主用离线脚本模型 fixture 验收通过（Web 使用官方 `github:` 固定提交安装，Desktop 使用官方 Windows x64 安装包矩阵）；真实外部模型未验证。这是贡献者 smoke，不是公开安装渠道：
 
 ```bash
