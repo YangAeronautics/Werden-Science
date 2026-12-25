@@ -1,0 +1,13 @@
+const { pathToFileURL, fileURLToPath } = await import("node:url");
+const fs = await import("node:fs/promises");
+const path = await import("node:path");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const task = await createTaskSpace("werden-forum-preview");
+const page = task.page("p1");
+await page.goto(pathToFileURL(root + "/preview/index.html").href);
+console.log("TITLE:", await page.title());
+await page.waitForLoadState();
+const out = root + "/live/preview-check-20261225";
+await fs.mkdir(out, { recursive: true });
+console.log("SHOT:", await page.screenshot({ path: out + "/index.png" }));
+console.log(await page.snapshot({ scope: "full_page" }));

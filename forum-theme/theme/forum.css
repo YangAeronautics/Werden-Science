@@ -1,0 +1,491 @@
+/*
+ * Werden Science 社区 · Flarum 2.1 主题「期刊目次」
+ *
+ * 北极星：首页像一本同行刊物的本期目次——安静、好扫读，每帖都是一条能被引用的条目。
+ * 加在 Flarum 自带 forum.css 之后，只覆盖真实 DOM；颜色只用 var(--ws-*)（见 forum-tokens.css）。
+ * 需要配合的后台配置见 forum-theme/README.md「上线需要的后台配置」。
+ *
+ * 目录
+ *   1 Flarum 变量映射      6 侧栏
+ *   2 基础与页头          7 讨论列表（纸面卡片）
+ *   3 刊头（欢迎横幅）     8 版块页
+ *   4 版块页刊头          9 编辑器与登录弹窗
+ *   5 两栏比例与工具栏     10 手机 / 动效偏好
+ */
+
+@import url("./forum-tokens.css");
+
+/* ————————————————————————————————
+   1. Flarum 2.x 变量映射
+   ———————————————————————————————— */
+html[data-theme] {
+  --body-bg: var(--ws-paper);
+  --body-bg-shaded: var(--ws-paper-2);
+  --body-bg-light: var(--ws-paper);
+  --text-color: var(--ws-ink);
+  --heading-color: var(--ws-ink);
+  --muted-color: var(--ws-muted);
+  --muted-more-color: var(--ws-muted);
+  --link-color: var(--ws-accent);
+  --primary-color: var(--ws-accent);
+  --control-bg: var(--ws-paper-2);
+  --control-color: var(--ws-ink-soft);
+  --control-body-bg-mix: var(--ws-paper-2);
+  --button-bg: transparent;
+  --button-color: var(--ws-ink-soft);
+  --button-bg-hover: var(--ws-paper-2);
+  --button-bg-active: var(--ws-line);
+  --button-primary-bg: var(--ws-ink);
+  --button-primary-color: var(--ws-on-accent);
+  --button-primary-bg-hover: var(--ws-accent-deep);
+  --button-primary-bg-active: var(--ws-accent);
+  --header-bg: var(--ws-paper);
+  --header-color: var(--ws-ink);
+  --header-control-bg: var(--ws-paper-2);
+  --header-control-color: var(--ws-ink-soft);
+  --discussion-title-color: var(--ws-read);
+  --discussion-list-item-bg-hover: transparent;
+  --hero-bg: var(--ws-paper);
+  --hero-color: var(--ws-ink);
+  --form-control-bg: var(--ws-paper);
+  --form-control-color: var(--ws-ink);
+  --avatar-bg: var(--ws-paper-2);
+  --overlay-bg: var(--ws-overlay);
+  --container-hd: var(--ws-container);
+  --container-xl: var(--ws-container);
+  --container-xxl: var(--ws-container);
+}
+/* 深色：主按钮用亮钴蓝 + 深字（墨色按钮在深底上会消失） */
+html[data-theme^="dark"] {
+  --button-primary-bg: var(--ws-accent);
+  --button-primary-bg-hover: var(--ws-accent-deep);
+  --button-primary-bg-active: var(--ws-accent-deep);
+}
+
+/* ————————————————————————————————
+   2. 基础与页头
+   ———————————————————————————————— */
+html[data-theme] body { background: var(--ws-paper); color: var(--ws-ink); font-family: var(--ws-sans); }
+:focus-visible { outline: 2px solid var(--ws-accent); outline-offset: 2px; }
+
+.App-header { border-bottom: 1px solid var(--ws-line); }
+.Header-title a { display: flex; align-items: center; color: var(--ws-ink); }
+.Header-logo { height: 24px; width: auto; max-height: none; }   /* 后台上传的 Lockup 浅 / 深两版 */
+.Header-controls .Button { color: var(--ws-ink-soft); }
+
+/* 语言切换只留地球图标 */
+.Header-secondary .LocaleDropdown .Dropdown-toggle .Button-label,
+.Header-secondary .LocaleDropdown .Dropdown-toggle .Button-caret { display: none; }
+
+/* 桌面页头常驻搜索框（点开仍是 Flarum 自带搜索弹窗） */
+@media (min-width: 992px) {
+  .Header-secondary .item-search { margin-inline-end: 10px; }
+  .Header-secondary .Search-input.Button {
+    width: 320px; height: 36px; justify-content: flex-start; gap: 10px; padding-inline: 12px;
+    background: var(--ws-paper-2); border: 1px solid var(--ws-line); border-radius: var(--ws-radius); color: var(--ws-muted);
+    transition: border-color 160ms ease, background-color 160ms ease;
+  }
+  .Header-secondary .Search-input.Button .Button-label { display: inline; font-size: 13.5px; }
+  .Header-secondary .Search-input.Button:hover { background: var(--ws-paper); border-color: var(--ws-line-strong); }
+  .Header-secondary .Search-input.Button:focus-visible { border-color: var(--ws-accent); outline: none; box-shadow: 0 0 0 3px var(--ws-accent-tint); }
+}
+
+/* 账号统一由 Werden 科研账号（OIDC）创建：前台不露出论坛本地注册入口。
+   首次用科研账号登录时 floxum-oidc 自动打开的注册确认框不受影响。 */
+.Header-secondary .item-signUp { display: none; }
+
+/* ————————————————————————————————
+   3. 刊头（欢迎横幅）：一行，左对齐正文锚线，下方双线
+   ———————————————————————————————— */
+.WelcomeHero { text-align: start; background: var(--ws-paper); border-bottom: 3px double var(--ws-line-strong); }
+.WelcomeHero .container { padding-top: 26px; padding-bottom: 18px; }
+.WelcomeHero .containerNarrow { max-width: none; margin: 0; display: flex; align-items: baseline; gap: 20px; flex-wrap: wrap; }
+.WelcomeHero .Hero-title { font-family: var(--ws-serif); font-weight: 600; font-size: 24px; letter-spacing: 0.06em; color: var(--ws-ink); font-synthesis: none; }
+.WelcomeHero .Hero-subtitle { margin: 0; font-size: 14px; color: var(--ws-muted); }
+.WelcomeHero .Hero-subtitle a { color: var(--ws-accent); }
+.WelcomeHero .Hero-close { margin-top: -4px; color: var(--ws-muted); }
+/* 说明里的游客提示：只对游客显示（后台欢迎说明里写 <span class="ws-guest-only">…</span>） */
+.Hero-subtitle .ws-guest-only { display: none; }
+html.guest-user .Hero-subtitle .ws-guest-only { display: inline; }
+
+/* ————————————————————————————————
+   4. 版块页刊头：纸底，不铺整块版块色；发起讨论不跟着换色
+   ———————————————————————————————— */
+.TagHero, .TagHero--colored {
+  --hero-bg: var(--ws-paper); --hero-color: var(--ws-ink); --contrast-color: var(--ws-ink);
+  background: var(--ws-paper); color: var(--ws-ink); text-align: start; border-bottom: 3px double var(--ws-line-strong);
+}
+.TagHero .container { padding-top: 26px; padding-bottom: 18px; }
+.TagHero .containerNarrow { max-width: none; margin: 0; display: flex; align-items: baseline; gap: 20px; flex-wrap: wrap; }
+.TagHero .Hero-title { font-family: var(--ws-serif); font-weight: 600; font-size: 24px; letter-spacing: 0.06em; color: var(--ws-ink); font-synthesis: none; }
+.TagHero .Hero-title .icon { font-size: 18px; margin-inline-end: 6px; vertical-align: 2px; }
+.TagHero .Hero-subtitle { margin: 0; font-size: 14px; color: var(--ws-muted); }
+.Button--tagColored {
+  --button-primary-bg: var(--ws-ink); --button-primary-bg-hover: var(--ws-accent-deep); --button-primary-bg-active: var(--ws-accent);
+  --contrast-color: var(--ws-on-accent); color: var(--ws-on-accent);
+}
+html[data-theme^="dark"] .Button--tagColored { --button-primary-bg: var(--ws-accent); }
+
+/* 讨论详情页刊头：同样纸底、不铺版块色（flarum-tags 会给它加 --hero-bg 行内色和 DiscussionHero--colored）。
+   标签写成细边胶囊 + 版块色圆点，标题用宋体左对齐，下方双线。右侧时间线不动。 */
+.DiscussionHero, .DiscussionHero--colored {
+  --hero-bg: var(--ws-paper) !important; --hero-color: var(--ws-ink); --contrast-color: var(--ws-ink);
+  background: var(--ws-paper); color: var(--ws-ink); text-align: start; border-bottom: 3px double var(--ws-line-strong);
+}
+.DiscussionHero--colored a { color: var(--ws-ink-soft); }
+.DiscussionHero .container { padding-top: 26px; padding-bottom: 20px; }
+.DiscussionHero .containerNarrow { max-width: none; margin: 0; }
+.DiscussionHero-items > li.item-tags { display: block; margin-bottom: 10px; }
+.DiscussionHero .TagsLabel .TagLabel,
+.DiscussionHero .TagsLabel .TagLabel.colored,
+.DiscussionHero .TagsLabel .TagLabel--colored {
+  background: transparent; border: 1px solid var(--ws-line-strong); border-radius: 999px !important;
+  padding: 2px 10px; font-size: 12.5px; font-weight: 500; margin-inline-end: 6px;
+}
+.DiscussionHero .TagsLabel .TagLabel .TagLabel-text { color: var(--ws-ink-soft) !important; }
+.DiscussionHero .TagsLabel .TagLabel .TagLabel-icon { display: none; }
+.DiscussionHero .TagsLabel .TagLabel::before {
+  content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--tag-bg);
+  margin-inline-end: 6px; vertical-align: 1px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ws-ink) 12%, transparent);
+}
+.DiscussionHero .TagsLabel .TagLabel:hover { border-color: var(--ws-accent); }
+.DiscussionHero .item-title { margin-block-start: 0; }
+/* 要带 .Hero 前缀：Flarum 基础样式里的 `.Hero h1 { font-size: 22px }` 比单个类名更具体 */
+.Hero .DiscussionHero-title {
+  display: block; font-family: var(--ws-serif); font-weight: 600; font-size: 26px; line-height: 1.45;
+  letter-spacing: 0.02em; color: var(--ws-ink); font-synthesis: none; text-wrap: pretty;
+}
+.DiscussionHero .DiscussionHero-badges { display: flex; gap: 6px; margin: 0 0 10px; padding: 0; }
+.DiscussionHero-badges .Badge {
+  --size: 20px; --badge-bg: var(--ws-accent); --badge-color: var(--ws-on-accent); --contrast-color: var(--ws-on-accent);
+  box-shadow: none;
+}
+
+/* ————————————————————————————————
+   5. 两栏比例与工具栏
+   ———————————————————————————————— */
+@media (min-width: 1100px) { .IndexPage { --sidebar-width: var(--ws-sidebar); --gap: 56px; } }
+.Page-content, .Page-sidebar { margin-top: 26px; }
+
+.IndexPage-toolbar { padding-bottom: 12px; border-bottom: 1px solid var(--ws-ink); margin-bottom: 0; }
+.IndexPage-toolbar .Button { background: transparent; color: var(--ws-ink-soft); }
+.IndexPage-toolbar-view .Dropdown-toggle { padding-inline: 0; font-weight: 600; }
+.IndexPage-toolbar .item-refresh { display: none; }
+.IndexPage-toolbar .item-markAllAsRead .Button { width: auto; padding-inline: 0 0; gap: 6px; font-size: 13px; }
+.IndexPage-toolbar .item-markAllAsRead .Button::after { content: "全部已读"; }
+html[lang="en"] .IndexPage-toolbar .item-markAllAsRead .Button::after { content: "Mark all read"; }
+
+/* ————————————————————————————————
+   6. 侧栏：一列只用一种字体，版块用和列表一样的彩色圆点
+   ———————————————————————————————— */
+.IndexPage-newDiscussion.Button--primary {
+  border-radius: var(--ws-radius); letter-spacing: 0.08em; font-weight: 600;
+  transition: background-color 160ms ease, transform 120ms ease;
+}
+.IndexPage-newDiscussion.Button--primary:active { transform: translateY(1px); }
+.sideNav .Dropdown--select .Dropdown-menu > li > a { color: var(--ws-ink-soft); font-size: 14px; }
+.sideNav .Dropdown--select .Dropdown-menu > li.active > a { color: var(--ws-accent); }
+.sideNav .Dropdown--select .Dropdown-menu > li > a .Button-icon { color: var(--ws-muted); font-size: 13px; }
+.sideNav .Dropdown--select .Dropdown-menu > .Dropdown-separator { height: 1px; background: var(--ws-line); margin: 14px 0 12px; }
+@media (min-width: 768px) {
+  .sideNav .TagLinkButton .Button-icon { display: none; }
+  .sideNav .TagLinkButton::before {
+    content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--color);
+    margin-inline: 4px 3px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ws-ink) 12%, transparent);
+  }
+  /* 副标签「已解决」是状态，不是版块：小一号、灰一档，和版块之间只留空隙 */
+  .sideNav .Dropdown--select .Dropdown-menu > li.item-tag7 { margin-top: 16px; }
+  .sideNav .Dropdown--select .Dropdown-menu > li.item-tag7 > a { font-size: 13px; color: var(--ws-muted); }
+}
+
+/* ————————————————————————————————
+   7. 讨论列表：纸面卡片
+   首页 / 版块页 / 标签页同一套：圆角卡片 + 卡片间距；左上圆形大头像 → 标题 / 作者+日期 /
+   两行摘要；底部左回复数（气泡图标 + 数字）、右标签（圆点 + 版块名）。
+   ———————————————————————————————— */
+.DiscussionList:not(.DiscussionList--searchResults) { margin: 0; }
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionList-discussions {
+  display: flex; flex-direction: column; gap: 12px; margin: 14px 0 0; padding: 0; list-style: none;
+}
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionList-discussions > li { margin: 0; padding: 0; }
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem {
+  position: relative; margin: 0; padding: 0;
+  background: var(--ws-card); border: 1px solid var(--ws-card-border); border-radius: var(--ws-radius-card);
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem:hover { background: var(--ws-card-hover); border-color: var(--ws-card-border-hover); }
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem:has(.DiscussionListItem-content.unread) { box-shadow: inset 3px 0 0 var(--ws-accent); }
+
+/* 把 author / main / info 的盒子压平，卡片里只剩网格项目：
+   avatar 左上；title、meta（作者 + 发布日期）、excerpt 在右列；底行 stats 左、tags 右，中间一条细线。 */
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-content {
+  position: relative; display: grid; align-items: start; column-gap: 14px; row-gap: 0;
+  grid-template-columns: 48px minmax(0, 1fr);
+  grid-template-areas:
+    "avatar title"
+    "avatar meta"
+    ".      excerpt"
+    "rule   rule"
+    "stats  tags";
+  padding: 16px 18px 12px;
+}
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-content::before {
+  content: ""; grid-area: rule; height: 1px; background: var(--ws-line); margin: 12px 0 10px;
+}
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-author,
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-author-avatar,
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-main,
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-info { display: contents; }
+
+/* 头像：48px 圆形（链接盒子是 contents，焦点环画在头像上） */
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-author-avatar .Avatar {
+  grid-area: avatar; --size: 48px; font-size: 20px; align-self: start;
+}
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-author-avatar:focus-visible { outline: none; }
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-author-avatar:focus-visible .Avatar {
+  outline: 2px solid var(--ws-accent); outline-offset: 2px;
+}
+span.Avatar {   /* 头像字母块：纸底墨字，不用 Flarum 默认粉彩 */
+  --avatar-bg: var(--ws-paper-2) !important; color: var(--ws-ink-soft);
+  box-shadow: inset 0 0 0 1px var(--ws-line-strong); font-family: var(--ws-serif); font-synthesis: none;
+}
+span.Avatar:has(> img) { --avatar-bg: var(--ws-avatar-paper) !important; }   /* 墨线默认头像透明底：深色下也衬纸 */
+
+/* 标题下的「作者 + 日期」：Flarum 把「用户 发布于 6 天前」写进头像链接的 aria-label（随语言 / 相对时间更新），
+   这里用同一段文字排成 meta 行，不另造数据；空作者时没有 aria-label，该行自然留空。 */
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-author-avatar::after {
+  content: attr(aria-label); grid-area: meta; min-width: 0;
+  font-size: 12.5px; line-height: 1.5; color: var(--ws-muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* 置顶 / 锁定等小徽标叠在头像右下角 */
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-badges {
+  grid-area: avatar; align-self: end; justify-self: end; z-index: 1;
+  display: flex; gap: 3px; position: static; inset: auto; width: auto; margin: 0; padding: 0;
+  text-align: start; white-space: nowrap; pointer-events: none; transform: translate(30%, 28%);
+}
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-badges > li { margin: 0; }
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-badges .Badge {
+  --size: 19px; --badge-bg: var(--ws-accent); --badge-color: var(--ws-on-accent); --contrast-color: var(--ws-on-accent);
+  margin: 0; font-size: 10px; box-shadow: 0 0 0 2px var(--ws-card); pointer-events: auto;
+}
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-badges .Badge--locked { --badge-bg: var(--ws-ink-soft); --badge-color: var(--ws-paper); }
+
+/* 标题：宋体加粗大标题，最多两行 */
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-title {
+  grid-area: title; margin: 0; padding-inline-end: 30px;
+  font-family: var(--ws-serif); font-size: 18.5px; line-height: 1.45; font-weight: 600; font-synthesis: none;
+  letter-spacing: 0.01em; color: var(--ws-ink); white-space: normal; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  transition: color var(--ws-motion) ease;
+}
+/* 已读 / 未读：都保持加粗（宋体没有真粗体，font-synthesis 关掉避免假粗），靠墨色深浅与卡片左缘的钴蓝条区分 */
+.DiscussionList:not(.DiscussionList--searchResults) .read .DiscussionListItem-title { color: var(--ws-ink-soft); }
+.DiscussionList:not(.DiscussionList--searchResults) .unread .DiscussionListItem-title { color: var(--ws-ink); }
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem:hover .DiscussionListItem-title { color: var(--ws-accent); }
+
+/* 两行摘要：仅在 Flarum 提供摘要节点（置顶未读，或后续接入摘要扩展）时出现 */
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-info > li.item-excerpt {
+  grid-area: excerpt; display: -webkit-box; margin: 7px 0 0; padding: 0; max-width: none;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  font-size: 13.5px; line-height: 1.75; color: var(--ws-ink-soft); overflow-wrap: anywhere;
+}
+/* 头像已代表楼主，底行只留回复数与标签；最后回复人这一行不显示 */
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-info > li.item-terminalPost { display: none; }
+
+/* 底行左：回复数（气泡图标 + 数字，不带「回复」二字） */
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-stats {
+  grid-area: stats; position: static; inset: auto; display: flex; align-items: center;
+  justify-self: start; align-self: center; width: auto; min-width: 0; margin: 0; padding: 0;
+}
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-count {
+  display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding: 0;
+  background: transparent; border-radius: 0; font-family: var(--ws-num); font-variant-numeric: tabular-nums;
+  font-size: 13px; font-weight: 500; line-height: 1; color: var(--ws-muted); transition: color var(--ws-motion) ease;
+}
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-count .icon { display: inline-block; font-size: 13px; color: currentColor; }
+/* 未读数字平时是气泡图标；悬停 / 聚焦时换成对勾（Flarum 原生的「全部标记为已读」），两个图标不能同时出现 */
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-count ._checkmark { display: none; }
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-count:hover ._checkmark,
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-count:focus ._checkmark { display: inline-block; }
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-count:hover ._comment,
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-count:focus ._comment { display: none; }
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-count .DiscussionListItem-stats-item-label { display: inline; }
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-count .DiscussionListItem-stats-item-label::after { content: none; }
+.DiscussionList:not(.DiscussionList--searchResults) .unread .DiscussionListItem-count { background: transparent; color: var(--ws-accent); font-weight: 600; }
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem:hover .DiscussionListItem-count { color: var(--ws-ink-soft); }
+
+/* 底行右：版块标签，彩色圆点 + 名称，不铺色块胶囊 */
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-info > li.item-tags {
+  grid-area: tags; justify-self: end; align-self: center; position: static; inset: auto;
+  max-inline-size: 100%; margin: 0; padding: 0; font-size: 12.5px; white-space: normal;
+  -webkit-mask-image: none; mask-image: none; overflow: visible;
+}
+.DiscussionList:not(.DiscussionList--searchResults) .item-tags .TagsLabel { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 10px; }
+.DiscussionList:not(.DiscussionList--searchResults) .item-tags .TagLabel + .TagLabel { margin-inline-start: 0; }
+
+.TagsLabel .TagLabel, .TagsLabel .TagLabel.colored { background: transparent; padding: 0; font-size: inherit; font-weight: 500; }
+.TagsLabel .TagLabel .TagLabel-text { color: var(--ws-ink-soft) !important; }
+.TagsLabel .TagLabel .TagLabel-icon { display: none; }
+.TagsLabel .TagLabel::before {
+  content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--tag-bg);
+  margin-inline-end: 6px; vertical-align: 1px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ws-ink) 12%, transparent);
+}
+.TagsLabel .TagLabel + .TagLabel { margin-inline-start: 8px; }
+
+/* 「…」菜单收在卡片右上角，悬停 / 聚焦时出现 */
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-controls { top: 10px; inset-inline-end: 10px; z-index: 2; transition: opacity 160ms ease; }
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-controls .Dropdown-toggle { color: var(--ws-muted); }
+
+/* 加载更多 */
+.DiscussionList:not(.DiscussionList--searchResults) .DiscussionList-loadMore { margin-top: 14px; }
+
+/* 空态 */
+.DiscussionList .Placeholder { margin-top: 56px; text-align: start; }
+.DiscussionList .Placeholder p { font-size: 0; text-align: start; }
+.DiscussionList .Placeholder p::before {
+  content: "还没有讨论"; display: block; font-family: var(--ws-serif); font-size: 20px; color: var(--ws-ink); font-synthesis: none;
+}
+.DiscussionList .Placeholder p::after {
+  content: "第一篇可以是你的安装记录、一次检索，或一个没想通的问题。点「发起讨论」开始写。";
+  display: block; margin-top: 8px; font-size: 14px; color: var(--ws-muted); line-height: 1.8;
+}
+html[lang="en"] .DiscussionList .Placeholder p::before { content: "No discussions yet"; }
+html[lang="en"] .DiscussionList .Placeholder p::after { content: "Start with an install note, a search, or a question you are stuck on."; }
+
+/* ————————————————————————————————
+   8. 版块页（/tags）：两栏「栏目」，和首页同一套横线与点线
+   ———————————————————————————————— */
+.TagTiles { gap: 0 48px; border-top: 1px solid var(--ws-ink); }
+@media (min-width: 992px) { .TagTiles { grid-template-columns: 1fr 1fr; } }
+.TagTiles > li { height: auto; min-height: 0; border-radius: 0 !important; }
+.TagTile, .TagTile.colored { background: transparent; border-bottom: 1px solid var(--ws-line); }
+.TagTile, .TagTile a, .TagTile.colored, .TagTile.colored a { color: var(--ws-ink); }
+.TagTile-info { padding: 18px 0 10px; gap: 6px; }
+.TagTile-info:hover { background: transparent; }
+.TagTile-info:hover .TagTile-name { color: var(--ws-accent); }
+.TagTile-heading { gap: 10px; }
+.TagTile-info .icon { font-size: 18px; color: var(--tag-bg); }
+.TagTile-name { font-family: var(--ws-serif); font-size: 19px; font-weight: 600; font-synthesis: none; transition: color var(--ws-motion) ease; }
+.TagTile-description { opacity: 1; font-size: 13px; color: var(--ws-muted); line-height: 1.7; }
+.TagTile-lastPostedDiscussion {
+  opacity: 1; color: var(--ws-muted); border: 0; margin: 0; padding: 0 0 16px; block-size: auto; gap: 10px; align-items: baseline;
+}
+.TagTile-lastPostedDiscussion::before { content: "最新"; flex: none; font-size: 12px; color: var(--ws-muted); }
+html[lang="en"] .TagTile-lastPostedDiscussion::before { content: "Latest"; }
+.TagTile-lastPostedDiscussion-title {
+  font-family: var(--ws-serif); font-size: 14px; color: var(--ws-ink-soft); font-synthesis: none;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis;
+}
+.TagTile-lastPostedDiscussion::after {
+  content: ""; order: 2; flex: 1 1 16px; min-width: 16px; height: 2px; transform: translateY(-4px);
+  background: repeating-linear-gradient(90deg, var(--ws-lead) 0 2px, transparent 2px 5px);
+}
+.TagTile-lastPostedDiscussion time { order: 3; flex: none; font-size: 12.5px; font-weight: 400; text-transform: none; color: var(--ws-muted); }
+
+/* 副标签（已解决等）：网格下方一行文字链接 */
+.TagsPage .TagCloud { text-align: start; margin-top: 18px; font-size: 13.5px; color: var(--ws-muted); }
+.TagsPage .TagCloud::before { content: "其他标签："; }
+html[lang="en"] .TagsPage .TagCloud::before { content: "Other tags: "; }
+.TagsPage .TagCloud .TagLabel, .TagsPage .TagCloud .TagLabel.colored { background: transparent; padding: 0; font-size: inherit; font-weight: 500; vertical-align: baseline; }
+.TagsPage .TagCloud .TagLabel .TagLabel-text { color: var(--ws-accent) !important; }
+.TagsPage .TagCloud .TagLabel .TagLabel-icon { display: none; }
+
+/* ————————————————————————————————
+   9. 编辑器与登录弹窗
+   ———————————————————————————————— */
+.Composer { background: var(--ws-paper); border-top: 2px solid var(--ws-ink); box-shadow: 0 -6px 24px color-mix(in srgb, var(--ws-ink) 10%, transparent); }
+.Composer.active:not(.fullScreen) { box-shadow: 0 -6px 24px color-mix(in srgb, var(--ws-ink) 12%, transparent); }  /* 去掉 Flarum 激活时的整圈主色框 */
+@media (min-width: 768px) {
+  .ComposerBody-avatar { --size: 36px !important; font-size: 16px; }
+  .ComposerBody-content { margin-inline-start: 56px; }
+}
+.ComposerBody-header .item-discussionTitle .FormControl {
+  font-family: var(--ws-serif); font-size: 20px; font-weight: 600; font-synthesis: none; color: var(--ws-ink);
+}
+.ComposerBody-header .item-discussionTitle .FormControl::placeholder { color: var(--ws-muted); font-weight: 400; }
+.DiscussionComposer-changeTags .TagLabel.untagged {
+  border: 1px solid var(--ws-line-strong); border-radius: var(--ws-radius); padding: 4px 10px;
+  font-size: 14px; font-weight: 600; color: var(--ws-ink);
+}
+.DiscussionComposer-changeTags .TagLabel.untagged::before { content: "+ "; color: var(--ws-accent); }
+.DiscussionComposer-changeTags:hover .TagLabel.untagged { border-color: var(--ws-accent); color: var(--ws-accent); }
+.Composer .TextEditor-editor { font-size: 15px; line-height: 1.8; }
+.Composer .Button--primary { border-radius: var(--ws-radius); }
+
+/* 登录弹窗：只留「登录」标题 + 科研账号（OIDC，floxum-oidc）主按钮 + 关闭。
+   本地管理员账号已删除（管理员也合并为 Werden 科研账号，v1.2.1）：旧的本地用户名 / 密码表单整块隐藏，
+   不再保留本地账号兜底。Flarum 核心仍可能在弹窗里渲染 `.Form` 节点，这里只负责不显示、不占位。 */
+.LogInModal .Modal-body { padding-block: 18px 22px; }
+.LogInModal .LogInButtons { margin: 0; width: 100%; max-width: none; }
+.LogInModal .LogInButtons .LogInButton { margin-bottom: 0; }
+.LogInModal .LogInButton--oidc {
+  display: flex; width: 100%; max-width: none; justify-content: center; align-items: center; min-height: 46px;
+  margin: 0; font-size: 15px; font-weight: 700; border-radius: var(--ws-radius); white-space: nowrap;
+}
+.LogInModal .LogInButton--oidc .Button-label { overflow: visible; }
+/* floxum-oidc 把后台填的按钮色写成行内样式；深色模式改用主按钮色，避免墨色按钮沉进深底 */
+html[data-theme^="dark"] .LogInModal .LogInButton--oidc { background-color: var(--ws-accent) !important; color: var(--ws-on-accent) !important; }
+/* 本地管理员账号已删：本地登录表单整块 display:none（不显示、不占位、表单控件不可聚焦） */
+.LogInModal .Modal-body > .Form { display: none; }
+/* 以下规则属于已隐藏的本地表单：保留是为了不回退 v1.1.1 的 LESS 修复
+   （跨列属性的长写形式不能改回斜杠简写；遮罩色在 tokens 里保持逗号 rgba），实际不渲染 */
+.LogInModal .Modal-body > .Form::before {
+  content: "论坛管理员请用本地账号"; grid-column-start: 1; grid-column-end: -1; text-align: start; font-size: 12.5px; color: var(--ws-muted);
+}
+html[lang="en"] .LogInModal .Modal-body > .Form::before { content: "Forum admins: local account"; }
+.LogInModal .Modal-body > .Form .Form-group { margin: 0; }
+.LogInModal .Modal-body > .Form .Form-group:nth-child(3) { grid-column-start: 1; grid-column-end: -1; text-align: start; order: 5; font-size: 12.5px; color: var(--ws-muted); }
+.LogInModal .Modal-body > .Form .FormControl { text-align: start; height: 34px; font-size: 13px; padding-inline: 10px; }
+.LogInModal .Modal-body > .Form .Button--primary {
+  --button-bg: transparent; --button-bg-hover: var(--ws-paper-2); --button-color: var(--ws-ink);
+  border: 1px solid var(--ws-line-strong); font-weight: 600; font-size: 13px; height: 34px; padding-inline: 12px; width: auto;
+}
+.LogInModal-forgotPassword, .LogInModal-signUp { display: none; }
+.LogInModal .Modal-footer:not(:has(> :not(.LogInModal-signUp):not(.LogInModal-forgotPassword))) { display: none; }
+/* 直接登录（v1.2.2，theme/direct-login.js）：点击登录或捕获到 .LogInModal 时给 <html> 加 .ws-oidc-redirecting，
+   只管跳转 Keycloak 的等待期（不闪遮罩 / 弹窗）；脚本没加载时上面的单按钮登录弹窗仍照常可用，不是永久隐藏。 */
+html.ws-oidc-redirecting .ModalManager,
+html.ws-oidc-redirecting .Modal-backdrop { display: none !important; }
+
+/* ————————————————————————————————
+   10. 手机 / 动效偏好
+   ———————————————————————————————— */
+@media (max-width: 767.98px) {
+  .App-header, .App-navigation { border-bottom: 1px solid var(--ws-line); }
+  /* 刊头收成一行标题，第一条帖子进入首屏上部 */
+  .WelcomeHero .container { padding-top: 14px; padding-bottom: 12px; }
+  .WelcomeHero .Hero-title { font-size: 18px; }
+  .WelcomeHero .Hero-subtitle { display: none; }
+  .TagHero .container { padding-top: 14px; padding-bottom: 12px; }
+  .TagHero .Hero-title { font-size: 18px; }
+  .TagHero .Hero-subtitle { font-size: 13px; }
+  .DiscussionHero .container { padding-top: 16px; padding-bottom: 14px; }
+  .Hero .DiscussionHero-title { font-size: 20px; }
+  .Page-content { margin-top: 10px; }
+  /* 手机卡片：头像 40、内边距更紧；底行仍然是左回复数、右标签 */
+  .DiscussionList:not(.DiscussionList--searchResults) .DiscussionList-discussions { gap: 10px; margin-top: 12px; }
+  .DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-content {
+    grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; padding: 14px 14px 11px;
+  }
+  .DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-author-avatar .Avatar { --size: 40px; font-size: 17px; }
+  .DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-author-avatar::after { font-size: 12px; }
+  .DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-title { font-size: 16.5px; padding-inline-end: 24px; }
+  .DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-info > li.item-excerpt { font-size: 13px; }
+  .DiscussionList:not(.DiscussionList--searchResults) .item-tags .TagsLabel { gap: 2px 8px; }
+  .DiscussionList:not(.DiscussionList--searchResults) .DiscussionListItem-controls { top: 8px; inset-inline-end: 8px; }
+  .DiscussionList .Placeholder { padding-inline: 16px; margin-top: 36px; }
+  .DiscussionList .Placeholder p::after { content: "第一篇可以是你的安装记录、一次检索，或一个没想通的问题。点右上角的笔形按钮开始写。"; }
+  html[lang="en"] .DiscussionList .Placeholder p::after { content: "Start with an install note, a search, or a question. Tap the pen icon at the top right."; }
+  .TagTiles { margin: 0; }
+  .TagTile-info, .TagTile-lastPostedDiscussion { padding-inline: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .DiscussionListItem, .DiscussionListItem-title, .DiscussionListItem-count,
+  .DiscussionListItem-controls, .TagTile-name, .IndexPage-newDiscussion.Button--primary { transition: none; }
+}
+
+/* 角标扁平 */
+.Badge { box-shadow: none; }

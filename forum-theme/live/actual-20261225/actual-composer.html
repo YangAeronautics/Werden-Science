@@ -1,0 +1,163 @@
+<html dir="ltr" lang="zh-Hans" class="logged-in" data-theme="light" data-colored-header="false"><head>
+        <meta charset="utf-8">
+        <title>Werden Science 社区</title>
+
+        
+        
+        
+        
+        <style>body{margin:0;background:#fff}[data-theme^=dark] body{background:hsl(214,20%,10%)}#flarum-loading{text-align:center;padding:50px 0;font-size:18px;color:#aaa}</style>        <script>(function(){// Inlined at the top of every page's <head>, ahead of the stylesheets, so the
+// page is painted in the visitor's colour scheme from the start. It makes the
+// same choice Application#initColorScheme makes once the app has booted.
+// Not bundled: keep it plain ES5 with no dependencies.
+function applyColorScheme(forumScheme) {
+  var html = document.documentElement;
+
+  // The server has rendered the forum's scheme when it sets one, and
+  // otherwise the user's own preference, which is "auto" for a guest.
+  var scheme = html.getAttribute('data-theme') || forumScheme;
+
+  // A guest's choice is kept for the tab only, where the server can't see it.
+  if (forumScheme === 'auto' && html.classList.contains('guest-user')) {
+    try {
+      scheme = sessionStorage.getItem('colorScheme') || scheme;
+    } catch (e) {
+      // The browser blocks storage.
+    }
+  }
+
+  if (scheme === 'auto') {
+    scheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+
+    if (window.matchMedia('(prefers-contrast: more)').matches) {
+      scheme += '-hc';
+    }
+  }
+
+  html.setAttribute('data-theme', scheme);
+}
+applyColorScheme("auto")})()</script>
+<link rel="stylesheet" href="https://community.werdenai.com/assets/forum.css?v=58e29358" fetchpriority="high">
+<link rel="canonical" href="https://community.werdenai.com">
+<link rel="preload" href="https://community.werdenai.com/assets/forum.js?v=680b5c7a" as="script" fetchpriority="high">
+<link rel="preload" href="https://community.werdenai.com/assets/forum-zh-Hans.js?v=647bbf14" as="script" fetchpriority="high">
+<link rel="preload" href="https://community.werdenai.com/assets/fonts/fa-solid-900.woff2?v=25c180abcedebc3db94288ae031e0008" as="font" type="font/woff2" crossorigin="">
+<link rel="preload" href="https://community.werdenai.com/assets/fonts/fa-regular-400.woff2?v=a901fa2f6953ab68301c5e7774c337d1" as="font" type="font/woff2" crossorigin="">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Werden Science 用户社区">
+<meta name="theme-color" content="#4D698E">
+<script>(function(){try{if(typeof XSLTProcessor!=="undefined"&&new XSLTProcessor())return;}catch(e){}document.write('<script src='+"https://community.werdenai.com/xslt-polyfill?v=1.0.38"+'><\/script>');})();</script><script src="https://community.werdenai.com/xslt-polyfill?v=1.0.38"></script>
+<link rel="search" type="application/opensearchdescription+xml" title="Werden Science" href="https://community.werdenai.com/opensearch">
+    </head>
+
+    <body class="no-touch">
+        <div id="app" class="App affix App--index" style="min-height: 958.5px;">
+
+    <a href="#content" class="sr-only sr-only-focusable-custom">跳至主要内容</a>
+
+    <div id="app-navigation" class="App-navigation"><div class="Navigation ButtonGroup App-backControl"><button class="Button Button--icon Navigation-drawer hasIcon" type="button" aria-label="打开导航菜单"><i aria-hidden="true" class="icon fas fa-bars Button-icon"></i><span class="Button-label"><span class="Button-labelText"></span></span></button></div></div>
+
+    <div id="drawer" class="App-drawer">
+
+        <header id="header" class="App-header navbar-fixed-top">
+            <div id="header-navigation" class="Header-navigation"><div class="Navigation ButtonGroup"></div></div>
+            <div class="container">
+                <div class="Header-title">
+                    <a href="https://community.werdenai.com" id="home-link">
+                                                    Werden Science 社区
+                                            </a>
+                </div>
+                <div id="header-primary" class="Header-primary"><ul class="OverflowingList Header-controls"></ul></div>
+                <div id="header-secondary" class="Header-secondary"><ul class="Header-controls"><li class="item-search"><div role="search" class="Search" aria-label="搜索社区"><button type="button" class="Search-input Button Button--flat" aria-label="搜索社区" data-original-title="搜索社区" title=""><i aria-hidden="true" class="icon fas fa-search Button-icon"></i><span class="Button-label"><span class="Button-labelText">搜索社区</span></span></button></div></li><li class="item-locale"><div class="ButtonGroup Dropdown dropdown LocaleDropdown Dropdown--select itemCount2"><button type="button" class="Dropdown-toggle Button Button--link" aria-haspopup="menu" aria-label="简体中文, 切换界面语言" data-toggle="dropdown"><i aria-hidden="true" class="icon fas fa-globe Button-icon"></i><span class="Button-label"><span class="Button-labelText">简体中文</span></span><i aria-hidden="true" class="icon fas fa-sort Button-caret"></i></button><ul class="Dropdown-menu dropdown-menu "><li class="" aria-current="true"><button class="hasIcon" type="button" active=""><i aria-hidden="true" class="icon fas fa-check Button-icon"></i><span class="Button-label"><span class="Button-labelText">简体中文</span></span></button></li><li class=""><button class="hasIcon" type="button"><i aria-hidden="true" class="icon Button-icon"></i><span class="Button-label"><span class="Button-labelText">English</span></span></button></li></ul></div></li><li class="item-themeSwitcher"><div class="ButtonGroup Dropdown dropdown ThemeSwitcher HeaderDropdown Dropdown--select itemCount5"><button type="button" class="Dropdown-toggle Button Button--flat" aria-haspopup="menu" aria-label="浅色, 切换显示模式" data-toggle="dropdown"><i aria-hidden="true" class="icon fa-regular fa-sun Button-icon"></i><span class="Button-label"><span class="Button-labelText">浅色</span></span><i aria-hidden="true" class="icon fas fa-sort Button-caret"></i></button><ul class="Dropdown-menu dropdown-menu "><li class=""><button class="ThemeSwitcher-option ThemeSwitcher-option--auto hasIcon" type="button"><i aria-hidden="true" class="icon fa-solid fa-circle-half-stroke Button-icon"></i><span class="Button-label"><span class="Button-labelText">跟随系统</span></span></button></li><li class="" aria-current="true"><button class="ThemeSwitcher-option ThemeSwitcher-option--light hasIcon" type="button" active=""><i aria-hidden="true" class="icon fa-solid fa-check Button-icon"></i><span class="Button-label"><span class="Button-labelText">浅色</span></span></button></li><li class=""><button class="ThemeSwitcher-option ThemeSwitcher-option--dark hasIcon" type="button"><i aria-hidden="true" class="icon fa-regular fa-moon Button-icon"></i><span class="Button-label"><span class="Button-labelText">深色</span></span></button></li><li class=""><button class="ThemeSwitcher-option ThemeSwitcher-option--light-hc hasIcon" type="button"><i aria-hidden="true" class="icon fa-solid fa-sun Button-icon"></i><span class="Button-label"><span class="Button-labelText">浅色高对比度</span></span></button></li><li class=""><button class="ThemeSwitcher-option ThemeSwitcher-option--dark-hc hasIcon" type="button"><i aria-hidden="true" class="icon fa-solid fa-moon Button-icon"></i><span class="Button-label"><span class="Button-labelText">深色高对比度</span></span></button></li></ul></div></li><li class="item-notifications"><div class="ButtonGroup Dropdown dropdown HeaderDropdown NotificationsDropdown itemCount0"><button type="button" class="Dropdown-toggle Button Button--flat" aria-haspopup="menu" aria-label="查看通知" data-toggle="dropdown" data-original-title="通知" title=""><i aria-hidden="true" class="icon fas fa-bell Button-icon"></i><span class="Button-label"><span class="Button-labelText">通知</span></span></button><div class="Dropdown-menu Dropdown-menu--right"></div></div></li><li class="item-session"><div class="ButtonGroup Dropdown dropdown SessionDropdown itemCount4"><button type="button" class="Dropdown-toggle Button Button--user Button--flat" aria-haspopup="menu" aria-label="展开或收起我的选项菜单" data-toggle="dropdown"><span class="Avatar" role="img" aria-label="example_user" style="--avatar-bg: #a0cbe5;">W</span> <span class="Button-label"><span class="Button-labelText"><span class="username">example_user</span></span></span></button><ul class="Dropdown-menu dropdown-menu Dropdown-menu--right"><li class="item-profile"><a class="LinkButton hasIcon" href="/u/example_user" active="false"><i aria-hidden="true" class="icon fas fa-user Button-icon"></i><span class="Button-label"><span class="Button-labelText">个人主页</span></span></a></li><li class="item-settings"><a class="LinkButton hasIcon" href="/settings" active="false"><i aria-hidden="true" class="icon fas fa-cog Button-icon"></i><span class="Button-label"><span class="Button-labelText">设置</span></span></a></li><li class="Dropdown-separator"></li><li class="item-logOut"><button class="hasIcon" type="button"><i aria-hidden="true" class="icon fas fa-sign-out-alt Button-icon"></i><span class="Button-label"><span class="Button-labelText">退出登录</span></span></button></li></ul></div></li></ul></div>
+            </div>
+        </header>
+
+    </div>
+
+    <main class="App-content">
+        <div id="notices"><div class="App-notices"></div></div>
+
+        <div id="content" style="padding-bottom: 250px;"><div class="Page IndexPage"><div class="Page-pane"></div><div class="Page-main" id="page-main"><a href="#main-content" class="sr-only sr-only-focusable-custom">跳至主体内容</a><div class="Page-hero"><header class="Hero WelcomeHero"><div class="container"><button class="Hero-close Button Button--icon Button--link hasIcon" type="button" aria-label="隐藏欢迎横幅"><i aria-hidden="true" class="icon fas fa-times Button-icon"></i><span class="Button-label"><span class="Button-labelText"></span></span></button><div class="containerNarrow"><h1 class="Hero-title">欢迎来到 Werden Science 社区</h1><div class="Hero-subtitle">欢迎加入 Werden Science 社区。请使用 Werden 账号登录参与讨论。</div></div></div></header></div><div class="Page-container container"><div class="Page-sidebar"><nav class="IndexPage-nav sideNav"><ul><li class="item-newDiscussion App-primaryControl"><button class="Button Button--primary IndexPage-newDiscussion hasIcon" type="button" aria-label="发起讨论" itemclassname="App-primaryControl"><i aria-hidden="true" class="icon fas fa-edit Button-icon"></i><span class="Button-label"><span class="Button-labelText">发起讨论</span></span></button></li><li class="item-nav"><div class="ButtonGroup Dropdown dropdown App-titleControl Dropdown--select itemCount5"><button type="button" class="Dropdown-toggle Button" aria-haspopup="menu" aria-label="全部讨论, 展开或收起导航栏菜单" data-toggle="dropdown"><span class="Button-label"><span class="Button-labelText">全部讨论</span></span><i aria-hidden="true" class="icon fas fa-sort Button-caret"></i></button><ul class="Dropdown-menu dropdown-menu "><li class="item-allDiscussions active" aria-current="true"><a class="LinkButton LinkButton LinkButton LinkButton hasIcon" href="/" active="true"><i aria-hidden="true" class="icon far fa-comments Button-icon"></i><span class="Button-label"><span class="Button-labelText">全部讨论</span></span></a></li><li class="item-following"><a class="LinkButton LinkButton hasIcon" href="/following" active="false"><i aria-hidden="true" class="icon fas fa-star Button-icon"></i><span class="Button-label"><span class="Button-labelText">我的关注</span></span></a></li><li class="item-tags"><a class="LinkButton LinkButton hasIcon" href="/tags" active="false"><i aria-hidden="true" class="icon fas fa-th-large Button-icon"></i><span class="Button-label"><span class="Button-labelText">标签</span></span></a></li><li class="Dropdown-separator"></li><li class="item-tag1"><a class="TagLinkButton hasIcon LinkButton LinkButton" href="/t/general" style="--color: #888;"><span class="Button-icon text-colored icon TagIcon" style="--color: #888;"></span><span class="Button-label">General</span></a></li></ul></div></li></ul></nav></div><div class="Page-content" id="main-content"><div class="IndexPage-toolbar"><ul class="IndexPage-toolbar-view"><li class="item-sort"><div class="ButtonGroup Dropdown dropdown  itemCount6"><button type="button" class="Dropdown-toggle Button" aria-haspopup="menu" aria-label="最新回复, 更改讨论列表排序方式" data-toggle="dropdown"><span class="Button-label"><span class="Button-labelText">最新回复</span></span><i aria-hidden="true" class="icon fas fa-caret-down Button-caret"></i></button><ul class="Dropdown-menu dropdown-menu "><li class=""><button class="hasIcon" type="button" active=""><i aria-hidden="true" class="icon fas fa-check Button-icon"></i><span class="Button-label"><span class="Button-labelText">最新回复</span></span></button></li><li class=""><button class="hasIcon" type="button"><i aria-hidden="true" class="icon Button-icon"></i><span class="Button-label"><span class="Button-labelText">回帖最多</span></span></button></li><li class=""><button class="hasIcon" type="button"><i aria-hidden="true" class="icon Button-icon"></i><span class="Button-label"><span class="Button-labelText">新鲜出炉</span></span></button></li><li class=""><button class="hasIcon" type="button"><i aria-hidden="true" class="icon Button-icon"></i><span class="Button-label"><span class="Button-labelText">陈年旧帖</span></span></button></li><li class=""><button class="hasIcon" type="button"><i aria-hidden="true" class="icon Button-icon"></i><span class="Button-label"><span class="Button-labelText">标题（正序）</span></span></button></li><li class=""><button class="hasIcon" type="button"><i aria-hidden="true" class="icon Button-icon"></i><span class="Button-label"><span class="Button-labelText">标题（倒序）</span></span></button></li></ul></div></li></ul><ul class="IndexPage-toolbar-action"><li class="item-search"><div class="IndexPage-toolbar-search"><div role="search" class="Search" aria-label="搜索社区"><button type="button" class="Search-input Button Button--flat" aria-label="搜索社区" data-original-title="搜索社区" title=""><i aria-hidden="true" class="icon fas fa-search Button-icon"></i><span class="Button-label"><span class="Button-labelText">搜索社区</span></span></button></div></div></li><li class="item-refresh"><button class="Button Button--icon hasIcon" type="button" aria-label="刷新" data-original-title="刷新" title=""><i aria-hidden="true" class="icon fas fa-sync Button-icon"></i><span class="Button-label"><span class="Button-labelText"></span></span></button></li><li class="item-markAllAsRead"><button class="Button Button--icon hasIcon" type="button" aria-label="全部已读" data-original-title="全部已读" title=""><i aria-hidden="true" class="icon fas fa-check Button-icon"></i><span class="Button-label"><span class="Button-labelText"></span></span></button></li></ul></div><div class="DiscussionList"><div class="Placeholder"><p>这里空空如也……</p></div></div></div></div></div></div></div>
+
+        <div id="flarum-loading" style="display: none;">
+    正在加载…
+</div>
+
+<noscript>
+    <div class="Alert">
+        <div class="container">
+            为获得最佳浏览体验，请使用现代浏览器并启用 JavaScript。
+        </div>
+    </div>
+</noscript>
+
+<div id="flarum-loading-error" style="display: none">
+    <div class="Alert">
+        <div class="container">
+            加载论坛时出错，请强制刷新页面重试。
+        </div>
+    </div>
+</div>
+
+<noscript id="flarum-content">
+    <div class="container">
+    <h1>全部讨论</h1>
+
+    <ul>
+            </ul>
+
+    
+    </div>
+
+</noscript>
+
+
+        <div class="App-composer">
+            <div class="container">
+                <div id="composer"><div class="Composer normal active visible" style="bottom: 0px; height: 300px;"><div class="Composer-handle" style="cursor: row-resize;"></div><ul class="Composer-controls"><li class="item-minimize App-backControl"><button class="Button Button--icon Button--link hasIcon" type="button" aria-label="最小化" title="最小化" itemclassname="App-backControl"><i aria-hidden="true" class="icon fas minimize fa-minus Button-icon"></i><span class="Button-label"><span class="Button-labelText"></span></span></button></li><li class="item-fullScreen"><button class="Button Button--icon Button--link hasIcon" type="button" aria-label="全屏" title="全屏"><i aria-hidden="true" class="icon fas fa-expand Button-icon"></i><span class="Button-label"><span class="Button-labelText"></span></span></button></li><li class="item-close"><button class="Button Button--icon Button--link hasIcon" type="button" aria-label="关闭" title="关闭"><i aria-hidden="true" class="icon fas fa-times Button-icon"></i><span class="Button-label"><span class="Button-labelText"></span></span></button></li></ul><div class="Composer-content"><div class="ComposerBody ComposerBody--discussion"><span class="Avatar ComposerBody-avatar" role="img" aria-label="example_user" style="--avatar-bg: #a0cbe5;">W</span><div class="ComposerBody-content"><ul class="ComposerBody-header"><li class="item-title"><h3>发起讨论</h3></li><li class="item-tags"><button class="DiscussionComposer-changeTags Button Button--ua-reset" type="button"><span class="Button-label"><span class="Button-labelText"><span class="TagLabel untagged">选择标签</span></span></span></button></li><li class="item-discussionTitle"><h3><input class="FormControl DiscussionComposer-title" placeholder="标题"></h3></li></ul><div class="ComposerBody-editor"><div class="TextEditor"><div class="TextEditor-editorContainer"><div class="ComposerBody-mentionsWrapper"><div class="ComposerBody-emojiWrapper"><textarea class="FormControl Composer-flexible TextEditor-editor" placeholder="说点什么吧..." style="height: 189px;"></textarea><div class="ComposerBody-emojiDropdownContainer"></div></div><div class="ComposerBody-mentionsDropdownContainer"></div></div></div><ul class="TextEditor-controls Composer-footer"><li class="item-submit App-primaryControl"><button class="Button Button--primary hasIcon" type="button" aria-label="发布" itemclassname="App-primaryControl"><i aria-hidden="true" class="icon fas fa-paper-plane Button-icon"></i><span class="Button-label"><span class="Button-labelText">发布</span></span></button></li><li class="TextEditor-toolbar"><div class="MarkdownToolbar"><button class="Button Button--icon Button--link" type="button" aria-label="标题" data-original-title="标题" title=""><i aria-hidden="true" class="icon fas fa-heading"></i></button><button class="Button Button--icon Button--link" type="button" aria-label="粗体 &lt;ctrl-b&gt;" data-original-title="粗体 &lt;ctrl-b&gt;" title=""><i aria-hidden="true" class="icon fas fa-bold"></i></button><button class="Button Button--icon Button--link" type="button" aria-label="斜体 &lt;ctrl-i&gt;" data-original-title="斜体 &lt;ctrl-i&gt;" title=""><i aria-hidden="true" class="icon fas fa-italic"></i></button><button class="Button Button--icon Button--link" type="button" aria-label="删除线" data-original-title="删除线" title=""><i aria-hidden="true" class="icon fas fa-strikethrough"></i></button><button class="Button Button--icon Button--link" type="button" aria-label="引用" data-original-title="引用" title=""><i aria-hidden="true" class="icon fas fa-quote-left"></i></button><button class="Button Button--icon Button--link" type="button" aria-label="剧透" data-original-title="剧透" title=""><i aria-hidden="true" class="icon fas fa-exclamation-triangle"></i></button><button class="Button Button--icon Button--link" type="button" aria-label="行内代码" data-original-title="行内代码" title=""><i aria-hidden="true" class="icon fas fa-code"></i></button><button class="Button Button--icon Button--link" type="button" aria-label="链接" data-original-title="链接" title=""><i aria-hidden="true" class="icon fas fa-link"></i></button><button class="Button Button--icon Button--link" type="button" aria-label="图片" data-original-title="图片" title=""><i aria-hidden="true" class="icon fas fa-image"></i></button><button class="Button Button--icon Button--link" type="button" aria-label="无序列表" data-original-title="无序列表" title=""><i aria-hidden="true" class="icon fas fa-list-ul"></i></button><button class="Button Button--icon Button--link" type="button" aria-label="有序列表" data-original-title="有序列表" title=""><i aria-hidden="true" class="icon fas fa-list-ol"></i></button></div><button class="Button Button--icon Button--link hasIcon" type="button" aria-label="提及用户、用户组或帖子" data-original-title="提及用户、用户组或帖子" title=""><i aria-hidden="true" class="icon fas fa-at Button-icon"></i><span class="Button-label"><span class="Button-labelText">提及用户、用户组或帖子</span></span></button><button class="Button Button--icon Button--link hasIcon" type="button" aria-label="表情" data-original-title="表情" title=""><i aria-hidden="true" class="icon far fa-smile Button-icon"></i><span class="Button-label"><span class="Button-labelText">表情</span></span></button></li></ul></div></div></div><div aria-label="正在加载…" role="status" data-size="large" class="LoadingIndicator-container LoadingIndicator-container--large ComposerBody-loading"><div aria-hidden="true" class="LoadingIndicator"></div></div></div></div></div></div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="App-footer" id="footer"></footer>
+
+</div>
+
+
+
+
+        <div id="modal"></div>
+        <div id="alerts"><div class="AlertManager"></div></div>
+
+        <script>
+            document.getElementById('flarum-loading').style.display = 'block';
+            var flarum = {extensions: {}, debug: false};
+        </script>
+
+        <script src="https://community.werdenai.com/assets/forum.js?v=680b5c7a"></script>
+<script src="https://community.werdenai.com/assets/forum-zh-Hans.js?v=647bbf14"></script>
+
+        <script id="flarum-rev-manifest" type="application/json">{"admin.js":"fd947828","admin.css":"e24a5329","admin-zh-Hans.js":"b2656e73","admin-zh-Hans.css":"empty","admin-en.js":"48ff70f3","admin-en.css":"empty","js\/core\/admin\/components\/FailedJobsModal.js":"00ee2f8736be8a140a98b01f4fcf1cee","js\/core\/admin\/components\/FontAwesomePreviewModal.js":"c16087999c4ed9e910f536e226215c43","js\/core\/admin\/components\/ResetExtensionSettingsModal.js":"8ecc228748eca9d4b605515ce9fd71bd","js\/core\/admin\/utils\/loadSortable.js":"e65abd96570f877e37d9e60fbff64fb3","forum.js":"680b5c7a","forum.css":"58e29358","forum-zh-Hans.js":"647bbf14","forum-zh-Hans.css":"empty","forum-en.js":"4a90fc3d","forum-en.css":"empty","js\/core\/forum\/components\/ChangeEmailModal.js":"db13a63d9108689d8f8232fa27b74fad","js\/core\/forum\/components\/Composer.js":"52dd4608169062d48447cd76271739c5","js\/core\/forum\/components\/DiscussionComposer.js":"890ac6857d65fa92e237b56c7e9bd0f6","js\/core\/forum\/components\/DiscussionsUserPage.js":"a25b2ed63b93bd797978ee037e1c82f1","js\/core\/forum\/components\/EditPostComposer.js":"9b70abb60d7e71670426e024dd14f870","js\/core\/forum\/components\/LogInModal.js":"8f4c3c54b54a7b1c49a66295a22a46b0","js\/core\/forum\/components\/NotificationsPage.js":"215552a8a9a4e557fc436ca89d9a12f7","js\/core\/forum\/components\/PostStream.js":"29f727ae699171f3b25acd9c6f73d9f5","js\/core\/forum\/components\/PostStreamScrubber.js":"0321b13b7e0fd42d850753171fd82403","js\/core\/forum\/components\/ReplyComposer.js":"5cf3d3259240d1352af687a32edb247a","js\/core\/forum\/components\/SettingsPage.js":"b0301d4b88197de6dbd4481aedf24c3f","js\/core\/forum\/components\/SignUpModal.js":"08a4627c55785ad4e20d3b9e4c24e16c","js\/core\/forum\/components\/UserSecurityPage.js":"e732e4fee5b09ff1bff34bc4ee4d0ae1","js\/core\/forum\/utils\/pullToRefresh.js":"bb587910235c2ad34a12e967e6984959","js\/flarum-flags\/forum\/components\/FlagPostModal.js":"b697cb04dcfd059901a3fce42b1745f0","js\/flarum-tags\/forum\/components\/TagDiscussionModal.js":"fb768fec10658a2cb4e054b3d3c2a737","js\/flarum-emoji\/forum\/emojiMap.js":"d4c191a7da1d0395b0c36a444d080865","common.js":"empty","common.css":"empty","common-zh-Hans.js":"empty","common-zh-Hans.css":"empty","common-en.js":"empty","common-en.css":"empty","js\/core\/common\/components\/ConfirmModal.js":"d25a4afdae028e3855be8ee81e4dd228","js\/core\/common\/components\/EditUserModal.js":"1a2a5bc181d67ac85a943844ac7a6476","js\/core\/common\/components\/IconPicker.js":"63a6f84c32f77535e741d5d1ebc93bec","js\/core\/common\/components\/SearchModal.js":"ab8909d4b8092b2e272cf1a72e7fc876","js\/core\/common\/utils\/readEventStream.js":"afc34e6f1d0d3e67994b827bc0a1e560","js\/flarum-tags\/common\/components\/TagSelectionModal.js":"2ccd0166cf114ffc579bffb997d8ddd3"}</script>
+
+        <script id="flarum-json-payload" type="application/json">{"resources":[{"type":"forums","id":"1","links":{"self":"\/forums\/1"},"attributes":{"title":"Werden Science \u793e\u533a","description":"Werden Science \u7528\u6237\u793e\u533a","showLanguageSelector":true,"showThemeSelector":true,"showPostSource":false,"searchCjkMode":false,"searchMinLength":3,"baseUrl":"https:\/\/community.werdenai.com","basePath":"","baseOrigin":"https:\/\/community.werdenai.com","debug":"","apiUrl":"https:\/\/community.werdenai.com\/api","welcomeTitle":"\u6b22\u8fce\u6765\u5230 Werden Science \u793e\u533a","welcomeMessage":"\u6b22\u8fce\u52a0\u5165 Werden Science \u793e\u533a\u3002\u8bf7\u4f7f\u7528 Werden \u8d26\u53f7\u767b\u5f55\u53c2\u4e0e\u8ba8\u8bba\u3002","themePrimaryColor":"#4D698E","themeSecondaryColor":"#4D698E","colorScheme":"auto","logoUrl":null,"logoDarkModeUrl":null,"faviconUrl":null,"serviceWorker":true,"headerHtml":null,"footerHtml":null,"allowSignUp":true,"defaultRoute":"\/all","canViewForum":true,"canStartDiscussion":true,"canSearchUsers":true,"canCreateAccessToken":false,"canModerateAccessTokens":false,"canEditUserCredentials":false,"assetsBaseUrl":"https:\/\/community.werdenai.com\/assets","jsChunksBaseUrl":"https:\/\/community.werdenai.com\/assets\/js","canViewFlags":false,"guidelinesUrl":null,"canBypassTagCounts":false,"minPrimaryTags":"1","maxPrimaryTags":"1","minSecondaryTags":"0","maxSecondaryTags":"3","floxum-oidc.providers":"{\u0022werden\u0022:{\u0022key\u0022:\u0022werden\u0022,\u0022icon\u0022:\u0022fas fa-user\u0022,\u0022btn_bg\u0022:\u0022#2563eb\u0022,\u0022btn_text\u0022:\u0022#ffffff\u0022,\u0022button_title\u0022:\u0022\\u4f7f\\u7528 Werden \\u8d26\\u53f7\\u767b\\u5f55\u0022}}","canSuspendUsers":false,"excerptDisplayEnabled":true,"onlyStickyUnreadDiscussions":true,"allowUsernameMentionFormat":true,"flarum-emoji.cdn":"https:\/\/cdn.jsdelivr.net\/gh\/jdecked\/twemoji@[version]\/assets\/"},"relationships":{"groups":{"data":[{"type":"groups","id":"1"},{"type":"groups","id":"2"},{"type":"groups","id":"3"},{"type":"groups","id":"4"}]},"actor":{"data":{"type":"users","id":"2"}},"tags":{"data":[{"type":"tags","id":"1"}]}}},{"type":"groups","id":"1","links":{"self":"\/groups\/1"},"attributes":{"nameSingular":"\u7ba1\u7406\u5458","namePlural":"\u7ba1\u7406\u7ec4","color":"#B72A2A","icon":"fas fa-wrench","iconImageUrl":null,"iconImageSrcset":null,"isHidden":false,"position":0}},{"type":"groups","id":"2","links":{"self":"\/groups\/2"},"attributes":{"nameSingular":"\u6e38\u5ba2","namePlural":"\u6e38\u5ba2","color":null,"icon":null,"iconImageUrl":null,"iconImageSrcset":null,"isHidden":false,"position":1}},{"type":"groups","id":"3","links":{"self":"\/groups\/3"},"attributes":{"nameSingular":"\u6ce8\u518c\u7528\u6237","namePlural":"\u6ce8\u518c\u7528\u6237","color":null,"icon":null,"iconImageUrl":null,"iconImageSrcset":null,"isHidden":false,"position":2}},{"type":"groups","id":"4","links":{"self":"\/groups\/4"},"attributes":{"nameSingular":"\u7248\u4e3b","namePlural":"\u7248\u4e3b\u7ec4","color":"#80349E","icon":"fas fa-bolt","iconImageUrl":null,"iconImageSrcset":null,"isHidden":false,"position":3}},{"type":"users","id":"2","links":{"self":"\/users\/2"},"attributes":{"username":"example_user","email":"redacted@example.com","isEmailConfirmed":true,"emailBouncedAt":null,"displayName":"example_user","avatarUrl":null,"avatarSrcset":null,"hasUploadedAvatar":false,"slug":"example_user","joinTime":"2026-12-25T04:10:57+00:00","discussionCount":0,"commentCount":0,"lastSeenAt":"2026-12-25T04:28:45+00:00","markedAllAsReadAt":null,"unreadNotificationCount":0,"newNotificationCount":0,"preferences":{"followAfterReply":false,"followAfterCreate":false,"flarum-subscriptions.notify_for_all_posts":false,"notify_discussionRenamed_alert":true,"notify_userSuspended_alert":true,"notify_userSuspended_email":true,"notify_userUnsuspended_alert":true,"notify_userUnsuspended_email":true,"notify_newPost_alert":true,"notify_newPost_email":true,"notify_postMentioned_alert":true,"notify_postMentioned_email":false,"notify_userMentioned_alert":true,"notify_userMentioned_email":false,"notify_groupMentioned_alert":true,"notify_groupMentioned_email":false,"notify_discussionLocked_alert":true,"notify_postLiked_alert":true,"discloseOnline":true,"indexProfile":true,"locale":null,"colorScheme":"light","hapticFeedback":true},"isAdmin":false,"canEdit":false,"canEditAvatar":true,"canEditCredentials":false,"canEditGroups":false,"canDelete":false,"newFlagCount":0,"canSuspend":false,"suspendMessage":null,"suspendedUntil":null,"canMentionGroups":false},"relationships":{"groups":{"data":[]}}},{"type":"tags","id":"1","links":{"self":"\/tags\/1"},"attributes":{"name":"General","description":null,"slug":"general","color":"#888","icon":null,"iconImageUrl":null,"iconImageSrcset":null,"isHidden":false,"isPrimary":true,"discussionCount":0,"position":0,"defaultSort":null,"isChild":false,"lastPostedAt":null,"canStartDiscussion":true,"canAddToDiscussion":true},"relationships":{"lastPostedDiscussion":{"data":null},"parent":{"data":null}}}],"session":{"userId":2,"csrfToken":"JlvofofVRRAaemGIJKOAEku3rm6AK8DUAx3zbqMp"},"locales":{"zh-Hans":"\u7b80\u4f53\u4e2d\u6587","en":"English"},"locale":"zh-Hans","assetsRevision":"d6afec5f4410cfeac1540c8c9d7d0572","apiDocument":{"data":[],"included":[],"meta":{"page":{"total":0,"offset":0,"limit":20}},"links":[],"jsonapi":{"version":"1.1"}}}</script>
+
+        <script>
+            const data = JSON.parse(document.getElementById('flarum-json-payload').textContent);
+            document.getElementById('flarum-loading').style.display = 'none';
+
+            try {
+                app.load(data);
+                app.bootExtensions(flarum.extensions);
+                app.boot();
+            } catch (e) {
+                var error = document.getElementById('flarum-loading-error');
+                error.innerHTML += document.getElementById('flarum-content').textContent;
+                error.style.display = 'block';
+                throw e;
+            }
+        </script>
+
+        
+    
+
+</body></html>

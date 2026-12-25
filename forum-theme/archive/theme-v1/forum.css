@@ -1,0 +1,246 @@
+/*
+ * Werden Science 社区 · Flarum 主题样式（基于真实 Flarum 2.1 页面）
+ *
+ * 这份 CSS 是加在真实 Flarum 的 forum.css 之后的「主题扩展」样式：
+ * 先覆盖 Flarum 2.x 的 CSS 变量，再对实际 DOM 类名做少量精确覆盖。
+ * 本地预览：forum-theme/preview/index.html（真实页面静态快照）
+ *
+ * 规则：
+ * - 颜色只用 var(--ws-*)；新颜色先加进 forum-tokens.css。
+ * - 选择器以实际 Flarum 2.1 DOM 为准；不要照搬 Flarum 1.x 类名。
+ * - 先跑通首页/标签/编辑器，再扩展帖子详情、通知、个人页。
+ */
+
+@import url("./forum-tokens.css");
+
+/* ————————————————————————————————
+   1. Flarum 2.x 主题变量映射（真实页面已核对的变量）
+   ———————————————————————————————— */
+:root {
+  /* 纸面与文字 */
+  --body-bg: var(--ws-paper);
+  --body-bg-shaded: var(--ws-paper-secondary);
+  --body-bg-light: var(--ws-popover);
+  --text-color: var(--ws-ink);
+  --heading-color: var(--ws-ink);
+  --muted-color: var(--ws-muted);
+  --muted-color-light: var(--ws-muted);
+  --muted-color-dark: var(--ws-ink);
+  --link-color: var(--ws-accent);
+  --primary-color: var(--ws-accent);
+  --secondary-color: var(--ws-ink);
+  --error-color: var(--ws-destructive);
+
+  /* 控件与按钮 */
+  --control-bg: var(--ws-paper-secondary);
+  --control-bg-light: var(--ws-paper-card);
+  --control-bg-shaded: var(--ws-border);
+  --control-color: var(--ws-ink-soft);
+  --control-body-bg-mix: var(--ws-paper-secondary);
+  --button-color: var(--ws-ink-soft);
+  --button-bg: var(--ws-paper-secondary);
+  --button-bg-hover: var(--ws-accent-light);
+  --button-bg-active: var(--ws-accent-light);
+  --button-bg-disabled: var(--ws-paper-secondary);
+  --button-primary-color: var(--ws-paper);
+  --button-primary-bg: var(--ws-ink);
+  --button-primary-bg-hover: var(--ws-ink-soft);
+  --button-primary-bg-active: var(--ws-accent-hover);
+  --button-primary-bg-disabled: var(--ws-muted);
+
+  /* 顶栏 / 欢迎横幅 / 代码 */
+  --header-bg: var(--ws-paper);
+  --header-color: var(--ws-ink);
+  --header-control-bg: var(--ws-paper-secondary);
+  --header-control-color: var(--ws-ink-soft);
+  --hero-bg: var(--ws-indigo-paper);
+  --hero-color: var(--ws-indigo-paper-text);
+  --code-bg: var(--ws-paper-secondary);
+  --code-color: var(--ws-ink-soft);
+  --discussion-title-color: var(--ws-ink);
+  --app-header-bg: var(--ws-paper);
+
+  /* 布局 */
+  --container-hd: 1080px;
+  --container-xl: 1120px;
+  --discussion-content-max-width: 760px;
+  --post-font-size: 15px;
+}
+
+/* ————————————————————————————————
+   2. 基础排版
+   ———————————————————————————————— */
+body {
+  background-color: var(--ws-paper);
+  color: var(--ws-ink);
+  font-family: var(--ws-font-sans);
+  line-height: 1.8;
+}
+
+h1, h2, h3, h4,
+.Hero-title,
+.DiscussionListItem-title,
+.DiscussionPage-discussionTitle,
+.TagTile-name {
+  font-family: var(--ws-font-serif);
+  color: var(--ws-ink);
+}
+
+a {
+  color: var(--ws-accent);
+}
+a:hover {
+  color: var(--ws-accent-hover);
+}
+:focus-visible {
+  outline: 2px solid var(--ws-accent);
+  outline-offset: 2px;
+}
+
+/* ————————————————————————————————
+   3. 顶栏（真实 DOM：.App-header / .Header-title a）
+   ———————————————————————————————— */
+.App-header {
+  background: var(--ws-paper);
+  box-shadow: none;
+  border-bottom: 1px solid var(--ws-border);
+}
+.Header-title a {
+  color: var(--ws-ink);
+  font-family: var(--ws-font-serif);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.Header-title a:hover {
+  color: var(--ws-accent);
+}
+.Header-controls .Button {
+  color: var(--ws-ink-soft);
+}
+
+/* ————————————————————————————————
+   4. 欢迎横幅（真实 DOM：.Hero.WelcomeHero）
+   —— 端砚纸墨里的「蓝染纸」公告条
+   ———————————————————————————————— */
+.Page-hero {
+  background: var(--ws-paper);
+}
+.WelcomeHero {
+  background: var(--ws-indigo-paper);
+  color: var(--ws-indigo-paper-text);
+  border-bottom: 1px solid var(--ws-border);
+}
+.WelcomeHero .Hero-title {
+  color: var(--ws-indigo-paper-text);
+  font-family: var(--ws-font-serif);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.WelcomeHero .Hero-subtitle {
+  color: var(--ws-indigo-paper-muted);
+}
+.WelcomeHero .Hero-close {
+  color: var(--ws-indigo-paper-muted);
+}
+.WelcomeHero .Hero-close:hover {
+  color: var(--ws-indigo-paper-text);
+}
+
+/* ————————————————————————————————
+   5. 侧栏 / 发起讨论按钮（真实 DOM）
+   ———————————————————————————————— */
+.IndexPage-newDiscussion.Button--primary {
+  border-radius: var(--ws-radius-sm);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.sideNav .item-nav a {
+  color: var(--ws-ink-soft);
+}
+.sideNav .item-nav .active a,
+.sideNav .item-nav a:hover {
+  color: var(--ws-accent);
+}
+
+/* ————————————————————————————————
+   6. 讨论列表（有帖子后生效；真实 DOM 类名）
+   ———————————————————————————————— */
+.DiscussionList-discussions > li {
+  border-bottom: 1px solid var(--ws-line-soft);
+}
+.DiscussionListItem {
+  background: transparent;
+  transition: background-color 160ms ease;
+}
+.DiscussionListItem:hover,
+.DiscussionListItem--unread:hover {
+  background: var(--ws-paper-secondary);
+}
+.DiscussionListItem-title {
+  color: var(--ws-ink);
+}
+.DiscussionListItem-info {
+  color: var(--ws-muted);
+}
+
+/* ————————————————————————————————
+   7. 标签页（真实 DOM：.TagsPage .TagTile）
+   ———————————————————————————————— */
+.TagsPage .TagTile {
+  border-radius: var(--ws-radius-md);
+  box-shadow: none;
+}
+.TagTile-name {
+  font-family: var(--ws-font-serif);
+}
+.TagTile-description {
+  color: var(--ws-ink-soft);
+}
+
+/* ————————————————————————————————
+   8. 编辑器（真实 DOM：打开「发起讨论」后的 composer）
+   ———————————————————————————————— */
+.Composer {
+  background: var(--ws-paper-card);
+  border: 1px solid var(--ws-border);
+  border-radius: var(--ws-radius-md);
+  box-shadow: 0 8px 28px rgba(26, 35, 50, 0.12);
+}
+.Composer .TextEditor textarea,
+.Composer .TextEditor .ProseMirror {
+  font-family: var(--ws-font-sans);
+}
+.Button--primary:not(.Button--flat) {
+  border-radius: var(--ws-radius-sm);
+}
+
+/* ————————————————————————————————
+   9. 深色模式：token 已切换；下面补足 Flarum 变量里没被映射的少量项
+   ———————————————————————————————— */
+html[data-theme^="dark"] .WelcomeHero {
+  background: var(--ws-indigo-paper);
+  color: var(--ws-indigo-paper-text);
+}
+html[data-theme^="dark"] .Header-title a,
+html[data-theme^="dark"] .Heading,
+html[data-theme^="dark"] .DiscussionListItem-title {
+  color: var(--ws-ink);
+}
+html[data-theme^="dark"] .App-header {
+  border-bottom-color: var(--ws-border);
+}
+
+/* ————————————————————————————————
+   10. 移动端
+   ———————————————————————————————— */
+@media (max-width: 767px) {
+  body {
+    line-height: 1.82;
+  }
+  .WelcomeHero .Hero-title {
+    font-size: 24px;
+  }
+  .WelcomeHero .Hero-subtitle {
+    font-size: 14px;
+  }
+}
