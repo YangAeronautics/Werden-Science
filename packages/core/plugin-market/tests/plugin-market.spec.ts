@@ -257,6 +257,33 @@ describe('@werden-science/dsh-plugin-market', () => {
     expect(standalone.installBundle).toHaveBeenCalledWith('@lab/dsh-calc@1.0.0', { saveExact: true })
   })
 
+  it('lists assembled werden-calc on unfiltered status even when another plugin is stored', async () => {
+    const calcRow = { entryId: 'include:werden-calc', moduleName: '@werden-science/dsh-calc', enabled: true, fiberPhase: 'active' }
+    const manager = host({
+      listPlugins: vi.fn(async () => [calcRow]),
+    })
+    manager.installBundle.mockImplementation(async () => {
+      manager.listBundles.mockResolvedValue([{ name: '@lab/calc', installed: true, enabled: true }])
+      manager.listPlugins.mockResolvedValue([
+        calcRow,
+        { entryId: 'include:lab-calc', moduleName: '@lab/calc', enabled: true, fiberPhase: 'active' },
+      ])
+      return { application: 'applied', changed: true }
+    })
+    const { market } = await mount(manager)
+    await market.confirmInstall(labTicket, new AbortController().signal)
+    const listed = await market.status(undefined, new AbortController().signal)
+    expect(listed.items.map(item => item.id).sort()).toEqual(['assembled/werden-calc', labTicket.id].sort())
+    expect(listed.items.find(item => item.id === 'assembled/werden-calc')).toMatchObject({
+      status: 'ready', label: '已就绪', assembled: true, degraded: false,
+    })
+    const confirmed = await market.confirmInstall(werdenCalcTicket, new AbortController().signal)
+    expect(confirmed).toMatchObject({ status: 'ready', assembled: true })
+    expect(manager.installBundle).toHaveBeenCalledTimes(1)
+    const covered = await market.status(undefined, new AbortController().signal)
+    expect(covered.items.filter(item => item.assembled && item.packageName === '@werden-science/dsh-calc').map(item => item.id)).toEqual([werdenCalcTicket.id])
+  })
+
   it('propagates AbortError and leaves no state writes, timers, or service after dispose', async () => {
     const manager = host({
       installBundle: vi.fn(async (_spec: string, _options: unknown, signal?: AbortSignal) => {

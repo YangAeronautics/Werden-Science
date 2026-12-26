@@ -98,6 +98,28 @@ function mayReportReady(record: PluginMarketRecord): boolean {
   return false
 }
 
+function assembledCalcRow(plugins: readonly PluginRow[]): PluginRow | undefined {
+  return plugins.find(row => {
+    const entryId = row.entryId ?? ''
+    const idMatch = entryId === CALC_PLUGIN_ID || entryId === `include:${CALC_PLUGIN_ID}` || entryId.endsWith(`:${CALC_PLUGIN_ID}`)
+    return idMatch && row.enabled === true && row.fiberPhase === 'active' && (!row.moduleName || isCalcPackage(row.moduleName))
+  })
+}
+
+function assembledCalcRecord(row: PluginRow): PluginMarketRecord {
+  return {
+    id: 'assembled/werden-calc', version: '', sha256: '', runtime: 'dsh-bundle',
+    packageName: row.moduleName ?? '', spec: '', tools: ['calc_eval', 'calc_convert', 'calc_date'],
+    permissions: { network: 'none', subprocess: false, credentials: [] },
+    status: 'ready', label: '已就绪', degraded: false, reason: null, needsRestart: false,
+    assembled: true, application: 'applied', updatedAt: Date.now(),
+  }
+}
+
+function coversAssembledCalc(items: readonly PluginMarketRecord[]): boolean {
+  return items.some(item => item.id === 'assembled/werden-calc' || isCalcPackage(item.packageName))
+}
+
 export class PluginMarketService extends Service {
   static inject = ['werdenWorkspace']
   private disposed = false
@@ -400,30 +422,23 @@ export class PluginMarketService extends Service {
       }
       items.push(current)
     }
-    if (!id && ids.length === 0) {
+    if (!id && !coversAssembledCalc(items)) {
       const manager = readPluginManager(this.ctx)
       const missing = missingProbeReason(manager)
-      if (missing) return { items: [], degraded: true, reason: missing }
-      try {
-        const plugins = typeof manager?.listPlugins === 'function' ? await manager.listPlugins() : []
-        signal.throwIfAborted()
-        const calcRow = plugins.find(row => {
-          const entryId = row.entryId ?? ''
-          const idMatch = entryId === CALC_PLUGIN_ID || entryId === `include:${CALC_PLUGIN_ID}` || entryId.endsWith(`:${CALC_PLUGIN_ID}`)
-          return idMatch && row.enabled === true && row.fiberPhase === 'active' && (!row.moduleName || isCalcPackage(row.moduleName))
-        })
-        if (calcRow) {
-          items.push({
-            id: 'assembled/werden-calc', version: '', sha256: '', runtime: 'dsh-bundle',
-            packageName: calcRow.moduleName ?? '', spec: '', tools: ['calc_eval', 'calc_convert', 'calc_date'],
-            permissions: { network: 'none', subprocess: false, credentials: [] },
-            status: 'ready', label: '已就绪', degraded: false, reason: null, needsRestart: false,
-            assembled: true, application: 'applied', updatedAt: Date.now(),
-          })
+      if (missing) {
+        if (ids.length === 0) return { items: [], degraded: true, reason: missing }
+      } else {
+        try {
+          const plugins = typeof manager?.listPlugins === 'function' ? await manager.listPlugins() : []
+          signal.throwIfAborted()
+          const calcRow = assembledCalcRow(plugins)
+          if (calcRow) items.push(assembledCalcRecord(calcRow))
+        } catch (cause) {
+          rethrowAbort(cause, signal)
+          if (ids.length === 0) return { items: [], degraded: true, reason: '读取宿主插件清单失败' }
+          degraded = true
+          reason = reason ?? '读取宿主插件清单失败'
         }
-      } catch (cause) {
-        rethrowAbort(cause, signal)
-        return { items: [], degraded: true, reason: '读取宿主插件清单失败' }
       }
     }
     return { items, degraded, reason }
