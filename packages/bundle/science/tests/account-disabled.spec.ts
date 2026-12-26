@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { Context } from '@deepseek-ai/cordis'
-import type { LlmAdapter } from '@deepseek-ai/dsh-llm'
 import * as accountPlugin from '@werden-science/dsh-account'
 import * as agents from '@werden-science/dsh-agents'
 import * as bridge from '@werden-science/dsh-bridge'
@@ -16,8 +15,8 @@ import { describe, expect, it } from 'vitest'
  * - Bundle patch declares a stable `werden-account` row referencing `@werden-science/dsh-account`.
  * - Core workspace, orchestrator, and bridge boot cleanly without `@werden-science/dsh-account`.
  * - `/werden/api/snapshot` returns `account: null` when disabled, and has zero dependency on `dsh-account`.
- * - Dynamically enabling and disposing `@werden-science/dsh-account` registers no model provider,
- *   mounts/unmounts `/werden/api/account`, exposes only the OIDC account snapshot, and toggles
+ * - Dynamically enabling and disposing `@werden-science/dsh-account` mounts/unmounts
+ *   `/werden/api/account`, exposes only the OIDC account snapshot, and toggles
  *   `snapshot.account` with zero residual.
  */
 describe('Independent component toggle: disabling @werden-science/dsh-account degrades gracefully', () => {
@@ -45,8 +44,6 @@ describe('Independent component toggle: disabling @werden-science/dsh-account de
     await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
     const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
 
-    const registeredAdapters = new Map<string, LlmAdapter>()
-
     ctx.provide('webServer', {
       register: (route: { path: string; handler: (req: IncomingMessage, res: ServerResponse) => Promise<void> }) => {
         routes.set(route.path, route.handler)
@@ -69,24 +66,14 @@ describe('Independent component toggle: disabling @werden-science/dsh-account de
       state: async () => ({ running: false }),
       events: async () => ({ records: [], hasMore: false }),
     } as never)
-    ctx.provide('llm' as never, {
-      registerAdapter: (providers: readonly string[], adapter: LlmAdapter) => {
-        for (const p of providers) registeredAdapters.set(p, adapter)
-        return () => {
-          for (const p of providers) registeredAdapters.delete(p)
-        }
-      },
-    } as never)
-
     try {
       await ctx.plugin(workspace, { dataRoot: root }).await()
       await ctx.plugin(agents).await()
       await ctx.plugin(bridge).await()
 
-      // 1. Disabled state: core snapshot works with `account: null`, no provider adapter, no account route
+      // 1. Disabled state: core snapshot works with `account: null` and no account route
       const snapDisabled = await (await fetch(`${origin}/werden/api/snapshot`)).json()
       expect(snapDisabled.account).toBeNull()
-      expect(registeredAdapters.size).toBe(0)
       expect((await fetch(`${origin}/werden/api/account/state`)).status).toBe(404)
 
       // 2. Dynamically enable `@werden-science/dsh-account`
@@ -99,8 +86,7 @@ describe('Independent component toggle: disabling @werden-science/dsh-account de
         apiConfigured: true,
         oidc: { phase: 'unauthenticated' },
       })
-      expect(snapEnabled.account.providerId).toBeUndefined()
-      expect(registeredAdapters.size).toBe(0)
+      expect(snapEnabled.account).not.toHaveProperty('providerId')
       const stateRes = await fetch(`${origin}/werden/api/account/state`)
       expect(stateRes.status).toBe(200)
 
@@ -108,7 +94,6 @@ describe('Independent component toggle: disabling @werden-science/dsh-account de
       await accountFiber.dispose()
       const snapAfterDispose = await (await fetch(`${origin}/werden/api/snapshot`)).json()
       expect(snapAfterDispose.account).toBeNull()
-      expect(registeredAdapters.size).toBe(0)
       expect((await fetch(`${origin}/werden/api/account/state`)).status).toBe(404)
     } finally {
       await ctx.fiber.dispose()

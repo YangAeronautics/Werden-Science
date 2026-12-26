@@ -24,4 +24,4 @@ Disabling `werden-account` in `packages/bundle/science/cordis.patch.yml` leaves 
 
 - Desktop hosts must set `oidcClientId: 'dsh-desktop'` and `oidcCallbackPort: 43121` (matching the registered redirect URI); the package default targets `dsh-web` / `43120`. Real Desktop UI acceptance is still pending; the OIDC flow itself was verified against the real DSH 0.3.0-rc.4 Web host for both formal client ids.
 - Sign-out is per-application plus the IdP browser session behaviour described above; cross-application immediate sign-out is not promised.
-- The account snapshot carries only identity and OIDC state (no billing or catalog data).
+- The account snapshot carries only identity and OIDC state; it exposes no extra account or catalog data.
