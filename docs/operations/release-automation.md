@@ -76,7 +76,7 @@ CHANGELOG 处理细节：
 
 ## 3. 发布 workflows
 
-新增两个仅手动/定时触发的 workflow，不添加任何 `npm publish` 步骤；npm 作为待决事项保留。
+`next-release.yml`、`stable-release.yml` 只负责 GitHub tag/Release；npm 由 §3.4 的 `npm-publish.yml` 在 Release 发布后从同一批附件发布。
 
 ### 3.1 [`.github/workflows/next-release.yml`](../../.github/workflows/next-release.yml)
 
@@ -99,7 +99,7 @@ CHANGELOG 处理细节：
   - 创建 **draft prerelease**（`--draft --prerelease --latest=false --verify-tag`），上传 `dist/release/<version>/*`（24 tgz + manifest + SHA256SUMS，共 26 个文件）；
   - 读取 Release API JSON，`release-artifacts.mjs verify-release --expect-draft true --expect-prerelease true --expect-immutable false` 验证全部附件；
   - PATCH `draft=false, make_latest=false` 发布；重试校验 `draft=false, prerelease=true, immutable=true`；最后确认 `releases/latest` 不是该 tag（**绝不改 Latest**）。
-- **npm**：不包含；待决。`RELEASE_BOT_TOKEN` 可选（缺省用 `github.token`；Next 单 workflow 不需要 PR 触发下游）。
+- **npm**：本 workflow 不发 npm；Next Release 发布后按 §3.4 用 `npm-publish.yml`（`tag=<next tag>`）发布到 `next` dist-tag。`RELEASE_BOT_TOKEN` 可选（缺省用 `github.token`；Next 单 workflow 不需要 PR 触发下游）。
 
 ### 3.2 [`.github/workflows/stable-release.yml`](../../.github/workflows/stable-release.yml)
 
@@ -117,7 +117,17 @@ CHANGELOG 处理细节：
   9. PATCH `draft=false, make_latest=false` 发布；重试校验 `immutable=true` 和附件；**确认全部成功后** PATCH `make_latest=true` 并验证 `releases/latest == vX.Y.Z`；
   10. 输出发布摘要。失败时不会提前标记 Latest；不移动/重建 tag，不覆盖已发布不可变 Release。
 - 手动 `dry_run=false, auto_publish=false` 只生成 PR，不合并/不发布；适合人工审查。稳定版一键发布用 `dry_run=false, auto_publish=true`。
-- **npm**：不包含；待决。
+- **npm**：本 workflow 不发 npm；Stable Release 发布并标记 Latest 后，按 §3.4 用 `npm-publish.yml`（`tag=v<version>`）发布到 `latest`，T+0 与 Release 同步。
+
+### 3.4 [`.github/workflows/npm-publish.yml`](../../.github/workflows/npm-publish.yml)
+
+- **触发**：仅 `workflow_dispatch`，只能在 `main` 或 `v*` tag 上运行；输入 `tag`（已发布的 Release tag）、`mode`（默认 `stage`，可选 `publish`）、`dry_run`（默认 `true`）。job 绑定 GitHub Environment `npm-publish`。
+- **权限**：顶层 `contents: read`；job 只加 `id-token: write`。不用 `NPM_TOKEN`/`NODE_AUTH_TOKEN`，环境里出现任一即失败。使用 Node 24（自带 npm ≥ 11.15，满足 [staged publishing](https://docs.npmjs.com/staged-publishing) 与 [trusted publishing](https://docs.npmjs.com/trusted-publishers) 的版本要求）。
+- **流程**：要求 Release 已发布且 `immutable=true` → 下载 24 个 tgz + `release-manifest.json` + `SHA256SUMS` → `sha256sum --check --strict` → `scripts/npm-publish-plan.mjs` 交叉核对 manifest 并按内部依赖排序（入口 `dsh-science` 最后）→ 逐包执行 `npm publish --dry-run` / `npm stage publish` / `npm publish --provenance`；已在 npm 上的版本跳过，可安全重跑 → 直接发布模式下回读 registry，核对 integrity 与 Release 附件一致且带 provenance。
+- **为什么不重新构建**：发布内容就是 Release 附件本身，npm 与 GitHub Release 逐字节一致，避免 0.2.0 那种另行打包的漂移。runner 上也不执行 `bump --write`，所以不存在 Next 渠道“写入版本后工作树不干净”与 gate drift 检查冲突的问题。
+- **dist-tag**：`vX.Y.Z` → `latest`；`vX.Y.Z-next.*` → `next`（不移动 `latest`）。
+- **为什么不用 `pnpm stage publish`**：仓库其余 workflow 固定 pnpm 10.28.2，该版本没有 `stage` 子命令（pnpm 11.3.0 才加入，见 pnpm v11.3.0 release notes）。发布的是现成 tgz，直接用 npm CLI 即可，不需要为此升级 pnpm。
+- **npmjs.com 配置**：24 个包逐个添加 Trusted Publisher：`YangAeronautics` / `Werden-Science` / `npm-publish.yml` / environment `npm-publish`。2026-09-03 后新建的配置默认只允许 `npm stage publish`；要用 `mode=publish` 须额外勾选 `npm publish`。首次 OIDC 发布成功后，把各包 Publishing access 改为 “Require two-factor authentication and disallow tokens”。
 
 ### 3.3 预构建分发工具持久化（2026-12-25）
 
@@ -159,7 +169,7 @@ CHANGELOG 处理细节：
 - **`secrets.RELEASE_BOT_TOKEN`（已配置）**：用户于 **2026-12-26 19:11 CST** 写入；fine-grained PAT，仅授权本仓库；Contents、Pull requests 读写，Actions、Commit statuses、Metadata 只读；**到期 2027-03-26**，**2027-03-12（到期前 14 天）前必须轮换**并重跑 stable dry-run 回读 `HAS_RELEASE_BOT_TOKEN=true`。workflow 中 checkout/push、PR、merge、tag、Release 创建/上传/发布/Latest 全部走该令牌（`secrets.RELEASE_BOT_TOKEN || github.token`）。令牌未授予 Issues/Checks 读权限，`release-blockers` 读 issue 与 `gh pr checks` 依赖仓库公开；仓库若转私有须补 Issues: Read 与 Checks: Read。发布提交和 tag 指向的预构建提交都不含 `.github/workflows/` 改动，当前不需要 Workflows 权限。
 - **stable / next workflow 依赖顺序缺陷（2026-12-26 发现）**：两个 workflow 都在 `pnpm install` 之前调用 `scripts/release-version.mjs`，它经 `scripts/dsh-gate.mjs` 导入 `js-yaml`，导致 stable dry-run run `51939734918` 与 Next scheduled run `51919656181` 都在第一个校验步骤失败（`ERR_MODULE_NOT_FOUND`）。修复方案（把 Install dependencies 移到校验前，或让版本校验不依赖 dsh-gate）待研发/负责人排期。修复前 `auto_publish` 无法使用。
 - **分支保护/必需检查**：当前仓库 `main` 未启用分支保护（历史状态）；稳定版 workflow 会等待 PR 上已注册的 checks（若存在），并在没有 checks 时打印 warning 后依赖本地 gate + 可合并性。建议后续启用 main 保护（squash-only + required checks）并把 `stable-release.yml` 的检查等待改为强制；这是额外的仓库设置决策，本轮未改。
-- **npm 发布**：未实现、未决定；需要 `@werden-science` scope 的发布身份/Trusted Publishing OIDC 配置；当前 npm 仍 404。工作流预留为后续加入，不在本轮自动发布。
+- **npm 发布**：`@werden-science/*` 的 24 个公开包已于 **2026-12-26 07:25 UTC** 以 `0.2.0` 发布到 npm（`latest=0.2.0`）。发布者是团队账号 `werdenai`，方式是本地 `npm stage publish` 后在 npmjs.com 用 2FA 批准（registry 元数据有 `approver`；每包另有 05:51–05:53 UTC 的 `0.0.0-stage` 占位版）。这次发布没有走 CI，**不带 provenance**。npm tarball 的运行时文件与 GitHub Release v0.2.0 附件逐文件一致，但 14/24 包的类型声明顺序或 `package.json` 键顺序不同，`dsh-ui-kit` 多 27 个旧构建类型文件，因此 shasum 只有 10/24 一致（核对证据：`deliverables/npm-publish-20261226/w489/REPORT.md`）。从 0.2.1 起改由 `npm-publish.yml`（见 §3.4）从 Release 附件原样发布，npm 与 Release 逐字节一致并带 provenance。 待办：用户在 npmjs.com 为 24 个包配置 Trusted Publisher（§3.4）；QA 做一次 npm 渠道真实安装验收；`0.0.0-stage` 占位版建议 `npm deprecate`（可撤销，不要 unpublish）。
 - **旧 `v0.1.0-rN` tag/Release**：保持不动（r5 已发布不可变设置之前的历史 Release `immutable=false`）；它们不进入新自动更新轨道。
 - **r5 固定提交用户迁移**：见 [r5-to-tag-install-migration.md](r5-to-tag-install-migration.md)；首个版本化 tag 发布后需通知这类用户重装一次。
 - **更新器实现**：设计交接见 [updater-implementation-plan.md](updater-implementation-plan.md)；本轮不修改业务代码，等待研发工程排期。
