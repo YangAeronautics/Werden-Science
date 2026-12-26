@@ -174,7 +174,7 @@ describe('stable-release.yml npm-publish job contract', () => {
   const wf = loadYaml(source) as {
     permissions: Record<string, string>
     jobs: Record<string, {
-      needs?: string; if?: string; environment?: string; permissions: Record<string, string>
+      needs?: string | string[]; if?: string; environment?: string; permissions: Record<string, string>
       steps: Array<{ name: string; if?: string; run?: string; uses?: string; with?: Record<string, unknown> }>
     }>
   }
@@ -182,8 +182,12 @@ describe('stable-release.yml npm-publish job contract', () => {
   const runs = job.steps.map(step => step.run ?? '').join('\n')
 
   it('runs after the release job, in the npm-publish environment, with only id-token: write added', () => {
-    expect(job.needs).toBe('stable-release')
-    expect(job.if).toBe('inputs.dry_run == true || inputs.auto_publish == true')
+    expect(job.needs).toEqual(['stable-release', 'prebuilt-distribution', 'stable-publish'])
+    // stable-publish is skipped in dry-run, so the job gates on each upstream result explicitly.
+    expect(job.if).toContain('!cancelled()')
+    expect(job.if).toContain("needs.stable-release.result == 'success'")
+    expect(job.if).toContain("needs.prebuilt-distribution.result == 'success'")
+    expect(job.if).toContain("inputs.dry_run == true || (inputs.auto_publish == true && needs.stable-publish.result == 'success')")
     expect(job.environment).toBe('npm-publish')
     expect(job.permissions).toEqual({ contents: 'read', 'id-token': 'write' })
     expect(wf.permissions).toEqual({ contents: 'read' })
