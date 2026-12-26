@@ -172,7 +172,7 @@ Werden Science ships **13 built-in research team roles (Presets)** structured as
 
 ## Install in DeepSeek Harness
 
-> **Release status (2026-12-26):** The `@werden-science/*` packages are not yet published to npm. The current public distribution revision is **v0.2.0** (package version `0.2.0`, distribution commit `3287e7f00efeb41d9737ce38077d80c87752146d`, source commit `dda04d0d0a8b7f4c1da8dfaa87b5344f544eec08`, tag / Release `v0.2.0`), verified on `@deepseek-ai/dsh@0.3.0-rc.1` through `0.3.0-rc.5` on Windows x64 (build baseline `0.3.0-rc.4`). The 24 public packages declare `engines.dsh: ">=0.3.0-rc.1 <0.4.0-0"`; `0.3.0` stable and later 0.3.x are declared-loadable but unverified (non-blocking warning). Older `v0.1.0-r5` (rc.1–rc.4), `v0.1.0-r4` (rc.2–rc.4) and `v0.1.0-r3` (rc.4) remain accessible and are not retroactively changed. Real external models, npm/post-npm install, in-place upgrades, `0.3.0` stable, `0.4.0-alpha.1`, the 0.2 line, `0.3.0-alpha.*` below rc.1, TUI/headless, and other OS/architectures are not verified or supported.
+> **Release status (2026-12-26):** The 24 public packages are published to npm as `0.2.0` (real-host acceptance of the npm channel is pending). The current public distribution revision is **v0.2.0** (package version `0.2.0`, distribution commit `3287e7f00efeb41d9737ce38077d80c87752146d`, source commit `dda04d0d0a8b7f4c1da8dfaa87b5344f544eec08`, tag / Release `v0.2.0`), verified on `@deepseek-ai/dsh@0.3.0-rc.1` through `0.3.0-rc.5` on Windows x64 (build baseline `0.3.0-rc.4`). The 24 public packages declare `engines.dsh: ">=0.3.0-rc.1 <0.4.0-0"`; `0.3.0` stable and later 0.3.x are declared-loadable but unverified (non-blocking warning). Older `v0.1.0-r5` (rc.1–rc.4), `v0.1.0-r4` (rc.2–rc.4) and `v0.1.0-r3` (rc.4) remain accessible and are not retroactively changed. Real external models, npm-channel install, in-place upgrades, `0.3.0` stable, `0.4.0-alpha.1`, the 0.2 line, `0.3.0-alpha.*` below rc.1, TUI/headless, and other OS/architectures are not verified or supported.
 
 **Prerequisites:** [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.3.0-rc.1` through `0.3.0-rc.5` (verified host range for v0.2.0) on Windows x64, Node.js `^24.22.3 || >=26.13.1`, and `pnpm >= 10.0.0` (DSH `0.3.0-rc.4` bundles pnpm 11.x; build baseline remains `0.3.0-rc.4`).
 
@@ -192,7 +192,7 @@ dsh plugin --profile <scratch-profile> add ./packages/bundle/science
 ```
 
 <details>
-<summary>Current release install (single-repository release branch) and planned npm install</summary>
+<summary>Current release install: pinned tag and npm</summary>
 
 The current **v0.2.0** bundle (package version `0.2.0`) is distributed from this repository's version tag as a prebuilt, self-contained DSH bundle: the annotated tag `v0.2.0` points to the audited prebuilt distribution commit `3287e7f00efeb41d9737ce38077d80c87752146d` (built from source commit `dda04d0d0a8b7f4c1da8dfaa87b5344f544eec08`; the merged main commit `c327f0790a46c01b4acfd54b66d71d27020a9738` has the same tree). The previous `v0.1.0-r5` revision remains accessible, is verified only on rc.1–rc.4, and does not auto-upgrade; `v0.1.0-r4` (rc.2–rc.4) and `v0.1.0-r3` (rc.4) remain accessible and do not auto-upgrade; older `v0.1.0` and `v0.1.0-r2` revisions are no longer provided in this repository. The repository root itself is the 24-package monorepo and is **not** directly installable as a DSH plugin:
 
@@ -202,13 +202,13 @@ dsh plugin --profile <actual-profile> add github:YangAeronautics/Werden-Science#
 
 On DSH Desktop, install the same pinned source from the **Plugins** page or via the host `plugin_manager`. A release attachment or a single entry tarball is not an offline one-file installer.
 
-Once the 24 packages are published to npm, the entry package **`@werden-science/dsh-science@<version>`** will install all 23 companion packages automatically:
+**npm install:** The 24 public packages were published to npm as `0.2.0` on 2026-12-26 (`latest=0.2.0`). The entry package **`@werden-science/dsh-science`** installs the other 23 companion packages automatically:
 
 ```bash
-dsh plugin --profile <actual-profile> add @werden-science/dsh-science@<version>
+dsh plugin --profile <actual-profile> add @werden-science/dsh-science@0.2.0
 ```
 
-Do not expect `@werden-science/dsh-science` on npm until that release completes; see [docs/operations/publishing.md](docs/operations/publishing.md).
+Real-host install acceptance for the npm channel has not been completed yet, and `0.2.0` carries no npm provenance; for an install identical to the accepted result, keep using the pinned tag above. From `0.2.1`, npm is published together with the GitHub Release and carries provenance. See [docs/operations/publishing.md](docs/operations/publishing.md).
 
 </details>
 
