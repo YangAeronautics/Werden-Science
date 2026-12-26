@@ -90,9 +90,10 @@ html[data-theme] body { background: var(--ws-paper); color: var(--ws-ink); font-
   .Header-secondary .Search-input.Button:focus-visible { border-color: var(--ws-accent); outline: none; box-shadow: 0 0 0 3px var(--ws-accent-tint); }
 }
 
-/* 账号统一由 Werden 科研账号（OIDC）创建：前台不露出论坛本地注册入口。
-   首次用科研账号登录时 floxum-oidc 自动打开的注册确认框不受影响。 */
-.Header-secondary .item-signUp { display: none; }
+/* v1.2.7（用户 2026-12-26 指示）：论坛开放本地注册（邮箱 + 用户名 + 密码，无需邮箱验证），
+   页头 / 移动端抽屉的「注册」入口可见（登录后 Flarum 自动隐藏）；「使用 Werden 科研账号登录」
+   仍保留在登录 / 注册弹窗里，OIDC 首次登录的注册确认框不受影响。 */
+.Header-secondary .item-signUp .Button { color: var(--ws-accent); font-weight: 600; }
 
 /* ————————————————————————————————
    3. 刊头（欢迎横幅）：一行，左对齐正文锚线，下方双线
@@ -414,38 +415,49 @@ html[lang="en"] .TagsPage .TagCloud::before { content: "Other tags: "; }
 .Composer .TextEditor-editor { font-size: 15px; line-height: 1.8; }
 .Composer .Button--primary { border-radius: var(--ws-radius); }
 
-/* 登录弹窗：只留「登录」标题 + 科研账号（OIDC，floxum-oidc）主按钮 + 关闭。
-   本地管理员账号已删除（管理员也合并为 Werden 科研账号，v1.2.1）：旧的本地用户名 / 密码表单整块隐藏，
-   不再保留本地账号兜底。Flarum 核心仍可能在弹窗里渲染 `.Form` 节点，这里只负责不显示、不占位。 */
-.LogInModal .Modal-body { padding-block: 18px 22px; }
-.LogInModal .LogInButtons { margin: 0; width: 100%; max-width: none; }
-.LogInModal .LogInButtons .LogInButton { margin-bottom: 0; }
-.LogInModal .LogInButton--oidc {
+/* 登录 / 注册弹窗（v1.2.7，用户 2026-12-26 指示开放本地注册）：
+   本地邮箱 + 用户名 + 密码注册、本地「用户名或邮箱 + 密码」登录，同时保留科研账号（OIDC，floxum-oidc）入口。
+   弹窗 DOM 以 Flarum 2.1 线上实测为准（2026-12-26 只读探测）：
+     .Modal-body > .LogInButtons > button.LogInButton--oidc（floxum-oidc 注入，登录/注册弹窗都有）
+                  > .Form.Form--centered（display:flex 纵向）
+                      .Form-group > .FormControl（登录：identification / password；注册：username / email / password）
+                      .Form-group > button.Button--primary.Button--block
+     .Modal-footer：登录弹窗 .LogInModal-signUp（还没有账号？立即注册）/ .LogInModal-forgotPassword（暂隐藏） */
+.LogInModal .Modal-body, .SignUpModal .Modal-body { padding-block: 18px 22px; }
+.LogInModal .LogInButtons, .SignUpModal .LogInButtons { margin: 0; width: 100%; max-width: none; }
+.LogInModal .LogInButtons .LogInButton, .SignUpModal .LogInButtons .LogInButton { margin-bottom: 0; }
+.LogInModal .LogInButton--oidc, .SignUpModal .LogInButton--oidc {
   display: flex; width: 100%; max-width: none; justify-content: center; align-items: center; min-height: 46px;
   margin: 0; font-size: 15px; font-weight: 700; border-radius: var(--ws-radius); white-space: nowrap;
 }
-.LogInModal .LogInButton--oidc .Button-label { overflow: visible; }
+.LogInModal .LogInButton--oidc .Button-label, .SignUpModal .LogInButton--oidc .Button-label { overflow: visible; }
 /* floxum-oidc 把后台填的按钮色写成行内样式；深色模式改用主按钮色，避免墨色按钮沉进深底 */
-html[data-theme^="dark"] .LogInModal .LogInButton--oidc { background-color: var(--ws-accent) !important; color: var(--ws-on-accent) !important; }
-/* 本地管理员账号已删：本地登录表单整块 display:none（不显示、不占位、表单控件不可聚焦） */
-.LogInModal .Modal-body > .Form { display: none; }
-/* 以下规则属于已隐藏的本地表单：保留是为了不回退 v1.1.1 的 LESS 修复
-   （跨列属性的长写形式不能改回斜杠简写；遮罩色在 tokens 里保持逗号 rgba），实际不渲染 */
+html[data-theme^="dark"] .LogInModal .LogInButton--oidc,
+html[data-theme^="dark"] .SignUpModal .LogInButton--oidc { background-color: var(--ws-accent) !important; color: var(--ws-on-accent) !important; }
+
+/* 本地表单在科研账号按钮下方：登录弹窗用一条细线 + 小说明分隔；注册弹窗标题已是「注册」，不重复加说明 */
+.LogInModal .Modal-body > .Form, .SignUpModal .Modal-body > .Form { margin-top: 16px; }
 .LogInModal .Modal-body > .Form::before {
-  content: "论坛管理员请用本地账号"; grid-column-start: 1; grid-column-end: -1; text-align: start; font-size: 12.5px; color: var(--ws-muted);
+  content: "或使用邮箱与密码"; margin: 0 0 2px; padding-top: 14px; border-top: 1px solid var(--ws-line);
+  font-size: 12.5px; line-height: 1.4; color: var(--ws-muted); text-align: center;
 }
-html[lang="en"] .LogInModal .Modal-body > .Form::before { content: "Forum admins: local account"; }
-.LogInModal .Modal-body > .Form .Form-group { margin: 0; }
-.LogInModal .Modal-body > .Form .Form-group:nth-child(3) { grid-column-start: 1; grid-column-end: -1; text-align: start; order: 5; font-size: 12.5px; color: var(--ws-muted); }
-.LogInModal .Modal-body > .Form .FormControl { text-align: start; height: 34px; font-size: 13px; padding-inline: 10px; }
-.LogInModal .Modal-body > .Form .Button--primary {
-  --button-bg: transparent; --button-bg-hover: var(--ws-paper-2); --button-color: var(--ws-ink);
-  border: 1px solid var(--ws-line-strong); font-weight: 600; font-size: 13px; height: 34px; padding-inline: 12px; width: auto;
+html[lang="en"] .LogInModal .Modal-body > .Form::before { content: "Or use email and password"; }
+.LogInModal .Modal-body > .Form .Form-group, .SignUpModal .Modal-body > .Form .Form-group { margin: 0 0 12px; }
+.LogInModal .Modal-body > .Form .FormControl, .SignUpModal .Modal-body > .Form .FormControl {
+  height: 40px; font-size: 14px; text-align: start; padding-inline: 12px; border-radius: var(--ws-radius);
 }
-.LogInModal-forgotPassword, .LogInModal-signUp { display: none; }
-.LogInModal .Modal-footer:not(:has(> :not(.LogInModal-signUp):not(.LogInModal-forgotPassword))) { display: none; }
-/* 直接登录（v1.2.2，theme/direct-login.js）：点击登录或捕获到 .LogInModal 时给 <html> 加 .ws-oidc-redirecting，
-   只管跳转 Keycloak 的等待期（不闪遮罩 / 弹窗）；脚本没加载时上面的单按钮登录弹窗仍照常可用，不是永久隐藏。 */
+.LogInModal .Modal-body > .Form .Button--primary, .SignUpModal .Modal-body > .Form .Button--primary {
+  width: 100%; min-height: 42px; margin: 0; border-radius: var(--ws-radius); font-weight: 700;
+}
+.LogInModal .Modal-body > .Form .checkbox { color: var(--ws-muted); font-size: 13px; }
+.LogInModal .Modal-footer { margin-top: 4px; }
+/* 「还没有账号？立即注册」恢复显示；「忘记密码？」暂不显示：mail_driver=log，重置邮件发不出去，
+   点击只会得到「已发送」的假象（见 README「已知边界」；待 SMTP 配好后再放开）。 */
+.LogInModal-signUp { display: block; margin: 0; }
+.LogInModal-forgotPassword { display: none; }
+.LogInModal .Modal-footer .Button--link, .SignUpModal .Modal-footer .Button--link { color: var(--ws-accent); font-weight: 600; padding-inline: 4px; }
+/* 登录 / 注册脚本（v1.2.7，theme/direct-login.js）：只有点击科研账号按钮、跳转 Keycloak 的等待期给 <html> 加
+   .ws-oidc-redirecting，暂时隐藏弹窗 / 遮罩不闪；页面照常在原地，脚本没加载时没有任何影响，不是永久隐藏。 */
 html.ws-oidc-redirecting .ModalManager,
 html.ws-oidc-redirecting .Modal-backdrop { display: none !important; }
 
