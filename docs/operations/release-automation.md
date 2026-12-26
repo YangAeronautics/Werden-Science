@@ -155,8 +155,9 @@ CHANGELOG 处理细节：
 
 ## 6. 待决/需协调事项
 
-- **GitHub Actions Variables 当前为空**：Next 的 scheduled run 在设置 `RELEASE_DSH_TARGET` 前会在 plan 阶段明确失败（不会误发布）；`RELEASE_NEXT_BASE=0.2.0` 是首次 Next 的推荐配置（否则按 Conventional Commits 计算，当前 main 历史可能算出 patch）。本轮未擅自创建变量。
-- **`secrets.RELEASE_BOT_TOKEN` 未验证/未配置**：稳定版 `auto_publish=true` 需要它；`github.token` 创建的 PR 不触发后续 workflow，且不能替代人工/自动合并令牌。请决定使用细粒度 PAT、GitHub App token 还是其他受保护环境凭据；绝不写入仓库。
+- **GitHub Actions Variables（2026-12-26 回读）**：`RELEASE_DSH_TARGET=0.3.0-rc.5`、`RELEASE_NEXT_BASE=0.2.0` 已于 2026-12-25 21:01 UTC 设置。`RELEASE_NEXT_BASE` 建议改为 `0.2.1`：`v0.2.0` 已发布，继续用 0.2.0 会生成排序低于正式版的 `0.2.0-next.*`；v0.2.0 之后 main 只有 docs 提交，按 Conventional Commits 应为 patch。改值需负责人确认，本轮未改。
+- **`secrets.RELEASE_BOT_TOKEN`（已配置）**：用户于 **2026-12-26 19:11 CST** 写入；fine-grained PAT，仅授权本仓库；Contents、Pull requests 读写，Actions、Commit statuses、Metadata 只读；**到期 2027-03-26**，**2027-03-12（到期前 14 天）前必须轮换**并重跑 stable dry-run 回读 `HAS_RELEASE_BOT_TOKEN=true`。workflow 中 checkout/push、PR、merge、tag、Release 创建/上传/发布/Latest 全部走该令牌（`secrets.RELEASE_BOT_TOKEN || github.token`）。令牌未授予 Issues/Checks 读权限，`release-blockers` 读 issue 与 `gh pr checks` 依赖仓库公开；仓库若转私有须补 Issues: Read 与 Checks: Read。发布提交和 tag 指向的预构建提交都不含 `.github/workflows/` 改动，当前不需要 Workflows 权限。
+- **stable / next workflow 依赖顺序缺陷（2026-12-26 发现）**：两个 workflow 都在 `pnpm install` 之前调用 `scripts/release-version.mjs`，它经 `scripts/dsh-gate.mjs` 导入 `js-yaml`，导致 stable dry-run run `51939734918` 与 Next scheduled run `51919656181` 都在第一个校验步骤失败（`ERR_MODULE_NOT_FOUND`）。修复方案（把 Install dependencies 移到校验前，或让版本校验不依赖 dsh-gate）待研发/负责人排期。修复前 `auto_publish` 无法使用。
 - **分支保护/必需检查**：当前仓库 `main` 未启用分支保护（历史状态）；稳定版 workflow 会等待 PR 上已注册的 checks（若存在），并在没有 checks 时打印 warning 后依赖本地 gate + 可合并性。建议后续启用 main 保护（squash-only + required checks）并把 `stable-release.yml` 的检查等待改为强制；这是额外的仓库设置决策，本轮未改。
 - **npm 发布**：未实现、未决定；需要 `@werden-science` scope 的发布身份/Trusted Publishing OIDC 配置；当前 npm 仍 404。工作流预留为后续加入，不在本轮自动发布。
 - **旧 `v0.1.0-rN` tag/Release**：保持不动（r5 已发布不可变设置之前的历史 Release `immutable=false`）；它们不进入新自动更新轨道。
