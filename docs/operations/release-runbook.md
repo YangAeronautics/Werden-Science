@@ -121,7 +121,7 @@
 2. `git ls-remote --tags origin "refs/tags/<tag>^{}"` 的 peeled commit = 分发提交 D；`git cat-file -p D` 为无父提交；与证据一致。
 3. 回填占位符后，仅允许替换后置事实；核对最终 payload 与原批准稿的 diff 仅包含占位符/后置事实行（用脚本 diff 或逐字段比对）。
 4. 论坛/官网/公告栏发布前再次确认“已发布”守卫，禁止提前写完成态。
-5. **npm（每次 Stable 发布的固定步骤，全自动）**：`stable-release.yml` 在 Release 发布并标记 Latest 后，由同一 run 的 `npm-publish` job 用 OIDC 发布 24 个 Release 附件（`--provenance --access public`），无需人工批准。发布与运维确认该 job 成功，并独立回读：24 个包的 `npm view @werden-science/<pkg>@<version> dist.integrity dist.shasum` 与 Release 附件的 sha512/sha1 一致，`dist.attestations.provenance` 存在，`latest` 指向本版本；私有 `dsh-forum` 未出现在 npm。npm job 失败时 Release 已不可变，不回退 Release；修复原因后重跑 workflow（已发布的包会被跳过），并在发布记录中写明 T+0 未同步的时长。
+5. **npm（每次 Stable 发布的固定步骤，全自动）**：`stable-release.yml` 在 Release 发布并标记 Latest 后，由同一 run 的 `npm-publish` job 用 OIDC 发布 24 个 Release 附件（`--provenance --access public`），无需人工批准。发布与运维确认该 job 成功，并独立回读：24 个包的 `npm view @werden-science/<pkg>@<version> dist.integrity dist.shasum` 与 Release 附件的 sha512/sha1 一致，`dist.attestations.provenance` 存在，`latest` 指向本版本；私有 `dsh-forum` 未出现在 npm。**npm job 失败时**：Release 已不可变，不回滚、不改写；job 会在 summary 写明“npm NOT in sync”。补发步骤：修复原因（例如某包 Trusted Publisher 未配置）→ 在该 run 上点 **Re-run failed jobs**（只重跑 npm job，release job 不重复）→ 已在 npm 的版本跳过、其余从同一批 Release 附件发布 → 回读再次执行。已存在的 npm 版本永不覆盖；如回读发现已存在版本与 Release 附件字节不一致，job 报错，按事故处理（不能覆盖，只能发新补丁版本）。在发布记录中写明 T+0 未同步的时长。
 
 ---
 

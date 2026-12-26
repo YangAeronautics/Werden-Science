@@ -567,5 +567,20 @@ jobs:
             sleep 20
           done
           cat "$RUNNER_TEMP/npm-readback.json" || true
-          echo "::error::npm read-back did not match the Release assets"
+          echo "::error::npm read-back did not match the Release assets (existing npm versions are never overwritten)"
           exit 1
+
+      - name: Mark npm NOT in sync with the GitHub Release (on failure)
+        if: failure() && inputs.dry_run != true
+        shell: bash
+        run: |
+          {
+            echo "### ⚠ npm NOT in sync with GitHub Release v$VERSION"
+            echo "- The GitHub Release v$VERSION is already published and immutable; it is NOT rolled back or modified."
+            echo "- npm versions that already exist are never overwritten; a version whose bytes differ from the Release asset is reported, not replaced."
+            echo "- Republish: fix the cause (e.g. a missing Trusted Publisher), then use **Re-run failed jobs** on this run."
+            echo "  Only this npm job runs again; the release job is not repeated. Packages already on npm are skipped, the rest are"
+            echo "  published from the same Release assets, and the read-back runs again. See docs/operations/release-runbook.md §1.4 step 5."
+            echo "- Record the npm out-of-sync window in the release REPORT."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::npm is NOT in sync with GitHub Release v$VERSION; see the step summary for the republish procedure"

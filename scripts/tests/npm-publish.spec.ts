@@ -215,6 +215,29 @@ describe('stable-release.yml npm-publish job contract', () => {
     expect(readBack?.run).toContain('--verify-registry')
   })
 
+  it('never overwrites an existing npm version and marks npm out of sync on failure without touching the Release', () => {
+    const publishStep = job.steps.find(step => step.name === 'npm publish (dry-run or OIDC with provenance) in dependency order')
+    expect(publishStep?.run).toContain('npm view "$name@$VERSION" version')
+    expect(publishStep?.run).toContain('already on npm (immutable)')
+    expect(runs).not.toMatch(/npm (unpublish|deprecate)|--force/)
+    const marker = job.steps.find(step => step.name === 'Mark npm NOT in sync with the GitHub Release (on failure)')
+    expect(marker?.if).toBe('failure() && inputs.dry_run != true')
+    expect(marker?.run).toContain('npm NOT in sync')
+    expect(marker?.run).toContain('NOT rolled back or modified')
+    expect(marker?.run).toContain('Re-run failed jobs')
+    expect(marker?.run).not.toMatch(/gh (release|api)/)
+  })
+
+  it('dry-run never reaches a real publish or the registry read-back', () => {
+    const publishStep = job.steps.find(step => step.name === 'npm publish (dry-run or OIDC with provenance) in dependency order')
+    const run = publishStep?.run ?? ''
+    const dryBranch = run.slice(run.indexOf('if [ "$DRY_RUN" = "true" ]'), run.indexOf('continue'))
+    expect(dryBranch).toContain('--dry-run')
+    expect(dryBranch).not.toMatch(/npm publish "\$dir\/\$tarball" --provenance/)
+    const fetchDry = job.steps.find(step => step.name === 'Fetch packed tarballs (dry-run)')
+    expect(fetchDry?.if).toBe('inputs.dry_run == true')
+  })
+
   it('hands the dry-run pack output to the npm job only in dry-run mode', () => {
     const upload = wf.jobs['stable-release'].steps.find(step => step.name === 'Hand packed tarballs to the npm dry-run job')
     expect(upload?.if).toBe('inputs.dry_run == true')
