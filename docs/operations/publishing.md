@@ -87,10 +87,10 @@ dsh --profile $profile --dump-config
 
 > 完整可执行 SOP（R1 审批外置与 payload 预生成、R2 重任务串行/长回合拆分、R7 发布后口径同步时限、R8 验收后清理 checklist）见 [release-runbook.md](release-runbook.md)。
 
-1. 更新版本：根与全部子包保持同一个版本（门禁会检查）；更新 release notes（当前仓库尚无 `CHANGELOG.md`）。
+1. 更新版本：根与全部公开子包以及私有 workspace 包保持同一个版本（门禁会检查）；由 `release-changelog.mjs` 生成/更新 `CHANGELOG.md`，并在 Release 前预审 Release Notes（见 [release-runbook.md](release-runbook.md)）。
 2. `pnpm install --frozen-lockfile`，按改动范围运行定向测试/typecheck/build；需要全链路准入时再运行 `pnpm run gate`。
 3. `pnpm run release:check -- --dsh 0.3.0-rc.5`、`--dsh 0.3.0-rc.4`、`--dsh 0.3.0-rc.3`、`--dsh 0.3.0-rc.2`、`--dsh 0.3.0-rc.1`；必须均为 0。
-4. `pnpm run release:pack -- --dsh 0.3.0-rc.4`；拿到 `dist/release/<version>/`、24 个 `.tgz` 与 `release-manifest.json`。
+4. `GITHUB_SHA=<发布提交> pnpm run release:pack -- --dsh 0.3.0-rc.5`（当前已验证目标；以实际 `DSH_TARGET` 为准）；拿到 `dist/release/<version>/`、24 个 `.tgz` 与 `release-manifest.json`。
 5. 检查 `release-manifest.json` 的版本、依赖改写、SHA-256，以及 bundle tarball 里确有 `cordis.patch.yml`、locale、`lib/index.js` 与全部运行时资源。
 6. 在专用发布分支放入预构建分发树并固定提交；在干净隔离前缀/profile 执行匿名安装与模块加载验收。
 7. 使用有权限的 npm 身份发布全部公开包（待 npm 身份就绪后）；pnpm 递归发布会按依赖拓扑处理内部包，并把 `workspace:*` 改写为实际版本；如果中途失败，先比较 registry 上已有的 tarball 与本地哈希，再续发，不要用 `--force` 覆盖已发布的不可变版本。
