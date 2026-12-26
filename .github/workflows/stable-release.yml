@@ -116,7 +116,9 @@ jobs:
             echo "::error::tag v$INPUT_VERSION already exists on origin; releases are immutable and versions cannot be reused."
             exit 1
           fi
-          branch="chore/release-v$INPUT_VERSION"
+          # Branch must satisfy the repository gate BRANCH_RE (kebab, no dots):
+          # 0.2.1 -> chore/release-v0-2-1.
+          branch="chore/release-v${INPUT_VERSION//./-}"
           if git ls-remote --exit-code --heads origin "refs/heads/$branch" >/dev/null 2>&1; then
             echo "::error::remote branch $branch already exists; clean it up before retrying this version."
             exit 1

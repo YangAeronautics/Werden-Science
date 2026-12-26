@@ -104,11 +104,11 @@ CHANGELOG 处理细节：
 ### 3.2 [`.github/workflows/stable-release.yml`](../../.github/workflows/stable-release.yml)
 
 - **触发**：仅 `workflow_dispatch`。输入：`version`（必填 `X.Y.Z`）、`dsh_version`（必填）、`previous_ref`（可选 CHANGELOG 起点）、`dry_run`（**默认 true**）、`auto_publish`（默认 false）。
-- **输入/权限校验**：严格 stable 版本格式；`v<version>` 远端 tag 不存在；`chore/release-v<version>` 远端分支不存在；`auto_publish=true` 要求 `dry_run=false` 且 `secrets.RELEASE_BOT_TOKEN` 存在（否则 fail-fast，明确提示需要可触发 PR checks 的 token，不绕过）；默认 `github.token` 可用于准备分支/PR 的普通模式。
+- **输入/权限校验**：严格 stable 版本格式；`v<version>` 远端 tag 不存在；`chore/release-v<version 点号换横线>`（如 `chore/release-v0-2-1`，满足 gate `BRANCH_RE`） 远端分支不存在；`auto_publish=true` 要求 `dry_run=false` 且 `secrets.RELEASE_BOT_TOKEN` 存在（否则 fail-fast，明确提示需要可触发 PR checks 的 token，不绕过）；默认 `github.token` 可用于准备分支/PR 的普通模式。
 - **流水线**：
   1. `P0/release-blocker` 门禁（`release-blockers.mjs`）；
   2. `pnpm install --frozen-lockfile`；
-  3. 从 main 切 `chore/release-v<version>`，`release-version.mjs bump --write` 同步根 + 24 包版本；`release-changelog.mjs generate --channel stable --write --notes-file ...`；显式暂存并校验只包含 `package.json` / `CHANGELOG.md` / 24 个公开包 manifest；提交 `release: v<version>`；
+  3. 从 main 切 `chore/release-v<version 点号换横线>`，`release-version.mjs bump --write` 同步根 + 24 包版本；`release-changelog.mjs generate --channel stable --write --notes-file ...`；显式暂存并校验只包含 `package.json` / `CHANGELOG.md` / 24 个公开包 manifest；提交 `release: v<version>`；
   4. `pnpm run gate` → `pnpm run release:check -- --dsh "$DSH_TARGET"` → `pnpm run release:pack -- --dsh "$DSH_TARGET"` → `release-artifacts.mjs verify-dir`；随后 `github-bundle-vendor.mjs` + `github-bundle-distribute.mjs` 构建/审计预构建树并创建无父分发提交（source commit 为 release PR head commit，manifest commit 同步为该提交）；
   5. `dry_run=true` 到此停止（本地构建/审计预构建提交对象，零推送、零 PR/tag/Release）；否则推送 release 分支并创建/更新 PR `release: v<version>`，记录 PR head SHA；
   6. 仅 `auto_publish=true`：等待 PR checks 注册；若存在 checks 则 `gh pr checks --watch`；`gh pr merge --squash --match-head-commit <已验证头>`；合并后回读 `origin/main` 并确认合并树等于已验证树；
