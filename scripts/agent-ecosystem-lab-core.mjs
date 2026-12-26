@@ -1158,6 +1158,10 @@ export function computeLatencyStats(samplesMs) {
 
 export function parseLabArgs(argv) {
   const args = [...argv]
+  // `pnpm run lab:ecosystem -- api …` / `pnpm run lab:ecosystem:serve -- --port …` forward a literal
+  // `--` (pnpm 10). Drop the first one so it is neither read as the command nor kept as a positional.
+  const separator = args.indexOf('--')
+  if (separator !== -1) args.splice(separator, 1)
   const command = args[0] && !args[0].startsWith('-') ? args.shift() : 'help'
   const flags = {
     json: false,
