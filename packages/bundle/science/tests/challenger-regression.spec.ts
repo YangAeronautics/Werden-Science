@@ -1,3 +1,4 @@
+import { listenFetchSafeServer } from '../../../../scripts/test-support/fetch-safe-ports.ts'
 import { awaitParsedPaper } from '../../../literature/core/tests/parse-fixtures.ts'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
@@ -77,7 +78,7 @@ async function setupBridge() {
   const ctx = new Context()
   let handler: ((req: IncomingMessage, res: ServerResponse) => Promise<void>) | undefined
   const server = createServer((req, res) => (handler ? void handler(req, res) : res.writeHead(404).end()))
-  await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
+  await listenFetchSafeServer(server)
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/werden/api/`
 
   await ctx.plugin(workspace, { dataRoot: root }).await()

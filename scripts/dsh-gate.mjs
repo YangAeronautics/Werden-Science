@@ -30,6 +30,7 @@ import { DEFAULT_SCHEMA, Type, load as loadYaml } from 'js-yaml'
 import postcss from 'postcss'
 import semver from 'semver'
 import { HOST_SEED_MODULES } from './client-host-modules.mjs'
+import { runGatePreflight } from './gate-preflight.mjs'
 import { checkUiSyncLock } from './sync-shadcn-ui.mjs'
 import {
   DSH_BUILD_BASELINE,
@@ -1595,6 +1596,20 @@ async function main() {
   }
 
   if (subcommand === 'check') {
+    // Fail fast before collecting/executing gate phases: wrong Node.js, missing or
+    // incomplete node_modules, or a workspace package version that drifted from root.
+    const preflightErrors = runGatePreflight(rootDir)
+    if (preflightErrors.length > 0) {
+      if (flags.json) {
+        console.log(JSON.stringify({ ok: false, preflight: { ok: false, errors: preflightErrors }, results: [] }, null, 2))
+      } else {
+        console.error('[FAIL] gate preflight — refusing to start the gate:')
+        for (const error of preflightErrors) console.error(`  - ${error}`)
+        console.error('\nAcceptance gates FAILED (preflight).')
+      }
+      process.exitCode = 1
+      return
+    }
     const results = await runAllGates(rootDir, { only: flags.only, skip: flags.skip })
     const ok = results.every(r => r.ok)
 

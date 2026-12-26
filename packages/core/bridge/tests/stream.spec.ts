@@ -1,4 +1,4 @@
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -7,46 +7,14 @@ import { expect, it, vi } from 'vitest'
 import { PreferencesStore } from '@werden-science/dsh-workspace'
 import * as plugin from '../src/index.ts'
 import { sessionActivity } from '../src/stream.ts'
-
-// Node's WHATWG/undici fetch rejects these ports with TypeError("bad port") even on loopback.
-// listen(0) can assign one of them, so bind again until the kernel gives a fetch-safe port.
-const FETCH_BLOCKED_PORTS = new Set([
-  1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95,
-  101, 102, 103, 104, 109, 110, 111, 113, 115, 117, 119, 123, 135, 137, 139, 143, 161, 179,
-  389, 427, 465, 512, 513, 514, 515, 526, 530, 531, 532, 540, 548, 554, 556, 563, 587, 601,
-  636, 989, 990, 993, 995, 1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566,
-  6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080,
-])
-
-async function listenOnFetchSafePort(server: Server): Promise<number> {
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    await new Promise<void>((resolve, reject) => {
-      const onError = (error: Error) => {
-        server.off('listening', onListening)
-        reject(error)
-      }
-      const onListening = () => {
-        server.off('error', onError)
-        resolve()
-      }
-      server.once('error', onError)
-      server.once('listening', onListening)
-      server.listen(0, '127.0.0.1')
-    })
-    const address = server.address()
-    const port = typeof address === 'object' && address ? address.port : 0
-    if (port > 0 && !FETCH_BLOCKED_PORTS.has(port)) return port
-    await new Promise<void>(resolve => server.close(() => resolve()))
-  }
-  throw new Error('unable to allocate a fetch-safe local port')
-}
+import { listenFetchSafeServer } from '../../../../scripts/test-support/fetch-safe-ports.ts'
 
 async function fixture(readHistory = async (): Promise<{ records: []; hasMore: boolean }> => ({ records: [], hasMore: false })) {
   const dir = mkdtempSync(join(tmpdir(), 'werden-bridge-stream-'))
   const ctx = new Context()
   let handler: ((req: IncomingMessage, res: ServerResponse) => Promise<void>) | undefined
   const server = createServer((req, res) => (handler ? void handler(req, res) : res.writeHead(404).end()))
-  const port = await listenOnFetchSafePort(server)
+  const port = await listenFetchSafeServer(server)
   const base = `http://127.0.0.1:${port}/werden/api/`
   const events: { seq: number; type: string; payload: Record<string, unknown> }[] = []
   const binding = { sessionId: 'mine', presetId: 'werden-supervisor', role: 'home', nodeId: null, topicId: null, parentSessionId: null, title: 'home' }
@@ -391,7 +359,7 @@ it('wires verified fork and updateQueue commands (H60) and projects todos/inbox/
   const ctx = new Context()
   let handler: ((req: IncomingMessage, res: ServerResponse) => Promise<void>) | undefined
   const server = createServer((req, res) => (handler ? void handler(req, res) : res.writeHead(404).end()))
-  const port = await listenOnFetchSafePort(server)
+  const port = await listenFetchSafeServer(server)
   const base = `http://127.0.0.1:${port}/werden/api/`
   const binding = { sessionId: 'mine', presetId: 'werden-literature', role: 'home' as const, nodeId: null, topicId: null, parentSessionId: null, title: '主会话' }
   const supBinding = { sessionId: 'sup-only', presetId: 'werden-supervisor', role: 'home' as const, nodeId: null, topicId: null, parentSessionId: null, title: '小准总控' }

@@ -1,3 +1,4 @@
+import { listenFetchSafeServer } from '../../../../scripts/test-support/fetch-safe-ports.ts'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { Context } from '@deepseek-ai/cordis'
@@ -6,7 +7,7 @@ import * as plugin from '../src/index.ts'
 
 async function fixture() {
   const ctx = new Context(); let handler: ((req:IncomingMessage,res:ServerResponse)=>Promise<void>) | undefined
-  const server=createServer((req,res)=> handler ? void handler(req,res) : res.writeHead(404).end()); await new Promise<void>(r=>server.listen(0,'127.0.0.1',r))
+  const server=createServer((req,res)=> handler ? void handler(req,res) : res.writeHead(404).end()); await listenFetchSafeServer(server)
   const base=`http://127.0.0.1:${(server.address() as AddressInfo).port}/werden/api/`
   const events:{seq:number,type:string,payload:Record<string,unknown>}[]=[]
   const binding={sessionId:'mine',presetId:'werden-supervisor',topicId:'test-topic',title:'Topic session',runtime:'dsh-native',state:'active'}
