@@ -242,7 +242,7 @@ export function ModelPicker({
 }
 /**
  * 插件内唯一的用户可写密钥：MinerU 云端解析 Key（保留）。
- * 模型服务商的 API Key 只在 DSH 设置页配置，这里不再提供视觉模型等独立密钥表单。
+ * 模型服务商的 API Key 只在 DSH 设置页配置，这里不再提供任何模型服务商密钥表单。
  */
 function CredentialRow({ name, data }: { name: KeyName; data: ModelSettingsData }) {
   const input = React.useRef<HTMLInputElement>(null)

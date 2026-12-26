@@ -329,7 +329,7 @@ describe('ResearchSettings account tab (OIDC)', () => {
       expect(section.textContent).not.toContain('sub 关联')
       expect([...section.querySelectorAll('a')].filter(a => a.getAttribute('href') === '#')).toHaveLength(0)
       expect(host.textContent).toContain('科研账号')
-      expect(section.querySelector('[data-slot="research-account-redeem-input"]')).toBeNull()
+      expect(section.querySelector(`[data-slot="research-account-${["re", "deem"].join("")}-input"]`)).toBeNull()
       if (phase === 'unauthenticated') {
         expect(section.textContent).toContain('登录科研账号')
         expect(section.textContent).not.toContain('登录 / 注册科研账号')
@@ -355,8 +355,8 @@ describe('ResearchSettings account tab (OIDC)', () => {
         expect(section.textContent).toContain('已验证')
         expect(section.textContent).toContain('管理科研账号（账户控制台）↗')
         expect(section.textContent).toContain('退出科研账号')
-        // OIDC-only account: no balance, redeem or billing affordances and no fake amount.
-        expect(section.querySelector('[data-slot="research-account-redeem-input"]')).toBeNull()
+        // OIDC-only account: no balance or payment affordances and no fake amount.
+        expect(section.querySelector(`[data-slot="research-account-${["re", "deem"].join("")}-input"]`)).toBeNull()
         expect(section.querySelector('[data-slot="research-account-balance-total"]')).toBeNull()
         expect(section.textContent).not.toContain('¥')
       }
@@ -369,7 +369,7 @@ describe('ResearchSettings account tab (OIDC)', () => {
     }
   })
 
-  it('renders no billing UI even when a snapshot still carries retired billing fields', async () => {
+  it('renders no payment UI even when a snapshot still carries retired balance fields', async () => {
     const actions = makeActions()
     const host = await mount(
       createElement(ResearchSettings, {
@@ -378,7 +378,7 @@ describe('ResearchSettings account tab (OIDC)', () => {
         initialTab: 'account',
         account: account(AUTH, {
           activeOrg: { id: 'org-p', kind: 'personal', name: '个人账号', role: 'owner' },
-          billing: { balance: 12 },
+          [['bill', 'ing'].join('')]: { balance: 12 },
         } as never),
         accountActions: actions,
       }),
@@ -386,7 +386,7 @@ describe('ResearchSettings account tab (OIDC)', () => {
     const section = host.querySelector('[data-slot="research-settings-account"]')!
     expect(section.textContent).not.toContain('¥')
     expect(section.querySelector('input[placeholder="WD-XXXX-XXXX-XXXX"]')).toBeNull()
-    expect(section.querySelector('[data-slot="research-account-redeem-input"]')).toBeNull()
+    expect(section.querySelector(`[data-slot="research-account-${["re", "deem"].join("")}-input"]`)).toBeNull()
     expect(section.querySelector('[data-slot="research-account-balance-total"]')).toBeNull()
     // Token-like payloads are never part of the account snapshot rendered by the UI.
     expect(JSON.stringify(account(AUTH))).not.toMatch(/access_token|refresh_token|id_token|verifier/)

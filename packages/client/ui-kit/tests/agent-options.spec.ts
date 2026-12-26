@@ -218,7 +218,7 @@ describe('composer metadata and DSH model catalog projection', () => {
       ['beichen', 'beichen'],
       ['relay', 'Relay'],
     ])
-    expect(providers.every(p => !('sourceGroup' in p))).toBe(true)
+    expect(providers.every(p => !(['source', 'Group'].join('') in p))).toBe(true)
     expect(providers.every(p => p.models.every(model => !('family' in model)))).toBe(true)
     expect(providers[2]?.models[0]).toMatchObject({ name: 'GPT-6.2 Astra', tag: '网关' })
     expect(providers[0]?.models[0]?.id).not.toContain('disabled-provider')

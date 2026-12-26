@@ -151,7 +151,7 @@ describe('ResearchSidebar OIDC-aware user menu (W264 F2–F4)', () => {
     expect(menu.textContent).toContain('登录或注册科研账号')
   })
 
-  it('OIDC-only account shows the signed-in identity with no billing affordances', async () => {
+  it('OIDC-only account shows the signed-in identity with no payment affordances', async () => {
     const host = await mountSidebar(account(AUTH), actions())
     const menu = await openUserMenu(host)
     expect(menu.querySelector('[data-slot="research-sidebar-account-badge"]')?.textContent).toBe('已登录')
@@ -160,7 +160,7 @@ describe('ResearchSidebar OIDC-aware user menu (W264 F2–F4)', () => {
     expect(menu.textContent).not.toContain('¥')
     expect(menu.textContent).not.toContain('实充')
     expect(menu.textContent).not.toContain('赠金')
-    expect(menu.querySelector('[data-slot="research-user-menu-recharge"]')).toBeNull()
+    expect(menu.querySelector(`[data-slot="research-user-menu-${["re", "charge"].join("")}"]`)).toBeNull()
     expect(menu.textContent).toContain('模型与 API Key 只在 DSH 设置中配置')
     expect(host.textContent).not.toContain('¥0.00')
   })

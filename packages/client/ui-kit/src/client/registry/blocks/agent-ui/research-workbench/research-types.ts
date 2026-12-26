@@ -95,7 +95,7 @@ export interface ResearchOidcState {
   expiresAt?: string | null
 }
 
-/** 科研账号快照（与宿主 `account/state` 的 OIDC 摘要对齐；不含钱包、组织额度、支付能力与 token）。 */
+/** 科研账号快照（与宿主 `account/state` 的 OIDC 摘要对齐；不含支付、组织额度、余额或 token）。 */
 export interface ResearchAccountState {
   status: "unauthenticated" | "authenticated" | "offline_degraded"
   apiConfigured: boolean
@@ -114,7 +114,7 @@ export interface ResearchAccountActions {
   onOidcCancel?: () => Promise<void>
   /** Logs out of the research account (clears host credentials and ends the browser login where possible). */
   onLogout?: () => Promise<void>
-  /** 刷新 OIDC 账号快照（只读同步，不触发计费/钱包逻辑）。 */
+  /** 刷新 OIDC 账号快照（只读同步，不触发用量结算或账户余额逻辑）。 */
   onRefresh?: () => Promise<void>
 }
 

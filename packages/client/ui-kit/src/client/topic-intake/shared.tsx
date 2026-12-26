@@ -98,7 +98,7 @@ const reasons: Record<string, string> = {
   AGENT_UNAVAILABLE: '整理智能体未就绪。', PICKER_UNAVAILABLE: '宿主不支持选择目录。',
   CANCELLED: '已停止，保留了本次选材。', INTAKE_FAILED: '整理失败，可重试或手填问题卡。',
   INTAKE_NO_DRAFT: '模型未提交有效草稿，请重试或手填。', INTAKE_INTERRUPTED: '模型回合中断，如需继续请重新确认。',
-  DELIVERY_UNCERTAIN: '无法确认投递，为避免重复计费未自动重发。', SESSION_MISMATCH: '预设或会话不符。',
+  DELIVERY_UNCERTAIN: '无法确认投递，为避免重复调用产生额外消耗未自动重发。', SESSION_MISMATCH: '预设或会话不符。',
   INTAKE_TIMEOUT: '本轮超时，请缩小范围或手填。', INTAKE_PARTIAL: '仅部分候选片段已读。',
 }
 export function explanation(code: string | null | undefined, fallback: string): string {

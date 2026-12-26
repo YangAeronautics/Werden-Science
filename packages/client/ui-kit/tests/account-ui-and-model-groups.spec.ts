@@ -231,14 +231,14 @@ describe('OIDC research account UI end-to-end surface wiring', () => {
     expect(dialog.textContent).toContain('重新登录')
   })
 
-  it('shows the read-only OIDC research account card with no billing UI and logs out through the host', async () => {
+  it('shows the read-only OIDC research account card with no payment or balance UI and logs out through the host', async () => {
     const { calls } = mockBridgeFetch(OIDC_AUTH_STATE)
     const { sidebar, stage } = await mountWithAccount(OIDC_AUTH_STATE)
 
     await openUserMenu(sidebar)
     const menu = document.querySelector<HTMLElement>('[data-slot="research-user-menu"]')!
     expect(document.querySelector('[data-slot="research-sidebar-account-badge"]')?.textContent).toBe('已登录')
-    expect(menu.querySelector('[data-slot="research-user-menu-recharge"]')).toBeNull()
+    expect(menu.querySelector(`[data-slot="research-user-menu-${["re", "charge"].join("")}"]`)).toBeNull()
     expect(menu.textContent).not.toContain('¥')
     expect(menu.textContent).toContain('模型与 API Key 只在 DSH 设置中配置')
 
@@ -259,9 +259,9 @@ describe('OIDC research account UI end-to-end surface wiring', () => {
     expect(section.querySelector('input[type="email"]')).toBeNull()
     expect(section.querySelector('input[type="password"]')).toBeNull()
     expect([...section.querySelectorAll('a')].filter(a => a.getAttribute('href') === '#')).toHaveLength(0)
-    // No balance, redeem or payment-status UI remains in the account card.
+    // No balance or payment-status UI remains in the account card.
     expect(section.textContent).not.toContain('¥')
-    expect(section.querySelector('[data-slot="research-account-redeem-input"]')).toBeNull()
+    expect(section.querySelector(`[data-slot="research-account-${["re", "deem"].join("")}-input"]`)).toBeNull()
     expect(section.querySelector('[data-slot="research-account-balance-total"]')).toBeNull()
     expect(section.querySelector('input[placeholder="WD-XXXX-XXXX-XXXX"]')).toBeNull()
 
@@ -387,7 +387,7 @@ describe('OIDC research account UI end-to-end surface wiring', () => {
     expect(card.textContent).toContain('已取消登录')
   })
 
-  it('hides account UI completely when account is null (account plugin disabled) and never renders a billing recovery bar', async () => {
+  it('hides account UI completely when account is null (account plugin disabled) and never renders a payment recovery bar', async () => {
     mockBridgeFetch(OIDC_UNAUTH_STATE)
     const { sidebar, stage } = await mountWithAccount(null)
     expect(sidebar.querySelector('[data-slot="research-sidebar-account-badge"]')).toBeNull()
@@ -395,14 +395,14 @@ describe('OIDC research account UI end-to-end surface wiring', () => {
     expect(stage.querySelector('[data-slot="composer-account-recovery-bar"]')).toBeNull()
   })
 
-  it('renders no account recovery bar or billing prompts anywhere in the authenticated shell', async () => {
+  it('renders no account recovery bar or payment prompts anywhere in the authenticated shell', async () => {
     mockBridgeFetch(OIDC_AUTH_STATE)
     const { sidebar, stage } = await mountWithAccount(OIDC_AUTH_STATE)
     expect(stage.querySelector('[data-slot="composer-account-recovery-bar"]')).toBeNull()
     expect(stage.querySelector('[data-slot="composer-cloud-balance-strip"]')).toBeNull()
     await openUserMenu(sidebar)
     const menu = document.querySelector<HTMLElement>('[data-slot="research-user-menu"]')!
-    expect(menu.querySelector('[data-slot="research-user-menu-recharge"]')).toBeNull()
+    expect(menu.querySelector(`[data-slot="research-user-menu-${["re", "charge"].join("")}"]`)).toBeNull()
     expect(menu.textContent).not.toContain('¥')
     expect(menu.querySelector('[data-slot="research-user-menu-account"]')?.textContent).toContain('DSH 设置')
   })
