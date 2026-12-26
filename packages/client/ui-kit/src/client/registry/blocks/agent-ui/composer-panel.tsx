@@ -1882,10 +1882,10 @@ export function ComposerModelPicker({
   const dshSettingsAction = onOpenDshSettings ? openDshSettings : undefined
 
   /**
-   * 组件自己接管 Escape，不依赖 Radix DismissableLayer 的 document 级默认关闭
-   * （那条路径只在 keydown 未被其他监听 preventDefault 时才 dismiss；在 Electron/Desktop 宿主里
-   * 首次 Escape 可能先被环境消费，表现为「清空搜索后按一次 Esc 不关闭」）。
-   * 判定只看 React state `searchQuery`（不看输入框 DOM value）：
+   * 组件自己接管 Escape：唯一入口是 Radix DismissableLayer 在 document 捕获阶段回调的
+   * `onEscapeKeyDown`（每次按键只回调一次）。我们在那里始终 `preventDefault()` 并在这里按
+   * React state 决定行为，不依赖 Radix 的默认 dismiss（宿主若先 preventDefault 不影响我们处理）。
+   * 判定只看 state `searchQuery`（不看输入框 DOM value）：
    * - 搜索非空：第一次 Esc 清空搜索并保持面板打开，焦点留在搜索框；
    * - 搜索为空：Esc 直接关闭面板，并在关闭后把焦点还给触发按钮。
    */
@@ -1965,17 +1965,16 @@ export function ComposerModelPicker({
         sideOffset={8}
         data-slot="composer-model-panel"
         onEscapeKeyDown={(event) => {
-          // 兜底路径（Escape 不经面板 onKeyDown 时）：同样走组件自己的 state 判定并阻止 Radix 默认关闭。
+          // 唯一 Escape 处理路径：Radix DismissableLayer 在 document 捕获阶段监听 keydown，每次按键
+          // 只回调一次 onEscapeKeyDown（@radix-ui/react-dismissable-layer：先 onEscapeKeyDown，
+          // 未 preventDefault 才 onDismiss）。这里始终 preventDefault 并自己按 React state 决定
+          // 「清空搜索」或「关闭面板」——不要再在 onKeyDown 里处理 Escape，否则一次按键会被处理两次：
+          // 捕获阶段先清空搜索并触发重渲染，冒泡阶段的 onKeyDown 再看到空搜索就把面板关掉（W590）。
           event.preventDefault()
           handleEscapeKey()
         }}
         onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            e.preventDefault()
-            e.stopPropagation()
-            handleEscapeKey()
-            return
-          }
+          // Escape 只走上面的 onEscapeKeyDown（唯一路径）；这里只保留聚焦搜索的快捷键。
           if (
             (e.key === "/" ||
               ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k")) &&
@@ -1989,6 +1988,11 @@ export function ComposerModelPicker({
         className={cn(
           "pointer-events-auto flex max-h-[min(28rem,calc(100vh-6rem))] w-[min(22rem,calc(100vw-2rem))] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:w-96"
         )}
+        // 关闭时显式禁用退场动画：Radix Presence 只有收到 animationend 才卸载节点；退场动画在
+        // Desktop/Electron 宿主里可能一直不结束（或被暂停/时长异常），节点就会带 data-state="closed"
+        // 留在 DOM 里继续拦截点击（QA W580 §2.2）。animation 设为 none 后 Presence 读到
+        // animationName === "none" 立即卸载，Web/Desktop 行为一致。
+        style={{ animation: open ? undefined : "none" }}
       >
         {/* 顶部：常驻搜索框（打开即聚焦，`/` 或 Ctrl/⌘+K 随时回到搜索） */}
         <div className="flex shrink-0 items-center gap-1.5 border-b px-3 py-2">

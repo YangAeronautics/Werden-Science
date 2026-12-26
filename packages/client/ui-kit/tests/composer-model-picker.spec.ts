@@ -403,6 +403,9 @@ it('keyboard: search autofocus, Arrow/Home/End navigation, and Escape clears the
     // Escape on a cleared search closes the panel and returns focus to the trigger button.
     await press(document.activeElement!, 'Escape')
     expect(panel()).toBeNull()
+    // W590 regression: closing unmounts the panel immediately — no lingering data-state="closed" node.
+    expect(document.querySelectorAll('[data-slot="composer-model-panel"]')).toHaveLength(0)
+    expect(document.querySelector('[data-slot="composer-model-panel"][data-state="closed"]')).toBeNull()
     expect(document.activeElement).toBe(
       document.querySelector('button[data-slot="composer-model-trigger"]'),
     )
