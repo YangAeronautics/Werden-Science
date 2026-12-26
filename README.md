@@ -251,7 +251,7 @@ Every module in [`packages/bundle/science/cordis.patch.yml`](packages/bundle/sci
 | `werden-compute-ssh` | `@werden-science/dsh-compute-ssh` | Remote Linux SSH GPU experiment runner (`tmux`) |
 | `werden-figure-studio` | `@werden-science/dsh-figure-studio` | Vector plotting catalog &amp; Tavotto editor integration |
 | `werden-retrieval-digup` | `@werden-science/dsh-retrieval-digup` | Local semantic multimodal search (DigUp) |
-| `werden-account` | `@werden-science/dsh-account` | Optional account &amp; multi-protocol model relay |
+| `werden-account` | `@werden-science/dsh-account` | Optional research account (standard OIDC sign-in) |
 | `werden-calc` | `@werden-science/dsh-calc` | Standalone exact rational arithmetic &amp; unit conversion |
 | `werden-resume-session` | `@werden-science/dsh-resume-session` | Import Claude Code / Codex history into DSH |
 | `werden-insights` / `werden-insights-view` | `@werden-science/dsh-insights*` | Local research trajectory insights &amp; workbench panels |
@@ -277,7 +277,6 @@ Every module in [`packages/bundle/science/cordis.patch.yml`](packages/bundle/sci
 - **Plugin architecture:** Composable `@deepseek-ai/cordis` bundle (`packages/bundle/science/cordis.patch.yml`) organized into a 4-tier unidirectional dependency graph (`L0–L3`) with 24 packages, 110 `defineTool` research tools, and 34 hash-locked OpenScience skills scoped to Werden sessions.
 - **Single local storage root:** Structured facts (`.werden/werden.db` via SQLite WAL), deduplicated papers &amp; parsed blocks (`library/`), formal versioned Objects (`objects/`), and working notes/debug logs (`working/`) live inside one `<UserScienceRoot>` folder. Working files pass linear-time secret scanning before write.
 - **UI &amp; style isolation:** Client bundles render inside an isolated React 19 root with scoped `[data-werden-ui]` OKLCH theme tokens (`studio`, `caffeine`, `mono`) and zero host binary patching (`Resources/app` untouched).
-- **Optional multi-protocol relay:** `@werden-science/dsh-account` supports Anthropic Messages, OpenAI Responses, and OpenAI Chat protocols alongside native DSH providers.
 
 </details>
 

@@ -251,7 +251,7 @@ dsh plugin --profile <实际-profile> add @werden-science/dsh-science@<version>
 | `werden-compute-ssh` | `@werden-science/dsh-compute-ssh` | 远程 Linux SSH GPU 实验运行器（`tmux`） |
 | `werden-figure-studio` | `@werden-science/dsh-figure-studio` | 矢量科研绘图库与 Tavotto 编辑器联动 |
 | `werden-retrieval-digup` | `@werden-science/dsh-retrieval-digup` | 本地多模态语义检索（DigUp） |
-| `werden-account` | `@werden-science/dsh-account` | 可选账号与多协议模型中继 |
+| `werden-account` | `@werden-science/dsh-account` | 可选科研账号（标准 OIDC 登录） |
 | `werden-calc` | `@werden-science/dsh-calc` | 独立精确有理数计算与单位换算插件 |
 | `werden-resume-session` | `@werden-science/dsh-resume-session` | 导入 Claude Code / Codex 历史会话到 DSH |
 | `werden-insights` / `werden-insights-view` | `@werden-science/dsh-insights*` | 本地科研轨迹洞察与工作台面板 |
@@ -277,7 +277,6 @@ dsh plugin --profile <实际-profile> add @werden-science/dsh-science@<version>
 - **插件分层架构：** 基于 `@deepseek-ai/cordis` 的可组合套件（`packages/bundle/science/cordis.patch.yml`），按 `L0–L3` 四层单向依赖组织 24 个子包，提供 110 个标准 `defineTool` 科研工具与 34 项哈希锁 OpenScience 技能，严格限定在 Werden 会话内。
 - **单一本地存储根：** 全部结构化事实（SQLite WAL 驱动的 `.werden/werden.db`）、跨课题去重文献与解析块（`library/`）、正式版本化 Object（`objects/`）与过程笔记/日志（`working/`）统一存放在 `<UserScienceRoot>` 下；过程文件落盘前经过线性时间密钥防泄漏扫描。
 - **UI 与样式沙箱：** 客户端产物运行在独立 React 19 渲染根内，采用 `[data-werden-ui]` 作用域隔离的 OKLCH 主题令牌（`studio` / `caffeine` / `mono`），不触碰宿主二进制与 `Resources/app`。
-- **可选多协议模型中继：** `@werden-science/dsh-account` 支持在原生 DSH 之外兼容 Anthropic Messages、OpenAI Responses 与 OpenAI Chat 协议。
 
 </details>
 
