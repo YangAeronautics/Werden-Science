@@ -303,9 +303,10 @@ function Stop-DesktopProcesses {
 }
 
 function Stop-DesktopProcessesGracefully {
-    # W438: give the official Electron app a normal WM_CLOSE shutdown before any force-kill fallback.
-    # This replaces the harness's fixed 75s DOMStorage sleep: Chromium flushes localStorage during
-    # graceful shutdown; the acceptance assertions themselves are unchanged.
+    # W438 fallback only. W446 proved the official app intercepts WM_CLOSE and hides to tray
+    # instead of exiting, so WM_CLOSE cannot guarantee a storage flush. The primary stop path is
+    # explicit Electron session.flushStorageData() via Invoke-DesktopStorageFlush; this function
+    # is retained only as a bounded fallback when the inspector flush is unavailable.
     param([Parameter(Mandatory = $true)][string]$ExePath, [int]$GracefulTimeoutSeconds = 20)
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $requested = 0
@@ -354,6 +355,33 @@ function Stop-DesktopProcessesGracefully {
     $gracefulWaitMs = [int]$sw.ElapsedMilliseconds
     $forceOk = Stop-DesktopProcesses -ExePath $ExePath
     return [pscustomobject]@{ Stopped = $forceOk; Mode = 'TASKKILL_FALLBACK'; Requested = $requested; WaitMs = $gracefulWaitMs }
+}
+
+function Invoke-DesktopStorageFlush {
+    # W438: explicit Electron DOMStorage flush via main-process Node inspector
+    # (session.flushStorageData()). WM_CLOSE cannot be used: the official app intercepts window
+    # close and hides to tray instead of exiting (W446 evidence). All assertions stay unchanged.
+    param([int]$InspectPort, [string]$Label, [string]$AuditDir)
+    $out = [ordered]@{ Ok = $false; Mode = 'FLUSH_HELPER_FAILED'; Api = 'NONE'; SessionCount = 0; FlushedSessions = 0; WaitMs = 0; TimedOut = $false; ExitCode = -1 }
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    try {
+        $flushResultPath = Join-Path $AuditDir ("storage-flush-$Label.json")
+        if (Test-Path -LiteralPath $flushResultPath) { Remove-Item -LiteralPath $flushResultPath -Force }
+        $run = Invoke-BundledNode -ScriptPath (Join-Path $scriptDir 'desktop-acceptance.mjs') -ScriptArguments @('--mode', 'flush-storage', '--inspect-port', [string]$InspectPort, '--result-out', $flushResultPath) -LogStem ("storage-flush-$Label") -TimeoutSeconds 45
+        $out.TimedOut = [bool]$run.TimedOut
+        $out.ExitCode = [int]$run.ExitCode
+        if (Test-Path -LiteralPath $flushResultPath) {
+            $j = Get-Content -LiteralPath $flushResultPath -Raw | ConvertFrom-Json
+            $out.Ok = [bool]$j.ok
+            $out.Mode = [string]$j.failureCode
+            $out.Api = [string]$j.api
+            $out.SessionCount = [int]$j.sessionCount
+            $out.FlushedSessions = [int]$j.flushedSessions
+        } elseif ($run.TimedOut) { $out.Mode = 'FLUSH_HELPER_TIMEOUT' } else { $out.Mode = 'FLUSH_RESULT_MISSING' }
+    } catch { $out.Mode = 'FLUSH_HELPER_EXCEPTION' }
+    $sw.Stop()
+    $out.WaitMs = [int]$sw.ElapsedMilliseconds
+    return [pscustomobject]$out
 }
 
 function Wait-CdpPortReady {
@@ -845,10 +873,15 @@ try {
         }
         $port = Get-FreeDebugPort
         if ($port -le 0) { $stage.failureCode = 'NO_FREE_DEBUG_PORT'; return $stage }
+        $inspectPort = 0
+        for ($cand = 9226; $cand -le 9299; $cand++) {
+            if ($cand -ne $port -and (Test-LocalPortAvailable -Port $cand)) { $inspectPort = $cand; break }
+        }
+        if ($inspectPort -le 0) { $stage.failureCode = 'NO_FREE_INSPECTOR_PORT'; return $stage }
         $outPath = Join-Path $auditDir ("desktop-$Label-out.log")
         $errPath = Join-Path $auditDir ("desktop-$Label-err.log")
         try {
-            $handle = Start-IsolatedProcess -FilePath $exePath -Arguments @("--remote-debugging-port=$port", '--remote-debugging-address=127.0.0.1', "--user-data-dir=$UserDataPath") -Environment $desktopEnv -WorkingDirectory $rcRoot -StdoutPath $outPath -StderrPath $errPath
+            $handle = Start-IsolatedProcess -FilePath $exePath -Arguments @("--inspect=127.0.0.1:$inspectPort", "--remote-debugging-port=$port", '--remote-debugging-address=127.0.0.1', "--user-data-dir=$UserDataPath") -Environment $desktopEnv -WorkingDirectory $rcRoot -StdoutPath $outPath -StderrPath $errPath
         } catch {
             $stage.failureCode = 'LAUNCH_FAILED'
             return $stage
@@ -869,6 +902,10 @@ try {
             $cdpOk = Wait-CdpPortReady -Port $port -TimeoutSeconds 120
             $stage.cdpReady = $cdpOk
             if (-not $cdpOk) { $stage.failureCode = 'CDP_NOT_READY' }
+        }
+        if ($null -eq $stage.failureCode) {
+            $inspectOk = Wait-CdpPortReady -Port $inspectPort -TimeoutSeconds 30
+            $stage['mainInspectorReady'] = $inspectOk
         }
         if ($null -eq $stage.failureCode) {
             $uiResultPath = Join-Path $auditDir ("ui-$Label.json")
@@ -898,11 +935,39 @@ try {
         }
         $aliveAfter = Test-DesktopProcessAlive -ExePath $exePath
         $stage.processAlive = $aliveAfter
-        $gracefulStop = Stop-DesktopProcessesGracefully -ExePath $exePath -GracefulTimeoutSeconds 20
-        $stopOk = [bool]$gracefulStop.Stopped
-        $stage['gracefulStopMode'] = [string]$gracefulStop.Mode
-        $stage['gracefulStopRequested'] = [int]$gracefulStop.Requested
-        $stage['gracefulStopWaitMs'] = [int]$gracefulStop.WaitMs
+        $stage['storageFlushMode'] = 'NOT_RUN'
+        $stage['storageFlushApi'] = 'NONE'
+        $stage['storageFlushOk'] = $false
+        $stage['storageFlushSessionCount'] = 0
+        $stage['storageFlushFlushedSessions'] = 0
+        $stage['storageFlushWaitMs'] = 0
+        $flushOk = $false
+        if ($aliveAfter) {
+            $flushInfo = Invoke-DesktopStorageFlush -InspectPort $inspectPort -Label $Label -AuditDir $auditDir
+            $stage['storageFlushMode'] = [string]$flushInfo.Mode
+            $stage['storageFlushApi'] = [string]$flushInfo.Api
+            $stage['storageFlushOk'] = [bool]$flushInfo.Ok
+            $stage['storageFlushSessionCount'] = [int]$flushInfo.SessionCount
+            $stage['storageFlushFlushedSessions'] = [int]$flushInfo.FlushedSessions
+            $stage['storageFlushWaitMs'] = [int]$flushInfo.WaitMs
+            $flushOk = [bool]$flushInfo.Ok
+        }
+        if ($aliveAfter -and $flushOk) {
+            Start-Sleep -Milliseconds 1500
+            $stopSw = [System.Diagnostics.Stopwatch]::StartNew()
+            $stopOk = Stop-DesktopProcesses -ExePath $exePath
+            $stopSw.Stop()
+            $stage['gracefulStopMode'] = 'EXPLICIT_FLUSH_TASKKILL'
+            $stage['gracefulStopRequested'] = 1
+            $stage['gracefulStopWaitMs'] = [int]$stopSw.ElapsedMilliseconds
+        } else {
+            # Fallback only (WM_CLOSE cannot exit the official app; it hides to tray).
+            $gracefulStop = Stop-DesktopProcessesGracefully -ExePath $exePath -GracefulTimeoutSeconds 5
+            $stopOk = [bool]$gracefulStop.Stopped
+            $stage['gracefulStopMode'] = [string]$gracefulStop.Mode
+            $stage['gracefulStopRequested'] = [int]$gracefulStop.Requested
+            $stage['gracefulStopWaitMs'] = [int]$gracefulStop.WaitMs
+        }
         try {
             if ($null -ne $script:currentDesktop) {
                 Stop-IsolatedProcess -Handle $script:currentDesktop

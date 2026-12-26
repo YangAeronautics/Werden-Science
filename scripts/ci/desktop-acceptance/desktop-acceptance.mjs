@@ -11,9 +11,12 @@
 //    after the fixture topic is opened; asserting on the all-topics overview produces false
 //    missing-trigger/sidebar failures.
 // 2. Restart persistence: after the full stage records a confirmed localStorage read-state
-//    write, the orchestrator closes the Desktop app gracefully (WM_CLOSE, force-kill only as
-//    fallback) so Chromium/DOMStorage can flush. Do not reintroduce a fixed long sleep, and
-//    never relax assertions, thresholds, counts or pass conditions to make a run pass.
+//    write (localStorageFlush), the orchestrator launches the app with a loopback main-process
+//    Node inspector and invokes session.flushStorageData() via the driver's flush-storage mode,
+//    waits briefly, then stops the process. WM_CLOSE is only a last-resort fallback: the official
+//    app intercepts window-close and hides to tray instead of exiting (W446 evidence), so it
+//    cannot guarantee a storage flush. Do not reintroduce a fixed long sleep, and never relax
+//    assertions, thresholds, counts or pass conditions to make a run pass.
 // 3. Failure attribution (R10): first classify failures as harness/environment vs product,
 //    preserve every failed attempt, never skip assertions or borrow a PASS from another run.
 import fs from 'node:fs';
@@ -58,7 +61,9 @@ const READY_STATE_ENUM = new Set(['loading', 'interactive', 'complete']);
 const PNG_STATUS_ENUM = new Set(['OK', 'INPUT_INVALID', 'BASE64_INVALID', 'TRUNCATED', 'SIGNATURE_INVALID', 'CHUNK_INVALID', 'CRC_INVALID', 'IHDR_INVALID', 'UNSUPPORTED_FORMAT', 'IDAT_MISSING', 'INFLATE_FAILED', 'RAW_LENGTH_INVALID', 'FILTER_INVALID', 'MISSING_IEND', 'NOT_CAPTURED', 'NOT_OBSERVED']);
 const COLOR_ENUM = new Set(['NOT_DECODED', 'SINGLE_COLOR', 'FEW_COLORS', 'MANY_COLORS', 'NOT_OBSERVED']);
 const SCREENSHOT_MODE_ENUM = new Set(['PLAYWRIGHT_CARET_HIDDEN_ANIMATIONS_DISABLED', 'CDP_FALLBACK', 'NONE']);
-const MODES = new Set(['full', 'restart', 'after-uninstall']);
+const MODES = new Set(['full', 'restart', 'after-uninstall', 'flush-storage']);
+const FLUSH_API_ENUM = new Set(['GET_BUILTIN_MODULE', 'DYNAMIC_IMPORT', 'REQUIRE', 'MAIN_MODULE', 'NONE']);
+const FLUSH_REASON_ENUM = new Set(['OK', 'NOT_RUN', 'INSPECT_PORT_INVALID', 'INSPECT_HTTP_FAILED', 'WS_CONNECT_FAILED', 'WS_TIMEOUT', 'CDP_EVAL_FAILED', 'ELECTRON_API_UNAVAILABLE', 'NO_SESSION_FLUSHED', 'FLUSH_THREW', 'UNEXPECTED']);
 const UI_PHASE_ENUM = new Set(['INIT', 'ENTRY', 'FIXTURE', 'COMPOSER', 'SUPERVISOR', 'COMPATIBILITY', 'ANNOUNCEMENTS', 'MODELS', 'SEND', 'SPECIALIST', 'DECISION', 'SUMMARY', 'EXIT', 'DONE']);
 const DSH_COMPAT_STATUS_ENUM = new Set(['verified', 'unverified', 'unknown', 'outside', 'NONE']);
 const DSH_NOTICE_ROLE_ENUM = new Set(['status', 'alert', 'NONE']);
@@ -73,6 +78,10 @@ function parseArgs(argv) {
     args[key.slice(2)] = value;
   }
   return args;
+}
+
+function writeResultFile(outPath, value) {
+  fs.writeFileSync(outPath, JSON.stringify(value, null, 2));
 }
 
 function baseResult(mode) {
@@ -1782,9 +1791,10 @@ async function runFull(browser, cfg, welcomePath, result) {
   result.exit = exitInfo;
   if (!exitInfo.clean) throw new SafeFailure('EXIT_RESIDUE');
   // W438: fixed 75s DOMStorage sleep removed. Confirm the announcement read-state is present in
-  // the renderer immediately before returning; the orchestrator then closes the Desktop app
-  // gracefully (WM_CLOSE) so Chromium/DOMStorage flushes before the app exits. The restart
-  // persistence assertion remains unchanged in runRestart/checkAnnouncementPersistence.
+  // the renderer immediately before returning; the orchestrator then performs an explicit
+  // Electron session.flushStorageData() over the main-process inspector before stopping the
+  // process (WM_CLOSE is not viable: the app hides to tray). The restart persistence assertion
+  // remains unchanged in runRestart/checkAnnouncementPersistence.
   const flushRead = await page.evaluate(() => {
     try {
       const raw = window.localStorage.getItem('werden.research.announcements.read.v1');
@@ -1799,7 +1809,7 @@ async function runFull(browser, cfg, welcomePath, result) {
     confirmed: flushRead.keyPresent === true && flushRead.storedReadIdCount === 6,
     keyPresent: flushRead.keyPresent === true,
     storedReadIdCount: safeInt(flushRead.storedReadIdCount, -1, -1, 100),
-    mode: 'PRE_GRACEFUL_CLOSE',
+    mode: 'PRE_EXPLICIT_FLUSH',
   };
   result.uiPhase = 'DONE';
   result.ok = true;
@@ -1895,8 +1905,125 @@ async function runAfterUninstall(browser, welcomePath, result) {
   result.failureCode = 'OK';
 }
 
+async function runFlushStorage(args) {
+  // W438: explicit Electron main-process session.flushStorageData() over the Node inspector.
+  // Only whitelisted enums/counts are returned; no arbitrary evaluated text or paths are stored.
+  const result = {
+    schema: 'werden-desktop-storage-flush-v1', surface: 'Desktop', mode: 'flush-storage',
+    ok: false, failureCode: 'NOT_RUN', api: 'NONE', sessionCount: 0, flushedSessions: 0,
+  };
+  const inspectPort = Number(args['inspect-port']);
+  if (!Number.isInteger(inspectPort) || inspectPort < 1 || inspectPort > 65535) {
+    result.failureCode = 'INSPECT_PORT_INVALID';
+    return result;
+  }
+  let ws = null;
+  try {
+    const listRes = await fetch(`http://127.0.0.1:${inspectPort}/json/list`, { signal: AbortSignal.timeout(10000) });
+    if (!listRes.ok) { result.failureCode = 'INSPECT_HTTP_FAILED'; return result; }
+    const targets = await listRes.json();
+    const target = Array.isArray(targets) ? targets.find((t) => t && typeof t.webSocketDebuggerUrl === 'string') : null;
+    if (!target) { result.failureCode = 'INSPECT_HTTP_FAILED'; return result; }
+    ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new SafeFailure('WS_TIMEOUT')), 10000);
+      ws.addEventListener('open', () => { clearTimeout(timer); resolve(); }, { once: true });
+      ws.addEventListener('error', () => { clearTimeout(timer); reject(new SafeFailure('WS_CONNECT_FAILED')); }, { once: true });
+    });
+    const expression = `(async () => {
+      const getElectron = async () => {
+        try {
+          const mod = process.getBuiltinModule && process.getBuiltinModule('module');
+          if (mod && typeof mod.createRequire === 'function') {
+            const cwd = String(process.cwd() || '').replace(/\\\\/g, '/').replace(/\\/+$/, '');
+            const req = mod.createRequire(cwd + '/__werden_flush__.cjs');
+            const e = req('electron');
+            if (e && e.session) return { electron: e, api: 'GET_BUILTIN_MODULE' };
+          }
+        } catch {}
+        try {
+          if (typeof require === 'function') {
+            const e = require('electron');
+            if (e && e.session) return { electron: e, api: 'REQUIRE' };
+          }
+        } catch {}
+        try {
+          if (process.mainModule && typeof process.mainModule.require === 'function') {
+            const e = process.mainModule.require('electron');
+            if (e && e.session) return { electron: e, api: 'MAIN_MODULE' };
+          }
+        } catch {}
+        try {
+          const e = await import('electron');
+          if (e && e.session) return { electron: e, api: 'DYNAMIC_IMPORT' };
+        } catch {}
+        return null;
+      };
+      const got = await getElectron();
+      if (!got) return { ok: false, api: 'NONE', sessionCount: 0, flushedSessions: 0, reason: 'ELECTRON_API_UNAVAILABLE' };
+      const electron = got.electron;
+      const sessions = [];
+      try {
+        if (typeof electron.session.getAllSessions === 'function') {
+          for (const s of electron.session.getAllSessions()) if (s && typeof s.flushStorageData === 'function' && !sessions.includes(s)) sessions.push(s);
+        }
+      } catch {}
+      try {
+        if (electron.webContents && typeof electron.webContents.getAllWebContents === 'function') {
+          for (const wc of electron.webContents.getAllWebContents()) {
+            try { const s = wc.session; if (s && typeof s.flushStorageData === 'function' && !sessions.includes(s)) sessions.push(s); } catch {}
+          }
+        }
+      } catch {}
+      try {
+        const s = electron.session.defaultSession;
+        if (s && typeof s.flushStorageData === 'function' && !sessions.includes(s)) sessions.push(s);
+      } catch {}
+      let flushed = 0;
+      for (const s of sessions) {
+        try { const r = s.flushStorageData(); if (r && typeof r.then === 'function') await r; flushed++; } catch {}
+      }
+      return { ok: flushed > 0, api: got.api, sessionCount: sessions.length, flushedSessions: flushed, reason: flushed > 0 ? 'OK' : 'NO_SESSION_FLUSHED' };
+    })()`;
+    const response = await new Promise((resolve, reject) => {
+      const myId = 1;
+      const timer = setTimeout(() => reject(new SafeFailure('WS_TIMEOUT')), 20000);
+      const onMessage = (event) => {
+        try {
+          const msg = JSON.parse(String(event.data));
+          if (msg.id !== myId) return;
+          clearTimeout(timer);
+          ws.removeEventListener('message', onMessage);
+          if (msg.error) reject(new SafeFailure('CDP_EVAL_FAILED'));
+          else resolve(msg.result);
+        } catch {}
+      };
+      ws.addEventListener('message', onMessage);
+      ws.send(JSON.stringify({ id: myId, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true, timeout: 10000 } }));
+    });
+    const value = response && response.result ? response.result.value : null;
+    if (!value || typeof value !== 'object') { result.failureCode = 'CDP_EVAL_FAILED'; return result; }
+    result.api = safeEnum(value.api, FLUSH_API_ENUM, 'NONE');
+    result.sessionCount = safeInt(value.sessionCount, 0, 0, 100);
+    result.flushedSessions = safeInt(value.flushedSessions, 0, 0, 100);
+    result.ok = value.ok === true && result.flushedSessions > 0;
+    result.failureCode = result.ok ? 'OK' : safeEnum(value.reason, FLUSH_REASON_ENUM, 'UNEXPECTED');
+    return result;
+  } catch (error) {
+    result.failureCode = error instanceof SafeFailure ? safeEnum(error.code, FLUSH_REASON_ENUM, 'UNEXPECTED') : 'UNEXPECTED';
+    return result;
+  } finally {
+    try { if (ws) ws.close(); } catch {}
+  }
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
+  if (args.mode === 'flush-storage') {
+    const flushResult = await runFlushStorage(args);
+    if (args['result-out']) writeResultFile(args['result-out'], flushResult);
+    process.exit(flushResult.ok ? 0 : 2);
+  }
   const port = Number(args.port);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new SafeFailure('INVALID_PORT');
   if (!MODES.has(args.mode)) throw new SafeFailure('INVALID_MODE');
@@ -1907,7 +2034,7 @@ async function main() {
   const pwRoot = process.env.DESKTOP_ACCEPTANCE_PW_ROOT || '';
   if (!pwRoot || !fs.existsSync(path.join(pwRoot, 'node_modules', 'playwright-core', 'package.json'))) {
     result.failureCode = 'PLAYWRIGHT_MODULE_MISSING';
-    fs.writeFileSync(args['result-out'], JSON.stringify(result, null, 2));
+    writeResultFile(args['result-out'], result);
     process.exit(2);
   }
   const require = createRequire(path.join(pwRoot, 'package.json'));
@@ -1916,7 +2043,7 @@ async function main() {
     ({ chromium } = require('playwright-core'));
   } catch {
     result.failureCode = 'PLAYWRIGHT_MODULE_INVALID';
-    fs.writeFileSync(args['result-out'], JSON.stringify(result, null, 2));
+    writeResultFile(args['result-out'], result);
     process.exit(2);
   }
   let browser = null;
@@ -1941,7 +2068,7 @@ async function main() {
     const finalResult = forbidden.length > 0
       ? { ...baseResult(args.mode), ok: false, failureCode: 'UNSAFE_OUTPUT_BLOCKED' }
       : result;
-    fs.writeFileSync(args['result-out'], JSON.stringify(finalResult, null, 2));
+    writeResultFile(args['result-out'], finalResult);
   }
   process.exit(result.ok ? 0 : 2);
 }
@@ -1956,7 +2083,7 @@ main().catch((error) => {
   }
   try {
     const args = parseArgs(process.argv.slice(2));
-    if (args['result-out']) fs.writeFileSync(args['result-out'], JSON.stringify(fallback, null, 2));
+    if (args['result-out']) writeResultFile(args['result-out'], fallback);
   } catch {
     // nothing more can be persisted safely
   }
