@@ -1,0 +1,168 @@
+name: npm Stage Release
+
+# OIDC trusted-publishing entrypoint for the 24 public @werden-science/* packages.
+#
+# This workflow only STAGES a candidate. A maintainer must review the staged
+# versions on npmjs.com and approve them with 2FA before they become public.
+# It never runs `npm publish` and never needs NPM_TOKEN or NODE_AUTH_TOKEN.
+#
+# npm trusted publisher (per public package):
+#   repository: YangAeronautics/Werden-Science
+#   workflow filename: npm-stage.yml
+#   allowed action: npm stage publish only
+#
+# Inputs:
+#   channel=next    apply <version> to root + 24 manifests in the runner only;
+#                   stage with dist-tag next (never moves latest)
+#   channel=latest  main must already be lockstep at <version>; stage with latest
+#   dry_run=true    validate and pack only; the default is safe until reviewed
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: npm dist-tag / release channel
+        type: choice
+        options:
+          - next
+          - latest
+        default: next
+      version:
+        description: Exact release version (Next X.Y.Z-next.YYYYMMDD[.N] or stable X.Y.Z)
+        type: string
+        required: true
+      dsh_version:
+        description: Verified DSH host version for release preflight
+        type: string
+        required: true
+      dry_run:
+        description: Validate and pack only; do not submit anything to npm
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-stage
+  cancel-in-progress: false
+
+jobs:
+  stage:
+    name: Validate and stage npm packages (approval required)
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      CHANNEL: ${{ inputs.channel }}
+      VERSION: ${{ inputs.version }}
+      DSH_TARGET: ${{ inputs.dsh_version }}
+    steps:
+      - name: Checkout main with full history
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Setup pnpm 11 (native OIDC staging)
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.18.0
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate requested channel and version
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module - "$CHANNEL" "$VERSION" <<'NODE'
+          import { isValidNextVersion, isValidStableVersion } from './scripts/release-version.mjs'
+          const [channel, version] = process.argv.slice(2)
+          if (channel === 'next' && !isValidNextVersion(version)) {
+            throw new Error(`Channel next requires X.Y.Z-next.YYYYMMDD[.N]; got ${version}`)
+          }
+          if (channel === 'latest' && !isValidStableVersion(version)) {
+            throw new Error(`Channel latest requires stable X.Y.Z; got ${version}`)
+          }
+          if (channel !== 'next' && channel !== 'latest') throw new Error(`Unsupported channel: ${channel}`)
+          console.log(`[PASS] npm staging input: ${channel} ${version}`)
+          NODE
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Apply Next version on the runner only
+        if: inputs.channel == 'next'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/release-version.mjs bump --version "$VERSION" --write
+
+      - name: Verify stable version is already on main
+        if: inputs.channel == 'latest'
+        shell: bash
+        run: |
+          set -euo pipefail
+          current="$(node -p "require('./package.json').version")"
+          if [ "$current" != "$VERSION" ]; then
+            echo "::error::stable staging requires main at $VERSION; main is $current (run the stable release workflow first)"
+            exit 1
+          fi
+          echo "[PASS] main is lockstep at stable version $VERSION"
+
+      - name: Run repository gate
+        run: pnpm run gate
+
+      - name: Release preflight
+        run: pnpm run release:check -- --dsh "$DSH_TARGET"
+
+      - name: Pack and verify release artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm run release:pack -- --dsh "$DSH_TARGET"
+          node scripts/release-artifacts.mjs verify-dir --dir "dist/release/$VERSION" --version "$VERSION" --json
+
+      - name: Dry-run summary
+        if: inputs.dry_run == true
+        shell: bash
+        run: |
+          {
+            echo "### npm staging dry-run"
+            echo "- Channel: \`$CHANNEL\`"
+            echo "- Version: \`$VERSION\`"
+            echo "- All 24 public packages passed gate, preflight and pack verification."
+            echo "- No npm version was staged and no external write was performed."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "[PASS] npm staging dry-run for $VERSION; nothing was sent to npm."
+
+      - name: Stage packages on npm with OIDC
+        if: inputs.dry_run != true
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${NPM_TOKEN:-}" ] || [ -n "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "::error::refusing to stage with a long-lived npm token configured; OIDC must be the only npm credential"
+            exit 1
+          fi
+          pnpm -r stage publish --access public --tag "$CHANNEL"
+          {
+            echo "### npm staging submitted — maintainer 2FA approval required"
+            echo "- Channel: \`$CHANNEL\`"
+            echo "- Version: \`$VERSION\`"
+            echo "- Open https://www.npmjs.com/ → Staged Packages, review all 24 \`@werden-science/*\` versions and approve with 2FA."
+            echo "- This workflow did not approve or publicly publish any version."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "[PASS] staged 24 @werden-science/*@$VERSION packages; a maintainer must approve with 2FA."

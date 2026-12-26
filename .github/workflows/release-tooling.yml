@@ -6,6 +6,7 @@ on:
       - .github/workflows/release-tooling.yml
       - .github/workflows/next-release.yml
       - .github/workflows/stable-release.yml
+      - .github/workflows/npm-stage.yml
       - scripts/github-bundle-delivery.mjs
       - scripts/github-bundle-runtime.mjs
       - scripts/github-bundle-unpack.py
@@ -18,12 +19,14 @@ on:
       - scripts/audit-prebuilt.mjs
       - scripts/validate-github-bundle-tool.mjs
       - scripts/tests/github-bundle-delivery.spec.ts
+      - scripts/tests/npm-stage-workflow.spec.ts
   push:
     branches: [main]
     paths:
       - .github/workflows/release-tooling.yml
       - .github/workflows/next-release.yml
       - .github/workflows/stable-release.yml
+      - .github/workflows/npm-stage.yml
       - scripts/github-bundle-delivery.mjs
       - scripts/github-bundle-runtime.mjs
       - scripts/github-bundle-unpack.py
@@ -36,6 +39,7 @@ on:
       - scripts/audit-prebuilt.mjs
       - scripts/validate-github-bundle-tool.mjs
       - scripts/tests/github-bundle-delivery.spec.ts
+      - scripts/tests/npm-stage-workflow.spec.ts
   workflow_dispatch:
 
 permissions:
@@ -83,3 +87,6 @@ jobs:
         env:
           PYTHON: python3
         run: pnpm exec vitest run scripts/tests/github-bundle-delivery.spec.ts --reporter=dot
+
+      - name: Validate npm staging workflow policy
+        run: pnpm exec vitest run scripts/tests/npm-stage-workflow.spec.ts --reporter=dot

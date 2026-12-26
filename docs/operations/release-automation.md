@@ -99,7 +99,7 @@ CHANGELOG 处理细节：
   - 创建 **draft prerelease**（`--draft --prerelease --latest=false --verify-tag`），上传 `dist/release/<version>/*`（24 tgz + manifest + SHA256SUMS，共 26 个文件）；
   - 读取 Release API JSON，`release-artifacts.mjs verify-release --expect-draft true --expect-prerelease true --expect-immutable false` 验证全部附件；
   - PATCH `draft=false, make_latest=false` 发布；重试校验 `draft=false, prerelease=true, immutable=true`；最后确认 `releases/latest` 不是该 tag（**绝不改 Latest**）。
-- **npm**：不包含；待决。`RELEASE_BOT_TOKEN` 可选（缺省用 `github.token`；Next 单 workflow 不需要 PR 触发下游）。
+- **npm**：本 workflow 不包含；由独立的 `npm-stage.yml` 走 OIDC stage（见 3.4）。`RELEASE_BOT_TOKEN` 可选（缺省用 `github.token`；Next 单 workflow 不需要 PR 触发下游）。
 
 ### 3.2 [`.github/workflows/stable-release.yml`](../../.github/workflows/stable-release.yml)
 
@@ -117,7 +117,7 @@ CHANGELOG 处理细节：
   9. PATCH `draft=false, make_latest=false` 发布；重试校验 `immutable=true` 和附件；**确认全部成功后** PATCH `make_latest=true` 并验证 `releases/latest == vX.Y.Z`；
   10. 输出发布摘要。失败时不会提前标记 Latest；不移动/重建 tag，不覆盖已发布不可变 Release。
 - 手动 `dry_run=false, auto_publish=false` 只生成 PR，不合并/不发布；适合人工审查。稳定版一键发布用 `dry_run=false, auto_publish=true`。
-- **npm**：不包含；待决。
+- **npm**：本 workflow 不包含；由独立的 `npm-stage.yml` 走 OIDC stage（见 3.4）。
 
 ### 3.3 预构建分发工具持久化（2026-12-25）
 
@@ -126,6 +126,13 @@ CHANGELOG 处理细节：
 - **已接入发布 tagging（2026-12-25 W280）**：Next/Stable workflow 在 pack 后运行 `github-bundle-vendor.mjs` + `github-bundle-distribute.mjs`，构建并审计预构建树、创建无父分发提交；`dry_run=true` 只在本地构建/审计/生成提交对象（不推送），真实发布时版本 tag 指向该分发提交（不再指向源码树），tag 指向的树根 `package.json` 即入口 bundle `@werden-science/dsh-science`，可用 `github:…#tag` 安装。Release 附件仍为 26 个 pack 文件；发布仍保持 draft → 附件全部校验 → publish → immutable → 最后 Latest。
 - 更新器读取目标 manifest 时优先源码路径 `packages/bundle/science/package.json`，404 时回退到预构建树根 `package.json`（B2，研发分支 `fix/updater-prebuilt-root` 已合入候选），因此两种 tag 树均可发现；B2 与 B1/B3 共同构成新的冻结候选，真实“点击更新”需等合并 main 后按候选 E2E 方案执行。
 - 首次 stable 在未配置 `RELEASE_BOT_TOKEN` 时走 `dry_run=false, auto_publish=false` 人工路径：workflow 只创建发布 PR（本地构建/审计预构建提交但不推 tag/Release）；人工合并后需按同一工具在合并后的源码上重新生成/校验预构建分发提交，再创建 tag 与 Release（已获总负责人授权，操作前逐项核对）。
+
+### 3.4 npm OIDC staging workflow（2026-12-26）
+
+- 新增 `.github/workflows/npm-stage.yml`：只读源码、完整 `gate` / `release:check` / `release:pack` 验证通过后，用 GitHub Actions OIDC 调用 `pnpm -r stage publish --access public --tag <channel>`；workflow 只把 24 个公开包送入 npm 待审区，**不执行 `npm publish`、不批准、不移动 `latest`**。
+- 触发仅 `workflow_dispatch`，且 job 限制在 `refs/heads/main`。输入：`channel`（`next` / `latest`）、`version`、`dsh_version`、`dry_run`（默认 `true`，只验证打包，不上传）。`next` 在 runner 内对根 + 24 个 manifest 应用版本（不提交、不打 tag）；`latest` 要求 main 已是该稳定版本。
+- 权限：顶层 `contents: read`；job 额外 `id-token: write`。**不使用 `NPM_TOKEN` / `NODE_AUTH_TOKEN`**；使用 pnpm 11.18.0 原生 OIDC staging。`dry_run=false` 时若检测到长期 token 环境变量会失败关闭。
+- 首次接通：在 npmjs.com 每个公开包的 Settings → Trusted publishing 添加 GitHub Actions trusted publisher，仓库 `YangAeronautics/Werden-Science`、workflow 文件名 `npm-stage.yml`，仅勾选允许 stage。新配置必须在 2 天内完成首次成功发布，否则过期。之后在 Actions 手动运行本 workflow（`dry_run=true` 先验，再 `false`），并在 npmjs.com → Staged Packages 由维护者用 2FA 批量批准 24 个版本。
 
 ## 4. 验证与 dry-run 证据（2026-12-25）
 
@@ -158,7 +165,7 @@ CHANGELOG 处理细节：
 - **GitHub Actions Variables 当前为空**：Next 的 scheduled run 在设置 `RELEASE_DSH_TARGET` 前会在 plan 阶段明确失败（不会误发布）；`RELEASE_NEXT_BASE=0.2.0` 是首次 Next 的推荐配置（否则按 Conventional Commits 计算，当前 main 历史可能算出 patch）。本轮未擅自创建变量。
 - **`secrets.RELEASE_BOT_TOKEN` 未验证/未配置**：稳定版 `auto_publish=true` 需要它；`github.token` 创建的 PR 不触发后续 workflow，且不能替代人工/自动合并令牌。请决定使用细粒度 PAT、GitHub App token 还是其他受保护环境凭据；绝不写入仓库。
 - **分支保护/必需检查**：当前仓库 `main` 未启用分支保护（历史状态）；稳定版 workflow 会等待 PR 上已注册的 checks（若存在），并在没有 checks 时打印 warning 后依赖本地 gate + 可合并性。建议后续启用 main 保护（squash-only + required checks）并把 `stable-release.yml` 的检查等待改为强制；这是额外的仓库设置决策，本轮未改。
-- **npm 发布**：未实现、未决定；需要 `@werden-science` scope 的发布身份/Trusted Publishing OIDC 配置；当前 npm 仍 404。工作流预留为后续加入，不在本轮自动发布。
+- **npm 发布**：首个 `0.2.0` 已通过人工 2FA 发布；后续 OIDC staging 由 3.4 的 `npm-stage.yml` 负责。仍待仓库 owner 合并 workflow、为 24 个包配置 trusted publisher，并完成首次 OIDC 验证。
 - **旧 `v0.1.0-rN` tag/Release**：保持不动（r5 已发布不可变设置之前的历史 Release `immutable=false`）；它们不进入新自动更新轨道。
 - **r5 固定提交用户迁移**：见 [r5-to-tag-install-migration.md](r5-to-tag-install-migration.md)；首个版本化 tag 发布后需通知这类用户重装一次。
 - **更新器实现**：设计交接见 [updater-implementation-plan.md](updater-implementation-plan.md)；本轮不修改业务代码，等待研发工程排期。
