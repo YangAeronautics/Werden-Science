@@ -4,7 +4,7 @@
 
 <p align="center">
   <strong>Your open-source multi-agent research lab inside DeepSeek Harness.</strong><br />
-  Talk to one coordinator on a visual canvas while 14 built-in roles run literature, blind review, math, GPU experiments, figures, and manuscripts in one local folder — every claim cited, every fallback honest.
+  Talk to one coordinator on a visual canvas while 13 built-in research team roles run literature, blind review, math, GPU experiments, figures, and manuscripts in one local folder — every claim cited, every fallback honest.
 </p>
 
 <p align="center">
@@ -159,12 +159,12 @@ Choose **a role and permissions, research methods, tools, and collaborators**. A
 
 ## Built-in Research Team
 
-Werden Science ships **14 built-in agent roles (Presets)** structured as **1 coordinator → 8 domain specialists → 4 independent reviewers** (plus a setup helper), keeping all research tools and playbooks scoped strictly to your research workspace:
+Werden Science ships **13 built-in research team roles (Presets)** structured as **1 coordinator → 8 domain specialists → 4 independent reviewers and explorers**. A separate one-off internal task preset, Topic Intake Helper, is used only for topic intake and is not part of the 13 team roles. All research tools and playbooks stay scoped strictly to your research workspace:
 
 - **Coordinator (1):** Xiaozhun · Topic Coordinator
 - **Domain Specialists (8):** Literature Intelligence · Research Ideation · Math Reasoning · Experiment Design · Figure Studio · Manuscript Writing · Patent Disclosure · Academic Slides
 - **Independent Reviewers &amp; Explorers (4):** Math Proof Explorer · Math Referee · Ideation Blind Referee · Evidence &amp; Submission Auditor
-- **Setup &amp; Integrations:** Topic Intake Helper · External Agents (Claude Code, Codex) · Optional Engines (MinerU PDF parser, DigUp local search, Lean 4, Linux SSH GPU + `tmux`, Tavotto vector editor, LaTeX)
+- **Setup &amp; Integrations:** Topic Intake Helper (one-off internal task preset, not counted among the 13 team roles) · External Agents (Claude Code, Codex) · Optional Engines (MinerU PDF parser, DigUp local search, Lean 4, Linux SSH GPU + `tmux`, Tavotto vector editor, LaTeX)
 
 **Also included:** [Exact Rational Calculator](packages/global/calc/README.md) (works standalone in vanilla DSH too), [Resume Claude Code / Codex Sessions](packages/core/resume-session/README.md), [Read-Only Topic Intake](packages/core/topic-sources/README.md), and [Local Research Insights](packages/global/insights/README.md).
 
@@ -225,7 +225,7 @@ Do not expect `@werden-science/dsh-science` on npm until that release completes;
 
 | Item | Verified Baseline |
 | --- | --- |
-| Bundle | `@werden-science/dsh-science` (`0.2.0`, 24 packages · 14 roles · 110 tools · 34 playbooks) |
+| Bundle | `@werden-science/dsh-science` (`0.2.0`, 24 packages · 13 research team roles + 1 internal task preset · 110 tools · 34 playbooks) |
 | Compiled / build baseline | **`@deepseek-ai/dsh@0.3.0-rc.4`** — all 24 packages are built and packed against this single baseline |
 | Supported DSH Host | **`@deepseek-ai/dsh@0.3.0-rc.1` through `0.3.0-rc.5` on Windows x64** — verified range for **v0.2.0** (package version `0.2.0`), with real Web &amp; Desktop acceptance on all five hosts using an offline scripted-model fixture; previous **v0.1.0-r5** remains verified only on rc.1–rc.4 |
 | Previous revisions | **`v0.1.0-r5`** remains accessible, is verified only on `0.3.0-rc.1`–`0.3.0-rc.4`, and does not auto-upgrade; **`v0.1.0-r4`** remains accessible, declares `0.3.0-rc.2`–`0.3.0-rc.4` only; **`v0.1.0-r3`** remains accessible, declares `0.3.0-rc.4` only; old ranges are not retroactively changed |
@@ -234,7 +234,7 @@ Do not expect `@werden-science/dsh-science` on npm until that release completes;
 
 ### Roadmap
 
-- **Available today on `main`:** Reversible DSH workbench, visual research canvas &amp; live team timeline, 14 built-in roles, Broad Survey / Targeted Novelty Check literature &amp; ScanSci, three reusable material libraries + DigUp search, blind-reviewed ideation, multi-branch math + Lean 4, local &amp; SSH GPU experiments, Figure Studio + Tavotto, and evidence-checked manuscripts.
+- **Available today on `main`:** Reversible DSH workbench, visual research canvas &amp; live team timeline, 13 built-in research team roles, Broad Survey / Targeted Novelty Check literature &amp; ScanSci, three reusable material libraries + DigUp search, blind-reviewed ideation, multi-branch math + Lean 4, local &amp; SSH GPU experiments, Figure Studio + Tavotto, and evidence-checked manuscripts.
 - **In progress:** Open adapter protocol for external execution clusters (beyond Claude Code and Codex, e.g. OpenMathOS) and direct-refinement flow for mature hypotheses.
 - **Planned:** Field-wide trend analytics across large ingested corpora and a community research plugin catalog.
 
