@@ -1,12 +1,12 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it } from 'vitest'
-import { redactSecretsFullLine, type ComputePolicy, type ComputeRunner } from '@werden-science/dsh-contracts'
+import { redactSecretsFullLine, type ComputePolicy, type ComputeRunner, type ManagedRunRecord, type ManagedRunState } from '@werden-science/dsh-contracts'
 import * as workspace from '@werden-science/dsh-workspace'
 import { createEmptyExperimentDocument, transformExperiment } from '../src/engines.ts'
-import { evaluateComputePolicy, ManagedRunService, parseMetricsJsonl, parseNvidiaSmiCsv } from '../src/index.ts'
+import { evaluateComputePolicy, LocalComputeRunner, ManagedRunService, parseMetricsJsonl, parseNvidiaSmiCsv } from '../src/index.ts'
 
 const dirs: string[] = []
 function tempRoot(): string {
@@ -102,6 +102,37 @@ describe('ComputePolicyGuard & full-line secret redaction', () => {
     expect(rows[1]!.metrics).toEqual({ loss: 0.4, acc: 0.85 })
   })
 })
+
+/** Polls refreshRun until the run reaches `state`; fails with the last observed state instead of hanging. */
+async function waitForRunState(service: ManagedRunService, runId: string, state: ManagedRunState, deadlineMs = 5000): Promise<ManagedRunRecord> {
+  const deadline = Date.now() + deadlineMs
+  let current = await service.refreshRun(runId)
+  while (current.state !== state && Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 50))
+    current = await service.refreshRun(runId)
+  }
+  if (current.state !== state) throw new Error(`run ${runId} did not reach ${state} within ${deadlineMs}ms (last state: ${current.state})`)
+  return current
+}
+
+/** Real local runner whose first `queuedReads` status answers report 'queued', as a supervisor still starting would. */
+function slowStartingLocalRunner(queuedReads: number): ComputeRunner {
+  const real = new LocalComputeRunner()
+  let reads = 0
+  return {
+    kind: 'local',
+    preflight: (t, s) => real.preflight(t, s),
+    launch: (c, s, onStart) => real.launch(c, s, onStart),
+    async status(t, h, s) {
+      reads += 1
+      const st = await real.status(t, h, s)
+      return reads <= queuedReads && st.state === 'running' ? { state: 'queued' } : st
+    },
+    logs: (t, h, n, s) => real.logs(t, h, n, s),
+    stop: (t, h, s) => real.stop(t, h, s),
+    fetchArtifact: (t, h, r, l, m, s) => real.fetchArtifact(t, h, r, l, m, s),
+  }
+}
 
 describe('ManagedRunService local end-to-end, atomic GPU quota, stop, and evidence sync', () => {
   async function setupWorkspace() {
@@ -299,7 +330,7 @@ describe('ManagedRunService local end-to-end, atomic GPU quota, stop, and eviden
     }
   })
 
-  it('stops a long-running local process cleanly and refuses stop if processToken is tampered', async () => {
+  it('stops a long-running local process cleanly', async () => {
     const { ctx, ws, exp, service } = await setupWorkspace()
     try {
       await ws.objects.writeDraft(exp.id, 'sleep.cjs', 'setInterval(() => {}, 1000);\n', 0)
@@ -309,10 +340,22 @@ describe('ManagedRunService local end-to-end, atomic GPU quota, stop, and eviden
         command: { executable: process.execPath, args: [], scriptPath: 'draft/sleep.cjs' },
         gpuCount: 0,
       })
-      expect(launched.state).toBe('running')
+      // The local runner waits at most 1.5s for the supervisor's first status, so under load launchRun can
+      // truthfully return 'queued'. Stopping needs a run that is actually executing, so wait for that state.
+      const running = await waitForRunState(service, launched.runId, 'running')
+      expect(running.state).toBe('running')
       const stopped = await service.stopRun(launched.runId)
       expect(stopped.state).toBe('stopped')
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  }, 15_000)
 
+  // Independent of the stop scenario above: on Windows each stop spends ~2.5s in taskkill, and sharing one
+  // 15s budget with a second process start made the pair exceed it under full-gate load.
+  it('refuses stop if processToken is tampered and marks the run lost', async () => {
+    const { ctx, exp, service } = await setupWorkspace()
+    try {
       // Simulate tampered status.json token -> runner must mark lost and refuse killing unrelated PID
       const launched2 = await service.launchRun({
         objectId: exp.id, topicId: 't1', targetId: 'local', runId: 'run-token-test',
@@ -322,21 +365,47 @@ describe('ManagedRunService local end-to-end, atomic GPU quota, stop, and eviden
       })
       const tamperStatusPath = join(launched2.handle.runDir, 'status.json')
       // Wait for the short-lived supervisor's own terminal write before tampering; otherwise that write can race
-      // with the test and restore the original token between writeFileSync and refreshRun.
-      for (let i = 0; i < 100; i += 1) {
+      // with the test and restore the original token between writeFileSync and refreshRun. Under load the child
+      // can take seconds to start, so wait on a deadline and fail clearly instead of tampering too early.
+      const terminalDeadline = Date.now() + 8000
+      let diskState: string | undefined
+      while (Date.now() < terminalDeadline) {
         try {
-          const disk = JSON.parse(readFileSync(tamperStatusPath, 'utf8')) as { state?: string }
-          if (disk.state === 'completed' || disk.state === 'failed' || disk.state === 'stopped' || disk.state === 'lost') break
+          diskState = (JSON.parse(readFileSync(tamperStatusPath, 'utf8')) as { state?: string }).state
         } catch (error) {
           void error
         }
+        if (diskState === 'completed' || diskState === 'failed' || diskState === 'stopped' || diskState === 'lost') break
         await new Promise(resolve => setTimeout(resolve, 25))
       }
+      expect(['completed', 'failed', 'stopped', 'lost']).toContain(diskState)
       writeFileSync(tamperStatusPath, JSON.stringify({
         state: 'running', pid: 999999, supervisorPid: 999998, processToken: 'wrong-token',
       }), 'utf8')
       const check = await service.refreshRun(launched2.runId)
       expect(check.state).toBe('lost')
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  }, 15_000)
+
+  it('waits for a run that launchRun reported as queued (slow supervisor start) before stopping it', async () => {
+    const { ctx, ws, exp, service } = await setupWorkspace()
+    try {
+      service.registerRunner(slowStartingLocalRunner(3))
+      await ws.objects.writeDraft(exp.id, 'sleep.cjs', 'setInterval(() => {}, 1000);\n', 0)
+      const launched = await service.launchRun({
+        objectId: exp.id, topicId: 't1', targetId: 'local', runId: 'run-slow-start',
+        label: 'Slow Start', role: 'sanity_check',
+        command: { executable: process.execPath, args: [], scriptPath: 'draft/sleep.cjs' },
+        gpuCount: 0,
+      })
+      // Reproduces the gate failure mode: the first status after launch is still 'queued'.
+      expect(launched.state).toBe('queued')
+      const running = await waitForRunState(service, launched.runId, 'running')
+      expect(running.state).toBe('running')
+      const stopped = await service.stopRun(launched.runId)
+      expect(stopped.state).toBe('stopped')
     } finally {
       await ctx.fiber.dispose()
     }

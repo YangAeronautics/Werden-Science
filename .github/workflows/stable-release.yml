@@ -89,6 +89,11 @@ jobs:
         with:
           python-version: '3.12'
 
+      # Release scripts (release-version.mjs -> dsh-gate.mjs) import js-yaml and
+      # other workspace deps at module load, so install before any of them run.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
       - name: Validate dispatch inputs and release base
         id: meta
         shell: bash
@@ -111,7 +116,9 @@ jobs:
             echo "::error::tag v$INPUT_VERSION already exists on origin; releases are immutable and versions cannot be reused."
             exit 1
           fi
-          branch="chore/release-v$INPUT_VERSION"
+          # Branch must satisfy the repository gate BRANCH_RE (kebab, no dots):
+          # 0.2.1 -> chore/release-v0-2-1.
+          branch="chore/release-v${INPUT_VERSION//./-}"
           if git ls-remote --exit-code --heads origin "refs/heads/$branch" >/dev/null 2>&1; then
             echo "::error::remote branch $branch already exists; clean it up before retrying this version."
             exit 1
@@ -125,9 +132,6 @@ jobs:
 
       - name: Release blocker gate (P0 / release-blocker)
         run: node scripts/release-blockers.mjs --repo "$GITHUB_REPOSITORY" --json
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
 
       - name: Validate prebuilt bundle tooling
         run: node scripts/validate-github-bundle-tool.mjs
