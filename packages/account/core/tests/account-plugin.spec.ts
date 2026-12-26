@@ -1,3 +1,4 @@
+import { listenFetchSafeServer } from '../../../../scripts/test-support/fetch-safe-ports.ts'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { Context, FiberState } from '@deepseek-ai/cordis'
@@ -218,7 +219,7 @@ async function startMockCloudServer(): Promise<MockCloudHarness> {
     })
   })
 
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  await listenFetchSafeServer(server)
   const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
 
   return {
@@ -275,7 +276,7 @@ describe('@werden-science/dsh-account Cordis plugin E2E lifecycle', () => {
     const routeServer = createServer((req, res) =>
       accountHandler ? void accountHandler(req, res) : res.writeHead(404).end(),
     )
-    await new Promise<void>(resolve => routeServer.listen(0, '127.0.0.1', resolve))
+    await listenFetchSafeServer(routeServer)
     const localBase = `http://127.0.0.1:${(routeServer.address() as AddressInfo).port}/werden/api/account`
 
     ctx.provide('credentials' as never, credentials as never)

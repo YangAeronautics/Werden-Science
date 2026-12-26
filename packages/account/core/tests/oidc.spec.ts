@@ -1,5 +1,4 @@
 import { createServer, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import type { Context } from '@deepseek-ai/cordis'
 import type { CredentialProvider, CredentialRecord } from '@deepseek-ai/dsh-credentials'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -13,6 +12,7 @@ import {
   type OidcTokenResponse,
 } from '../src/oidc.ts'
 import { WerdenAccountService } from '../src/service.ts'
+import { reserveFetchSafePort } from '../../../../scripts/test-support/fetch-safe-ports.ts'
 
 function createInMemoryProvider(): { provider: CredentialProvider; store: Map<string, CredentialRecord> } {
   const store = new Map<string, CredentialRecord>()
@@ -33,21 +33,8 @@ function createInMemoryProvider(): { provider: CredentialProvider; store: Map<st
   return { provider, store }
 }
 
-// WHATWG fetch rejects a fixed set of "bad ports" (e.g. 6665-6669). The OS ephemeral pool can
-// occasionally hand one out, which would make the local OIDC callback fetch fail with `bad port`.
-const FETCH_BLOCKED_PORTS = new Set([6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080])
-async function freePort(): Promise<number> {
-  for (;;) {
-    const server = createServer()
-    await new Promise<void>((resolve, reject) => {
-      server.once('error', reject)
-      server.listen(0, '127.0.0.1', () => resolve())
-    })
-    const port = (server.address() as AddressInfo).port
-    await new Promise<void>(resolve => server.close(() => resolve()))
-    if (!FETCH_BLOCKED_PORTS.has(port)) return port
-  }
-}
+// Reserve a fetch-safe port through the shared helper; Node's fetch rejects WHATWG "bad ports"
+// (e.g. 6665-6669, 6679) and the OS ephemeral pool can occasionally hand one out.
 
 async function waitFor(predicate: () => boolean | Promise<boolean>, timeoutMs = 2500): Promise<void> {
   const deadline = Date.now() + timeoutMs
@@ -151,7 +138,7 @@ interface Harness {
 const disposables: Array<() => void> = []
 
 async function createHarness(overrides: Partial<OidcClientConfig> = {}): Promise<Harness> {
-  const port = overrides.oidcCallbackPort ?? (await freePort())
+  const port = overrides.oidcCallbackPort ?? (await reserveFetchSafePort())
   const { provider, store } = createInMemoryProvider()
   const credentials = new AccountCredentialStore(() => provider)
   const library = new FakeOidcLibrary()
@@ -491,7 +478,7 @@ describe('OidcAccountClient', () => {
 
 describe('WerdenAccountService OIDC integration', () => {
   it('merges OIDC four-state snapshots, authenticates the account summary, and clears on logout', async () => {
-    const port = await freePort()
+    const port = await reserveFetchSafePort()
     const { provider, store } = createInMemoryProvider()
     const library = new FakeOidcLibrary()
     const ctx = {
@@ -558,7 +545,7 @@ describe('WerdenAccountService OIDC integration', () => {
   })
 
   it('cancelOidcLogin returns the cancelled error state and dispose closes the loopback listener', async () => {
-    const port = await freePort()
+    const port = await reserveFetchSafePort()
     const { provider } = createInMemoryProvider()
     const library = new FakeOidcLibrary()
     const ctx = {
@@ -586,7 +573,7 @@ describe('WerdenAccountService OIDC integration', () => {
       { cloudEmail: 'researcher@uni.edu.cn', keep: true },
     ]
     for (const testCase of cases) {
-      const port = await freePort()
+      const port = await reserveFetchSafePort()
       const { provider, store } = createInMemoryProvider()
       store.set(ACCOUNT_SESSION_KEY, {
         kind: 'grant',

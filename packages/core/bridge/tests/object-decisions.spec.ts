@@ -1,3 +1,4 @@
+import { listenFetchSafeServer } from '../../../../scripts/test-support/fetch-safe-ports.ts'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -35,7 +36,7 @@ async function fixture() {
   let handler: ((req: IncomingMessage, res: ServerResponse, peer?: Peer) => Promise<void>) | undefined
   let activePeer: Peer | undefined
   const server = createServer((req, res) => handler ? void handler(req, res, activePeer) : res.writeHead(404).end())
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  await listenFetchSafeServer(server)
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   const peer = { principal: { kind: 'owner' }, interactions: 'answer', signal: new AbortController().signal }
   const history = vi.fn(async () => ({ records: native.records.map(event => ({ type: 'event', event })), hasMore: false }))

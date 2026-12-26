@@ -1,3 +1,4 @@
+import { listenFetchSafeServer } from '../../../../scripts/test-support/fetch-safe-ports.ts'
 import { Context } from '@deepseek-ai/cordis'
 import * as workspace from '@werden-science/dsh-workspace'
 import { link, mkdir, mkdtemp, rm, symlink, truncate, writeFile } from 'node:fs/promises'
@@ -34,7 +35,7 @@ describe('owner workspace file routes', () => {
     const fiber = ctx.plugin(bridge)
     await fiber.await()
     dispose = async () => { await fiber.dispose() }
-    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+    await listenFetchSafeServer(server)
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/werden/api/workspace/`
     for (const dir of ['topics/topic', 'library/papers', 'schedules', 'objects/one']) await mkdir(join(root, dir), { recursive: true })
     await writeFile(join(root, textPath), '第一行\r\n第二行\r\n第三行')
