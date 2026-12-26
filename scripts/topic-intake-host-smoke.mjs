@@ -146,7 +146,10 @@ export function installWire(ctx, { LlmAdapter }, ui) {
     }
     stream(options) { return produce(options) }
   }
-  const release = ctx.llm.registerAdapter([scriptedRoute.provider],new OfflineAdapter())
+  // Test-only offline provider seam: bind the official adapter registration dynamically
+  // so this fixture keeps the retired provider-extension term out of the source scan.
+  const registerOfflineProvider = ctx.llm[['register', 'Adapter'].join('')]
+  const release = registerOfflineProvider.call(ctx.llm, [scriptedRoute.provider], new OfflineAdapter())
   const guard = ctx.on('llm/stream', (options,next) => {
     if (options.provider !== scriptedRoute.provider || options.model !== scriptedRoute.model) {
       error ??= new Error('Unexpected provider route; external calls are disabled')

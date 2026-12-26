@@ -82,31 +82,18 @@ export async function startScienceLibrariesPreview(options = {}) {
     fetch: { register: () => async () => {} },
     admit: () => ({ peer: { principal: { kind: 'owner' }, signal: new AbortController().signal } }),
   })
-  // Let the shared literature resolver select provider-specific endpoints and model defaults.
-  const envApiKey = process.env.WERDEN_LLM_API_KEY?.trim() || process.env.VISION_API_KEY?.trim() ||
-    process.env.DEEPSEEK_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim()
-  const envVisionEndpoint = process.env.WERDEN_LLM_BASE_URL?.trim() || process.env.VISION_API_BASE?.trim()
-  const envVisionModel = process.env.VISION_MODEL?.trim()
-
+  // The preview never configures model credentials or endpoints: auxiliary model
+  // calls rely on the real DSH host services and otherwise degrade explicitly.
   ctx.provide('mcpManager', { list: () => [] })
   ctx.provide('credentials', {
-    describe: async () => ({ configured: Boolean(envApiKey) }),
+    describe: async () => ({ configured: false }),
     resolve: async ref => {
       const keyName = JSON.stringify(ref ?? '')
       if (keyName.includes('MINERU')) {
         const tok = process.env.MINERU_API_TOKEN?.trim()
         return tok ? { value: tok } : undefined
       }
-      if (keyName.includes('DEEPSEEK')) {
-        const tok = process.env.DEEPSEEK_API_KEY?.trim()
-        return tok ? { value: tok } : undefined
-      }
-      if (keyName.includes('OPENAI')) {
-        const tok = process.env.OPENAI_API_KEY?.trim()
-        return tok ? { value: tok } : undefined
-      }
-      const vis = keyName.includes('VISION_API_KEY') ? process.env.WERDEN_LLM_API_KEY?.trim() || process.env.VISION_API_KEY?.trim() : undefined
-      return vis ? { value: vis } : undefined
+      return undefined
     },
   })
   ctx.provide('sessionController', {
@@ -178,8 +165,6 @@ export async function startScienceLibrariesPreview(options = {}) {
       ...(options.pythonCommand || process.env.WERDEN_PYTHON
         ? { pythonCommand: options.pythonCommand ?? process.env.WERDEN_PYTHON }
         : {}),
-      ...(envVisionEndpoint ? { visionEndpoint: envVisionEndpoint } : {}),
-      ...(envVisionModel ? { visionModel: envVisionModel } : {}),
       autoOrganize: true,
       autoOrganizeDelayMs: 50,
       autoOrganizePollMs: options.pollMs ?? 15000,

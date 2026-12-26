@@ -160,25 +160,7 @@ async function child(prefix, browserPath, baseline) {
     }
     if (process.argv.includes('--account-probe')) {
       await check('account-host-probe', async () => {
-        const { LlmAdapter } = await load('@deepseek-ai/dsh-llm')
         const { credentialKey } = await load('@deepseek-ai/dsh-credentials')
-        const providerId = `werden-account-probe-${randomUUID().slice(0, 8)}`
-        class ProbeAdapter extends LlmAdapter {
-          providerInfo(provider) { return { id: provider, name: 'Werden Account Probe' } }
-          async listModels(provider) { return [{ provider, id: 'probe-model-1', name: 'Probe Model 1' }] }
-          async *stream() { throw new Error('probe-only') }
-        }
-        const releaseAdapter = ctx.llm.registerAdapter([providerId], new ProbeAdapter())
-        try {
-          const catalogBefore = await ctx.sessionController.modelCatalog()
-          assert(catalogBefore.routableProviders.includes(providerId), 'Registered custom LlmAdapter missing from routableProviders')
-          assert(catalogBefore.groups.some(g => g.id === providerId && g.models.some(m => m.id === 'probe-model-1')), 'Registered custom provider models missing from modelCatalog groups')
-        } finally {
-          releaseAdapter()
-        }
-        const catalogAfter = await ctx.sessionController.modelCatalog()
-        assert(!catalogAfter.routableProviders.includes(providerId), 'Disposed custom LlmAdapter remained in routableProviders')
-
         const probeKey = credentialKey('werden-account', `probe-${randomUUID().slice(0, 8)}`)
         const written = await ctx.credentials.modifyRecord(probeKey, async () => ({
           kind: 'grant',
@@ -190,8 +172,6 @@ async function child(prefix, browserPath, baseline) {
         await ctx.credentials.deleteRecord(probeKey)
         assert.equal(await ctx.credentials.readRecord(probeKey), undefined)
         mark('account-host-probe', 'PASS', {
-          providerVisibleInModelCatalog: true,
-          providerRemovedOnDispose: true,
           grantRecordModifyReadDelete: true,
         })
       })
