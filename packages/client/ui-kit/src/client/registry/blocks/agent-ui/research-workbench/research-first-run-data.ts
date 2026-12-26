@@ -167,12 +167,12 @@ export const DEFAULT_SHOWCASE_SLIDES: readonly ShowcaseSlide[] = [
     id: "multi-agent",
     railLabel: "02 多智能体架构",
     title: "只和“小准”一人对话，驱动内外协同的科研专家团队",
-    subtitle: "一方面极简省心，不再在三五个会话间来回横跳；另一方面内置 14 个专业/评委分身并可接入外部顶尖专业 Agent。",
+    subtitle: "一方面极简省心，不再在三五个会话间来回横跳；另一方面内置 13 个科研团队角色（领域分身与独立评委）并可接入外部专业智能体。",
     clips: [
       {
         id: "g03",
         code: "G03",
-        title: "单点总控调度内置 14 分身",
+        title: "单点总控调度内置 13 个科研团队角色",
         caption: "平时只面对小准总控一人，后台并发驱动文献、构想、实验、图表、写作与独立评委自动回执。",
         tag: "单点总控",
         accentKind: "agents",

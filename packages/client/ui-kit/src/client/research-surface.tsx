@@ -384,8 +384,8 @@ export interface MountedResearchSurface {
 
 /**
  * 顶栏「公告与版本更新」的数据源：宿主桥 `GET /werden/api/announcements` 读取随包静态 JSON
- * （`packages/core/bridge/assets/announcements.json`，当前为已核实的 stable 版本更新 + 公开链接，
- * 无已核实内容时 `items: []` → 面板空态；内容由内容与物料维护、事实由发布与运维确认）。
+ * （`packages/core/bridge/assets/announcements.json`，当前为已核实的 stable 版本更新、公开链接与
+ * 论坛公告；无已核实内容时 `items: []` → 面板空态；内容由内容与物料维护、事实由发布与运维确认）。
  * 模块级常量保证 source 引用稳定，不会每次渲染重新加载。
  */
 const RESEARCH_ANNOUNCEMENTS: ResearchAnnouncementFeedOptions = {

@@ -418,8 +418,10 @@
     "block-research-first-run-data": {
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-first-run-data.ts": {
-          "sha256": "f1dfcdc0098b0ab8388f310b7322167f28d96c760658987ff05b837bb5914ef5",
-          "synced": "f1dfcdc0098b0ab8388f310b7322167f28d96c760658987ff05b837bb5914ef5"
+          "sha256": "591c82b41e30da2e26ae2a43d01cbfddece5921166a14c21c3e58c3f6809a188",
+          "synced": "591c82b41e30da2e26ae2a43d01cbfddece5921166a14c21c3e58c3f6809a188",
+          "upstreamBase": "6c3b51ccdf461c727fa6921376376bbea6ec1436",
+          "upstreamCommit": "4d55b64d6a87e6353f345f25632b5ec1b0f74d41"
         }
       }
     },
