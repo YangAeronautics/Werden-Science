@@ -2,6 +2,20 @@
 // unpacked official Desktop app (Playwright core, no browser download).
 // Only isolated temp profiles/data roots are used. Output is a whitelist JSON
 // file containing booleans, counts, safe enums, and known hashes/codes only.
+//
+// HARNESS NORM (W438, normative for any change to this driver):
+// 1. Fixture-topic-first invariant: enterWorkbench -> waitForFixtureSeeded ->
+//    ensureTopicAndComposer (and assertFixtureTopicOpenBeforeChromeChecks) must complete
+//    before asserting DSH compatibility sidebar/settings, announcement trigger/panel, or
+//    other workbench chrome. The sidebar user menu and announcement trigger exist only
+//    after the fixture topic is opened; asserting on the all-topics overview produces false
+//    missing-trigger/sidebar failures.
+// 2. Restart persistence: after the full stage records a confirmed localStorage read-state
+//    write, the orchestrator closes the Desktop app gracefully (WM_CLOSE, force-kill only as
+//    fallback) so Chromium/DOMStorage can flush. Do not reintroduce a fixed long sleep, and
+//    never relax assertions, thresholds, counts or pass conditions to make a run pass.
+// 3. Failure attribution (R10): first classify failures as harness/environment vs product,
+//    preserve every failed attempt, never skip assertions or borrow a PASS from another run.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -71,6 +85,7 @@ function baseResult(mode) {
     uiPhase: 'INIT',
     unexpectedErrorPhase: 'NONE',
     unexpectedErrorKind: 'NONE',
+    localStorageFlush: { confirmed: false, keyPresent: false, storedReadIdCount: 0, mode: 'NONE' },
     targets: {
       welcomeDetected: false,
       welcomeSkipActionSent: false,
@@ -1701,6 +1716,16 @@ async function checkAnnouncementPersistence(page, result) {
   if (!result.announcements.persistenceOk) throw new SafeFailure('ANNOUNCEMENT_PERSISTENCE_FAILED');
 }
 
+async function assertFixtureTopicOpenBeforeChromeChecks(page, cfg) {
+  // W438 harness norm: after ensureTopicAndComposer, the fixture topic + composer must be
+  // visible before any sidebar/settings/announcement/chrome assertion. This guard encodes
+  // the fixture-topic-first invariant without changing any existing acceptance threshold.
+  const composer = page.locator('textarea[aria-label="AI 对话消息输入"]').first();
+  const ready = await composer.isVisible().catch(() => false);
+  if (!ready) throw new SafeFailure('TOPIC_OR_COMPOSER_NOT_READY');
+  return true;
+}
+
 async function runFull(browser, cfg, welcomePath, result) {
   result.uiPhase = 'ENTRY';
   const page = await prepareAppView(browser, welcomePath, result, false);
@@ -1712,6 +1737,7 @@ async function runFull(browser, cfg, welcomePath, result) {
   await waitForFixtureSeeded(cfg, result);
   result.uiPhase = 'COMPOSER';
   await ensureTopicAndComposer(page, cfg, result);
+  await assertFixtureTopicOpenBeforeChromeChecks(page, cfg);
   result.uiPhase = 'SUPERVISOR';
   result.entry.supervisorSessionSelected = await selectSession(page, 'supervisor');
   if (!result.entry.supervisorSessionSelected) throw new SafeFailure('SUPERVISOR_SESSION_UNAVAILABLE');
@@ -1755,12 +1781,26 @@ async function runFull(browser, cfg, welcomePath, result) {
   const exitInfo = await exitToDsh(page);
   result.exit = exitInfo;
   if (!exitInfo.clean) throw new SafeFailure('EXIT_RESIDUE');
-  // Chromium commits localStorage writes in batches after a delay and rate-limits commits per
-  // area, and the runner force-stops the app right after this stage. Give the announcement
-  // read-state write time to reach disk before the cold-restart check reads it; the assertion
-  // itself is unchanged. (Safe storage diagnostics above show identical dsh-app://app origin and
-  // only the most recently written key missing when this wait was 12s.)
-  await new Promise(resolve => setTimeout(resolve, 75000));
+  // W438: fixed 75s DOMStorage sleep removed. Confirm the announcement read-state is present in
+  // the renderer immediately before returning; the orchestrator then closes the Desktop app
+  // gracefully (WM_CLOSE) so Chromium/DOMStorage flushes before the app exits. The restart
+  // persistence assertion remains unchanged in runRestart/checkAnnouncementPersistence.
+  const flushRead = await page.evaluate(() => {
+    try {
+      const raw = window.localStorage.getItem('werden.research.announcements.read.v1');
+      if (raw === null) return { keyPresent: false, storedReadIdCount: 0 };
+      const parsed = JSON.parse(raw);
+      return { keyPresent: true, storedReadIdCount: Array.isArray(parsed) ? parsed.length : -1 };
+    } catch {
+      return { keyPresent: false, storedReadIdCount: -1 };
+    }
+  }).catch(() => ({ keyPresent: false, storedReadIdCount: -1 }));
+  result.localStorageFlush = {
+    confirmed: flushRead.keyPresent === true && flushRead.storedReadIdCount === 6,
+    keyPresent: flushRead.keyPresent === true,
+    storedReadIdCount: safeInt(flushRead.storedReadIdCount, -1, -1, 100),
+    mode: 'PRE_GRACEFUL_CLOSE',
+  };
   result.uiPhase = 'DONE';
   result.ok = true;
   result.failureCode = 'OK';
@@ -1777,6 +1817,7 @@ async function runRestart(browser, cfg, welcomePath, result) {
   await waitForFixtureSeeded(cfg, result);
   result.uiPhase = 'COMPOSER';
   await ensureTopicAndComposer(page, cfg, result);
+  await assertFixtureTopicOpenBeforeChromeChecks(page, cfg);
   result.uiPhase = 'SUPERVISOR';
   result.entry.supervisorSessionSelected = await selectSession(page, 'supervisor');
   if (!result.entry.supervisorSessionSelected) throw new SafeFailure('SUPERVISOR_SESSION_UNAVAILABLE');

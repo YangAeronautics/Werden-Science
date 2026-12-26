@@ -241,6 +241,13 @@ public static class DesktopAcceptanceWin32 {
     [DllImport("user32.dll", SetLastError = true)] public static extern bool GetUserObjectInformation(IntPtr hObj, int nIndex, out USEROBJECTFLAGS pvInfo, int nLength, out uint lpnLengthNeeded);
     [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll", SetLastError = true)] public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+
+    public static bool RequestGracefulClose(IntPtr hWnd) {
+        if (hWnd == IntPtr.Zero) return false;
+        // WM_CLOSE lets Electron run its normal shutdown path and Chromium flush DOMStorage/localStorage.
+        return PostMessage(hWnd, 0x0010u, IntPtr.Zero, IntPtr.Zero);
+    }
 
     public static bool HasUsableSize(IntPtr hWnd) {
         if (hWnd == IntPtr.Zero) return false;
@@ -293,6 +300,60 @@ function Stop-DesktopProcesses {
         Start-Sleep -Milliseconds 300
     }
     return (-not (Test-DesktopProcessAlive -ExePath $ExePath))
+}
+
+function Stop-DesktopProcessesGracefully {
+    # W438: give the official Electron app a normal WM_CLOSE shutdown before any force-kill fallback.
+    # This replaces the harness's fixed 75s DOMStorage sleep: Chromium flushes localStorage during
+    # graceful shutdown; the acceptance assertions themselves are unchanged.
+    param([Parameter(Mandatory = $true)][string]$ExePath, [int]$GracefulTimeoutSeconds = 20)
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $requested = 0
+    $handles = @()
+    try {
+        $procs = @(Get-Process -Name 'DeepSeek Harness' -ErrorAction SilentlyContinue | Where-Object {
+            try { $_.Path -eq $ExePath } catch { $false }
+        })
+        foreach ($proc in $procs) {
+            try {
+                $proc.Refresh()
+                if ($proc.MainWindowHandle -ne [IntPtr]::Zero) { $handles += $proc.MainWindowHandle }
+            } catch { }
+        }
+        if ($handles.Count -eq 0) {
+            try {
+                $state = Get-DesktopWindowState -ExePath $ExePath
+                if ($state.Handle -ne [IntPtr]::Zero) { $handles += $state.Handle }
+            } catch { }
+        }
+        $handles = @($handles | Select-Object -Unique)
+        foreach ($h in $handles) {
+            try {
+                if ('DesktopAcceptanceWin32' -as [type]) {
+                    if ([DesktopAcceptanceWin32]::RequestGracefulClose($h)) { $requested++ }
+                }
+            } catch { }
+        }
+        if ($requested -eq 0) {
+            foreach ($proc in $procs) {
+                try { if ($proc.CloseMainWindow()) { $requested++ } } catch { }
+            }
+        }
+    } catch { }
+    if ($requested -gt 0) {
+        $deadline = (Get-Date).AddSeconds($GracefulTimeoutSeconds)
+        while ((Get-Date) -lt $deadline) {
+            if (-not (Test-DesktopProcessAlive -ExePath $ExePath)) {
+                $sw.Stop()
+                return [pscustomobject]@{ Stopped = $true; Mode = 'GRACEFUL_WM_CLOSE'; Requested = $requested; WaitMs = [int]$sw.ElapsedMilliseconds }
+            }
+            Start-Sleep -Milliseconds 200
+        }
+    }
+    $sw.Stop()
+    $gracefulWaitMs = [int]$sw.ElapsedMilliseconds
+    $forceOk = Stop-DesktopProcesses -ExePath $ExePath
+    return [pscustomobject]@{ Stopped = $forceOk; Mode = 'TASKKILL_FALLBACK'; Requested = $requested; WaitMs = $gracefulWaitMs }
 }
 
 function Wait-CdpPortReady {
@@ -837,7 +898,11 @@ try {
         }
         $aliveAfter = Test-DesktopProcessAlive -ExePath $exePath
         $stage.processAlive = $aliveAfter
-        $stopOk = Stop-DesktopProcesses -ExePath $exePath
+        $gracefulStop = Stop-DesktopProcessesGracefully -ExePath $exePath -GracefulTimeoutSeconds 20
+        $stopOk = [bool]$gracefulStop.Stopped
+        $stage['gracefulStopMode'] = [string]$gracefulStop.Mode
+        $stage['gracefulStopRequested'] = [int]$gracefulStop.Requested
+        $stage['gracefulStopWaitMs'] = [int]$gracefulStop.WaitMs
         try {
             if ($null -ne $script:currentDesktop) {
                 Stop-IsolatedProcess -Handle $script:currentDesktop
