@@ -68,14 +68,12 @@ function account(oidc: ResearchOidcState, extra: Partial<ResearchAccountState> =
   return {
     status: authenticated ? 'authenticated' : 'unauthenticated',
     apiConfigured: false,
-    providerId: 'werden-cloud',
     ...(authenticated && oidc.user
       ? {
           user: {
             id: 'oidc-researcher',
             email: oidc.user.email,
             username: oidc.user.displayName,
-            accountTier: 'regular' as const,
             emailVerified: oidc.user.emailVerified,
           },
         }
@@ -132,16 +130,15 @@ const AUTH: ResearchOidcState = {
 }
 
 describe('ResearchSidebar OIDC-aware user menu (W264 F2–F4)', () => {
-  it('default registration closed: shows 登录科研账号 with no registration or 云账号 promise', async () => {
+  it('default registration closed: shows 登录科研账号 with no registration promise', async () => {
     const host = await mountSidebar(account(UNAUTH), actions())
     const menu = await openUserMenu(host)
     expect(menu).not.toBeNull()
-    expect(menu.textContent).not.toMatch(/云账号/)
     expect(menu.textContent).not.toContain('注册')
     const login = menu.querySelector<HTMLButtonElement>('[data-slot="research-user-menu-login"]')!
     expect(login.textContent).toContain('登录科研账号')
     expect(menu.querySelector('[data-slot="research-sidebar-account-badge"]')?.textContent).toBe('登录科研账号')
-    expect(menu.querySelector('[data-slot="research-user-menu-account-settings"]')?.textContent).toContain('科研账号与计费')
+    expect(menu.querySelector('[data-slot="research-user-menu-account-settings"]')?.textContent).toContain('科研账号')
   })
 
   it('only shows registration wording when the host capability registrationEnabled is true', async () => {
@@ -152,10 +149,9 @@ describe('ResearchSidebar OIDC-aware user menu (W264 F2–F4)', () => {
     const menu = await openUserMenu(host)
     expect(menu.querySelector('[data-slot="research-user-menu-login"]')?.textContent).toContain('登录 / 注册科研账号')
     expect(menu.textContent).toContain('登录或注册科研账号')
-    expect(menu.textContent).not.toContain('云账号')
   })
 
-  it('OIDC-only account without wallet shows an honest placeholder instead of a fake ¥0.00 wallet', async () => {
+  it('OIDC-only account shows the signed-in identity with no billing affordances', async () => {
     const host = await mountSidebar(account(AUTH), actions())
     const menu = await openUserMenu(host)
     expect(menu.querySelector('[data-slot="research-sidebar-account-badge"]')?.textContent).toBe('已登录')
@@ -165,32 +161,21 @@ describe('ResearchSidebar OIDC-aware user menu (W264 F2–F4)', () => {
     expect(menu.textContent).not.toContain('实充')
     expect(menu.textContent).not.toContain('赠金')
     expect(menu.querySelector('[data-slot="research-user-menu-recharge"]')).toBeNull()
-    expect(menu.textContent).toContain('云钱包服务接入后将自动关联本科研账号的余额与充值记录。')
-    // Footer placeholder also avoids ¥0.00.
-    expect(host.textContent).toContain('云钱包尚未接入')
+    expect(menu.textContent).toContain('模型与 API Key 只在 DSH 设置中配置')
     expect(host.textContent).not.toContain('¥0.00')
   })
 
-  it('keeps real wallet balances, cash/grant breakdown and recharge entry when a wallet is provided', async () => {
-    const withWallet = account(AUTH, {
-      apiConfigured: true,
-      wallet: { promoMicroCny: 15_000_000, planMicroCny: 0, cashMicroCny: 113_500_000, totalMicroCny: 128_500_000, invoiceableMicroCny: 113_500_000 },
-      paymentCapabilities: { redeemCode: true, offlineTransfer: true, wechatPay: false, alipay: false },
-    })
-    const host = await mountSidebar(withWallet, actions())
-    const menu = await openUserMenu(host)
-    expect(menu.querySelector('[data-slot="research-sidebar-account-badge"]')?.textContent).toBe('¥128.50')
-    expect(menu.textContent).toContain('实充 ¥113.50')
-    expect(menu.textContent).toContain('赠金 ¥15.00')
-    expect(menu.querySelector('[data-slot="research-user-menu-recharge"]')).not.toBeNull()
+  it('keeps the signed-in footer identity when the account snapshot is authenticated', async () => {
+    const host = await mountSidebar(account(AUTH, { apiConfigured: true }), actions())
+    expect(host.textContent).toContain('lin@lab.edu.cn')
+    expect(host.textContent).not.toContain('¥')
   })
 
-  it('has no one-click 退出云账号 bypass; logout is only reachable through the account card confirmation', async () => {
+  it('has no one-click logout bypass; logout is only reachable through the account card confirmation', async () => {
     const accountActions = actions()
     const host = await mountSidebar(account(AUTH), accountActions)
     const menu = await openUserMenu(host)
     expect(menu.querySelector('[data-slot="research-user-menu-cloud-logout"]')).toBeNull()
-    expect(menu.textContent).not.toContain('退出云账号')
     expect(accountActions.onLogout).not.toHaveBeenCalled()
   })
 })

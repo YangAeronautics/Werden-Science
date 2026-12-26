@@ -324,7 +324,7 @@ function RuntimeFields({
             ))}
             <SettingsRow
               label="MinerU 云端版面解析密钥"
-              description="唯一需要个人账号额度的云服务；点击直达官网后台创建 Token 后，粘贴到「文献解析与检索」即可。"
+              description="唯一需要个人账号额度的云端解析服务；点击直达官网后台创建 Token 后，粘贴到「文献解析与检索」即可。"
             >
               <Button asChild size="xs" variant="outline">
                 <a

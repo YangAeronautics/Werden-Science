@@ -36,9 +36,9 @@ it('maps the same provider-scoped key from picker through the actual default-mod
     if (route === 'settings/engines' && init?.method === 'PUT') {
       const patch = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>
       writes.push({ route, body: patch })
-      return json({ mineruApiKey: { configured: false }, visionApiKey: { configured: false }, autoIngest: true, digupDownloadSource: 'huggingface', defaultModel: '', visionModel: '', ...patch, degraded: false })
+      return json({ mineruApiKey: { configured: false }, autoIngest: true, digupDownloadSource: 'huggingface', defaultModel: '', ...patch, degraded: false })
     }
-    if (route === 'settings/engines') return json({ mineruApiKey: { configured: false }, visionApiKey: { configured: false }, autoIngest: true, digupDownloadSource: 'huggingface', defaultModel: '', visionModel: '', degraded: false })
+    if (route === 'settings/engines') return json({ mineruApiKey: { configured: false }, autoIngest: true, digupDownloadSource: 'huggingface', defaultModel: '', degraded: false })
     if (route === 'ingest/status') return json({ paused: false, running: false, done: 0, total: 0, jobs: [], digup: { tier: 'R0', mode: 'keyword', degraded: true }, reason: 'executable missing' })
     if (route === 'models/default' && init?.method === 'PUT') {
       const selection = JSON.parse(String(init.body))
@@ -105,7 +105,7 @@ it('only shows successful online model and sample PDF buttons after matching rec
     { ...pdf, verified: false, degraded: true, reason: 'MINERU_AUTH' }, { ...pdf, extractor: 'pdfjs-basic' }, pdf]
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const route = String(input).split('/werden/api/')[1]
-    if (route === 'settings/engines') return json({ mineruApiKey: { configured: true, source: 'env', writable: true }, visionApiKey: { configured: false }, autoIngest: true, digupDownloadSource: 'huggingface', defaultModel: '', visionModel: '', degraded: false })
+    if (route === 'settings/engines') return json({ mineruApiKey: { configured: true, source: 'env', writable: true }, autoIngest: true, digupDownloadSource: 'huggingface', defaultModel: '', degraded: false })
     if (route === 'ingest/status') return json({ paused: false, running: false, done: 0, total: 0, jobs: [], digup: { tier: 'R0', mode: 'keyword', degraded: true } })
     writes.push([route, init?.method, JSON.parse(String(init?.body))])
     return json(replies.shift())

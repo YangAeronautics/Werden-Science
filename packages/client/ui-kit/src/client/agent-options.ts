@@ -1,7 +1,7 @@
 import type {
+  ComposerModelFailure,
   ComposerModelOption,
   ComposerModelProvider,
-  ComposerModelSourceGroup,
 } from './registry/blocks/agent-ui/composer-panel.tsx'
 import type { ResearchAgent } from './registry/blocks/agent-ui/research-workbench/research-types.ts'
 
@@ -111,42 +111,14 @@ export interface BridgeModelCatalog {
   defaultPinned?: boolean
 }
 
+/** Provider order mirrors DSH `ui-model-selection`: DeepSeek account, DeepSeek official, then host order. */
 function modelProviderRank(providerId: string): number {
-  if (providerId === 'werden-cloud') return -1
   if (providerId === 'deepseek-account') return 0
   if (providerId === 'deepseek-official') return 1
   return 2
 }
 
-function sourceGroupForProvider(providerId: string): ComposerModelSourceGroup {
-  if (providerId === 'werden-cloud') return 'werden-cloud'
-  if (providerId === 'deepseek-account' || providerId === 'deepseek-official') return 'dsh-official'
-  return 'custom'
-}
-
-function inferCloudModelFamily(model: BridgeModelCatalogModel): string {
-  const lower = `${model.id} ${model.name}`.toLowerCase()
-  if (lower.includes('claude')) return 'claude'
-  if (lower.includes('gpt') || /\bo[134]\b/.test(lower) || lower.includes('codex')) return 'openai'
-  if (lower.includes('gemini')) return 'gemini'
-  if (lower.includes('deepseek')) return 'deepseek'
-  if (lower.includes('qwen') || lower.includes('qwq') || lower.includes('tongyi')) return 'qwen'
-  if (lower.includes('glm') || lower.includes('zhipu')) return 'glm'
-  if (lower.includes('kimi') || lower.includes('moonshot')) return 'kimi'
-  if (lower.includes('doubao') || lower.includes('volcengine')) return 'doubao'
-  if (lower.includes('grok')) return 'grok'
-  if (lower.includes('minimax') || lower.includes('abab')) return 'minimax'
-  if (lower.includes('mistral') || lower.includes('mixtral') || lower.includes('codestral')) return 'mistral'
-  if (lower.includes('llama')) return 'llama'
-  if (lower.includes('stepfun') || /\bstep-/.test(lower)) return 'stepfun'
-  if (lower.includes('mimo') || lower.includes('xiaomi')) return 'xiaomi'
-  if (lower.includes('baichuan')) return 'baichuan'
-  if (lower.includes('cohere') || lower.includes('command-r')) return 'cohere'
-  return 'other'
-}
-
 function localizeProviderGroupName(group: BridgeModelProviderGroup): string {
-  if (group.id === 'werden-cloud') return group.name.trim() || 'Werden 云模型'
   if (group.id === 'deepseek-account') return 'DeepSeek 账号'
   if (group.id === 'deepseek-official') return group.name.trim() || 'DeepSeek'
   return group.name.trim() || group.id
@@ -177,7 +149,7 @@ export function encodeModelKey(selection: Pick<BridgeModelSelection, 'provider' 
 
 /**
  * Mirror DSH `ui-model-selection` ordering: `deepseek-account` (`DeepSeek 账号`) first,
- * `deepseek-official` (`DeepSeek`) second, then custom gateways in catalog arrival order.
+ * `deepseek-official` (`DeepSeek`) second, then the remaining host providers in catalog arrival order.
  */
 export function orderModelProviderGroups(
   groups: readonly BridgeModelProviderGroup[],
@@ -207,47 +179,49 @@ export function fallbackModelProviders(): ComposerModelProvider[] {
 export function composerProvidersFromCatalog(catalog: BridgeModelCatalog | null): ComposerModelProvider[] {
   if (!catalog) return []
   const ordered = orderModelProviderGroups(catalog.groups, catalog.routableProviders)
-  const hasWerdenCloud = ordered.some(group => group.id === 'werden-cloud')
-  return ordered.map(group => {
-    const sourceGroup = sourceGroupForProvider(group.id)
-    return {
-      id: group.id,
-      name: group.name,
-      ...(hasWerdenCloud ? { sourceGroup } : {}),
-      models: group.models.map((model): ComposerModelOption => {
-        const tag = formatModelBadge(model.badge)
-        const hasReasoning = Boolean(model.reasoning) && (model.reasoning?.efforts.length ?? 0) > 0
-        return {
-          id: encodeModelKey({ provider: group.id, model: model.id }),
-          name: model.name,
-          ...(sourceGroup === 'werden-cloud' ? { family: inferCloudModelFamily(model) } : {}),
-          ...(tag ? { tag } : {}),
-          ...(hasReasoning && model.reasoning
-            ? {
-                reasoning: {
-                  efforts: model.reasoning.efforts.map(item => ({
-                    id: item.id,
-                    name: item.name,
-                    ...(item.description !== undefined ? { description: item.description } : {}),
-                  })),
-                  ...(model.reasoning.defaultEffort !== undefined
-                    ? { defaultEffort: model.reasoning.defaultEffort }
-                    : {}),
-                },
-              }
-            : {}),
-        }
-      }),
-    }
-  })
+  return ordered.map(group => ({
+    id: group.id,
+    name: group.name,
+    models: group.models.map((model): ComposerModelOption => {
+      const tag = formatModelBadge(model.badge)
+      const hasReasoning = Boolean(model.reasoning) && (model.reasoning?.efforts.length ?? 0) > 0
+      return {
+        id: encodeModelKey({ provider: group.id, model: model.id }),
+        name: model.name,
+        ...(tag ? { tag } : {}),
+        ...(hasReasoning && model.reasoning
+          ? {
+              reasoning: {
+                efforts: model.reasoning.efforts.map(item => ({
+                  id: item.id,
+                  name: item.name,
+                  ...(item.description !== undefined ? { description: item.description } : {}),
+                })),
+                ...(model.reasoning.defaultEffort !== undefined
+                  ? { defaultEffort: model.reasoning.defaultEffort }
+                  : {}),
+              },
+            }
+          : {}),
+      }
+    }),
+  }))
 }
 
-/** Pick the first non-cloud routable model (DSH official preferred over custom BYOK) for quota fallback recovery. */
-export function fallbackNonCloudSelection(catalog: BridgeModelCatalog | null): BridgeModelSelection | null {
+/** Host-reported provider failures (missing key, unreachable upstream) shown by the model picker. */
+export function composerProviderFailures(catalog: BridgeModelCatalog | null): ComposerModelFailure[] {
+  if (!catalog?.failures) return []
+  return catalog.failures.filter(
+    (failure): failure is ComposerModelFailure =>
+      Boolean(failure) && typeof failure.id === 'string' && typeof failure.name === 'string' && typeof failure.message === 'string',
+  )
+}
+
+/** First routable model in the host catalog, used when a stored selection is no longer in the catalog. */
+export function fallbackRoutableSelection(catalog: BridgeModelCatalog | null): BridgeModelSelection | null {
   if (!catalog) return null
   const ordered = orderModelProviderGroups(catalog.groups, catalog.routableProviders)
   for (const group of ordered) {
-    if (group.id === 'werden-cloud') continue
     const first = group.models[0]
     if (first) return { provider: group.id, model: first.id }
   }
@@ -274,7 +248,7 @@ export function resolveEffectiveCatalogSelection(
   for (const candidate of candidates) {
     if (isCatalogRoutableSelection(catalog, candidate)) return candidate
   }
-  return fallbackNonCloudSelection(catalog) ?? catalog.default ?? null
+  return fallbackRoutableSelection(catalog) ?? catalog.default ?? null
 }
 
 export function resolveSelectionForModelKey(

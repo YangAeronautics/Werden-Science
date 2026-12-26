@@ -28,7 +28,7 @@ describe('useLibraryEngines', () => {
       const route = String(input).split('/werden/api/')[1] ?? ''
       requests.push({ route, method: init?.method ?? 'GET' })
       if (init?.signal) signals.push(init.signal)
-      if (route === 'settings/engines') return json({ mineruApiKey: { configured: true }, visionApiKey: { configured: false }, autoIngest: true, allowCloudUpload: false, mineruChannel: 'auto', digupDownloadSource: 'huggingface', defaultModel: '', visionModel: '', degraded: false })
+      if (route === 'settings/engines') return json({ mineruApiKey: { configured: true }, autoIngest: true, allowCloudUpload: false, mineruChannel: 'auto', digupDownloadSource: 'huggingface', defaultModel: '', degraded: false })
       if (route === 'ingest/status') return json({ paused: false, running: true, done: 1, total: 2, jobs: [{ sourceId: 'src-1', title: 'Paper', stage: 'parsing', parseDone: false, deriveDone: false, embedDone: false }], digup: { tier: 'R1', mode: 'semantic', degraded: false }, reason: null })
       if (route === 'ingest/control') return json({ paused: true, running: false, done: 1, total: 2, jobs: [], digup: { tier: 'R1', mode: 'semantic', degraded: false }, reason: null })
       if (route === 'models/default') return json({ selected: catalog.default })
@@ -57,7 +57,7 @@ describe('useLibraryEngines', () => {
 
   it('does not leak secret errors and reports degraded settings', async () => {
     const secret = 'secret-must-not-render'
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => String(input).endsWith('settings/engines') ? json({ mineruApiKey: { configured: false }, visionApiKey: { configured: false }, degraded: true, reason: secret }) : json({}, 503)))
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => String(input).endsWith('settings/engines') ? json({ mineruApiKey: { configured: false }, degraded: true, reason: secret }) : json({}, 503)))
     const { result } = renderHook(() => useLibraryEngines({ enabled: true, modelCatalog: { ...catalog, default: null } as never }))
     await act(async () => { await Promise.resolve(); await Promise.resolve() })
     expect(result.current.modelSettings.feedback).toContain('服务暂不可用')
@@ -85,9 +85,9 @@ describe('useLibraryEngines', () => {
       const route = String(input).split('/werden/api/')[1] ?? ''
       if (init?.method && init.method !== 'GET') writes.push({ route, method: init.method, body: init.body ? JSON.parse(String(init.body)) : undefined })
       if (route === 'settings/engines') return json({
-        mineruApiKey: { configured: false }, visionApiKey: { configured: true }, autoIngest: true, allowCloudUpload: false,
-        mineruChannel: 'auto', digupDownloadSource: 'hf-mirror', defaultModel: '', visionModel: '',
-        visionEndpoint: 'https://vision.example.edu/v1', localMineruCommand: '/opt/mineru', pythonCommand: '/usr/bin/python3',
+        mineruApiKey: { configured: false }, autoIngest: true, allowCloudUpload: false,
+        mineruChannel: 'auto', digupDownloadSource: 'hf-mirror', defaultModel: '',
+        localMineruCommand: '/opt/mineru', pythonCommand: '/usr/bin/python3',
         scholarMailto: 'researcher@example.edu', maxSearchResults: 50, indexedFigures: 12, indexedTexts: 340, degraded: false,
       })
       if (route === 'ingest/status') return json({ paused: false, running: false, done: 0, total: 0, jobs: [], digup: { tier: 'R1', mode: 'semantic', degraded: false }, reason: null })
@@ -97,11 +97,14 @@ describe('useLibraryEngines', () => {
     const { result } = renderHook(() => useLibraryEngines({ enabled: true, modelCatalog: reasoningCatalog as never }))
     await act(async () => { await Promise.resolve(); await Promise.resolve() })
     expect(result.current.modelSettings.prefs).toMatchObject({
-      visionEndpoint: 'https://vision.example.edu/v1',
       pythonCommand: '/usr/bin/python3', scholarMailto: 'researcher@example.edu', maxSearchResults: 50,
     })
-    // The retired parser-channel fields must not come back through the mapping.
-    expect(result.current.modelSettings.prefs).not.toHaveProperty('localMineruCommand')
+    // Only the documented engine preferences and the MinerU credential are projected.
+    expect(Object.keys(result.current.modelSettings.prefs ?? {}).sort()).toEqual([
+      'autoIngest', 'defaultModel', 'digupDownloadSource', 'maxSearchResults', 'pythonCommand', 'scholarMailto',
+    ])
+    expect(result.current.modelSettings.credentials).toEqual({ mineruApiKey: { configured: false } })
+    expect(result.current.modelSettings.onOpenDshSettings).toBeUndefined()
     expect(result.current.modelSettings.indexedFigures).toBe(12)
     expect(result.current.modelSettings.indexedTexts).toBe(340)
     expect(result.current.modelSettings.runtime).toBe('DigUp R1')
@@ -118,7 +121,7 @@ describe('useLibraryEngines', () => {
     let queueReads = 0
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const route = String(input).split('/werden/api/')[1]
-      if (route === 'settings/engines') return json({ mineruApiKey: { configured: false }, visionApiKey: { configured: false }, autoIngest: true, digupDownloadSource: 'huggingface', defaultModel: '', visionModel: '', degraded: false })
+      if (route === 'settings/engines') return json({ mineruApiKey: { configured: false }, autoIngest: true, digupDownloadSource: 'huggingface', defaultModel: '', degraded: false })
       if (route === 'ingest/status') return json(++queueReads === 1 ? snapshot('R0', 0) : snapshot('R1', 1))
       if (route === 'models/digup/reindex') return json({ degraded: false, queued: 2 })
       if (route === 'models/digup/speed') return json({ degraded: false, seconds: { text: 0, picture: 1 } })
@@ -145,7 +148,7 @@ describe('useLibraryEngines', () => {
 
   it('points the local model source at offline import rather than silently starting a network download', async () => {
     const fetcher = vi.fn(async (input: RequestInfo | URL) => String(input).endsWith('/settings/engines')
-      ? json({ mineruApiKey: { configured: false }, visionApiKey: { configured: false }, autoIngest: true, digupDownloadSource: 'local', defaultModel: '', visionModel: '', degraded: false })
+      ? json({ mineruApiKey: { configured: false }, autoIngest: true, digupDownloadSource: 'local', defaultModel: '', degraded: false })
       : json({ paused: false, running: false, done: 0, total: 0, jobs: [], digup: { tier: 'R0', mode: 'keyword', degraded: true }, reason: null }))
     vi.stubGlobal('fetch', fetcher)
     const { result } = renderHook(() => useLibraryEngines({ enabled: true, modelCatalog: null }))
@@ -159,8 +162,8 @@ describe('useLibraryEngines', () => {
     const privateText = 'PRIVATE_SHOULD_NEVER_RENDER'
     const ok = { verified: true, degraded: false, reason: null, extractor: 'mineru-precise', blockCount: 3 }
     const snapshot = (mineruApiKey: unknown, degraded = false) => json({
-      mineruApiKey, visionApiKey: { configured: false }, autoIngest: true, digupDownloadSource: 'huggingface',
-      defaultModel: '', visionModel: '', degraded,
+      mineruApiKey, autoIngest: true, digupDownloadSource: 'huggingface',
+      defaultModel: '', degraded,
     })
     async function mount(initial: unknown) {
       const write = vi.fn<() => Promise<Response>>()
@@ -269,16 +272,19 @@ describe('useLibraryEngines', () => {
   it('normalizes a malformed optional preference payload instead of failing the whole panel', async () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => String(input).endsWith('settings/engines')
       ? json({
-        mineruApiKey: { configured: false }, visionApiKey: { configured: false }, autoIngest: true, allowCloudUpload: false,
-        mineruChannel: 'auto', digupDownloadSource: 'huggingface', defaultModel: '', visionModel: '',
-        visionEndpoint: 7, localMineruCommand: null, scholarMailto: {}, maxSearchResults: 500, degraded: false,
+        mineruApiKey: { configured: false }, autoIngest: true, allowCloudUpload: false,
+        mineruChannel: 'auto', digupDownloadSource: 'huggingface', defaultModel: '',
+        localMineruCommand: null, scholarMailto: {}, maxSearchResults: 500, degraded: false,
       })
       : json({}, 503)))
     const { result } = renderHook(() => useLibraryEngines({ enabled: true, modelCatalog: catalog as never }))
     await act(async () => { await Promise.resolve(); await Promise.resolve() })
     expect(result.current.modelSettings.prefs).toMatchObject({
-      visionEndpoint: '', pythonCommand: '', scholarMailto: '', maxSearchResults: 20,
+      pythonCommand: '', scholarMailto: '', maxSearchResults: 20,
     })
+    expect(Object.keys(result.current.modelSettings.prefs ?? {}).sort()).toEqual([
+      'autoIngest', 'defaultModel', 'digupDownloadSource', 'maxSearchResults', 'pythonCommand', 'scholarMailto',
+    ])
   })
 
   it('projects an unpinned default model as following the host, not as a resolved name', async () => {
@@ -291,21 +297,27 @@ describe('useLibraryEngines', () => {
         return json(body.selection === null ? { selected: null, following: true } : { selected: body })
       }
       if (route === 'settings/engines') return json({
-        mineruApiKey: { configured: false }, visionApiKey: { configured: false }, autoIngest: true, allowCloudUpload: false,
-        mineruChannel: 'auto', digupDownloadSource: 'huggingface', defaultModel: '', visionModel: '', degraded: false,
+        mineruApiKey: { configured: false }, autoIngest: true, allowCloudUpload: false,
+        mineruChannel: 'auto', digupDownloadSource: 'huggingface', defaultModel: '', degraded: false,
       })
       if (route === 'ingest/status') return json({ paused: false, running: false, done: 0, total: 0, jobs: [], digup: { tier: 'R1', mode: 'semantic', degraded: false }, reason: null })
       return json({})
     }))
+    const onOpenDshSettings = vi.fn()
     const { result } = renderHook(() => useLibraryEngines({
       enabled: true,
       modelCatalog: { ...catalog, defaultPinned: false } as never,
+      onOpenDshSettings,
     }))
     await act(async () => { await Promise.resolve(); await Promise.resolve() })
     // 未固定：偏好投影为空串，界面据此显示「跟随」，同时仍能给只读提示。
     expect(result.current.modelSettings.followsHostDefault).toBe(true)
     expect(result.current.modelSettings.prefs?.defaultModel).toBe('')
     expect(result.current.modelSettings.followHint).toBe('当前：DeepSeek · DeepSeek')
+    // DSH settings entry is passed through as configured by the host; the hook never opens anything itself.
+    expect(result.current.modelSettings.onOpenDshSettings).toBe(onOpenDshSettings)
+    result.current.modelSettings.onOpenDshSettings?.()
+    expect(onOpenDshSettings).toHaveBeenCalledTimes(1)
 
     await act(async () => {
       result.current.modelSettings.onPreferences?.({ defaultModel: '' })

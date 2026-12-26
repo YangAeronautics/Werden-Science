@@ -54,37 +54,14 @@ export function researchContributionViews<T extends { id: string }>(entries: rea
   return views
 }
 
-export type ResearchAccountModalMode = "auth" | "recharge"
+/** 科研账号弹窗只有 OIDC 登录 / 账号信息一种模式。 */
+export type ResearchAccountModalMode = "auth"
 
-export interface ResearchAccountWallet {
-  promoMicroCny: number
-  planMicroCny: number
-  cashMicroCny: number
-  totalMicroCny: number
-  invoiceableMicroCny: number
-}
-
-export interface ResearchAccountOrg {
-  id: string
-  kind: "personal" | "lab"
-  name: string
-  role: "owner" | "admin" | "member"
-  monthlyCapMicroCny?: number | null
-  monthSpentMicroCny?: number
-}
-
-export interface ResearchAccountPaymentCapabilities {
-  redeemCode: boolean
-  offlineTransfer: boolean
-  wechatPay: boolean
-  alipay: boolean
-}
-
+/** 只读身份摘要（来自验证后的 OIDC ID Token claims；不含 token）。 */
 export interface ResearchAccountUser {
   id: string
   email: string
   username: string | null
-  accountTier: "regular" | "edu" | "go" | "plus" | "pro"
   emailVerified: boolean
 }
 
@@ -118,27 +95,16 @@ export interface ResearchOidcState {
   expiresAt?: string | null
 }
 
+/** 科研账号快照（与宿主 `account/state` 的 OIDC 摘要对齐；不含钱包、组织额度、支付能力与 token）。 */
 export interface ResearchAccountState {
   status: "unauthenticated" | "authenticated" | "offline_degraded"
   apiConfigured: boolean
-  providerId: string
+  /** 宿主级兼容标识（如旧快照的 providerId）；OIDC-only 快照里通常缺省。 */
+  providerId?: string
   user?: ResearchAccountUser
-  activeOrg?: ResearchAccountOrg
-  orgs?: readonly ResearchAccountOrg[]
-  wallet?: ResearchAccountWallet
-  usageSyncedAt?: string | null
-  paymentCapabilities?: ResearchAccountPaymentCapabilities
   degradedReason?: string | null
   /** DSH standard OIDC account state; absent when the host ran an older account plugin. */
   oidc?: ResearchOidcState
-}
-
-export interface ResearchAccountRedeemResult {
-  redeemed: true
-  bucket: "promo" | "cash"
-  creditedMicroCny: number
-  invoiceable: boolean
-  wallet: ResearchAccountWallet
 }
 
 export interface ResearchAccountActions {
@@ -148,8 +114,7 @@ export interface ResearchAccountActions {
   onOidcCancel?: () => Promise<void>
   /** Logs out of the research account (clears host credentials and ends the browser login where possible). */
   onLogout?: () => Promise<void>
-  onRedeem?: (code: string) => Promise<ResearchAccountRedeemResult>
-  onSwitchOrg?: (orgId: string) => Promise<void>
+  /** 刷新 OIDC 账号快照（只读同步，不触发计费/钱包逻辑）。 */
   onRefresh?: () => Promise<void>
 }
 
@@ -1237,7 +1202,7 @@ export interface ResearchSidebarProps extends ResearchTopicNavigation {
   onOpenSettings?: (tab?: ResearchSettingsTab) => void
   onOpenFirstRun?: () => void
   onColorModeChange?: (mode: ResearchColorMode) => void
-  /** 可选 Werden 云账号状态；传 null 或省略时隐藏云账号与余额 UI。 */
+  /** 可选科研账号（OIDC）状态；传 null 或省略时隐藏科研账号入口。 */
   account?: ResearchAccountState | null
   accountActions?: ResearchAccountActions
   onOpenAccountModal?: (mode: ResearchAccountModalMode) => void
@@ -1505,6 +1470,8 @@ export interface ResearchFirstRun {
     effort?: string | undefined
     renderPicker?: (value: SetupModelPick, onChange: (next: SetupModelPick) => void) => ReactNode
     onRetry?: () => void
+    /** 宿主提供的 DSH 入口回调（当前实现为返回 DSH 主界面，指引在 DSH 设置 → 模型/提供方 配置）；缺省时只显示引导文案。 */
+    onOpenDshSettings?: () => void
     onSave: (key: string, effort?: string) => Promise<void>
   }
   settings: readonly {
@@ -1596,6 +1563,8 @@ export interface ResearchSettingsProps {
   account?: ResearchAccountState | null
   accountActions?: ResearchAccountActions
   onOpenAccountModal?: (mode: ResearchAccountModalMode) => void
+  /** 宿主提供的 DSH 入口回调（当前实现为返回 DSH 主界面，指引在 DSH 设置 → 模型/提供方 配置）；设置页「模型路由」据此显示引导入口。 */
+  onOpenDshSettings?: () => void
   className?: string
 }
 
@@ -1863,6 +1832,11 @@ export interface ResearchWorkbenchProps extends ResearchCanvasActions, ResearchT
   tavotto?: Pick<import("./tavotto-panel.tsx").TavottoDetailPaneProps, "real" | "request" | "previewUrl">
   libraryData?: LibraryData
   modelSettings?: ModelSettingsData
+  /**
+   * 宿主提供的 DSH 入口回调（当前宿主无直接打开 DSH 设置的 API，实现为返回 DSH 主界面，指引在 DSH 设置 → 模型/提供方 配置）。
+   * 透传给输入舱模型选择器、设置页「模型路由」与首启模型步骤；缺省时只显示引导文案或回退到 onExit。
+   */
+  onOpenDshSettings?: () => void
   className?: string
   userName?: string
   userRole?: string
@@ -2064,7 +2038,7 @@ export interface ResearchWorkbenchProps extends ResearchCanvasActions, ResearchT
   workspaceDegraded?: string
   /** 变化时坞自动展开对话流（例如新消息数）。 */
   threadActivityKey?: string | number
-  /** 可选 Werden 云账号状态；为 null 时视为插件已关闭，彻底隐藏账号与余额 UI。 */
+  /** 可选科研账号（OIDC）状态；为 null 时视为插件未提供账号能力，隐藏账号入口。 */
   account?: ResearchAccountState | null
   accountActions?: ResearchAccountActions
   /** 外部注入科研角色头像 PNG 基础路径（如 DSH Bridge `/werden/api/research-agent-avatars`）。 */
@@ -2073,7 +2047,7 @@ export interface ResearchWorkbenchProps extends ResearchCanvasActions, ResearchT
   topicSearchSlot?: ReactNode
   /** 外部受控首启引导触发器（即使未传内联 `firstRun` 配置，侧栏底部仍显示「首启引导」）。 */
   onOpenFirstRun?: () => void
-  /** 受控账号登录 / 充值弹窗模式（传 null 关闭）；缺省由工作台内部管理。 */
+  /** 受控科研账号（OIDC）弹窗模式（传 null 关闭）；缺省由工作台内部管理。 */
   accountModalMode?: ResearchAccountModalMode | null
   onAccountModalModeChange?: (mode: ResearchAccountModalMode | null) => void
 }

@@ -1040,13 +1040,7 @@ export function ResearchFirstRunModal({
           label: "已检测到本机环境并保存",
           ...(pathVal ? { detail: pathVal } : {}),
         }
-        if (item.id === "vision") {
-          const parts = [pathVal, secretVal ? maskSecretToken(secretVal) : ""].filter(Boolean)
-          note =
-            parts.length > 0
-              ? { label: "视觉服务已验证并保存", detail: parts.join(" · ") }
-              : { label: "已沿用全局视觉模型并验证可用" }
-        } else if (item.id === "scansci") {
+        if (item.id === "scansci") {
           const gw = { carsi: "CARSI 联盟", webvpn: "校园 WebVPN", ezproxy: "EZProxy", oa: "仅开放获取" }[
             scansciGateway
           ]
@@ -1727,11 +1721,22 @@ export function ResearchFirstRunModal({
                                     setItemStatus((prev) => ({ ...prev, model: "ready" }))
                                   })
                                 ) : (
-                                  <div className="flex items-center gap-2">
+                                  <div className="flex flex-wrap items-center gap-2">
                                     <span className="text-xs text-muted-foreground">
                                       {setup.model.options.find((o) => o.id === modelChoice.key)?.label ??
-                                        "尚未检测到可用模型，请返回上一步登录云账号"}
+                                        "尚未检测到可用模型，请在 DSH 设置 → 模型/提供方 完成配置"}
                                     </span>
+                                    {setup.model.onOpenDshSettings ? (
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="xs"
+                                        data-slot="first-run-model-open-dsh-settings"
+                                        onClick={setup.model.onOpenDshSettings}
+                                      >
+                                        返回 DSH 主界面
+                                      </Button>
+                                    ) : null}
                                     {setup.model.onRetry ? (
                                       <Button type="button" variant="outline" size="xs" onClick={setup.model.onRetry}>
                                         <RefreshCwIcon />
@@ -1958,23 +1963,19 @@ export function ResearchFirstRunModal({
                             const isProbing = probingId === item.id
                             const note = probeNotes[item.id]
                             const submitLabel =
-                              item.id === "vision"
-                                ? isDetected
-                                  ? "重新验证"
-                                  : "验证并保存"
-                                : item.id === "scansci"
-                                  ? "检测通路是否畅通"
-                                  : item.id === "compute-ssh"
+                              item.id === "scansci"
+                                ? "检测通路是否畅通"
+                                : item.id === "compute-ssh"
+                                  ? isDetected
+                                    ? "重新测试"
+                                    : "测试连通并保存"
+                                  : item.id === "external-agents"
                                     ? isDetected
-                                      ? "重新测试"
-                                      : "测试连通并保存"
-                                    : item.id === "external-agents"
-                                      ? isDetected
-                                        ? "重新检测"
-                                        : "检测本机 CLI"
-                                      : isDetected
-                                        ? "重新检测"
-                                        : "检查并保存"
+                                      ? "重新检测"
+                                      : "检测本机 CLI"
+                                    : isDetected
+                                      ? "重新检测"
+                                      : "检查并保存"
                             const onEnterSubmit = (e: React.KeyboardEvent<HTMLInputElement>) => {
                               if (e.key === "Enter" && !isProbing) {
                                 e.preventDefault()
@@ -2034,41 +2035,6 @@ export function ResearchFirstRunModal({
                                 </div>
                               ) : (
                                 <>
-                                  {item.id === "vision" ? (
-                                    <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-                                      <div className="space-y-1.5">
-                                        <label className="text-xs font-medium text-muted-foreground">
-                                          视觉模型服务地址（留空沿用全局）
-                                        </label>
-                                        <Input
-                                          type="text"
-                                          placeholder="https://api.example.com/v1"
-                                          value={pathInputs[item.id] ?? ""}
-                                          disabled={isProbing}
-                                          onKeyDown={onEnterSubmit}
-                                          onChange={(e) =>
-                                            setPathInputs((prev) => ({ ...prev, [item.id]: e.target.value }))
-                                          }
-                                        />
-                                      </div>
-                                      <div className="space-y-1.5">
-                                        <label className="text-xs font-medium text-muted-foreground">
-                                          视觉服务 API Key（可选）
-                                        </label>
-                                        <Input
-                                          type="password"
-                                          placeholder="sk-..."
-                                          value={secretInputs[item.id] ?? ""}
-                                          disabled={isProbing}
-                                          onKeyDown={onEnterSubmit}
-                                          onChange={(e) =>
-                                            setSecretInputs((prev) => ({ ...prev, [item.id]: e.target.value }))
-                                          }
-                                        />
-                                      </div>
-                                    </div>
-                                  ) : null}
-
                                   {item.id === "scansci" ? (
                                     <div className="flex flex-col gap-2">
                                       <div className="grid grid-cols-4 gap-2">
@@ -2305,8 +2271,7 @@ export function ResearchFirstRunModal({
                                     )
                                   })() : null}
 
-                                  {item.id !== "vision" &&
-                                  item.id !== "scansci" &&
+                                  {item.id !== "scansci" &&
                                   item.id !== "compute-ssh" &&
                                   item.id !== "domain-tools" &&
                                   item.id !== "external-agents" &&

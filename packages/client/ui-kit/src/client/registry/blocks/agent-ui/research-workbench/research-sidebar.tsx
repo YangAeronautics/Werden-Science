@@ -19,7 +19,6 @@ import {
   SparklesIcon,
   SunIcon,
   UserRoundIcon,
-  WalletIcon,
   WrenchIcon,
   type LucideIcon,
 } from "lucide-react"
@@ -53,11 +52,6 @@ const CHAT_SCREENS: ResearchScreen[] = ["home", "stream", "canvas"]
 
 function isChatScreen(screen: ResearchScreen): boolean {
   return CHAT_SCREENS.includes(screen)
-}
-
-function formatSidebarYuan(microCny: number | undefined | null): string {
-  const value = typeof microCny === "number" && Number.isFinite(microCny) ? microCny : 0
-  return `¥${(value / 1_000_000).toFixed(2)}`
 }
 
 function NavigationItem({
@@ -138,7 +132,6 @@ function ResearchSidebar({
   onOpenFirstRun,
   onColorModeChange,
   account,
-  accountActions,
   onOpenAccountModal,
   className,
 }: ResearchSidebarProps) {
@@ -150,7 +143,6 @@ function ResearchSidebar({
     ? oidc?.user?.displayName || account?.user?.username || userName.trim() || "研究者"
     : userName.trim() || "研究者"
   const signedInEmail = signedIn ? oidc?.user?.email || account?.user?.email || "" : ""
-  const hasWallet = signedIn && Boolean(account?.wallet)
   const accountOffline = account?.status === "offline_degraded" && !signedIn
   // `system` has no toggle direction of its own; resolve it to the host's current palette.
   const effectiveMode = resolvedColorMode ?? (colorMode === "dark" ? "dark" : "light")
@@ -469,11 +461,7 @@ function ResearchSidebar({
                   {displayUserName}
                 </span>
                 <span className="block truncate text-xs text-muted-foreground">
-                  {signedIn
-                    ? hasWallet
-                      ? formatSidebarYuan(account?.wallet?.totalMicroCny)
-                      : "云钱包尚未接入"
-                    : userRole}
+                  {signedIn ? signedInEmail || "已登录科研账号" : userRole}
                 </span>
               </span>
               <ChevronsUpDownIcon
@@ -511,25 +499,13 @@ function ResearchSidebar({
                     <span
                       data-slot="research-sidebar-account-badge"
                       className={cn(
-                        "max-w-24 shrink-0 truncate rounded-md px-1.5 py-0.5 text-xs font-medium ring-1 tabular-nums",
-                        signedIn && hasWallet
-                          ? (account?.wallet?.totalMicroCny ?? 0) <= 0
-                            ? "bg-destructive/12 text-destructive ring-destructive/30"
-                            : (account?.wallet?.totalMicroCny ?? 0) < 5_000_000
-                              ? "bg-warning/15 text-warning ring-warning/35"
-                              : "bg-muted text-foreground ring-border"
-                          : accountOffline
-                            ? "bg-warning/15 text-warning ring-warning/35"
-                            : "bg-primary/12 text-primary ring-primary/25"
+                        "max-w-24 shrink-0 truncate rounded-md px-1.5 py-0.5 text-xs font-medium ring-1",
+                        accountOffline && !signedIn
+                          ? "bg-warning/15 text-warning ring-warning/35"
+                          : "bg-primary/12 text-primary ring-primary/25"
                       )}
                     >
-                      {signedIn
-                        ? hasWallet
-                          ? formatSidebarYuan(account?.wallet?.totalMicroCny)
-                          : "已登录"
-                        : accountOffline
-                          ? "科研账号离线"
-                          : "登录科研账号"}
+                      {signedIn ? "已登录" : accountOffline ? "科研账号离线" : "登录科研账号"}
                     </span>
                   </div>
 
@@ -538,90 +514,29 @@ function ResearchSidebar({
                     className="mb-1 flex flex-col gap-2 rounded-lg border border-border/80 bg-muted/40 p-2 text-xs"
                   >
                     {signedIn ? (
-                      hasWallet ? (
                       <>
                         <div className="flex items-center justify-between gap-2">
                           <span className="truncate font-medium text-foreground">
                             {signedInEmail || displayUserName}
                           </span>
-                          <span
-                            className={cn(
-                              "shrink-0 font-semibold tabular-nums",
-                              (account.wallet?.totalMicroCny ?? 0) <= 0
-                                ? "text-destructive"
-                                : (account.wallet?.totalMicroCny ?? 0) < 5_000_000
-                                  ? "text-warning"
-                                  : "text-foreground"
-                            )}
-                          >
-                            {formatSidebarYuan(account.wallet?.totalMicroCny)}
-                          </span>
+                          <span className="shrink-0 text-xs text-muted-foreground">已登录</span>
                         </div>
-                        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
-                          <span>实充 {formatSidebarYuan(account.wallet?.cashMicroCny)}</span>
-                          <span>赠金 {formatSidebarYuan(account.wallet?.promoMicroCny)}</span>
-                        </div>
-                        {account.orgs && account.orgs.length > 1 ? (
-                          <div className="flex flex-wrap gap-1">
-                            {account.orgs.map((org) => {
-                              const activeOrg = org.id === account.activeOrg?.id
-                              return (
-                                <button
-                                  key={org.id}
-                                  type="button"
-                                  onClick={() => void accountActions?.onSwitchOrg?.(org.id)}
-                                  className={cn(
-                                    "cursor-pointer rounded-full px-2 py-0.5 text-xs font-medium transition-colors",
-                                    activeOrg
-                                      ? "bg-primary text-primary-foreground"
-                                      : "bg-muted text-muted-foreground hover:text-foreground"
-                                  )}
-                                >
-                                  {org.name}
-                                </button>
-                              )
-                            })}
-                          </div>
-                        ) : null}
-                        <button
-                          type="button"
-                          data-slot="research-user-menu-recharge"
-                          onClick={() => {
-                            setMenuOpen(false)
-                            if (onOpenAccountModal) onOpenAccountModal("recharge")
-                            else openSettingsTab("account")
-                          }}
-                          className="mt-0.5 flex h-7 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md bg-primary px-2 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-                        >
-                          <WalletIcon strokeWidth={1.5} className="size-3.5" aria-hidden />
-                          <span>充值 / 兑换码</span>
-                        </button>
+                        <p className="text-muted-foreground">
+                          使用统一科研账号（OIDC）登录；模型与 API Key 只在 DSH 设置中配置。
+                        </p>
                       </>
-                      ) : (
-                        <>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="truncate font-medium text-foreground">
-                              {signedInEmail || displayUserName}
-                            </span>
-                            <span className="shrink-0 text-xs text-muted-foreground">已登录</span>
-                          </div>
-                          <p className="text-muted-foreground">
-                            云钱包服务接入后将自动关联本科研账号的余额与充值记录。
-                          </p>
-                        </>
-                      )
                     ) : (
                       <>
                         <p className="text-muted-foreground">
                           {accountOffline
-                            ? "科研账号服务暂不可达，仍可使用 DSH 与自配模型。"
+                            ? "科研账号服务暂不可达；模型选择仍使用 DSH 当前可用的模型。"
                             : oidc?.phase === "pending"
                               ? "等待科研账号登录完成，可在设置中查看或取消。"
                               : oidc?.phase === "error"
                                 ? "科研账号登录未完成，可在设置中重试。"
                                 : registrationEnabled
-                                  ? "登录或注册科研账号，使用云端多模型与余额计费。"
-                                  : "登录科研账号，使用云端多模型与余额计费。"}
+                                  ? "登录或注册科研账号，同步你的科研身份。"
+                                  : "登录科研账号，同步你的科研身份。"}
                         </p>
                         <button
                           type="button"
@@ -662,8 +577,8 @@ function ResearchSidebar({
                       onClick={() => openSettingsTab("account")}
                       className="flex h-7 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-xs text-popover-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
                     >
-                      <WalletIcon strokeWidth={1.5} className="size-3.5 shrink-0 text-muted-foreground" />
-                      <span className="truncate">科研账号与计费</span>
+                      <UserRoundIcon strokeWidth={1.5} className="size-3.5 shrink-0 text-muted-foreground" />
+                      <span className="truncate">科研账号</span>
                     </button>
                   </li>
                 ) : null}

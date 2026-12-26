@@ -194,10 +194,9 @@ describe('ResearchSettings contributed sections', () => {
   })
 })
 
-describe('merged cloud-account line stays intact', () => {
+describe('account line stays intact', () => {
   it('renders the account tab and the host drawer notice together', async () => {
-    // 本分支从更早的 main 分出，而 origin/main 已合入云账号线。合并时必须两边都留：
-    // 账号页签（新）与窄屏抽屉提示（我们的）不能互相盖掉。
+    // 账号页签与窄屏抽屉提示不能互相盖掉：两边都要保留。
     const view = await mount(
       createElement(ResearchSettings, {
         ...SETTINGS_SHELL,
@@ -207,8 +206,7 @@ describe('merged cloud-account line stays intact', () => {
         account: {
           status: 'offline_degraded',
           apiConfigured: true,
-          providerId: 'werden-cloud',
-          degradedReason: '云账号服务不可达',
+          degradedReason: '科研账号服务不可达',
           oidc: {
             phase: 'error',
             error: { code: 'OIDC_DISCOVERY_FAILED', message: '无法连接科研账号服务，请检查网络后重试。' },
@@ -315,11 +313,6 @@ describe('settings modal overlay scope', () => {
 describe('settings collapsible rows', () => {
   const cases: Array<{ tab: ResearchSettingsTab; label: string; shows: (host: HTMLElement) => Element | null }> = [
     {
-      tab: 'models',
-      label: '高级连接配置',
-      shows: (host) => host.querySelector('input[aria-label="视觉接口地址"]'),
-    },
-    {
       tab: 'engines',
       label: '高级配置',
       // #88 收敛为 MinerU 云端唯一，展开后只剩 Python 解释器这一个覆盖项；
@@ -421,13 +414,11 @@ describe('reasoning depth write path', () => {
           return Promise.resolve(
             json({
               mineruApiKey: { configured: false },
-              visionApiKey: { configured: false },
               autoIngest: true,
               allowCloudUpload: false,
               mineruChannel: 'auto',
               digupDownloadSource: 'huggingface',
               defaultModel: '',
-              visionModel: '',
               degraded: false,
             })
           )
@@ -565,13 +556,11 @@ describe('default model: pin versus follow the DSH host', () => {
           return Promise.resolve(
             json({
               mineruApiKey: { configured: false },
-              visionApiKey: { configured: false },
               autoIngest: true,
               allowCloudUpload: false,
               mineruChannel: 'auto',
               digupDownloadSource: 'huggingface',
               defaultModel: 'relay/auto/gpt-6.2-astra',
-              visionModel: '',
               degraded: false,
             })
           )

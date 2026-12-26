@@ -13,6 +13,7 @@ import type {
 import { MINERU_OFFICIAL_API_KEY_URL } from '@werden-science/dsh-contracts'
 import { loginInstitution, request } from './hub-http.ts'
 import {
+  composerProviderFailures,
   composerProvidersFromCatalog,
   encodeModelKey,
   resolveSelectionForModelKey,
@@ -50,6 +51,8 @@ export interface UseFirstRunFlowOptions {
   readonly modelCatalogError: string | null
   readonly onReloadModels: () => Promise<void> | void
   readonly onSaveDefaultModel: (selection: BridgeModelSelection, signal: AbortSignal) => Promise<unknown>
+  /** 前往 DSH 设置配置模型/提供方；缺省回退由宿主通过 onExit 传入。 */
+  readonly onOpenDshSettings?: (() => void) | undefined
   readonly runtimeBootstrap: {
     readonly status: BridgeRuntimeBootstrapStatus | null
     readonly trigger: (autoDownload?: boolean, only?: readonly BridgeRuntimeItemId[]) => Promise<void>
@@ -162,7 +165,7 @@ function humanizeMineruReason(reason?: string, detail?: string): string {
     return 'MinerU API Token 无效或已过期（未保存），请核对密钥后重试。'
   }
   if (reason === 'MINERU_QUOTA') {
-    return 'MinerU 账号额度不足，请充值或更换有效 Token 后重试。'
+    return 'MinerU 账号额度不足，请前往 MinerU 官网检查额度或更换有效 Token 后重试。'
   }
   if (reason === 'MINERU_TIMEOUT' || reason === 'MINERU_NETWORK') {
     return '连接 MinerU 云端超时或网络不可达，请检查网络代理后重试。'
@@ -188,6 +191,7 @@ export function useFirstRunFlow(options: UseFirstRunFlowOptions) {
     modelCatalogError,
     onReloadModels,
     onSaveDefaultModel,
+    onOpenDshSettings,
     runtimeBootstrap,
     downloadProgress,
     onRefreshWorkspace,
@@ -312,12 +316,15 @@ export function useFirstRunFlow(options: UseFirstRunFlowOptions) {
         current: currentKey,
         ...(currentEffort ? { effort: currentEffort } : {}),
         ...(modelCatalogError ? { error: modelCatalogError } : {}),
+        ...(onOpenDshSettings ? { onOpenDshSettings } : {}),
         onRetry: () => {
           void onReloadModels()
         },
         renderPicker: (pick: SetupModelPick, onChange: (next: SetupModelPick) => void) => (
           <ComposerModelPicker
             providers={providers}
+            providerFailures={composerProviderFailures(modelCatalog)}
+            {...(onOpenDshSettings ? { onOpenDshSettings } : {})}
             modelId={pick.key || currentKey || modelOptions[0]?.id || ''}
             {...(pick.effort ? { reasoningEffort: pick.effort } : {})}
             onModelChange={(nextKey) => {
@@ -400,6 +407,7 @@ export function useFirstRunFlow(options: UseFirstRunFlowOptions) {
     modelCatalogError,
     onReloadModels,
     onSaveDefaultModel,
+    onOpenDshSettings,
   ])
 
   const onSaveStrategy = React.useCallback(
@@ -481,21 +489,6 @@ export function useFirstRunFlow(options: UseFirstRunFlowOptions) {
     ): Promise<{ ready: boolean; detail: string; fingerprint?: string }> => {
       if (!enabled) return { ready: true, detail: '演示模式已就绪' }
       try {
-        if (itemId === 'vision') {
-          if (payload?.path) {
-            await request('settings/engines', { visionEndpoint: payload.path }, undefined, 'PUT')
-          }
-          if (payload?.secret) {
-            await request('settings/engines', { visionApiKey: payload.secret }, undefined, 'PUT')
-          }
-          const res = await request<BridgeToolProbeResult>(
-            'settings/vision/test',
-            { endpoint: payload?.path, apiKey: payload?.secret },
-            undefined,
-            'POST',
-          )
-          return { ready: res.ready, detail: res.detail }
-        }
         if (itemId === 'pdf-ocr') {
           const res = await request<BridgeToolProbeResult>(
             'settings/python/probe',

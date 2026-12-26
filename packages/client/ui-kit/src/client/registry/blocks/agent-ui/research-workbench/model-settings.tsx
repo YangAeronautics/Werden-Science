@@ -240,21 +240,18 @@ export function ModelPicker({
     </Popover>
   )
 }
-function CredentialRow({
-  name,
-  data,
-}: {
-  name: KeyName
-  data: ModelSettingsData
-}) {
+/**
+ * 插件内唯一的用户可写密钥：MinerU 云端解析 Key（保留）。
+ * 模型服务商的 API Key 只在 DSH 设置页配置，这里不再提供视觉模型等独立密钥表单。
+ */
+function CredentialRow({ name, data }: { name: KeyName; data: ModelSettingsData }) {
   const input = React.useRef<HTMLInputElement>(null)
   const state = data.credentials?.[name]
-  const mineru = name === "mineruApiKey"
-  const label = mineru ? "MinerU API Key" : "视觉模型 API Key"
-  const source = mineru && state?.configured ? state.source : undefined
+  const label = "MinerU API Key"
+  const source = state?.configured ? state.source : undefined
   const sources = { file: "宿主凭据", env: "启动环境", "project-env": "项目环境", "user-env": "用户环境" }
   const ambient = source !== undefined && source !== "file"
-  const disabled = !data.onCredential || (mineru && state?.writable === false)
+  const disabled = !data.onCredential || state?.writable === false
   return (
     <SettingsRow
       stacked
@@ -384,8 +381,10 @@ function FeedbackLine({ feedback }: { feedback?: string | undefined }) {
 }
 
 /**
- * Tab 4「模型路由」: DSH-hosted conversation models on top, Werden's own vision slot below.
- * The host manages provider keys; the panel only reads the catalog and shows a way back.
+ * Tab 4「模型路由」：只读 DSH 宿主当前可用的模型目录，供科研工作台选择默认对话/任务模型。
+ * 模型 Provider、API Key 与模型目录完全归 DSH 所有；插件内不提供独立的模型密钥/端点/模型 ID 表单，
+ * 空目录或未配置时通过 `onOpenDshSettings`（缺省回退 `onReturnToHost`）
+ * 引导用户「返回 DSH 主界面」并到 DSH 设置 → 模型/提供方 完成配置（当前宿主无直接打开 DSH 设置的 API）。
  */
 export function ModelRoutingSettings({
   data = {},
@@ -416,10 +415,17 @@ export function ModelRoutingSettings({
           <AlertTriangleIcon aria-hidden />
           <AlertTitle>尚未检测到可用模型</AlertTitle>
           <AlertDescription>
-            当前对话处于降级状态，请先在 DSH 宿主完成模型提供方配置。
-            {data.onReturnToHost ? (
-              <Button type="button" size="xs" variant="outline" className="ms-2" onClick={data.onReturnToHost}>
-                返回 DSH 配置
+            请在 DSH 设置 → 模型/提供方 完成配置；插件内不提供模型服务商或 API Key 的配置表单。
+            {data.onOpenDshSettings ?? data.onReturnToHost ? (
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                className="ms-2"
+                data-slot="model-open-dsh-settings"
+                onClick={data.onOpenDshSettings ?? data.onReturnToHost}
+              >
+                返回 DSH 主界面
               </Button>
             ) : null}
           </AlertDescription>
@@ -488,47 +494,6 @@ export function ModelRoutingSettings({
               onSelect={() => undefined}
             />
           </SettingsRow>
-        </SettingsCard>
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <SectionLabel>图表多模态视觉精读</SectionLabel>
-        <SettingsCard>
-          <SettingsRow label="视觉精读模型" description="填写下方 OpenAI 兼容端点支持的模型 ID；不是 DSH 提供方选择。">
-            <SavableField label="视觉服务模型 ID" value={prefs.visionModel ?? ""} placeholder="输入视觉端点支持的模型 ID" disabled={!data.onPreferences} onCommit={(id) => setPref({ visionModel: id })} />
-          </SettingsRow>
-          <CredentialRow name="visionApiKey" data={data} />
-          {/*
-            折叠触发器放进 `label` 槽：旧写法把触发器塞在右侧 `shrink-0` 控件槽里，命中盒越出卡片边缘，
-            在真宿主里会被弹窗的居中容器抢走点击。`stacked` 让展开后的内容整宽向下排。
-          */}
-          <Collapsible>
-            <SettingsRow
-              stacked
-              label={
-                <CollapsibleTrigger asChild>
-                  <Button type="button" size="xs" variant="ghost" data-slot="settings-collapsible-trigger" className="-ms-2">
-                    高级连接配置
-                    <ChevronDownIcon aria-hidden />
-                  </Button>
-                </CollapsibleTrigger>
-              }
-              description="仅在使用 OpenAI 兼容的自建视觉服务时需要填写。"
-            >
-              <CollapsibleContent>
-                <div className="flex items-center gap-2">
-                  <SavableField
-                    label="视觉接口地址"
-                    value={prefs.visionEndpoint ?? ""}
-                    placeholder="https://…/v1"
-                    inputType="url"
-                    disabled={!data.onPreferences}
-                    onCommit={(value) => setPref({ visionEndpoint: value })}
-                  />
-                </div>
-              </CollapsibleContent>
-            </SettingsRow>
-          </Collapsible>
         </SettingsCard>
       </div>
 
