@@ -55,7 +55,7 @@ import { fileAddress, filePath, splitFileLocation } from './registry/blocks/agen
 import { ExperimentLibraryPanel } from './registry/blocks/agent-ui/research-workbench/experiment-library-panel.tsx'
 import { WritingProvenancePanel } from './writing-provenance-panel.tsx'
 import { AgentChatThread } from './registry/blocks/agent-ui/agent-chat-thread.tsx'
-import { ComposerPanel, electComposerTakeover, type ComposerAttachmentItem, type ComposerCloudAccountBanner, type ComposerKnowledgeData, type ComposerPermissionMode, type ComposerTriggerSuggestion } from './registry/blocks/agent-ui/composer-panel.tsx'
+import { ComposerPanel, electComposerTakeover, type ComposerAttachmentItem, type ComposerKnowledgeData, type ComposerPermissionMode, type ComposerTriggerSuggestion } from './registry/blocks/agent-ui/composer-panel.tsx'
 import { TopicPendingBar, useTopicPending, specialistSession, type TopicSession, type ObserveTopicPending } from './topic-sessions.tsx'
 import { useKnowledge, deriveKnowledgeDisplay } from './use-knowledge.ts'
 import type {
@@ -64,7 +64,6 @@ import type {
   ReadinessCheck,
   ResearchAccountActions,
   ResearchAccountModalMode,
-  ResearchAccountRedeemResult,
   ResearchAccountState,
   ResearchAgent,
   ResearchAutoOrganizeStatus,
@@ -121,10 +120,10 @@ import type {
 } from './question-canvas-types.ts'
 import {
   FALLBACK_MODEL_ID,
+  composerProviderFailures,
   composerProvidersFromCatalog,
   encodeModelKey,
   fallbackModelProviders,
-  fallbackNonCloudSelection,
   orderAgentOptions,
   resolveEffectiveCatalogSelection,
   resolveSelectionForModelKey,
@@ -142,7 +141,6 @@ import {
   TavottoDetailPane,
 } from './tavotto-panel.tsx'
 import { TeamEditor } from './team-editor.tsx'
-import { formatMicroCnyYuan } from './registry/blocks/agent-ui/research-workbench/research-account-dialog.tsx'
 import type { Member } from './team-model.ts'
 import { AGENT_UI_CSS_VARS } from './theme-vars.generated.ts'
 import { useLibrarySearch } from './use-library-search.ts'
@@ -367,6 +365,13 @@ export interface MountResearchSurfaceOptions {
   onManagedSessionRevoked?: (sessionId: string) => void
   observeTopicPending?: ObserveTopicPending
   onExit: () => void
+  /**
+   * Open the DSH settings page where model providers and their API keys are configured
+   * (`ctx.layout` exposes no verified settings opener yet). Defaults to `onExit`, which
+   * returns to the DSH session; the workbench copy always instructs the user to configure
+   * providers in DSH settings rather than claiming the page was opened.
+   */
+  onOpenDshSettings?: () => void
   data?: ResearchSurfaceData
   contributions?: WerdenUiRegistry
   refreshCanvas?: () => Promise<void>
@@ -687,10 +692,13 @@ function HostSurface({
   onThemePreferenceChange,
   onFrameTokensChange,
   onExit,
+  onOpenDshSettings,
   data,
   contributions,
   refreshCanvas,
 }: HostSurfaceProps) {
+  /** Model providers and API keys are configured in DSH; fall back to returning to the host session. */
+  const openDshSettings = onOpenDshSettings ?? onExit
   /** Stored *preference*; `system` defers to the host palette reported by DSH. */
   const [colorPreference, setColorPreference] = useState<ResearchColorMode>('system')
   const [skin, setSkin] = useState<ResearchSkin>('studio')
@@ -829,7 +837,6 @@ function HostSurface({
     }
   }, [oidcPending])
   const [accountModalMode, setAccountModalMode] = useState<ResearchAccountModalMode | null>(null)
-  const [dismissedRecoveryKey, setDismissedRecoveryKey] = useState<string | null>(null)
   const [selectedAgentId, setSelectedAgentId] = useState<string>('werden-supervisor')
   const [presetSwitch, setPresetSwitch] = useState<{ sessionId: string; topicId: string; id: string; name: string } | null>(null)
   const [members, setMembers] = useState<Member[]>([])
@@ -972,6 +979,7 @@ function HostSurface({
   const engine = useLibraryEngines({ enabled: real, refreshKey: data?.eventCursor, progress: data?.downloadProgress, modelCatalog,
     textMaterials: search.rows.textMaterials ?? liveTextMaterials, experiments: search.rows.experiments ?? liveExperiments,
     onReturnToHost: onExit,
+    onOpenDshSettings: openDshSettings,
     onSettingsSaved: recheckDiagnostics,
     onDefaultModel: async (selection, signal) => {
       const response = await request<{ selected: BridgeModelSelection }>('models/default', selection, signal, 'PUT')
@@ -1140,6 +1148,7 @@ function HostSurface({
     modelCatalogError,
     onReloadModels: loadModelCatalog,
     onSaveDefaultModel: saveFirstRunDefaultModel,
+    onOpenDshSettings: openDshSettings,
     runtimeBootstrap,
     downloadProgress: data?.downloadProgress,
     onRefreshWorkspace: async () => {
@@ -1173,7 +1182,7 @@ function HostSurface({
     [catalogDegraded, modelCatalog],
   )
   const providerFailures = useMemo(() => {
-    const hostFailures = modelCatalog?.failures ?? []
+    const hostFailures = composerProviderFailures(modelCatalog)
     if (!catalogDegraded || !modelCatalogError) return hostFailures
     return [
       ...hostFailures,
@@ -1183,7 +1192,7 @@ function HostSurface({
         message: `${modelCatalogError}（当前跟随 DSH 默认模型，请重载科研插件后重试）`,
       },
     ]
-  }, [catalogDegraded, modelCatalog?.failures, modelCatalogError])
+  }, [catalogDegraded, modelCatalog, modelCatalogError])
   const effectiveSelection: BridgeModelSelection | null = live
     ? resolveEffectiveCatalogSelection(modelCatalog, live.modelSelection, modelCatalog?.default, draftSelection)
     : resolveEffectiveCatalogSelection(modelCatalog, draftSelection, modelCatalog?.default)
@@ -1526,16 +1535,6 @@ function HostSurface({
     // A second Enter while this submit is still opening/sending is the same request,
     // not a new composer operation to report as 「输入舱操作进行中」.
     if (opening.current || busy.current) return
-    if (
-      commandLine === undefined &&
-      effectiveSelection?.provider === (liveAccount?.providerId ?? 'werden-cloud') &&
-      liveAccount &&
-      liveAccount.status === 'unauthenticated'
-    ) {
-      setAccountModalMode('auth')
-      setError('请先登录 Werden 云账号以使用所选云模型（ACCOUNT_SIGN_IN_REQUIRED）')
-      return
-    }
     await withComposer(async () => {
       const epoch = selectionEpoch.current
       setSubmitting(true)
@@ -2580,7 +2579,7 @@ function HostSurface({
         const next = await request<ResearchAccountState>('account/oidc/login', {}, undefined, 'POST')
         setLiveAccount(next)
         setError('')
-        setDismissedRecoveryKey(null)
+        void loadModelCatalog()
       },
       onOidcCancel: async () => {
         const next = await request<ResearchAccountState>('account/oidc/cancel', {}, undefined, 'POST')
@@ -2591,79 +2590,19 @@ function HostSurface({
         const refreshed = await request<ResearchAccountState>('account/state').catch(() => ({
           status: 'unauthenticated' as const,
           apiConfigured: liveAccount?.apiConfigured ?? true,
-          providerId: liveAccount?.providerId ?? 'werden-cloud',
-          ...(liveAccount?.paymentCapabilities ? { paymentCapabilities: liveAccount.paymentCapabilities } : {}),
         }))
         setLiveAccount(refreshed)
         void loadModelCatalog()
       },
-      onRedeem: async code => {
-        const result = await request<ResearchAccountRedeemResult>('account/redeem', { code }, undefined, 'POST')
-        setLiveAccount(current => (current ? { ...current, wallet: result.wallet } : current))
-        setError('')
-        setDismissedRecoveryKey(null)
-        return result
-      },
-      onSwitchOrg: async orgId => {
-        const next = await request<ResearchAccountState>('account/org', { orgId }, undefined, 'POST')
+      onRefresh: async () => {
+        const next = await request<ResearchAccountState>('account/oidc/refresh', {}, undefined, 'POST')
         setLiveAccount(next)
         void loadModelCatalog()
       },
-      onRefresh: async () => {
-        const next = await request<ResearchAccountState>('account/refresh', {}, undefined, 'POST')
-        setLiveAccount(next)
-      },
     }),
-    [liveAccount?.apiConfigured, liveAccount?.paymentCapabilities, liveAccount?.providerId, loadModelCatalog],
+    [liveAccount?.apiConfigured, loadModelCatalog],
   )
 
-  const composerAccountBanner = useMemo<ComposerCloudAccountBanner | undefined>(() => {
-    if (liveAccount === undefined || liveAccount === null) return undefined
-    const totalMicro = liveAccount.wallet?.totalMicroCny ?? 0
-    return {
-      status: liveAccount.status,
-      balanceText: formatMicroCnyYuan(totalMicro),
-      zeroBalance: liveAccount.status === 'authenticated' && totalMicro <= 0,
-      lowBalance: liveAccount.status === 'authenticated' && totalMicro > 0 && totalMicro < 5_000_000,
-      ...(liveAccount.activeOrg?.name ? { orgName: liveAccount.activeOrg.name } : {}),
-      ...(liveAccount.degradedReason !== undefined ? { degradedReason: liveAccount.degradedReason } : {}),
-      onOpenAuth: () => setAccountModalMode('auth'),
-      onOpenRecharge: () => setAccountModalMode('recharge'),
-    }
-  }, [liveAccount])
-
-  const accountRecoveryAlert = useMemo<{ kind: 'quota' | 'sign-in'; key: string; message: string } | null>(() => {
-    if (liveAccount === undefined || liveAccount === null) return null
-    const lastAssistant = [...(live?.messages ?? [])].reverse().find(item => item.role === 'assistant')
-    const msgErrCode = lastAssistant?.error?.code ?? ''
-    const msgErrText = lastAssistant?.error?.message ?? ''
-    const hasQuotaNotice = lastAssistant?.parts.some(
-      part => part.type === 'notice' && part.kind === 'quota',
-    )
-    const combined = `${error} ${msgErrCode} ${msgErrText}`
-    const isCloudSelected = effectiveSelection?.provider === (liveAccount.providerId || 'werden-cloud')
-    if (
-      msgErrCode === 'ACCOUNT_QUOTA' ||
-      /ACCOUNT_QUOTA|余额不足|INSUFFICIENT_BALANCE/.test(combined) ||
-      (isCloudSelected && hasQuotaNotice)
-    ) {
-      return {
-        kind: 'quota',
-        key: `quota:${lastAssistant?.id ?? ''}:${error}`,
-        message: 'Werden 云余额不足，当前云模型调用已暂停。可立即兑换充值码或切回 DSH 自有模型继续。',
-      }
-    }
-    if (msgErrCode === 'ACCOUNT_SIGN_IN_REQUIRED' || /ACCOUNT_SIGN_IN_REQUIRED/.test(combined)) {
-      return {
-        kind: 'sign-in',
-        key: `signin:${lastAssistant?.id ?? ''}:${error}`,
-        message: '当前所选为 Werden 云模型，请先登录云账号，或切回 DSH 自有模型继续。',
-      }
-    }
-    return null
-  }, [effectiveSelection?.provider, error, live?.messages, liveAccount])
-
-  const nonCloudFallback = useMemo(() => fallbackNonCloudSelection(modelCatalog), [modelCatalog])
   const visibleTopics = data?.topics ?? []
   const currentBinding = !newSessionBusy && live?.binding.topicId === topic ? live?.binding : undefined
   const reviewInConversation = () => {
@@ -3211,6 +3150,7 @@ function HostSurface({
       accountActions={accountActions}
       accountModalMode={accountModalMode}
       onAccountModalModeChange={setAccountModalMode}
+      onOpenDshSettings={openDshSettings}
       {...search.rows}
       {...(real ? { modelSettings: {
         ...engine.modelSettings,
@@ -3687,41 +3627,6 @@ function HostSurface({
           ) : null}
           {commandNotice ? <p role="status" data-slot="composer-command-notice" className="mb-1.5 text-xs text-muted-foreground">{commandNotice}</p> : null}
 
-          {accountRecoveryAlert && dismissedRecoveryKey !== accountRecoveryAlert.key ? (
-            <div
-              role="alert"
-              data-slot="composer-account-recovery-bar"
-              data-recovery-kind={accountRecoveryAlert.kind}
-              className="mb-1.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground"
-            >
-              <span className="min-w-0 flex-1">{accountRecoveryAlert.message}</span>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <button
-                  type="button"
-                  data-slot="composer-recovery-primary"
-                  onClick={() => setAccountModalMode(accountRecoveryAlert.kind === 'quota' ? 'recharge' : 'auth')}
-                  className="cursor-pointer rounded-lg bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-                >
-                  {accountRecoveryAlert.kind === 'quota' ? '输入兑换码充值' : '登录云账号'}
-                </button>
-                {nonCloudFallback ? (
-                  <button
-                    type="button"
-                    data-slot="composer-recovery-switch-dsh"
-                    onClick={() => {
-                      setDismissedRecoveryKey(accountRecoveryAlert.key)
-                      setError('')
-                      attempt(withComposer(() => applyModelSelection(nonCloudFallback)))
-                    }}
-                    className="cursor-pointer rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-                  >
-                    切回 DSH 自有模型继续
-                  </button>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-
           {inConversation && !blankThread && showModes ? (
             <div data-slot="composer-running-modes" role="radiogroup" aria-label="运行中发送方式" className="mb-1.5 flex items-center justify-end gap-1.5 text-xs">
               {modes.map(item => (
@@ -3811,7 +3716,9 @@ function HostSurface({
             {...(mappedComposer.contextTokensLabel ? { contextTokensLabel: mappedComposer.contextTokensLabel } : {})}
             {...(mappedComposer.contextBreakdown ? { contextBreakdown: mappedComposer.contextBreakdown } : {})}
             providers={realProviders}
-            {...(composerAccountBanner !== undefined ? { accountBanner: composerAccountBanner } : {})}
+            providerFailures={providerFailures}
+            loadingModels={loadingModels}
+            onOpenDshSettings={openDshSettings}
             modelId={catalogDegraded ? FALLBACK_MODEL_ID : effectiveSelection ? encodeModelKey(effectiveSelection) : ''}
             reasoningEffort={effectiveSelection?.reasoningEffort}
             onModelChange={key => {

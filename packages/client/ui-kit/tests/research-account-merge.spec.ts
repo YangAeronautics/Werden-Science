@@ -21,9 +21,8 @@ function account(oidc: ResearchOidcState | undefined, extra: Partial<ResearchAcc
   return {
     status: oidc?.phase === 'authenticated' ? 'authenticated' : 'unauthenticated',
     apiConfigured: false,
-    providerId: 'werden-cloud',
     ...(oidc?.phase === 'authenticated' && oidc.user
-      ? { user: { id: 'oidc-researcher', email: oidc.user.email, username: oidc.user.displayName, accountTier: 'regular' as const, emailVerified: oidc.user.emailVerified } }
+      ? { user: { id: 'oidc-researcher', email: oidc.user.email, username: oidc.user.displayName, emailVerified: oidc.user.emailVerified } }
       : {}),
     ...(oidc ? { oidc } : {}),
     ...extra,
@@ -66,12 +65,11 @@ describe('live account snapshot merge (F1)', () => {
     expect(mergeLiveAccount(live, loggedOut)?.oidc).toMatchObject({ phase: 'unauthenticated' })
     expect(mergeLiveAccount(live, null)).toBeNull()
     expect(mergeLiveAccount(live, undefined)).toBe(live)
-    const refreshedWallet = account(undefined, {
-      wallet: { promoMicroCny: 1_000_000, planMicroCny: 0, cashMicroCny: 2_000_000, totalMicroCny: 3_000_000, invoiceableMicroCny: 2_000_000 },
-    })
-    expect(mergeLiveAccount(live, refreshedWallet)).toMatchObject({
+    const refreshed = account(undefined, { apiConfigured: true, degradedReason: '账号服务降级' })
+    expect(mergeLiveAccount(live, refreshed)).toMatchObject({
+      apiConfigured: true,
+      degradedReason: '账号服务降级',
       oidc: { phase: 'authenticated' },
-      wallet: { totalMicroCny: 3_000_000 },
     })
   })
 })

@@ -1507,15 +1507,15 @@ describe('research surface mount', () => {
       expect(stage.querySelector('[data-slot="composer-model-effort-caption"]')).toBeNull()
       expect(stage.textContent).not.toContain('Default')
 
-      // Open model picker popover and verify provider rail order: DeepSeek 账号, DeepSeek, beichen, Relay
+      // Open model picker popover and verify provider group order (DSH host catalog): DeepSeek 账号, DeepSeek, beichen, Relay
       await act(async () => {
         modelTrigger?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
         modelTrigger?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
       })
-      const providerTabs = [...document.querySelectorAll<HTMLButtonElement>('[aria-label="模型服务商"] [role="tab"]')].map(
-        tab => tab.getAttribute('aria-label'),
+      const providerGroups = [...document.querySelectorAll<HTMLElement>('[data-slot="composer-model-provider-group"]')].map(
+        group => group.getAttribute('aria-label'),
       )
-      expect(providerTabs).toEqual(['DeepSeek 账号', 'DeepSeek', 'beichen', 'Relay'])
+      expect(providerGroups).toEqual(['DeepSeek 账号', 'DeepSeek', 'beichen', 'Relay'])
 
       // Change reasoning effort on Home screen before any session exists -> saves global default via PUT /models/default
       const effortTrigger = document.querySelector<HTMLButtonElement>('button[aria-label^="推理等级："]')
@@ -1594,8 +1594,8 @@ describe('research surface mount', () => {
         groups: [{ id: 'deepseek-official', name: 'DeepSeek', models: [{ id: defaultModel.model, name: 'DeepSeek Chat' }, { id: nextModel.model, name: 'DeepSeek Pro' }] }],
       })
       if (route === 'settings/engines') return Response.json({
-        mineruApiKey: { configured: false }, visionApiKey: { configured: false }, autoIngest: true,
-        digupDownloadSource: 'huggingface', defaultModel: '', visionModel: '', degraded: false,
+        mineruApiKey: { configured: false }, autoIngest: true,
+        digupDownloadSource: 'huggingface', defaultModel: '', degraded: false,
       })
       if (route === 'models/default') return Response.json({ selected: JSON.parse(String(init?.body)) })
       if (route === 'sessions' && init?.method === 'POST') return Response.json(binding)

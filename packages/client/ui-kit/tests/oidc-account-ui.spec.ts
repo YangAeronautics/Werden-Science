@@ -118,14 +118,12 @@ function account(state: ResearchOidcState, extra: Partial<ResearchAccountState> 
   return {
     status: authenticated ? 'authenticated' : 'unauthenticated',
     apiConfigured: true,
-    providerId: 'werden-cloud',
     ...(authenticated && state.user
       ? {
           user: {
             id: 'oidc-researcher',
             email: state.user.email,
             username: state.user.displayName,
-            accountTier: 'regular' as const,
             emailVerified: state.user.emailVerified,
           },
         }
@@ -330,8 +328,8 @@ describe('ResearchSettings account tab (OIDC)', () => {
       expect(section.textContent).not.toContain('统一账号')
       expect(section.textContent).not.toContain('sub 关联')
       expect([...section.querySelectorAll('a')].filter(a => a.getAttribute('href') === '#')).toHaveLength(0)
-      expect(host.textContent).toContain('科研账号与计费')
-      expect(host.textContent).not.toContain('云账号与计费')
+      expect(host.textContent).toContain('科研账号')
+      expect(section.querySelector('[data-slot="research-account-redeem-input"]')).toBeNull()
       if (phase === 'unauthenticated') {
         expect(section.textContent).toContain('登录科研账号')
         expect(section.textContent).not.toContain('登录 / 注册科研账号')
@@ -357,11 +355,10 @@ describe('ResearchSettings account tab (OIDC)', () => {
         expect(section.textContent).toContain('已验证')
         expect(section.textContent).toContain('管理科研账号（账户控制台）↗')
         expect(section.textContent).toContain('退出科研账号')
-        // No cloud wallet is attached in this fixture: keep wallet/redeem absent instead of faking balances.
-        expect(section.textContent).toContain('云钱包与充值')
-        expect(section.textContent).toContain('云钱包服务接入后将自动关联本科研账号的余额、兑换码与充值记录。')
+        // OIDC-only account: no balance, redeem or billing affordances and no fake amount.
         expect(section.querySelector('[data-slot="research-account-redeem-input"]')).toBeNull()
-        expect(section.textContent).not.toContain('¥0.00')
+        expect(section.querySelector('[data-slot="research-account-balance-total"]')).toBeNull()
+        expect(section.textContent).not.toContain('¥')
       }
       await act(async () => {
         const entry = roots[roots.length - 1]!
@@ -372,7 +369,7 @@ describe('ResearchSettings account tab (OIDC)', () => {
     }
   })
 
-  it('keeps wallet balance, redeem and payment status available when the host provides wallet data', async () => {
+  it('renders no billing UI even when a snapshot still carries retired billing fields', async () => {
     const actions = makeActions()
     const host = await mount(
       createElement(ResearchSettings, {
@@ -380,23 +377,17 @@ describe('ResearchSettings account tab (OIDC)', () => {
         open: true,
         initialTab: 'account',
         account: account(AUTH, {
-          activeOrg: { id: 'org-p', kind: 'personal', name: '个人钱包', role: 'owner' },
-          orgs: [{ id: 'org-p', kind: 'personal', name: '个人钱包', role: 'owner' }],
-          wallet: { promoMicroCny: 0, planMicroCny: 0, cashMicroCny: 12_000_000, totalMicroCny: 12_000_000, invoiceableMicroCny: 12_000_000 },
-          paymentCapabilities: { redeemCode: true, offlineTransfer: true, wechatPay: false, alipay: false },
-        }),
+          activeOrg: { id: 'org-p', kind: 'personal', name: '个人账号', role: 'owner' },
+          billing: { balance: 12 },
+        } as never),
         accountActions: actions,
       }),
     )
     const section = host.querySelector('[data-slot="research-settings-account"]')!
-    expect(section.textContent).toContain('¥12.00')
-    expect(section.querySelector('input[placeholder="WD-XXXX-XXXX-XXXX"]')).not.toBeNull()
-    expect(section.textContent).toContain('办理中')
-    expect(section.textContent).not.toContain('体验金')
-    // Empty redeem input: the submit button is disabled and uses the shared Button disabled styling.
-    const redeemButton = section.querySelector<HTMLButtonElement>('form button[type="submit"]')!
-    expect(redeemButton).not.toBeNull()
-    expect(redeemButton.disabled).toBe(true)
+    expect(section.textContent).not.toContain('¥')
+    expect(section.querySelector('input[placeholder="WD-XXXX-XXXX-XXXX"]')).toBeNull()
+    expect(section.querySelector('[data-slot="research-account-redeem-input"]')).toBeNull()
+    expect(section.querySelector('[data-slot="research-account-balance-total"]')).toBeNull()
     // Token-like payloads are never part of the account snapshot rendered by the UI.
     expect(JSON.stringify(account(AUTH))).not.toMatch(/access_token|refresh_token|id_token|verifier/)
   })
@@ -487,7 +478,6 @@ describe('ResearchFirstRunModal account step (OIDC)', () => {
       expect(host.querySelector('input[name="confirmPassword"]')).toBeNull()
       expect([...host.querySelectorAll('a')].filter(a => a.getAttribute('href') === '#')).toHaveLength(0)
       expect(host.textContent).not.toContain('忘记密码')
-      expect(host.textContent).not.toContain('创建 Werden 云账号')
       expect(host.textContent).not.toContain('演示')
       expect(host.textContent).not.toContain('¥50')
       expect(host.textContent).not.toContain('体验金')
@@ -572,7 +562,6 @@ describe('account UI source invariants (synced Agent-UI files)', () => {
     expect(src).not.toContain('50_000_000')
     expect(src).not.toContain('onRegister')
     expect(src).not.toMatch(/\bonLogin\b/)
-    expect(src).not.toContain('已登录云账号，对话模型已解锁')
     expect(src).not.toContain('authNotice')
     expect(src).not.toContain('authMode')
   })
@@ -601,19 +590,16 @@ describe('account UI source invariants (synced Agent-UI files)', () => {
       'research-workbench/research-first-run-flow.tsx',
     ].map(read)
     for (const src of files) {
-      expect(src).not.toContain('统一科研账号')
       expect(src).not.toContain('统一账号')
       expect(src).not.toContain('sub 关联')
       expect(src).not.toContain('登录凭证换取失败')
       expect(src).not.toContain('登录回调缺少必要参数')
       expect(src).not.toContain('登录回调服务异常')
       expect(src).not.toContain('首次登录会自动创建账号')
-      expect(src).not.toContain('云账号与计费')
     }
     const authCard = files[0]!
     expect(authCard).toContain('清除本机 DSH 中保存的科研账号凭据')
     expect(authCard).toContain('Flarum 标准登出流程处理，不承诺所有端即时退出')
     expect(authCard).toContain('data-phase="cancelled"')
-    expect(authCard).not.toContain('统一科研账号')
   })
 })

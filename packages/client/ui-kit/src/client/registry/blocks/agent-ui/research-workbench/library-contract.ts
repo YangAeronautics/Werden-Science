@@ -87,8 +87,6 @@ export interface EnginePrefs {
   autoIngest: boolean
   digupDownloadSource: "huggingface" | "hf-mirror" | "local"
   defaultModel: string
-  visionModel: string
-  visionEndpoint: string
   pythonCommand: string
   scholarMailto: string
   maxSearchResults: number
@@ -96,7 +94,8 @@ export interface EnginePrefs {
 /** Only the two commands the bridge actually implements; dead buttons stay out of the panel. */
 export type EngineCommand = "speed" | "reindex"
 export type PackageAction = "download" | "pause" | "resume" | "verify"
-export type KeyName = "mineruApiKey" | "visionApiKey"
+/** 插件内唯一允许用户写入的密钥是 MinerU 云端解析 Key（模型服务商 API Key 只在 DSH 设置页配置）。 */
+export type KeyName = "mineruApiKey"
 export interface ModelOption {
   /** Stable provider-scoped value for host model selections; model IDs may repeat across providers. */
   selectionKey?: string
@@ -147,6 +146,8 @@ export interface ModelSettingsData {
   onCommand?: (command: EngineCommand) => void
   /** 写入宿主默认模型的推理档位；返回的 Promise 在写入失败时 reject，界面据此回滚并报错。 */
   onReasoningEffort?: (effort: string) => void | Promise<void>
+  /** 宿主提供的 DSH 入口回调（当前实现为返回 DSH 主界面，指引在 DSH 设置 → 模型/提供方 配置）；缺省回退到 `onReturnToHost` / 引导文案。 */
+  onOpenDshSettings?: () => void
   onReturnToHost?: () => void
   onRecheck?: () => void
   onTestMineru?: () => void

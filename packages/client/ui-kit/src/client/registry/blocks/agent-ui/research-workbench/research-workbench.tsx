@@ -357,6 +357,7 @@ export function ResearchWorkbench({
   researcherProfile,
   onSaveResearcherProfile,
   dossierMetrics, libraryData, modelSettings,
+  onOpenDshSettings,
   account,
   accountActions,
   avatarBaseUrl,
@@ -416,7 +417,7 @@ export function ResearchWorkbench({
     setAccountModalModeState(next)
     onAccountModalModeChange?.(next)
   }
-  /** 云账号弹窗仅在宿主提供 account 时才算“真模态”。 */
+  /** 科研账号（OIDC）弹窗仅在宿主提供 account 时才算“真模态”。 */
   const accountModalOpen = accountModalMode !== null && account !== undefined && account !== null
   // `system` defers to the host palette; everything visual reads the resolved value.
   const resolvedColorMode =
@@ -1211,6 +1212,7 @@ export function ResearchWorkbench({
         return (
           <ResearchSettings
             {...(modelSettings !== undefined ? { modelSettings } : {})}
+            {...(onOpenDshSettings ? { onOpenDshSettings } : {})}
             settingsSections={settingsSections}
             embedded
             initialTab="workflow"
@@ -1250,6 +1252,7 @@ export function ResearchWorkbench({
         return (
           <ResearchSettings
             {...(modelSettings !== undefined ? { modelSettings } : {})}
+            {...(onOpenDshSettings ? { onOpenDshSettings } : {})}
             settingsSections={settingsSections}
             embedded
             initialTab="profile"
@@ -1299,6 +1302,7 @@ export function ResearchWorkbench({
             embedded
             initialTab="storage"
             {...(modelSettings !== undefined ? { modelSettings } : {})}
+            {...(onOpenDshSettings ? { onOpenDshSettings } : {})}
             settingsSections={settingsSections}
             skin={skin}
             colorMode={colorMode}
@@ -1678,6 +1682,7 @@ export function ResearchWorkbench({
   const settingsModal = (
     <ResearchSettings
       {...(modelSettings !== undefined ? { modelSettings } : {})}
+      {...(onOpenDshSettings ? { onOpenDshSettings } : {})}
       settingsSections={settingsSections}
       open={settingsOpen}
       onOpenChange={setSettingsOpen}

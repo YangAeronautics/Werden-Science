@@ -222,16 +222,7 @@ export interface FigureObjectDetailDto {
   address: string
 }
 
-export type FigureDetailTabId = 'preview' | 'studio' | 'catalog' | 'ai-config'
-
-interface FigureAiSettingsDto {
-  imageGenEndpoint?: string
-  imageGenModel?: string
-  imageGenApiKey?: { configured: boolean; maskedHint?: string }
-  figureVectorizeModel?: string
-  figureVectorizeEffort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra'
-  codexExecutable?: string
-}
+export type FigureDetailTabId = 'preview' | 'studio' | 'catalog'
 
 type FigureStage = 'preview' | 'sources' | 'quality'
 export interface LiveFigureReading {
@@ -383,88 +374,6 @@ export function TavottoDetailPane({
   const [paletteId, setPaletteId] = useState('okabe_ito')
   const [overrideSizeMm, setOverrideSizeMm] = useState<{ widthMm: number; heightMm: number } | null>(null)
   const [copiedKey, setCopiedKey] = useState('')
-  const [aiSettings, setAiSettings] = useState<FigureAiSettingsDto | null>(null)
-  const [aiEndpointDraft, setAiEndpointDraft] = useState('')
-  const [aiModelDraft, setAiModelDraft] = useState('')
-  const [aiKeyDraft, setAiKeyDraft] = useState('')
-  const [vecModelDraft, setVecModelDraft] = useState('')
-  const [vecEffortDraft, setVecEffortDraft] = useState<'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra'>('high')
-  const [aiSaving, setAiSaving] = useState(false)
-
-  const loadAiSettings = useCallback(async () => {
-    if (!real) return
-    try {
-      const next = await request<FigureAiSettingsDto>('settings/engines')
-      setAiSettings(next)
-      setAiEndpointDraft(next.imageGenEndpoint ?? '')
-      setAiModelDraft(next.imageGenModel ?? '')
-      setVecModelDraft(next.figureVectorizeModel ?? '')
-      setVecEffortDraft(next.figureVectorizeEffort ?? 'high')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '读取 AI 生图与 SVG 拆解配置失败')
-    }
-  }, [real])
-
-  useEffect(() => {
-    if (activeTab === 'ai-config' && real && !aiSettings) {
-      void loadAiSettings()
-    }
-  }, [activeTab, real, aiSettings, loadAiSettings])
-
-  const saveAiPrefs = useCallback(async () => {
-    if (!real) return
-    setAiSaving(true)
-    setError('')
-    setNotice('')
-    try {
-      const next = await request<FigureAiSettingsDto>(
-        'settings/engines',
-        {
-          imageGenEndpoint: aiEndpointDraft.trim(),
-          imageGenModel: aiModelDraft.trim(),
-          figureVectorizeModel: vecModelDraft.trim(),
-          figureVectorizeEffort: vecEffortDraft,
-        },
-        undefined,
-        'PUT',
-      )
-      setAiSettings(next)
-      setNotice('已保存 AI 概念生图与分层 SVG 拆解模型配置。')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '保存配置失败')
-    } finally {
-      setAiSaving(false)
-    }
-  }, [real, aiEndpointDraft, aiModelDraft, vecModelDraft, vecEffortDraft])
-
-  const saveAiKey = useCallback(
-    async (value: string | null) => {
-      if (!real) return
-      if (value !== null && !value.trim()) {
-        setError('请输入非空图像生成 API Key')
-        return
-      }
-      setAiSaving(true)
-      setError('')
-      setNotice('')
-      try {
-        const next = await request<FigureAiSettingsDto>(
-          'settings/engines',
-          { imageGenApiKey: value === null ? null : value.trim() },
-          undefined,
-          'PUT',
-        )
-        setAiSettings(next)
-        setAiKeyDraft('')
-        setNotice(value === null ? '已清除图像生成 API Key。' : '已安全保存图像生成 API Key 到宿主凭据库。')
-      } catch (err) {
-        setError(err instanceof Error ? err.message : '更新图像生成 API Key 失败')
-      } finally {
-        setAiSaving(false)
-      }
-    },
-    [real],
-  )
 
   useEffect(() => {
     setActiveObjectId(objectId)
@@ -995,7 +904,6 @@ export function TavottoDetailPane({
                   label: `图型与调色板目录 (${catalog?.templates.length ?? 0})`,
                   icon: PaletteIcon,
                 },
-                { id: 'ai-config', label: 'AI 生图与拆解', icon: SparklesIcon },
               ] as const
             ).filter(item => (!(renderReading || onReturnToPreview) || item.id !== 'preview') && (item.id !== 'catalog' || catalog?.available === true)).map(item => {
               const Icon = item.icon
@@ -1850,128 +1758,6 @@ export function TavottoDetailPane({
         </div>
       ) : null}
 
-      {activeTab === 'ai-config' ? (
-        <div data-slot="figure-ai-config-tab" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
-          <div className="rounded-xl border border-border/70 bg-card p-3">
-            <h3 className="text-sm font-semibold text-foreground">AI 科研概念生图通道（OpenAI Images 兼容）</h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              用于机理图、方法架构图与 Figure 1 概念底稿生成（支持 Hackstart / CPA Pool / 官方 /v1，自动按参考素材走 images/edits）。定量实测数据图仍严格走 Python 绑定数据。
-            </p>
-            <div className="mt-3 grid gap-2.5">
-              <label className="flex flex-col gap-1">
-                <span className="text-xs font-medium text-foreground">生图接口地址（Base URL）</span>
-                <input
-                  type="url"
-                  value={aiEndpointDraft}
-                  onChange={e => setAiEndpointDraft(e.target.value)}
-                  placeholder="https://ip2.hackstart.org/v1"
-                  disabled={!real || aiSaving}
-                  className="h-8 rounded-md border border-input bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="text-xs font-medium text-foreground">生图模型名称</span>
-                <input
-                  type="text"
-                  value={aiModelDraft}
-                  onChange={e => setAiModelDraft(e.target.value)}
-                  placeholder="gpt-image-2.5-sunburst"
-                  disabled={!real || aiSaving}
-                  className="h-8 rounded-md border border-input bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
-                />
-              </label>
-              <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-foreground">图像生成 API Key</span>
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-                    {aiSettings?.imageGenApiKey?.configured
-                      ? `已配置 ${aiSettings.imageGenApiKey.maskedHint ?? '••••••••'}`
-                      : '未配置'}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="password"
-                    autoComplete="new-password"
-                    value={aiKeyDraft}
-                    onChange={e => setAiKeyDraft(e.target.value)}
-                    placeholder="输入生图密钥（仅存于宿主凭据库，不回显明文）"
-                    disabled={!real || aiSaving}
-                    className="h-8 flex-1 rounded-md border border-input bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
-                  />
-                  <button
-                    type="button"
-                    disabled={!real || aiSaving || !aiKeyDraft.trim()}
-                    onClick={() => void saveAiKey(aiKeyDraft)}
-                    className="inline-flex h-8 cursor-pointer items-center rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-accent disabled:opacity-50"
-                  >
-                    保存密钥
-                  </button>
-                  {aiSettings?.imageGenApiKey?.configured ? (
-                    <button
-                      type="button"
-                      disabled={!real || aiSaving}
-                      onClick={() => void saveAiKey(null)}
-                      className="inline-flex h-8 cursor-pointer items-center rounded-md px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
-                    >
-                      清除
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-border/70 bg-card p-3">
-            <h3 className="text-sm font-semibold text-foreground">分层 SVG 拆解引擎（Codex CLI → Astra）</h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              确认概念底稿后，派发 Codex CLI 调用 Astra 暴力拆解为 Tavotto 友好分层 SVG，并自动执行多轮 Playwright 渲染对照自查。
-            </p>
-            <div className="mt-3 grid gap-2.5">
-              <label className="flex flex-col gap-1">
-                <span className="text-xs font-medium text-foreground">拆解模型名</span>
-                <input
-                  type="text"
-                  value={vecModelDraft}
-                  onChange={e => setVecModelDraft(e.target.value)}
-                  placeholder="auto/gpt-6.3-astra"
-                  disabled={!real || aiSaving}
-                  className="h-8 rounded-md border border-input bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="text-xs font-medium text-foreground">推理档位（reasoning effort）</span>
-                <select
-                  value={vecEffortDraft}
-                  onChange={e =>
-                    setVecEffortDraft(e.target.value as 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra')
-                  }
-                  disabled={!real || aiSaving}
-                  className="h-8 max-w-56 rounded-md border border-input bg-background px-2 text-xs text-foreground outline-none focus:border-ring"
-                >
-                  <option value="low">low（快速）</option>
-                  <option value="medium">medium（均衡）</option>
-                  <option value="high">high（推荐）</option>
-                  <option value="xhigh">xhigh（精细复刻）</option>
-                  <option value="max">max（最高精度）</option>
-                  <option value="ultra">ultra（极限精度）</option>
-                </select>
-              </label>
-              <div className="flex items-center justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  disabled={!real || aiSaving}
-                  onClick={() => void saveAiPrefs()}
-                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
-                >
-                  <CheckIcon className="size-3.5" aria-hidden />
-                  {aiSaving ? '保存中…' : '保存模型与拆解配置'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : null}
     </div>
   )
 }

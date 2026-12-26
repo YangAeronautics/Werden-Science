@@ -188,40 +188,26 @@ export interface ComposerModelReasoning {
   defaultEffort?: string
 }
 
-export type ComposerModelSourceGroup = "werden-cloud" | "dsh-official" | "custom"
-
+/** DSH 当前可用的单个模型（由宿主 `/werden/api/models` 的 catalog 映射而来）。 */
 export interface ComposerModelOption {
   id: string
   name: string
   tag?: string
-  /** Model lab/family id for Werden Cloud left rail (e.g. 'claude' | 'openai' | 'gemini' | 'deepseek' | 'glm' | 'grok' | 'minimax'). */
-  family?: string
-  /** Optional display label for the family rail. */
-  familyName?: string
   /** Adapter-declared reasoning metadata (e.g. DSH modelCatalog). */
   reasoning?: ComposerModelReasoning
 }
 
+/**
+ * DSH 的一个模型服务商分组。模型 Provider 直接沿用 DSH 官方体系：
+ * 插件内不区分模型来源，也不接受独立注册的 provider；分组数据只来自宿主传入的 DSH 模型目录。
+ */
 export interface ComposerModelProvider {
   id: string
   name: string
-  /** Source tier used by the 3-group model picker (Werden 云 / DSH 官方 / 自配模型). */
-  sourceGroup?: ComposerModelSourceGroup
   models: ComposerModelOption[]
 }
 
-export interface ComposerCloudAccountBanner {
-  status: "unauthenticated" | "authenticated" | "offline_degraded"
-  /** Pre-formatted CNY balance string such as '¥105.00'. */
-  balanceText?: string
-  lowBalance?: boolean
-  zeroBalance?: boolean
-  orgName?: string
-  degradedReason?: string | null
-  onOpenAuth?: () => void
-  onOpenRecharge?: () => void
-}
-
+/** DSH 报告的服务商加载失败（未配置 API Key、401、网络不可达等）；用于面板内的不可用说明与 DSH 设置引导。 */
 export interface ComposerModelFailure {
   id: string
   name: string
@@ -1493,12 +1479,18 @@ export function ComposerKnowledgeChip({ data }: { data: ComposerKnowledgeData })
 }
 
 /* ============================================================================
- * 6. 模块 5A：右下角「双栏厂商侧轨模型搜索 + 真实推理等级 / 6 档滑块」 (ComposerModelPicker)
+ * 6. 模块 5A：右下角「按 DSH 服务商分组的可用模型搜索 + 真实推理等级 / 6 档滑块」 (ComposerModelPicker)
+ *
+ * W458/W462 口径：模型 Provider 直接沿用 DSH 官方体系。
+ * - 只列传入的 DSH 当前可用模型（providers 来自宿主 `/werden/api/models` 的 catalog，按服务商分组）。
+ * - 面板结构固定为「搜索 → 可选失败说明 → 服务商分组列表 → 底栏」，不展示来源页签、厂商竖轨或余额提示。
+ * - 服务商加载失败 / 未配置 API Key（providerFailures）与空目录都给出说明，并通过可选的
+ *   `onOpenDshSettings` 交还宿主（当前宿主实现为返回 DSH 主界面，并指引在 DSH 设置 → 模型/提供方 配置）；
+ *   插件内不提供 API Key 或自建 provider 的配置表单。
  * ============================================================================ */
 export interface ComposerModelPickerProps {
-  /** Optional Werden Cloud account status strip inside the 3-group model picker. */
-  accountBanner?: ComposerCloudAccountBanner
   providers?: ComposerModelProvider[]
+  /** DSH 报告的服务商加载失败（例如未配置 API Key、401、网络不可达）；面板底部逐条说明。 */
   providerFailures?: readonly ComposerModelFailure[]
   modelId?: string
   defaultModelId?: string
@@ -1516,145 +1508,12 @@ export interface ComposerModelPickerProps {
   loading?: boolean
   /** Increment to open the picker from the plus menu. */
   openRequest?: number
-}
-
-const SOURCE_GROUP_META: readonly {
-  id: ComposerModelSourceGroup
-  label: string
-  shortLabel: string
-  emptyHint: string
-}[] = [
-  {
-    id: "werden-cloud",
-    label: "Werden 云",
-    shortLabel: "Werden 云",
-    emptyHint: "暂无云模型目录",
-  },
-  {
-    id: "dsh-official",
-    label: "DSH 官方",
-    shortLabel: "DSH 官方",
-    emptyHint: "尚未登录 DSH 官方账号或配置官方密钥",
-  },
-  {
-    id: "custom",
-    label: "自配模型",
-    shortLabel: "自配",
-    emptyHint: "尚未在 DSH 中配置自建或第三方模型",
-  },
-]
-
-const CLOUD_FAMILY_ORDER = [
-  "claude",
-  "openai",
-  "gemini",
-  "deepseek",
-  "qwen",
-  "glm",
-  "kimi",
-  "doubao",
-  "grok",
-  "minimax",
-  "mistral",
-  "llama",
-  "stepfun",
-  "xiaomi",
-  "baichuan",
-  "cohere",
-  "other",
-] as const
-
-const CLOUD_FAMILY_META: Record<string, { label: string; glyphId: string }> = {
-  claude: { label: "Claude", glyphId: "anthropic" },
-  openai: { label: "OpenAI", glyphId: "openai" },
-  gemini: { label: "Gemini", glyphId: "google" },
-  deepseek: { label: "DeepSeek", glyphId: "deepseek" },
-  qwen: { label: "Qwen", glyphId: "qwen" },
-  glm: { label: "GLM", glyphId: "zhipu" },
-  kimi: { label: "Kimi", glyphId: "moonshot" },
-  doubao: { label: "豆包", glyphId: "volcengine" },
-  grok: { label: "Grok", glyphId: "xai" },
-  minimax: { label: "MiniMax", glyphId: "minimax" },
-  mistral: { label: "Mistral", glyphId: "mistral" },
-  llama: { label: "Llama", glyphId: "meta" },
-  stepfun: { label: "阶跃星辰", glyphId: "stepfun" },
-  xiaomi: { label: "Xiaomi", glyphId: "xiaomi" },
-  baichuan: { label: "百川", glyphId: "baichuan" },
-  cohere: { label: "Cohere", glyphId: "cohere" },
-  other: { label: "其他云模型", glyphId: "werden-cloud" },
-}
-
-function classifyProviderSourceGroup(
-  provider: ComposerModelProvider
-): ComposerModelSourceGroup {
-  if (provider.sourceGroup) return provider.sourceGroup
-  if (provider.id === "werden-cloud") return "werden-cloud"
-  if (provider.id === "deepseek-account" || provider.id === "deepseek-official") {
-    return "dsh-official"
-  }
-  return "custom"
-}
-
-function inferModelFamily(model: ComposerModelOption): string {
-  if (model.family && model.family.trim()) return model.family.trim().toLowerCase()
-  const lower = `${model.id} ${model.name}`.toLowerCase()
-  if (lower.includes("claude")) return "claude"
-  if (lower.includes("gpt") || /\bo[134]\b/.test(lower) || lower.includes("codex")) return "openai"
-  if (lower.includes("gemini")) return "gemini"
-  if (lower.includes("deepseek")) return "deepseek"
-  if (lower.includes("qwen") || lower.includes("qwq") || lower.includes("tongyi")) return "qwen"
-  if (lower.includes("glm") || lower.includes("zhipu")) return "glm"
-  if (lower.includes("kimi") || lower.includes("moonshot")) return "kimi"
-  if (lower.includes("doubao") || lower.includes("volcengine")) return "doubao"
-  if (lower.includes("grok")) return "grok"
-  if (lower.includes("minimax") || lower.includes("abab")) return "minimax"
-  if (lower.includes("mistral") || lower.includes("mixtral") || lower.includes("codestral")) return "mistral"
-  if (lower.includes("llama")) return "llama"
-  if (lower.includes("stepfun") || /\bstep-/.test(lower)) return "stepfun"
-  if (lower.includes("mimo") || lower.includes("xiaomi")) return "xiaomi"
-  if (lower.includes("baichuan")) return "baichuan"
-  if (lower.includes("cohere") || lower.includes("command-r")) return "cohere"
-  return "other"
-}
-
-function expandCloudProviderByFamily(
-  cloudProviders: readonly ComposerModelProvider[]
-): ComposerModelProvider[] {
-  const buckets = new Map<string, ComposerModelOption[]>()
-  for (const provider of cloudProviders) {
-    for (const model of provider.models) {
-      const fam = inferModelFamily(model)
-      const list = buckets.get(fam) ?? []
-      list.push(model)
-      buckets.set(fam, list)
-    }
-  }
-  const orderedKeys = [
-    ...CLOUD_FAMILY_ORDER.filter((key) => buckets.has(key)),
-    ...[...buckets.keys()].filter(
-      (key) => !(CLOUD_FAMILY_ORDER as readonly string[]).includes(key)
-    ),
-  ]
-  return orderedKeys.map((fam) => {
-    const meta = CLOUD_FAMILY_META[fam] ?? {
-      label: buckets.get(fam)?.[0]?.familyName ?? fam.toUpperCase(),
-      glyphId: fam,
-    }
-    return {
-      id: `werden-cloud:${fam}`,
-      name: meta.label,
-      sourceGroup: "werden-cloud",
-      models: buckets.get(fam) ?? [],
-    }
-  })
-}
-
-function glyphIdForRailProvider(provider: ComposerModelProvider): string {
-  if (provider.id.startsWith("werden-cloud:")) {
-    const fam = provider.id.slice("werden-cloud:".length)
-    return CLOUD_FAMILY_META[fam]?.glyphId ?? fam
-  }
-  return provider.id
+  /**
+   * 宿主提供的 DSH 入口回调（模型 / 服务商 API Key 只在 DSH 设置中配置）。
+   * 当前宿主没有可验证的「直接打开 DSH 设置」API（W469/W471 确认），宿主侧把该回调实现为返回 DSH 主界面；
+   * 因此提供时按钮文案为「返回 DSH 主界面」，并附「在 DSH 设置 → 模型/提供方 配置」指引；缺省时只显示引导文案。
+   */
+  onOpenDshSettings?: () => void
 }
 
 interface CatalogEffortChoice {
@@ -1684,23 +1543,6 @@ function findProviderAndModel(
 
 const CATALOG_SECTION_MARK = " · "
 
-interface CatalogModelRow {
-  provider: ComposerModelProvider
-  model: ComposerModelOption
-}
-
-interface CatalogModelEntry extends CatalogModelRow {
-  label: string
-  section: string | null
-}
-
-interface CatalogModelGroup {
-  key: string
-  provider: ComposerModelProvider
-  section: string | null
-  entries: CatalogModelEntry[]
-}
-
 function splitCatalogModelName(name: string): { label: string; section: string | null } {
   const index = name.lastIndexOf(CATALOG_SECTION_MARK)
   if (index <= 0) return { label: name, section: null }
@@ -1710,64 +1552,27 @@ function splitCatalogModelName(name: string): { label: string; section: string |
   return { label, section }
 }
 
-function catalogModelEntries(rows: readonly CatalogModelRow[]): CatalogModelEntry[] {
-  const parsed = rows.map((row) => ({
-    ...row,
-    ...splitCatalogModelName(row.model.name),
-  }))
-  const sectionCount = new Map<string, number>()
-  const sectionsByLabel = new Map<string, Set<string>>()
-  for (const row of parsed) {
-    if (row.section === null) continue
-    sectionCount.set(row.section, (sectionCount.get(row.section) ?? 0) + 1)
-    const sections = sectionsByLabel.get(row.label) ?? new Set<string>()
-    sections.add(row.section)
-    sectionsByLabel.set(row.label, sections)
+/** 模型 id 通常是 `JSON.stringify([provider, modelId])`；搜索时同时匹配原始 modelId。 */
+function rawCatalogModelId(id: string): string {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(id)
+  } catch (_notJsonTuple) {
+    // 不是 JSON 元组（例如画廊演示数据）时按原样搜索。
+    return id
   }
-  return parsed.map((row) => {
-    const sharedSection = row.section !== null && (sectionCount.get(row.section) ?? 0) >= 2
-    const sharedLabel = row.section !== null && (sectionsByLabel.get(row.label)?.size ?? 0) >= 2
-    if (row.section === null || (!sharedSection && !sharedLabel)) {
-      return { provider: row.provider, model: row.model, label: row.model.name, section: null }
-    }
-    return row
-  })
+  return Array.isArray(parsed) && typeof parsed[1] === "string" ? parsed[1] : id
 }
 
-function groupCatalogModels(rows: readonly CatalogModelRow[], searching: boolean): CatalogModelGroup[] {
-  const groups: CatalogModelGroup[] = []
-  const index = new Map<string, CatalogModelGroup>()
-  for (const entry of catalogModelEntries(rows)) {
-    const key = searching ? `${entry.provider.id}\0${entry.section ?? ""}` : `\0${entry.section ?? ""}`
-    let group = index.get(key)
-    if (group === undefined) {
-      group = { key, provider: entry.provider, section: entry.section, entries: [] }
-      index.set(key, group)
-      groups.push(group)
-    }
-    group.entries.push(entry)
-  }
-  return groups
+interface CatalogModelDisplayRow {
+  model: ComposerModelOption
+  label: string
+  section: string | null
 }
 
-function catalogGroupHeading(
-  group: CatalogModelGroup,
-  searching: boolean,
-  hasSourceGroups = false
-): string | null {
-  if (searching) {
-    const base =
-      group.section === null
-        ? group.provider.name
-        : `${group.provider.name}${CATALOG_SECTION_MARK}${group.section}`
-    if (!hasSourceGroups) return base
-    const src = classifyProviderSourceGroup(group.provider)
-    const srcLabel =
-      SOURCE_GROUP_META.find((item) => item.id === src)?.shortLabel ?? ""
-    if (!srcLabel || base.startsWith(srcLabel)) return base
-    return `${srcLabel}${CATALOG_SECTION_MARK}${base}`
-  }
-  return group.section
+interface CatalogProviderGroup {
+  provider: ComposerModelProvider
+  rows: CatalogModelDisplayRow[]
 }
 
 function useDragToScroll(ref: React.RefObject<HTMLDivElement | null>) {
@@ -1846,8 +1651,31 @@ function ComposerMenuScroll({ className, children, ...props }: React.ComponentPr
   )
 }
 
+function DshSettingsHint({
+  onOpenDshSettings,
+}: {
+  onOpenDshSettings?: (() => void) | undefined
+}) {
+  if (!onOpenDshSettings) {
+    return (
+      <p className="text-xs leading-5 text-muted-foreground">
+        请在 DSH 设置 → 模型/提供方 完成配置后重试。
+      </p>
+    )
+  }
+  return (
+    <button
+      type="button"
+      data-slot="composer-model-open-dsh-settings"
+      onClick={onOpenDshSettings}
+      className="inline-flex w-fit shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-primary transition-colors outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring/50"
+    >
+      返回 DSH 主界面
+    </button>
+  )
+}
+
 export function ComposerModelPicker({
-  accountBanner,
   providers = DEFAULT_MODEL_PROVIDERS,
   providerFailures = [],
   modelId,
@@ -1862,6 +1690,7 @@ export function ComposerModelPicker({
   catalogMode,
   loading = false,
   openRequest = 0,
+  onOpenDshSettings,
 }: ComposerModelPickerProps) {
   const isCatalogMode =
     catalogMode ??
@@ -1879,18 +1708,11 @@ export function ComposerModelPicker({
   const [internalReasoningEffort, setInternalReasoningEffort] = React.useState<
     string | undefined
   >(defaultReasoningEffort)
-  const [browsingProviderId, setBrowsingProviderId] = React.useState<
-    string | null
-  >(null)
-  const [searchQuery, setSearchQuery] = React.useState<string | null>(null)
+  const [searchQuery, setSearchQuery] = React.useState("")
   const searchInputRef = React.useRef<HTMLInputElement>(null)
-
-  const hasSourceGroups =
-    providers.some(
-      (p) => p.sourceGroup !== undefined || p.id === "werden-cloud"
-    ) || accountBanner !== undefined
-  const [browsingGroup, setBrowsingGroup] =
-    React.useState<ComposerModelSourceGroup>("werden-cloud")
+  const optionRefs = React.useRef<Array<HTMLButtonElement | null>>([])
+  const selectedRowRef = React.useRef<HTMLDivElement | null>(null)
+  const listId = `composer-model-list-${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
 
   const currentModelId = modelId ?? internalModel
   const currentEffort = effort ?? internalEffort
@@ -1904,65 +1726,50 @@ export function ComposerModelPicker({
     currentModelId,
     isCatalogMode
   )
-  const selectedSourceGroup: ComposerModelSourceGroup | undefined =
-    selected.provider
-      ? classifyProviderSourceGroup(selected.provider)
-      : undefined
 
-  const groupedProviders = React.useMemo(() => {
-    const cloudRaw = providers.filter(
-      (p) => classifyProviderSourceGroup(p) === "werden-cloud"
-    )
-    const dsh = providers.filter(
-      (p) => classifyProviderSourceGroup(p) === "dsh-official"
-    )
-    const custom = providers.filter(
-      (p) => classifyProviderSourceGroup(p) === "custom"
-    )
-    return {
-      "werden-cloud": expandCloudProviderByFamily(cloudRaw),
-      "dsh-official": dsh,
-      custom,
-    } as Record<ComposerModelSourceGroup, ComposerModelProvider[]>
-  }, [providers])
+  const totalModelCount = React.useMemo(
+    () => providers.reduce((sum, provider) => sum + provider.models.length, 0),
+    [providers]
+  )
+  const needle = searchQuery.trim().toLowerCase()
 
-  const visibleSourceTabs = React.useMemo(() => {
-    if (!hasSourceGroups) return []
-    const hasCloud =
-      groupedProviders["werden-cloud"].length > 0 ||
-      accountBanner !== undefined
-    return SOURCE_GROUP_META.filter((tab) => {
-      if (tab.id === "werden-cloud") return hasCloud
-      return hasCloud || groupedProviders[tab.id].length > 0
-    })
-  }, [accountBanner, groupedProviders, hasSourceGroups])
-
-  const effectiveBrowsingGroup: ComposerModelSourceGroup =
-    visibleSourceTabs.some((t) => t.id === browsingGroup)
-      ? browsingGroup
-      : (visibleSourceTabs[0]?.id ?? "dsh-official")
-
-  const railProviders = hasSourceGroups
-    ? groupedProviders[effectiveBrowsingGroup]
-    : providers
-
-  const selectedRailProviderId = React.useMemo(() => {
-    if (!selected.provider || !selected.model) return undefined
-    if (
-      hasSourceGroups &&
-      classifyProviderSourceGroup(selected.provider) === "werden-cloud"
-    ) {
-      return `werden-cloud:${inferModelFamily(selected.model)}`
+  const groups = React.useMemo<CatalogProviderGroup[]>(() => {
+    const result: CatalogProviderGroup[] = []
+    for (const provider of providers) {
+      const rows: CatalogModelDisplayRow[] = []
+      for (const model of provider.models) {
+        const { label, section } = splitCatalogModelName(model.name)
+        if (needle) {
+          const haystack =
+            `${model.name} ${model.tag ?? ""} ${provider.name} ${rawCatalogModelId(model.id)}`.toLowerCase()
+          if (!haystack.includes(needle)) continue
+        }
+        rows.push({ model, label, section })
+      }
+      if (rows.length > 0) result.push({ provider, rows })
     }
-    return selected.provider.id
-  }, [hasSourceGroups, selected.model, selected.provider])
+    return result
+  }, [needle, providers])
 
-  const activeProvider =
-    railProviders.find((p) => p.id === browsingProviderId) ??
-    railProviders.find((p) => p.id === selectedRailProviderId) ??
-    railProviders[0]
+  const matchedCount = React.useMemo(
+    () => groups.reduce((sum, group) => sum + group.rows.length, 0),
+    [groups]
+  )
 
-  const isSearching = searchQuery !== null
+  const visibleFailures = React.useMemo(
+    () =>
+      needle
+        ? providerFailures.filter((failure) =>
+            `${failure.name} ${failure.message}`.toLowerCase().includes(needle)
+          )
+        : providerFailures,
+    [needle, providerFailures]
+  )
+
+  const showSingleProviderCaption =
+    providers.length === 1 && matchedCount > 0 && !needle
+  const showProviderHeadings = providers.length > 1 || needle.length > 0
+
   const sliderEffortLabel =
     EFFORT_LEVELS[currentEffort] ?? EFFORT_LEVELS[defaultEffort]
   const isMaxSliderEffort = currentEffort === EFFORT_LEVELS.length - 1
@@ -2002,43 +1809,46 @@ export function ComposerModelPicker({
   }, [modelReasoning])
 
   React.useEffect(() => {
-    if (isSearching) searchInputRef.current?.focus()
-  }, [isSearching])
-
-  const searchPoolProviders = React.useMemo(() => {
-    if (!hasSourceGroups) return providers
-    return [
-      ...groupedProviders["werden-cloud"],
-      ...groupedProviders["dsh-official"],
-      ...groupedProviders.custom,
-    ]
-  }, [groupedProviders, hasSourceGroups, providers])
-
-  const filteredModels = React.useMemo(() => {
-    if (!isSearching) {
-      if (!activeProvider) return []
-      return activeProvider.models.map((m) => ({
-        provider: activeProvider,
-        model: m,
-      }))
+    if (!open) return
+    const node = selectedRowRef.current
+    if (node && typeof node.scrollIntoView === "function") {
+      node.scrollIntoView({ block: "nearest" })
     }
-    const q = searchQuery.trim().toLowerCase()
-    return searchPoolProviders.flatMap((p) =>
-      p.models
-        .filter(
-          (m) =>
-            !q ||
-            m.name.toLowerCase().includes(q) ||
-            p.name.toLowerCase().includes(q)
-        )
-        .map((m) => ({ provider: p, model: m }))
-    )
-  }, [activeProvider, isSearching, searchPoolProviders, searchQuery])
+  }, [open])
 
-  const modelGroups = React.useMemo(
-    () => groupCatalogModels(filteredModels, isSearching),
-    [filteredModels, isSearching]
-  )
+  const focusOption = (index: number) => {
+    const nodes = optionRefs.current.filter(
+      (node): node is HTMLButtonElement => node !== null && !node.disabled
+    )
+    if (nodes.length === 0) return
+    const clamped = Math.max(0, Math.min(index, nodes.length - 1))
+    nodes[clamped]?.focus()
+  }
+
+  const handleListKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (
+      event.key !== "ArrowDown" &&
+      event.key !== "ArrowUp" &&
+      event.key !== "Home" &&
+      event.key !== "End"
+    ) {
+      return
+    }
+    const nodes = optionRefs.current.filter(
+      (node): node is HTMLButtonElement => node !== null && !node.disabled
+    )
+    if (nodes.length === 0) return
+    const active = document.activeElement as HTMLButtonElement | null
+    const current = active ? nodes.indexOf(active) : -1
+    let next = current
+    if (event.key === "ArrowDown") next = current < 0 ? 0 : current + 1
+    else if (event.key === "ArrowUp") next = current <= 0 ? 0 : current - 1
+    else if (event.key === "Home") next = 0
+    else next = nodes.length - 1
+    if (next < 0 || next >= nodes.length) return
+    event.preventDefault()
+    nodes[next]?.focus()
+  }
 
   const triggerText =
     loading && providers.length === 0
@@ -2047,25 +1857,20 @@ export function ComposerModelPicker({
         ? "暂无可用模型"
         : (selected.model?.name ?? "请选择模型")
 
-  const isSelectedCloud = selectedSourceGroup === "werden-cloud"
-  const triggerGlyphId =
-    isSelectedCloud && selected.model
-      ? (CLOUD_FAMILY_META[inferModelFamily(selected.model)]?.glyphId ??
-        selected.provider?.id ??
-        "")
-      : (selected.provider?.id ?? "")
-
-  const triggerTooltip = isSelectedCloud
-    ? accountBanner?.status === "authenticated" && accountBanner.balanceText
-      ? `Werden 云模型 · 当前余额 ${accountBanner.balanceText}`
-      : "Werden 云模型"
-    : undefined
-
   const triggerAriaLabel = selected.model
     ? catalogEffortLabel
       ? `选择模型，当前 ${selected.model.name}，推理等级 ${catalogEffortLabel}`
       : `选择模型，当前 ${selected.model.name}`
     : "请选择模型"
+
+  const noModelsAtAll = totalModelCount === 0
+
+  /** 先收起面板，再把控制权交还宿主（当前宿主实现为返回 DSH 主界面；模型/服务商 API Key 只在 DSH 设置中配置）。 */
+  const openDshSettings = React.useCallback(() => {
+    setOpen(false)
+    onOpenDshSettings?.()
+  }, [onOpenDshSettings])
+  const dshSettingsAction = onOpenDshSettings ? openDshSettings : undefined
 
   return (
     <Popover
@@ -2073,28 +1878,8 @@ export function ComposerModelPicker({
       onOpenChange={(next) => {
         setOpen(next)
         if (!next) {
-          setSearchQuery(null)
+          setSearchQuery("")
           setEffortOpen(false)
-        } else {
-          if (hasSourceGroups) {
-            const initialGroup =
-              selectedSourceGroup ??
-              (groupedProviders["werden-cloud"].length > 0
-                ? "werden-cloud"
-                : groupedProviders["dsh-official"].length > 0
-                  ? "dsh-official"
-                  : "custom")
-            setBrowsingGroup(initialGroup)
-            setBrowsingProviderId(
-              selectedRailProviderId ??
-                groupedProviders[initialGroup][0]?.id ??
-                null
-            )
-          } else {
-            setBrowsingProviderId(
-              selected.provider?.id ?? providers[0]?.id ?? null
-            )
-          }
         }
       }}
     >
@@ -2103,28 +1888,19 @@ export function ComposerModelPicker({
           type="button"
           variant="ghost"
           size="xs"
-          title={triggerTooltip}
-          disabled={isCatalogMode && !loading && providers.length === 0 && !accountBanner}
           aria-label={triggerAriaLabel}
+          data-slot="composer-model-trigger"
           className={cn(
             "h-8 gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted/75 hover:text-foreground",
             open && "bg-muted/80 text-foreground"
           )}
         >
           <ProviderGlyph
-            providerId={triggerGlyphId}
+            providerId={selected.provider?.id ?? ""}
             {...(selected.provider?.name
               ? { providerName: selected.provider.name }
               : {})}
           />
-          {isSelectedCloud ? (
-            <span
-              data-slot="composer-model-source-badge"
-              className="shrink-0 rounded-full bg-primary/12 px-1.5 py-0.5 text-xs leading-none font-medium text-primary @max-[520px]/composer:hidden"
-            >
-              云
-            </span>
-          ) : null}
           <span
             className={cn(
               "max-w-44 truncate @max-[520px]/composer:hidden",
@@ -2157,530 +1933,504 @@ export function ComposerModelPicker({
         side="top"
         align="end"
         sideOffset={8}
+        data-slot="composer-model-panel"
+        onEscapeKeyDown={(event) => {
+          // 第一次 Esc 先清空搜索并留在面板内；再按一次才关闭（Radix 默认关闭已 preventDefault）。
+          if (searchQuery.length > 0) {
+            event.preventDefault()
+            setSearchQuery("")
+            searchInputRef.current?.focus()
+          }
+        }}
         onKeyDown={(e) => {
           if (
-            !isSearching &&
             (e.key === "/" ||
-              ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k"))
+              ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k")) &&
+            document.activeElement !== searchInputRef.current
           ) {
             e.preventDefault()
-            setSearchQuery("")
+            searchInputRef.current?.focus()
+            searchInputRef.current?.select()
           }
         }}
         className={cn(
-          "pointer-events-auto flex max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl p-2",
-          hasSourceGroups
-            ? "h-88 w-96 flex-col gap-2"
-            : "h-72 w-[360px] gap-2"
+          "pointer-events-auto flex max-h-[min(28rem,calc(100vh-6rem))] w-[min(22rem,calc(100vw-2rem))] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:w-96"
         )}
       >
-        {hasSourceGroups && visibleSourceTabs.length > 0 ? (
-          <div
-            role="tablist"
-            aria-label="模型来源分组"
-            data-slot="composer-model-source-tabs"
-            className={cn(
-              "grid shrink-0 gap-1 rounded-xl bg-muted/60 p-1",
-              visibleSourceTabs.length === 1
-                ? "grid-cols-1"
-                : visibleSourceTabs.length === 2
-                  ? "grid-cols-2"
-                  : "grid-cols-3"
-            )}
-          >
-            {visibleSourceTabs.map((tab) => {
-              const active = !isSearching && effectiveBrowsingGroup === tab.id
-              const count = groupedProviders[tab.id].reduce(
-                (sum, p) => sum + p.models.length,
-                0
-              )
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  data-source-group={tab.id}
-                  onClick={() => {
-                    setBrowsingGroup(tab.id)
-                    setBrowsingProviderId(
-                      groupedProviders[tab.id][0]?.id ?? null
-                    )
-                    setSearchQuery(null)
-                  }}
-                  className={cn(
-                    "flex h-7 cursor-pointer items-center justify-center gap-1 rounded-lg px-2 text-xs font-medium transition-colors outline-none",
-                    active
-                      ? "bg-background text-foreground shadow-2xs"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  <span className="truncate">{tab.label}</span>
-                  {count > 0 ? (
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      {count}
-                    </span>
-                  ) : null}
-                </button>
-              )
-            })}
-          </div>
-        ) : null}
+        {/* 顶部：常驻搜索框（打开即聚焦，`/` 或 Ctrl/⌘+K 随时回到搜索） */}
+        <div className="flex shrink-0 items-center gap-1.5 border-b px-3 py-2">
+          <SearchIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          <input
+            ref={searchInputRef}
+            type="text"
+            role="searchbox"
+            aria-label="搜索模型"
+            aria-controls={listId}
+            autoComplete="off"
+            spellCheck={false}
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowDown") {
+                event.preventDefault()
+                focusOption(0)
+              }
+            }}
+            placeholder="搜索模型或服务商…"
+            className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
+          />
+          {searchQuery.length > 0 ? (
+            <button
+              type="button"
+              aria-label="清空搜索"
+              onClick={() => {
+                setSearchQuery("")
+                searchInputRef.current?.focus()
+              }}
+              className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              <XIcon aria-hidden className="size-3.5" />
+            </button>
+          ) : (
+            <Kbd>/</Kbd>
+          )}
+        </div>
 
-        <div className="flex min-h-0 flex-1 gap-2 overflow-hidden">
-        {/* 左栏：40px 竖向厂商 / 云模型家族图标轨 */}
+        {/* 主体：DSH 当前可用模型（按 provider 分组） */}
         <ComposerMenuScroll
-          role="tablist"
-          aria-label={
-            hasSourceGroups && effectiveBrowsingGroup === "werden-cloud"
-              ? "云模型家族"
-              : "模型服务商"
-          }
-          aria-orientation="vertical"
-          className="flex h-full w-10 shrink-0 flex-col items-center gap-1 rounded-xl bg-muted/60 p-1"
+          id={listId}
+          data-slot="composer-model-list"
+          aria-label="DSH 可用模型"
+          onKeyDown={handleListKeyDown}
+          className="flex-1 px-1.5 py-1.5"
         >
-          {railProviders.map((provider) => {
-            const active =
-              !isSearching && provider.id === activeProvider?.id
-            return (
-              <button
-                key={provider.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                title={provider.name}
-                aria-label={provider.name}
-                onClick={() => {
-                  setBrowsingProviderId(provider.id)
-                  setSearchQuery(null)
-                }}
-                className={cn(
-                  "flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors outline-none",
-                  active
-                    ? "bg-background text-foreground shadow-2xs"
-                    : "text-muted-foreground hover:bg-background/50 hover:text-foreground"
-                )}
-              >
-                <ProviderGlyph
-                  providerId={glyphIdForRailProvider(provider)}
-                  providerName={provider.name}
-                />
-              </button>
-            )
-          })}
-        </ComposerMenuScroll>
-
-        {/* 右栏：顶部搜索切换 + 模型列表 + 选中项二级推理等级 */}
-        <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          <div className="flex h-7 shrink-0 items-center justify-between gap-1.5 border-b px-1.5 pb-1">
-            {isSearching ? (
-              <>
-                <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") {
-                      e.stopPropagation()
-                      setSearchQuery(null)
-                    }
-                  }}
-                  placeholder={hasSourceGroups ? "跨三组搜索模型…" : "搜索模型…"}
-                  className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
-                />
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery(null)}
-                  className="cursor-pointer text-xs text-muted-foreground hover:text-foreground"
+          {loading && noModelsAtAll ? (
+            <div
+              data-slot="composer-model-loading"
+              role="status"
+              aria-live="polite"
+              className="flex flex-col gap-1.5 p-0.5"
+            >
+              <span className="sr-only">正在加载 DSH 模型…</span>
+              {[0, 1, 2].map((row) => (
+                <div
+                  key={row}
+                  aria-hidden
+                  className="flex flex-col gap-1.5 rounded-xl px-2 py-2"
                 >
-                  取消
-                </button>
-              </>
-            ) : (
-              <>
-                <span className="truncate text-xs font-semibold text-foreground">
-                  {activeProvider?.name ??
-                    SOURCE_GROUP_META.find(
-                      (item) => item.id === effectiveBrowsingGroup
-                    )?.label ??
-                    "模型"}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery("")}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                >
-                  <SearchIcon className="size-3" />
-                  <span>搜索</span>
-                  <Kbd>/</Kbd>
-                </button>
-              </>
-            )}
-          </div>
-
-          <ComposerMenuScroll data-slot="composer-model-list" aria-label="模型列表" className="mt-1.5 flex-1 pr-1">
-            <div className="flex flex-col gap-2">
-              {filteredModels.length === 0 ? (
-                <div className="py-10 text-center text-xs text-muted-foreground">
-                  {isSearching
-                    ? "没有匹配的模型。"
-                    : hasSourceGroups
-                      ? (SOURCE_GROUP_META.find(
-                          (item) => item.id === effectiveBrowsingGroup
-                        )?.emptyHint ?? "暂无可用模型")
-                      : providers.length === 0
-                        ? "暂无可用模型"
-                        : "没有匹配的模型。"}
+                  <span className="h-3.5 w-1/2 rounded-sm bg-muted" />
+                  <span className="h-3 w-1/3 rounded-sm bg-muted" />
                 </div>
+              ))}
+            </div>
+          ) : noModelsAtAll || (matchedCount === 0 && visibleFailures.length === 0) ? (
+            <div
+              data-slot="composer-model-empty"
+              className="flex flex-col items-center gap-2 px-4 py-7 text-center"
+            >
+              {needle ? (
+                <>
+                  <p className="text-xs text-muted-foreground">
+                    没有匹配「{searchQuery.trim()}」的模型。
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery("")
+                      searchInputRef.current?.focus()
+                    }}
+                    className="cursor-pointer rounded-md px-1.5 py-0.5 text-xs font-medium text-primary outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring/50"
+                  >
+                    清空搜索
+                  </button>
+                </>
               ) : (
-                modelGroups.map((group) => {
-                  const heading = catalogGroupHeading(
-                    group,
-                    isSearching,
-                    hasSourceGroups
-                  )
-                  return (
-                    <div
-                      key={group.key}
-                      role={heading ? "group" : undefined}
-                      aria-label={heading ?? undefined}
+                <>
+                  <span
+                    aria-hidden
+                    className="flex size-9 items-center justify-center rounded-full bg-muted text-muted-foreground"
+                  >
+                    <SparklesIcon className="size-4" strokeWidth={1.5} />
+                  </span>
+                  <p className="text-sm font-medium text-foreground">
+                    DSH 中还没有可用模型
+                  </p>
+                  <p className="max-w-64 text-xs leading-5 text-muted-foreground">
+                    请在 DSH 设置 → 模型/提供方 配置服务商与 API Key；配置完成后，这里会自动列出 DSH 当前可用的模型。
+                  </p>
+                  {loading ? (
+                    <span
+                      role="status"
+                      className="text-xs text-muted-foreground"
                     >
-                      {heading !== null ? (
-                        <div
-                          data-slot="composer-model-group"
-                          className="sticky top-0 z-10 bg-popover px-2 py-1 text-xs font-medium text-muted-foreground"
-                        >
-                          {heading}
-                        </div>
-                      ) : null}
-                      <div className="flex flex-col gap-1">
-                        {group.entries.map(({ provider, model, label }) => {
-                  const checked = model.id === currentModelId
-                  return (
+                      正在加载 DSH 模型…
+                    </span>
+                  ) : (
+                    <DshSettingsHint onOpenDshSettings={dshSettingsAction} />
+                  )}
+                </>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-1">
+              {showSingleProviderCaption ? (
+                <div
+                  data-slot="composer-model-single-provider"
+                  className="flex items-center gap-1.5 px-2 py-1 text-xs text-muted-foreground"
+                >
+                  <ProviderGlyph
+                    providerId={providers[0]?.id ?? ""}
+                    {...(providers[0]?.name
+                      ? { providerName: providers[0].name }
+                      : {})}
+                  />
+                  <span className="truncate font-medium text-foreground">
+                    {providers[0]?.name}
+                  </span>
+                  <span className="shrink-0 tabular-nums">
+                    {matchedCount} 个模型
+                  </span>
+                </div>
+              ) : null}
+              {groups.map(({ provider, rows }, groupIndex) => (
+                <div
+                  key={provider.id}
+                  role="group"
+                  aria-label={provider.name}
+                  data-slot="composer-model-provider-group"
+                  data-provider-id={provider.id}
+                  className="flex flex-col gap-0.5"
+                >
+                  {showProviderHeadings ? (
                     <div
-                      key={`${provider.id}:${model.id}`}
-                      data-slot="composer-model-row"
-                      data-model-id={model.id}
-                      data-checked={checked ? "true" : undefined}
-                      className={cn(
-                        "group relative flex items-center justify-between gap-1.5 rounded-xl px-2 py-1.5 transition-colors",
-                        checked ? "bg-accent" : "hover:bg-muted/60"
-                      )}
+                      data-slot="composer-model-group"
+                      className="sticky top-0 z-10 flex items-center gap-1.5 bg-popover px-2 py-1.5 text-xs font-medium text-muted-foreground"
                     >
-                      {/* 整行命中区：点击行内任意位置都选中该模型，不再只认文字。 */}
-                      <button
-                        type="button"
-                        data-slot="composer-model-select"
-                        title={label === model.name ? undefined : model.name}
-                        aria-label={`选择模型：${model.name}`}
-                        aria-pressed={checked}
-                        onClick={() => {
-                          setEffortOpen(false)
-                          setInternalModel(model.id)
-                          onModelChange?.(model.id)
-                          setOpen(false)
-                        }}
-                        className="absolute inset-0 z-0 cursor-pointer rounded-xl outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring/50 active:bg-accent/70"
+                      <ProviderGlyph
+                        providerId={provider.id}
+                        providerName={provider.name}
                       />
-                      <span className="pointer-events-none relative flex min-w-0 flex-1 items-center gap-1.5">
-                        <span className="truncate text-xs font-medium text-foreground">
-                          {label}
-                        </span>
-                        {model.tag && !checked && (
-                          <Badge
-                            variant="outline"
-                            className="px-1.5 py-0 text-xs font-normal text-muted-foreground"
-                          >
-                            {model.tag}
-                          </Badge>
-                        )}
+                      <span className="truncate">{provider.name}</span>
+                      <span className="shrink-0 text-xs font-normal text-muted-foreground tabular-nums">
+                        {rows.length}
                       </span>
-
-                      {/* 选中模型行专属：真实目录模式展示适配器公布的推理等级或勾选标；画廊演示模式展示 6 档滑块 */}
-                      {checked ? (
-                        <span className="relative z-10 flex shrink-0 items-center gap-1">
-                          {isCatalogMode ? (
-                          catalogEffortChoices.length > 0 ? (
-                            <Popover
-                              open={effortOpen}
-                              onOpenChange={setEffortOpen}
+                    </div>
+                  ) : null}
+                  {rows.map(({ model, label, section }, rowIndex) => {
+                    const checked = model.id === currentModelId
+                    const fullName = section
+                      ? `${label}${CATALOG_SECTION_MARK}${section}`
+                      : label
+                    const optionIndex =
+                      groups
+                        .slice(0, groupIndex)
+                        .reduce((sum, item) => sum + item.rows.length, 0) +
+                      rowIndex
+                    return (
+                      <div
+                        key={`${provider.id}:${model.id}`}
+                        ref={checked ? selectedRowRef : undefined}
+                        data-slot="composer-model-row"
+                        data-model-id={model.id}
+                        data-provider-id={provider.id}
+                        data-checked={checked ? "true" : undefined}
+                        className={cn(
+                          "group relative flex items-center gap-1 rounded-xl px-1 py-0.5 transition-colors",
+                          checked ? "bg-accent" : "hover:bg-muted/60"
+                        )}
+                      >
+                        {/* 行内主命中区：点击/Enter/Space 选择该模型 */}
+                        <button
+                          type="button"
+                          ref={(node) => {
+                            optionRefs.current[optionIndex] = node
+                          }}
+                          data-slot="composer-model-select"
+                          title={fullName === label ? undefined : fullName}
+                          aria-label={`选择模型：${fullName}（${provider.name}）`}
+                          aria-pressed={checked}
+                          onClick={() => {
+                            setEffortOpen(false)
+                            setInternalModel(model.id)
+                            onModelChange?.(model.id)
+                            setOpen(false)
+                          }}
+                          className="flex min-w-0 flex-1 cursor-pointer flex-col items-start gap-0.5 rounded-lg px-1.5 py-1.5 text-left outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring/50 active:bg-accent/70"
+                        >
+                          <span className="flex w-full min-w-0 items-center gap-1.5">
+                            <span
+                              data-slot="composer-model-label"
+                              className="truncate text-xs font-medium text-foreground"
                             >
-                              <PopoverTrigger asChild>
-                                <button
-                                  type="button"
-                                  aria-label={`推理等级：${catalogEffortLabel ?? "跟随模型"}`}
-                                  className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-full border bg-background px-2 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                              {label}
+                            </span>
+                            {section ? (
+                              <>
+                                <span
+                                  aria-hidden
+                                  className="shrink-0 text-xs text-muted-foreground/70"
                                 >
-                                  <span>{catalogEffortLabel}</span>
-                                  <ChevronRightIcon
-                                    className={cn(
-                                      "size-3 text-muted-foreground transition-transform",
-                                      effortOpen && "rotate-90"
-                                    )}
-                                  />
-                                </button>
-                              </PopoverTrigger>
-                              <PopoverContent
-                                side="bottom"
-                                align="end"
-                                sideOffset={8}
-                                className="pointer-events-auto w-52 rounded-2xl p-1.5"
+                                  ·
+                                </span>
+                                <span
+                                  data-slot="composer-model-section"
+                                  className="shrink-0 truncate text-xs font-normal text-muted-foreground"
+                                >
+                                  {section}
+                                </span>
+                              </>
+                            ) : null}
+                            {model.tag && !checked ? (
+                              <Badge
+                                variant="outline"
+                                className="px-1.5 py-0 text-xs font-normal text-muted-foreground"
                               >
-                                <div className="px-2 py-1 text-xs font-medium text-muted-foreground">
-                                  推理等级
-                                </div>
-                                <div
-                                  role="radiogroup"
-                                  aria-label="推理等级"
-                                  className="flex flex-col gap-0.5"
-                                >
-                                  {catalogEffortChoices.map((choice) => {
-                                    const activeChoice =
-                                      choice.effort === effectiveReasoningEffort
-                                    return (
-                                      <button
-                                        key={choice.key}
-                                        type="button"
-                                        role="radio"
-                                        aria-checked={activeChoice}
-                                        onClick={() => {
-                                          setInternalReasoningEffort(
-                                            choice.effort
-                                          )
-                                          onReasoningEffortChange?.(
-                                            choice.effort
-                                          )
-                                          setEffortOpen(false)
-                                        }}
-                                        className={cn(
-                                          "flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition-colors outline-none",
-                                          activeChoice
-                                            ? "bg-accent text-accent-foreground"
-                                            : "hover:bg-muted/70"
-                                        )}
-                                      >
-                                        <span className="truncate text-foreground">
-                                          {choice.label}
-                                        </span>
-                                        {activeChoice ? (
-                                          <CheckIcon
-                                            aria-hidden
-                                            className="size-3.5 shrink-0 text-primary"
-                                          />
-                                        ) : null}
-                                      </button>
-                                    )
-                                  })}
-                                </div>
-                              </PopoverContent>
-                            </Popover>
-                          ) : (
-                            <CheckIcon
-                              aria-hidden
-                              className="size-3.5 shrink-0 text-primary"
-                            />
-                          )
-                        ) : (
-                          <Popover
-                            open={effortOpen}
-                            onOpenChange={setEffortOpen}
-                          >
-                            <PopoverTrigger asChild>
-                              <button
-                                type="button"
-                                className={cn(
-                                  "inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-full border bg-background px-2 py-0.5 text-xs font-medium transition-colors hover:bg-muted",
-                                  isMaxSliderEffort &&
-                                    "border-glow/40 bg-glow/15 text-foreground"
-                                )}
-                              >
-                                <span>{sliderEffortLabel}</span>
-                                <ChevronRightIcon
-                                  className={cn(
-                                    "size-3 text-muted-foreground transition-transform",
-                                    effortOpen && "rotate-90"
-                                  )}
-                                />
-                              </button>
-                            </PopoverTrigger>
-                            <PopoverContent
-                              side="bottom"
-                              align="end"
-                              sideOffset={8}
-                              className="pointer-events-auto w-64 rounded-2xl p-3"
-                            >
-                              <div className="flex flex-col gap-2.5">
-                                <div className="flex items-center justify-between text-xs">
-                                  <span className="text-muted-foreground">
-                                    推理强度 (Effort)
-                                  </span>
-                                  <span
-                                    className={cn(
-                                      "font-semibold",
-                                      isMaxSliderEffort
-                                        ? "text-glow"
-                                        : "text-foreground"
-                                    )}
-                                  >
-                                    {sliderEffortLabel}
-                                  </span>
-                                </div>
+                                {model.tag}
+                              </Badge>
+                            ) : null}
+                          </span>
+                        </button>
 
-                                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                                  <span>Faster 极速</span>
-                                  <span>Smarter 深度</span>
-                                </div>
-
-                                <div
-                                  className={cn(
-                                    "rounded-xl border p-2.5 transition-colors",
-                                    isMaxSliderEffort
-                                      ? "border-glow/40 bg-glow/12"
-                                      : "bg-muted/40"
-                                  )}
+                        {/* 选中模型行专属：真实目录模式展示适配器公布的推理等级或勾选标；画廊演示模式展示 6 档滑块 */}
+                        {checked ? (
+                          <span className="relative z-10 flex shrink-0 items-center gap-1 pr-1">
+                            {isCatalogMode ? (
+                              catalogEffortChoices.length > 0 ? (
+                                <Popover
+                                  open={effortOpen}
+                                  onOpenChange={setEffortOpen}
                                 >
-                                  <Slider
-                                    min={0}
-                                    max={EFFORT_LEVELS.length - 1}
-                                    step={1}
-                                    value={[currentEffort]}
-                                    onValueChange={(vals) => {
-                                      const next = vals[0] ?? 0
-                                      setInternalEffort(next)
-                                      onEffortChange?.(next)
-                                    }}
-                                  />
-                                  <div className="mt-2 flex items-center justify-between px-1">
-                                    {EFFORT_LEVELS.map((lvl, idx) => (
-                                      <span
-                                        key={lvl}
+                                  <PopoverTrigger asChild>
+                                    <button
+                                      type="button"
+                                      aria-label={`推理等级：${catalogEffortLabel ?? "跟随模型"}`}
+                                      className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-full border bg-background px-2 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                                    >
+                                      <span>{catalogEffortLabel}</span>
+                                      <ChevronRightIcon
                                         className={cn(
-                                          "h-1.5 w-0.5 rounded-[1px] transition-colors",
-                                          idx <= currentEffort
-                                            ? isMaxSliderEffort
-                                              ? "bg-glow"
-                                              : "bg-primary"
-                                            : "bg-border"
+                                          "size-3 text-muted-foreground transition-transform",
+                                          effortOpen && "rotate-90"
                                         )}
                                       />
-                                    ))}
-                                  </div>
-                                </div>
-                              </div>
-                            </PopoverContent>
-                          </Popover>
-                        )}
-                        </span>
-                      ) : null}
-                    </div>
-                  )
-                        })}
-                      </div>
-                    </div>
-                  )
-                })
-              )}
+                                    </button>
+                                  </PopoverTrigger>
+                                  <PopoverContent
+                                    side="bottom"
+                                    align="end"
+                                    sideOffset={8}
+                                    className="pointer-events-auto w-52 rounded-2xl p-1.5"
+                                  >
+                                    <div className="px-2 py-1 text-xs font-medium text-muted-foreground">
+                                      推理等级
+                                    </div>
+                                    <div
+                                      role="radiogroup"
+                                      aria-label="推理等级"
+                                      className="flex flex-col gap-0.5"
+                                    >
+                                      {catalogEffortChoices.map((choice) => {
+                                        const activeChoice =
+                                          choice.effort === effectiveReasoningEffort
+                                        return (
+                                          <button
+                                            key={choice.key}
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={activeChoice}
+                                            onClick={() => {
+                                              setInternalReasoningEffort(
+                                                choice.effort
+                                              )
+                                              onReasoningEffortChange?.(
+                                                choice.effort
+                                              )
+                                              setEffortOpen(false)
+                                            }}
+                                            className={cn(
+                                              "flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition-colors outline-none",
+                                              activeChoice
+                                                ? "bg-accent text-accent-foreground"
+                                                : "hover:bg-muted/70"
+                                            )}
+                                          >
+                                            <span className="truncate text-foreground">
+                                              {choice.label}
+                                            </span>
+                                            {activeChoice ? (
+                                              <CheckIcon
+                                                aria-hidden
+                                                className="size-3.5 shrink-0 text-primary"
+                                              />
+                                            ) : null}
+                                          </button>
+                                        )
+                                      })}
+                                    </div>
+                                  </PopoverContent>
+                                </Popover>
+                              ) : (
+                                <CheckIcon
+                                  aria-hidden
+                                  className="size-3.5 shrink-0 text-primary"
+                                />
+                              )
+                            ) : (
+                              <Popover
+                                open={effortOpen}
+                                onOpenChange={setEffortOpen}
+                              >
+                                <PopoverTrigger asChild>
+                                  <button
+                                    type="button"
+                                    className={cn(
+                                      "inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-full border bg-background px-2 py-0.5 text-xs font-medium transition-colors hover:bg-muted",
+                                      isMaxSliderEffort &&
+                                        "border-glow/40 bg-glow/15 text-foreground"
+                                    )}
+                                  >
+                                    <span>{sliderEffortLabel}</span>
+                                    <ChevronRightIcon
+                                      className={cn(
+                                        "size-3 text-muted-foreground transition-transform",
+                                        effortOpen && "rotate-90"
+                                      )}
+                                    />
+                                  </button>
+                                </PopoverTrigger>
+                                <PopoverContent
+                                  side="bottom"
+                                  align="end"
+                                  sideOffset={8}
+                                  className="pointer-events-auto w-64 rounded-2xl p-3"
+                                >
+                                  <div className="flex flex-col gap-2.5">
+                                    <div className="flex items-center justify-between text-xs">
+                                      <span className="text-muted-foreground">
+                                        推理强度 (Effort)
+                                      </span>
+                                      <span
+                                        className={cn(
+                                          "font-semibold",
+                                          isMaxSliderEffort
+                                            ? "text-glow"
+                                            : "text-foreground"
+                                        )}
+                                      >
+                                        {sliderEffortLabel}
+                                      </span>
+                                    </div>
 
-              {providerFailures.length > 0 ? (
-                <div className="mt-1 rounded-xl border border-warning/30 bg-warning/10 px-2.5 py-1.5 text-xs text-muted-foreground">
-                  {providerFailures.map((failure) => (
-                    <p key={failure.id} className="truncate">
-                      {failure.name} 加载失败：{failure.message}
+                                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                                      <span>Faster 极速</span>
+                                      <span>Smarter 深度</span>
+                                    </div>
+
+                                    <div
+                                      className={cn(
+                                        "rounded-xl border p-2.5 transition-colors",
+                                        isMaxSliderEffort
+                                          ? "border-glow/40 bg-glow/12"
+                                          : "bg-muted/40"
+                                      )}
+                                    >
+                                      <Slider
+                                        min={0}
+                                        max={EFFORT_LEVELS.length - 1}
+                                        step={1}
+                                        value={[currentEffort]}
+                                        onValueChange={(vals) => {
+                                          const next = vals[0] ?? 0
+                                          setInternalEffort(next)
+                                          onEffortChange?.(next)
+                                        }}
+                                      />
+                                      <div className="mt-2 flex items-center justify-between px-1">
+                                        {EFFORT_LEVELS.map((lvl, idx) => (
+                                          <span
+                                            key={lvl}
+                                            className={cn(
+                                              "h-1.5 w-0.5 rounded-[1px] transition-colors",
+                                              idx <= currentEffort
+                                                ? isMaxSliderEffort
+                                                  ? "bg-glow"
+                                                  : "bg-primary"
+                                                : "bg-border"
+                                            )}
+                                          />
+                                        ))}
+                                      </div>
+                                    </div>
+                                  </div>
+                                </PopoverContent>
+                              </Popover>
+                            )}
+                          </span>
+                        ) : null}
+                      </div>
+                    )
+                  })}
+                </div>
+              ))}
+              {visibleFailures.length > 0 ? (
+                <div
+                  data-slot="composer-model-failures"
+                  role="group"
+                  aria-label="不可用服务商"
+                  className="mt-1 flex flex-col gap-1 rounded-xl border border-warning/30 bg-warning/10 px-2.5 py-2"
+                >
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                    <TriangleAlertIcon
+                      aria-hidden
+                      className="size-3.5 shrink-0 text-warning"
+                    />
+                    不可用服务商
+                  </div>
+                  {visibleFailures.map((failure) => (
+                    <p
+                      key={failure.id}
+                      data-slot="composer-model-failure"
+                      className="text-xs leading-5 break-words text-muted-foreground"
+                    >
+                      <span className="font-medium text-foreground">
+                        {failure.name}
+                      </span>
+                      ：{failure.message}
                     </p>
                   ))}
+                  <p className="text-xs leading-5 text-muted-foreground">
+                    请在 DSH 设置 → 模型/提供方 中检查该服务商的 API Key 或网络连接后重试。
+                  </p>
+                  <DshSettingsHint onOpenDshSettings={dshSettingsAction} />
                 </div>
               ) : null}
             </div>
-          </ComposerMenuScroll>
-        </div>
-        </div>
+          )}
+        </ComposerMenuScroll>
 
-        {hasSourceGroups &&
-        accountBanner !== undefined &&
-        (isSearching || effectiveBrowsingGroup === "werden-cloud") ? (
-          <div
-            data-slot="composer-cloud-balance-strip"
-            className="flex shrink-0 items-center justify-between gap-2 border-t border-border/70 px-1.5 pt-1.5 text-xs"
-          >
-            {accountBanner.status === "authenticated" ? (
-              <>
-                <span className="flex min-w-0 items-center gap-1.5 truncate text-muted-foreground">
-                  <span>余额</span>
-                  <span
-                    className={cn(
-                      "font-semibold tabular-nums",
-                      accountBanner.zeroBalance
-                        ? "text-destructive"
-                        : accountBanner.lowBalance
-                          ? "text-warning"
-                          : "text-foreground"
-                    )}
-                  >
-                    {accountBanner.balanceText ?? "¥0.00"}
-                  </span>
-                  {accountBanner.orgName ? (
-                    <span className="truncate text-xs text-muted-foreground">
-                      · {accountBanner.orgName}
-                    </span>
-                  ) : null}
-                </span>
-                {accountBanner.onOpenRecharge ? (
-                  <button
-                    type="button"
-                    data-slot="composer-cloud-recharge-btn"
-                    onClick={() => {
-                      setOpen(false)
-                      accountBanner.onOpenRecharge?.()
-                    }}
-                    className="shrink-0 cursor-pointer rounded-md bg-primary/12 px-2 py-0.5 text-xs font-medium text-primary transition-colors hover:bg-primary/20"
-                  >
-                    充值
-                  </button>
-                ) : null}
-              </>
-            ) : accountBanner.status === "offline_degraded" ? (
-              <>
-                <span className="min-w-0 truncate text-warning">
-                  云服务暂不可达
-                </span>
-                {accountBanner.onOpenAuth ? (
-                  <button
-                    type="button"
-                    data-slot="composer-cloud-auth-btn"
-                    onClick={() => {
-                      setOpen(false)
-                      accountBanner.onOpenAuth?.()
-                    }}
-                    className="shrink-0 cursor-pointer rounded-md border border-border px-2 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-                  >
-                    查看状态
-                  </button>
-                ) : null}
-              </>
-            ) : (
-              <>
-                <span className="min-w-0 truncate text-muted-foreground">
-                  未登录云账号
-                </span>
-                {accountBanner.onOpenAuth ? (
-                  <button
-                    type="button"
-                    data-slot="composer-cloud-auth-btn"
-                    onClick={() => {
-                      setOpen(false)
-                      accountBanner.onOpenAuth?.()
-                    }}
-                    className="shrink-0 cursor-pointer rounded-md bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-                  >
-                    登录启用云模型
-                  </button>
-                ) : null}
-              </>
-            )}
-          </div>
-        ) : null}
+        {/* 底栏：DSH 统一管理说明 + 可选的 DSH 设置入口 */}
+        <div
+          data-slot="composer-model-footer"
+          className="flex shrink-0 items-center justify-between gap-2 border-t px-3 py-2 text-xs text-muted-foreground"
+        >
+          <span className="min-w-0 truncate">
+            {loading && noModelsAtAll
+              ? "正在加载 DSH 模型…"
+              : totalModelCount > 0
+                ? `模型由 DSH 统一管理 · 共 ${totalModelCount} 个`
+                : "模型由 DSH 统一管理"}
+          </span>
+          {onOpenDshSettings && totalModelCount > 0 ? (
+            <button
+              type="button"
+              data-slot="composer-model-open-dsh-settings-footer"
+              onClick={openDshSettings}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-primary transition-colors outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              返回 DSH 主界面
+            </button>
+          ) : null}
+        </div>
       </PopoverContent>
     </Popover>
   )
@@ -2891,7 +2641,8 @@ export interface ComposerPanelProps {
   onReasoningEffortChange?: (effort: string | undefined) => void
   catalogMode?: boolean
   loadingModels?: boolean
-  accountBanner?: ComposerCloudAccountBanner
+  /** 宿主提供的 DSH 入口回调（当前实现为返回 DSH 主界面，并指引在 DSH 设置 → 模型/提供方 配置）；透传给模型选择器。 */
+  onOpenDshSettings?: () => void
   showMic?: boolean
   showPermission?: boolean
   /** 领域知识胶囊；省略时不显示。 */
@@ -2978,7 +2729,7 @@ export function ComposerPanel({
   onReasoningEffortChange,
   catalogMode,
   loadingModels,
-  accountBanner,
+  onOpenDshSettings,
   showMic = true,
   showPermission = true,
   knowledge,
@@ -3374,7 +3125,7 @@ export function ComposerPanel({
           {/* 右下：双栏模型路由/推理等级 + 语音入口 + 发送/终止三态钮 */}
           <div className="flex items-center gap-1">
             <ComposerModelPicker
-              {...(accountBanner !== undefined ? { accountBanner } : {})}
+              {...(onOpenDshSettings ? { onOpenDshSettings } : {})}
               providers={providers}
               {...(providerFailures ? { providerFailures } : {})}
               modelId={activeModelId}

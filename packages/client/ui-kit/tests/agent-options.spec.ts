@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   agentPresetRank,
+  composerProviderFailures,
   composerProvidersFromCatalog,
   composerSessionBadge,
   composerStatusTab,
   encodeModelKey,
-  fallbackNonCloudSelection,
+  fallbackRoutableSelection,
   orderAgentOptions,
   orderModelProviderGroups,
   resolveEffectiveCatalogSelection,
@@ -205,38 +206,52 @@ describe('composer metadata and DSH model catalog projection', () => {
     ).toBeNull()
   })
 
-  it('ranks werden-cloud first, assigns 3-group sourceGroup + family, unwraps localized badges, and falls back to DSH official', () => {
-    const withCloud: BridgeModelCatalog = {
-      default: { provider: 'werden-cloud', model: 'claude-sonnet-4-6' },
-      routableProviders: ['werden-cloud', 'deepseek-account', 'relay'],
-      groups: [
-        ...CATALOG.groups,
-        {
-          id: 'werden-cloud',
-          name: 'Werden 云模型',
-          models: [
-            { id: 'claude-sonnet-4-6', name: 'Claude 4.6 Sonnet', badge: { text: { zh: '高缓存', en: 'High Cache' }, tone: 'info' } },
-            { id: 'deepseek-v3.2', name: 'DeepSeek V3.2', badge: { text: { zh: '官方闲时5折', en: 'Off-Peak 50%' }, tone: 'success' } },
-          ],
-        },
-      ],
+  it('projects only DSH host providers without plugin-owned source groups, unwraps localized badges, and falls back to the first routable model', () => {
+    const withFailures: BridgeModelCatalog = {
+      ...CATALOG,
+      failures: [{ id: 'openai', name: 'OpenAI', message: '未配置 API Key（401 Unauthorized）' }],
     }
-
-    const providers = composerProvidersFromCatalog(withCloud)
-    expect(providers.map(p => [p.id, p.sourceGroup])).toEqual([
-      ['werden-cloud', 'werden-cloud'],
-      ['deepseek-account', 'dsh-official'],
-      ['relay', 'custom'],
+    const providers = composerProvidersFromCatalog(withFailures)
+    expect(providers.map(p => [p.id, p.name])).toEqual([
+      ['deepseek-account', 'DeepSeek 账号'],
+      ['deepseek-official', 'DeepSeek'],
+      ['beichen', 'beichen'],
+      ['relay', 'Relay'],
     ])
-    expect(providers[0]?.models[0]).toMatchObject({ family: 'claude', tag: '高缓存' })
-    expect(providers[0]?.models[1]).toMatchObject({ family: 'deepseek', tag: '官方闲时5折' })
-    expect(fallbackNonCloudSelection(withCloud)).toEqual({
+    expect(providers.every(p => !('sourceGroup' in p))).toBe(true)
+    expect(providers.every(p => p.models.every(model => !('family' in model)))).toBe(true)
+    expect(providers[2]?.models[0]).toMatchObject({ name: 'GPT-6.2 Astra', tag: '网关' })
+    expect(providers[0]?.models[0]?.id).not.toContain('disabled-provider')
+
+    const localized: BridgeModelCatalog = {
+      ...CATALOG,
+      groups: CATALOG.groups.map(group =>
+        group.id === 'beichen'
+          ? {
+              ...group,
+              models: [{
+                ...group.models[0]!,
+                badge: { text: { zh: '高缓存', en: 'High Cache' }, tone: 'info' },
+              }],
+            }
+          : group,
+      ),
+    }
+    expect(composerProvidersFromCatalog(localized)[2]?.models[0]).toMatchObject({ tag: '高缓存' })
+
+    expect(composerProviderFailures(withFailures)).toEqual([
+      { id: 'openai', name: 'OpenAI', message: '未配置 API Key（401 Unauthorized）' },
+    ])
+    expect(composerProviderFailures(CATALOG)).toEqual([])
+    expect(composerProviderFailures(null)).toEqual([])
+
+    expect(fallbackRoutableSelection(withFailures)).toEqual({
       provider: 'deepseek-account',
       model: 'deepseek-reasoner',
     })
 
     const unroutableHostDefault: BridgeModelCatalog = {
-      ...withCloud,
+      ...withFailures,
       default: { provider: 'deepseek-official', model: 'deepseek-flash' },
     }
     expect(

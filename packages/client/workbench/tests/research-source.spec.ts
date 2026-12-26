@@ -59,8 +59,7 @@ describe('research snapshot mapping', () => {
       account: {
         status: 'authenticated',
         apiConfigured: false,
-        providerId: 'werden-cloud',
-        user: { id: 'oidc-researcher', email: 'lin@lab.edu.cn', username: '林夏', accountTier: 'regular', emailVerified: true },
+        user: { id: 'oidc-researcher', email: 'lin@lab.edu.cn', username: '林夏', emailVerified: true },
         oidc: {
           phase: 'authenticated',
           user: { displayName: '林夏', email: 'lin@lab.edu.cn', emailVerified: true, username: 'linxia' },
@@ -85,6 +84,14 @@ describe('research snapshot mapping', () => {
       expiresAt: '2026-12-25T07:05:00.000Z',
     })
     expect(JSON.stringify(auth?.account)).not.toMatch(/secret-|accessToken|refreshToken|idToken|codeVerifier/)
+    expect(auth?.account?.user).toEqual({
+      id: 'oidc-researcher',
+      email: 'lin@lab.edu.cn',
+      username: '林夏',
+      emailVerified: true,
+    })
+    // No plugin-side default provider is invented when the host snapshot omits one.
+    expect(auth?.account).not.toHaveProperty('providerId')
 
     // Cancelled state survives the snapshot mapping as an error/cancelled OIDC state, not as plain unauthenticated.
     const cancelled = surfaceDataFromSnapshot({
@@ -92,7 +99,6 @@ describe('research snapshot mapping', () => {
       account: {
         status: 'unauthenticated',
         apiConfigured: false,
-        providerId: 'werden-cloud',
         oidc: {
           phase: 'error',
           error: { code: 'OIDC_CANCELLED', message: '登录已取消，可随时重新登录。', cancelled: true },
@@ -114,7 +120,6 @@ describe('research snapshot mapping', () => {
       account: {
         status: 'unauthenticated',
         apiConfigured: false,
-        providerId: 'werden-cloud',
         oidc: {
           phase: 'pending',
           authorizationUrl: 'https://accounts.werdenai.com/realms/werden/protocol/openid-connect/auth?state=s1',
@@ -560,7 +565,7 @@ describe('research snapshot loading', () => {
     expect(refreshes).toEqual([null, { name: 'mmproj-vision.gguf', bytes: 50, total: 100 }])
   })
 
-  it('maps optional cloud account summary cleanly and preserves null when werden-account is disabled', () => {
+  it('maps the optional OIDC account summary cleanly and preserves null when the account plugin is disabled', () => {
     const disabled = surfaceDataFromSnapshot({ ...snapshot, account: null })
     expect(disabled?.account).toBeNull()
 
@@ -569,30 +574,21 @@ describe('research snapshot loading', () => {
       account: {
         status: 'authenticated',
         apiConfigured: true,
-        providerId: 'werden-cloud',
-        user: { id: 'u1', email: 'dr@lab.edu.cn', username: 'Dr', accountTier: 'edu', emailVerified: true },
+        degradedReason: null,
+        providerId: 'host-compat-id',
+        user: { id: 'u1', email: 'dr@lab.edu.cn', username: 'Dr', emailVerified: true },
+        // Foreign payload fields must never reach renderer state: the projection whitelists keys.
         activeOrg: { id: 'org1', kind: 'lab', name: '气动课题组', role: 'member' },
-        orgs: [
-          { id: 'org0', kind: 'personal', name: '个人钱包', role: 'owner' },
-          { id: 'org1', kind: 'lab', name: '气动课题组', role: 'member' },
-        ],
-        wallet: {
-          promoMicroCny: 5_000_000,
-          planMicroCny: 0,
-          cashMicroCny: 100_000_000,
-          totalMicroCny: 105_000_000,
-          invoiceableMicroCny: 100_000_000,
-        },
-        paymentCapabilities: { redeemCode: true, offlineTransfer: true, wechatPay: false, alipay: false },
+        arbitraryExtra: { nested: true },
       },
     })
-    expect(authed?.account).toMatchObject({
+    // Exact equality proves the mapping only forwards the whitelisted OIDC summary fields.
+    expect(authed?.account).toEqual({
       status: 'authenticated',
       apiConfigured: true,
-      providerId: 'werden-cloud',
-      user: { email: 'dr@lab.edu.cn', accountTier: 'edu' },
-      activeOrg: { id: 'org1', kind: 'lab', name: '气动课题组' },
-      wallet: { totalMicroCny: 105_000_000, cashMicroCny: 100_000_000, promoMicroCny: 5_000_000 },
+      providerId: 'host-compat-id',
+      user: { id: 'u1', email: 'dr@lab.edu.cn', username: 'Dr', emailVerified: true },
+      degradedReason: null,
     })
   })
 
