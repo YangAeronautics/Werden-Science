@@ -25,6 +25,7 @@ For the open-source overview, installation, and feature tour, see the root [READ
 | [`docs/agents/acceptance-standards.md`](agents/acceptance-standards.md) | Hard acceptance gate matrix (`pnpm run gate`) and evidence classification |
 | [`docs/agents/science-host-smoke.md`](agents/science-host-smoke.md) | Isolated real-DSH host smoke verification guide (build baseline `0.3.0-rc.4`; v0.2.0 verified on `0.3.0-rc.1`–`0.3.0-rc.5` Web & Desktop; previous `v0.1.0-r5` remains verified on `0.3.0-rc.1`–`0.3.0-rc.4`; older 0.2 rc.5 / alpha.3 notes kept as history) |
 | [`docs/operations/publishing.md`](operations/publishing.md) | **DSH release and installation runbook**: single-repository release tag, npm / tarball / index tradeoffs, v0.2.0 verified DSH `0.3.0-rc.1`–`0.3.0-rc.5` (current release; previous r5 rc.1–rc.4; build baseline `0.3.0-rc.4`), preflight and clean-install acceptance |
+| [`docs/operations/release-runbook.md`](operations/release-runbook.md) | **Release & acceptance SOP (R1/R2/R7/R8)**: pre-approved payloads & approval externalization, serialized heavy gates / long-turn checkpoints, post-release sync targets (site ≤30 min, forum ≤60 min, README ≤30 min, announcement entries ≤4h), post-acceptance cleanup checklist |
 | [`docs/agents/git-workflow.md`](agents/git-workflow.md) | Git branch, optional worktree isolation, and pre-merge verification handbook |
 | [`docs/community/README.md`](community/README.md) | **社区智能体包使用指南**：导出、隐私与许可证检查、预览/确认、第一次任务、拒答、版本固定、回滚与恢复 |
 

@@ -145,6 +145,8 @@ CHANGELOG 处理细节：
 
 ## 5. 首次发版建议操作顺序
 
+> 发布/验收执行、发布后口径同步与清理的通用 SOP（R1/R2/R7/R8）见 [release-runbook.md](release-runbook.md)。
+
 1. 等研发工程的 DSH `engines.dsh` 兼容分支合入 main 后，在本基础设施分支 rebase（由协调人决定合并顺序）；先合并本基础设施分支，再准备 `0.2.0`。
 2. 配置 GitHub Actions Variables：`RELEASE_DSH_TARGET`（已验证的 DSH 版本，例如 R&D 合并后的目标版本）；首次 Next 若要固定 `0.2.0` 基础版本，设置 `RELEASE_NEXT_BASE=0.2.0`（或每次 dispatch 传 `base_version=0.2.0`）。
 3. 先用 `workflow_dispatch` 对 Next 跑 `dry_run=true`（`base_version=0.2.0`, `dsh_version=<已验证版本>`），核对摘要与 artifacts 校验；确认后 schedule 才会真正自动出版（`dry_run` 只影响手动 dispatch，schedule 默认真实出版）。

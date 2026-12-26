@@ -85,6 +85,8 @@ dsh --profile $profile --dump-config
 
 ## 每次发版的操作顺序
 
+> 完整可执行 SOP（R1 审批外置与 payload 预生成、R2 重任务串行/长回合拆分、R7 发布后口径同步时限、R8 验收后清理 checklist）见 [release-runbook.md](release-runbook.md)。
+
 1. 更新版本：根与全部子包保持同一个版本（门禁会检查）；更新 release notes（当前仓库尚无 `CHANGELOG.md`）。
 2. `pnpm install --frozen-lockfile`，按改动范围运行定向测试/typecheck/build；需要全链路准入时再运行 `pnpm run gate`。
 3. `pnpm run release:check -- --dsh 0.3.0-rc.5`、`--dsh 0.3.0-rc.4`、`--dsh 0.3.0-rc.3`、`--dsh 0.3.0-rc.2`、`--dsh 0.3.0-rc.1`；必须均为 0。

@@ -52,3 +52,14 @@
    - `SKIP` / `BLOCKED` / `NOT_RUN`：**严禁伪装成 `PASS`**，必须在交付报告中单独列出原因与后续动作。
 4. **界面证据必须标注证据层**：真实 DSH 宿主上的无头冒烟、宿主替身页截图、jsdom 测试能证明的事情不同；**宿主替身页的截图不构成宿主兼容性证据**；桌面版 DSH 真机联调一律标 `EXTERNAL_REQUIRED`。真实宿主验证方法见 [science-host-smoke.md](science-host-smoke.md)。
 5. **运行前提**：`pipeline` 末尾的零漂移校验要求工作树干净，全量门禁须在提交之后运行。
+
+---
+
+## 4. 验收后清理门禁（R8）
+
+每次验收/发布收尾必须完成 [release-runbook.md](../operations/release-runbook.md) §4 的 R8 清理 checklist，并把清理回执归档到证据目录：
+
+1. **论坛/账号**：Flarum `access_tokens=0`、关键计数与清理前一致（users / login_providers / tags / discussions / posts / group_user / notifications）、无 QA 临时用户或映射残留；Keycloak realm 仅既有预期用户；临时账号与凭据文件/目录已清。
+2. **GitHub/证据**：验收用 environment 与 secret 已删（secrets/environments 计数符合预期）、临时/已合并分支已删、被取代 PR 已关；保留 distribution 与可复用验收分支及必要证据；`main`、tag、Release 身份回读一致，旧 tag/Release 未被改动。
+3. **备份可恢复**：任何可能删除或改写数据的清理/迁移前必须备份并验证可恢复（记录路径、时间、大小、SHA-256 与恢复验证结果）；纯只读/NOOP 须记录 `backup: N/A` 及原因。
+4. **诚实记录**：上述任一项未完成即记 `OPEN`，不得在验收/发布报告中声称已全部清理；回执含时间戳与只读查询结果，不打印令牌/口令。
