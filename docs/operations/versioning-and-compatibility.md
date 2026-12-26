@@ -1,14 +1,14 @@
 # DSH 版本管理与兼容策略
 
-> 初版核对：2026-12-18；2026-12-24 复核；**2026-12-26 更新（策略 B；下一候选已验证范围更新为 `0.3.0-rc.1`–`0.3.0-rc.5`，D3_final 待复验）**。这里讨论的是**插件版本**、**声明可加载范围**、**已验证范围**和**真实宿主验证矩阵**四件不同的事。
+> 初版核对：2026-12-18；2026-12-24 复核；**2026-12-26 更新（策略 B；v0.2.0 已发布：包版本 `0.2.0`，已验证范围 `0.3.0-rc.1`–`0.3.0-rc.5`）**。这里讨论的是**插件版本**、**声明可加载范围**、**已验证范围**和**真实宿主验证矩阵**四件不同的事。
 
 ## 当前状态（2026-12-26）
 
-- **当前已发布公开修订**：`v0.1.0-r5`（包版本 `0.1.0`；源码 `f9500e48c7f570dc15eee1ee7dc19e5a500895d0`；分发 `def56ed3a5586e0cc363acd0f506e41ed30524ae`；tag / Release `v0.1.0-r5`）。其已发布 manifest 仍为 `engines.dsh: ">=0.3.0-rc.1 <=0.3.0-rc.4"`，真实 Web + Desktop 已验证范围为 `0.3.0-rc.1`–`0.3.0-rc.4`；**已发布版本不追溯改范围**。`v0.1.0-r4` 仍仅声明 rc.2–rc.4，`v0.1.0-r3` 仍仅声明 rc.4。
-- **下一候选（尚未发布）**：根与 24 个公开包统一 `version=0.1.0`；`engines.dsh` 与 42 处 DSH peer 均为 **`>=0.3.0-rc.1 <0.4.0-0`**；8 处非 peer 的构建/测试 DSH dev 仍精确固定 `0.3.0-rc.4`（编译基线 `0.3.0-rc.4`）；`engines.node: "^24.22.3 || >=26.13.1"`；Cordis/Schemastery 声明不变。
-- **下一候选单源 verified**（`packages/core/contracts/src/dsh-compatibility.ts`）：`DSH_VERIFIED_RANGE='>=0.3.0-rc.1 <=0.3.0-rc.5'`、`DSH_VERIFIED_VERSIONS=['0.3.0-rc.1'..'0.3.0-rc.5']`、`DSH_VERIFIED_LABEL='0.3.0-rc.1 ～ 0.3.0-rc.5'`。依据：冻结候选 `S3=4bcda948dc3e39dd9ada8bfdd18b5dfbad546a7a` / `D3=b7a2b8cb3be8c07cab931f43ae0712bd22be0d32` 上 `0.3.0-rc.1`–`rc.5` 的真实 Web 与 Desktop 双端验收均 PASS（含 rc.5 非阻断未验证警告、安全边界、最小科研路径、重启、卸载/数据保留）；五版 `release:check` 均 exit 0。
-- **D3_final 状态**：公告栏分支 `7d24b836` 与上述 verified 更新合并后的最终候选尚未重建/复验；发布前必须对 D3_final 重跑完整门禁/打包/预构建及至少 rc.5 双端与公告栏验证（建议 rc.1–rc.4 同候选完整回归）。在 D3_final 复验与正式发布前，不得把已验证范围写成“已发布 v0.2.0 支持 rc.5”。
-- **npm**：`@werden-science/*` 仍未发布到 npm（`@werden-science/dsh-science` 为 404）；当前公开安装源仍是 r5 固定提交 `github:YangAeronautics/Werden-Science#def56ed3a5586e0cc363acd0f506e41ed30524ae`，下一候选未发布前不得作为公开安装源宣传。
+- **当前已发布公开修订**：`v0.2.0`（包版本 `0.2.0`；源码 `dda04d0d0a8b7f4c1da8dfaa87b5344f544eec08`（发布 PR head，与合并后 main `c327f0790a46c01b4acfd54b66d71d27020a9738` tree 相同）；分发 `3287e7f00efeb41d9737ce38077d80c87752146d`；tag / Release `v0.2.0`）。其已发布 manifest 为 `engines.dsh: ">=0.3.0-rc.1 <0.4.0-0"`，真实 Web + Desktop 已验证范围为 `0.3.0-rc.1`–`0.3.0-rc.5`；**已发布版本不追溯改范围**。`v0.1.0-r5` 仍可访问、仅声明/验证 rc.1–rc.4；`v0.1.0-r4` 仅声明 rc.2–rc.4；`v0.1.0-r3` 仅声明 rc.4。
+- **v0.2.0 包与声明**：根与 24 个公开包统一 `version=0.2.0`（仓库内私有 `@werden-science/dsh-forum` 同为 `0.2.0`、不随公开发布）；`engines.dsh` 与 42 处 DSH peer 均为 **`>=0.3.0-rc.1 <0.4.0-0`**；8 处非 peer 的构建/测试 DSH dev 仍精确固定 `0.3.0-rc.4`（编译基线 `0.3.0-rc.4`）；`engines.node: "^24.22.3 || >=26.13.1"`；Cordis/Schemastery 声明不变。
+- **v0.2.0 单源 verified**（`packages/core/contracts/src/dsh-compatibility.ts`）：`DSH_VERIFIED_RANGE='>=0.3.0-rc.1 <=0.3.0-rc.5'`、`DSH_VERIFIED_VERSIONS=['0.3.0-rc.1'..'0.3.0-rc.5']`、`DSH_VERIFIED_LABEL='0.3.0-rc.1 ～ 0.3.0-rc.5'`。依据：最终候选 `S4=ac3f1b6a31f402c9900398a203ee56d3c47f8016` / 预构建证据 `D3_final2=e4ea96a3a9a481f737d1317c3059780d459aca93`（包版本 `0.1.0`）上 Web 与 Desktop `0.3.0-rc.1`–`rc.5` 五版全量验收 PASS（C8 五版 verified 无警告、公告栏双端、安全边界、最小科研路径、重启、卸载/数据保留），QA W399/W401 与兼容性 W400/W402 独立确认；随后的发布提交 `dda04d0d` 仅改 25+1 个 package.json version 与 CHANGELOG，五版 `release:check` 与发布门禁通过。
+- **发布证据与历史边界**：作废的 `D3_final=3362f9ea516144ac92e1b30e5de6e9e2aa05cfa9` 因公告栏 API 404 产品缺陷无效（`b931ad9f` 修复，已保留证据）；重建后的 `D3_final2` 通过完整 gate、五版 Web/Desktop + 公告栏验收与独立审计；v0.2.0 发布后从公开 tag `v0.2.0` 做干净安装验收。`v0.2.0` 的 `0.2.0` 产物为版本 bump 后重新构建，字节与 `0.1.0` D3_final2 不同；证据绑定关系见 Release Notes。
+- **npm**：`@werden-science/*` 仍未发布到 npm（`@werden-science/dsh-science` 为 404）；当前公开安装源是 `github:YangAeronautics/Werden-Science#v0.2.0`（tag / Release `v0.2.0`，指向审计预构建分发提交 `3287e7f00efeb41d9737ce38077d80c87752146d`）；旧 r5 固定提交 `def56ed3a5586e0cc363acd0f506e41ed30524ae` 仍可访问。
 
 ## 策略 B：声明可加载范围 ≠ 已验证范围
 
@@ -21,7 +21,7 @@
 
 ### 已验证范围（Verified range）
 
-- 只记录真实 Web + Desktop 整包安装验收通过的连续版本；不是 semver 推断，不是组件/单测/夹具或旧候选证据。当前单源为 `0.3.0-rc.1`–`0.3.0-rc.5`（基于 S3/D3 证据；D3_final 发布前复验中）。
+- 只记录真实 Web + Desktop 整包安装验收通过的连续版本；不是 semver 推断，不是组件/单测/夹具或旧候选证据。当前单源为 `0.3.0-rc.1`–`0.3.0-rc.5`（v0.2.0 已验证范围；基于 D3_final2 五版双端 + 公告栏验收与发布后 tag `v0.2.0` 安装验收）。
 - 对外 README、安装文档、Release Notes、官网矩阵只把已验证范围写成“已验证/支持”；旧 r5 仍只写 rc.1–rc.4。
 
 ### 行为矩阵（策略 B）
@@ -69,9 +69,9 @@
 
 ### 3. 版本号规则
 
-- 24 包锁步版本（当前 `0.1.0`）；修 bug 用补丁版本，新增 DSH 小版本线保留旧线用 minor；删除线/不兼容改动用更高版本并标 `Breaking`。
+- 24 包锁步版本（当前 `0.2.0`；仓库内私有 forum 包与 root 同步为 `0.2.0`）；修 bug 用补丁版本，新增 DSH 小版本线保留旧线用 minor；删除线/不兼容改动用更高版本并标 `Breaking`。
 - 不把 `0.3.0-rc.X` 当插件版本号一部分；已发布版本不改范围；不靠 npm dist-tag 冒充兼容匹配。
-- 发布/命名版本与包内版本必须一致后再对外宣称；当前下一候选包版本仍是 `0.1.0`，不要未经版本变更/重验就写成 `0.2.0` 包版本。
+- 发布/命名版本与包内版本必须一致后再对外宣称；v0.2.0 的发布 tag、Release、预构建分发与包内版本均为 `0.2.0`。
 
 ### 4. 真实宿主矩阵与滚动窗口
 
