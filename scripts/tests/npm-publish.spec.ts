@@ -10,10 +10,11 @@ import {
   buildPublishPlan,
   orderPackages,
   parseSha256Sums,
+  verifyRegistry,
 } from '../npm-publish-plan.mjs'
 
 const root = join(import.meta.dirname, '..', '..')
-const workflowPath = join(root, '.github', 'workflows', 'npm-publish.yml')
+const workflowPath = join(root, '.github', 'workflows', 'stable-release.yml')
 const tempDirs: string[] = []
 
 afterEach(() => {
@@ -113,60 +114,110 @@ describe('npm publish plan', () => {
     expect(bad.status).toBe(1)
     expect(bad.stdout).toBe('')
     expect(bad.stderr).toContain('[FAIL]')
+  }, 30_000)
+})
+
+describe('npm registry read-back', () => {
+  function packument(fx: ReturnType<typeof fixture>, pkg: Pkg, overrides: Record<string, unknown> = {}) {
+    const bytes = fx.files.get(pkg.tarball) as Buffer
+    return {
+      versions: {
+        [fx.version]: {
+          dist: {
+            integrity: `sha512-${createHash('sha512').update(bytes).digest('base64')}`,
+            shasum: createHash('sha1').update(bytes).digest('hex'),
+            attestations: { provenance: { predicateType: 'https://slsa.dev/provenance/v1' } },
+            ...overrides,
+          },
+        },
+      },
+    }
+  }
+
+  it('passes when every package is on npm with matching integrity/shasum and provenance', async () => {
+    const fx = fixture()
+    const plan = buildPublishPlan(fx)
+    const byName = new Map(fx.manifest.packages.map(pkg => [pkg.name, pkg]))
+    const result = await verifyRegistry({
+      packages: plan.packages, readTarball: fx.readTarball, version: fx.version,
+      fetchMeta: async (name: string) => packument(fx, byName.get(name) as Pkg),
+    })
+    expect(result.errors).toEqual([])
+    expect(result.packages).toHaveLength(24)
+    expect(result.packages.every(row => row.integrityMatch && row.shasumMatch && row.provenance)).toBe(true)
+  })
+
+  it('reports missing versions, integrity drift and missing provenance', async () => {
+    const fx = fixture()
+    const plan = buildPublishPlan(fx)
+    const [missing, drifted, noProv] = fx.manifest.packages.map(pkg => pkg.name)
+    const byName = new Map(fx.manifest.packages.map(pkg => [pkg.name, pkg]))
+    const result = await verifyRegistry({
+      packages: plan.packages, readTarball: fx.readTarball, version: fx.version,
+      fetchMeta: async (name: string) => {
+        if (name === missing) return null
+        if (name === drifted) return packument(fx, byName.get(name) as Pkg, { integrity: 'sha512-other', shasum: 'other' })
+        if (name === noProv) return packument(fx, byName.get(name) as Pkg, { attestations: undefined })
+        return packument(fx, byName.get(name) as Pkg)
+      },
+    })
+    const text = result.errors.join('\n')
+    expect(text).toContain(`${missing}@0.2.1: not on npm`)
+    expect(text).toContain(`${drifted}@0.2.1: npm integrity differs from Release asset`)
+    expect(text).toContain(`${drifted}@0.2.1: npm shasum differs from Release asset`)
+    expect(text).toContain(`${noProv}@0.2.1: no npm provenance attestation`)
   })
 })
 
-describe('npm-publish.yml workflow contract', () => {
+describe('stable-release.yml npm-publish job contract', () => {
   const source = readFileSync(workflowPath, 'utf8')
   const wf = loadYaml(source) as {
-    on: { workflow_dispatch: { inputs: Record<string, { default?: unknown; options?: string[] }> }; [k: string]: unknown }
     permissions: Record<string, string>
-    jobs: Record<string, { if: string; environment: string; permissions: Record<string, string>; steps: Array<{ name: string; run?: string; uses?: string; with?: Record<string, unknown> }> }>
+    jobs: Record<string, {
+      needs?: string; if?: string; environment?: string; permissions: Record<string, string>
+      steps: Array<{ name: string; if?: string; run?: string; uses?: string; with?: Record<string, unknown> }>
+    }>
   }
   const job = wf.jobs['npm-publish']
+  const runs = job.steps.map(step => step.run ?? '').join('\n')
 
-  it('is manual-only, dry-run by default, stage by default, main/tag only, in the npm-publish environment', () => {
-    expect(Object.keys(wf.on)).toEqual(['workflow_dispatch'])
-    expect(wf.on.workflow_dispatch.inputs.dry_run.default).toBe(true)
-    expect(wf.on.workflow_dispatch.inputs.mode.default).toBe('stage')
-    expect(wf.on.workflow_dispatch.inputs.mode.options).toEqual(['stage', 'publish'])
-    expect(job.if).toBe("github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')")
+  it('runs after the release job, in the npm-publish environment, with only id-token: write added', () => {
+    expect(job.needs).toBe('stable-release')
+    expect(job.if).toBe('inputs.dry_run == true || inputs.auto_publish == true')
     expect(job.environment).toBe('npm-publish')
-  })
-
-  it('grants only contents: read at the top and id-token: write on the job', () => {
-    expect(wf.permissions).toEqual({ contents: 'read' })
     expect(job.permissions).toEqual({ contents: 'read', 'id-token': 'write' })
+    expect(wf.permissions).toEqual({ contents: 'read' })
+    expect(wf.jobs['stable-release'].permissions['id-token']).toBeUndefined()
   })
 
-  it('uses no long-lived npm token and refuses one if present', () => {
+  it('uses OIDC only: no NPM_TOKEN secret, refuses one if present, requires npm >= 11.5.1', () => {
     expect(source).not.toMatch(/secrets\.NPM_TOKEN|secrets\.NODE_AUTH_TOKEN/)
-    expect(source).toContain('refusing to run with a long-lived npm token')
+    expect(runs).toContain('refusing to run with a long-lived npm token')
+    expect(runs).toContain("'npm '+process.argv[1]+' < 11.5.1'")
   })
 
-  it('publishes the verified Release tarballs and never rebuilds or re-packs', () => {
-    const runs = job.steps.map(step => step.run ?? '').join('\n')
-    expect(runs).toContain('gh release download "$INPUT_TAG"')
+  it('dry-run publishes nothing; real publish uses --provenance --access public on the Release tarballs', () => {
+    expect(runs).toContain('npm publish "$dir/$tarball" --dry-run --provenance --access public --tag latest')
+    expect(runs).toContain('npm publish "$dir/$tarball" --provenance --access public --tag latest')
+    expect(runs).not.toMatch(/npm stage publish|pnpm (publish|pack|-r)|release:pack|npm pack/)
+    const fetchPublished = job.steps.find(step => step.name === 'Fetch published Release assets (publish)')
+    expect(fetchPublished?.if).toBe('inputs.dry_run != true')
+    expect(fetchPublished?.run).toContain('gh release download "$tag"')
+    expect(fetchPublished?.run).toContain('immutable!==true')
+  })
+
+  it('verifies SHA256SUMS and the manifest, excludes the private forum package, and reads back the registry', () => {
     expect(runs).toContain('sha256sum --check --strict SHA256SUMS')
-    expect(runs).toContain('node scripts/npm-publish-plan.mjs')
-    expect(runs).not.toMatch(/pnpm (install|run|pack|-r)|release:pack|npm pack|npm ci|release-version\.mjs bump/)
-    expect(runs).toContain('npm stage publish "$DIR/$tarball"')
-    expect(runs).toContain('npm publish "$DIR/$tarball" --dry-run')
+    expect(runs).toContain('node scripts/npm-publish-plan.mjs --dir "$dir" --version "$VERSION" > "$RUNNER_TEMP/publish-order.txt"')
+    expect(runs).toContain('private dsh-forum must never be published')
+    const readBack = job.steps.find(step => step.name === 'Read back npm version, integrity and provenance')
+    expect(readBack?.if).toBe('inputs.dry_run != true')
+    expect(readBack?.run).toContain('--verify-registry')
   })
 
-  it('requires an immutable, non-draft Release and an npm CLI new enough for stage/OIDC', () => {
-    const runs = job.steps.map(step => step.run ?? '').join('\n')
-    expect(runs).toContain('Release is not immutable')
-    expect(runs).toContain('Release is still a draft')
-    expect(runs).toContain('11.15.0')
-    const node = job.steps.find(step => step.uses?.startsWith('actions/setup-node'))
-    expect(node?.with?.['registry-url']).toBe('https://registry.npmjs.org')
-    expect(node?.with?.cache).toBeUndefined()
-  })
-
-  it('maps stable tags to latest and next tags to next, and skips versions already on npm', () => {
-    expect(source).toContain('dist_tag=latest')
-    expect(source).toContain('dist_tag=next')
-    expect(source).toContain('already on npm (immutable)')
+  it('hands the dry-run pack output to the npm job only in dry-run mode', () => {
+    const upload = wf.jobs['stable-release'].steps.find(step => step.name === 'Hand packed tarballs to the npm dry-run job')
+    expect(upload?.if).toBe('inputs.dry_run == true')
+    expect(upload?.uses).toBe('actions/upload-artifact@v4')
   })
 })

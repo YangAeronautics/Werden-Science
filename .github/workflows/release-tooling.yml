@@ -6,7 +6,6 @@ on:
       - .github/workflows/release-tooling.yml
       - .github/workflows/next-release.yml
       - .github/workflows/stable-release.yml
-      - .github/workflows/npm-publish.yml
       - scripts/npm-publish-plan.mjs
       - scripts/tests/npm-publish.spec.ts
       - scripts/github-bundle-delivery.mjs
@@ -27,7 +26,6 @@ on:
       - .github/workflows/release-tooling.yml
       - .github/workflows/next-release.yml
       - .github/workflows/stable-release.yml
-      - .github/workflows/npm-publish.yml
       - scripts/npm-publish-plan.mjs
       - scripts/tests/npm-publish.spec.ts
       - scripts/github-bundle-delivery.mjs

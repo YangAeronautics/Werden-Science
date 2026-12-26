@@ -3,7 +3,8 @@ name: Stable Release
 # Manual one-click stable release:
 #   P0/release-blocker gate -> bump root + 24 packages -> CHANGELOG -> full gate/pack
 #   -> release PR -> merge -> annotated tag vX.Y.Z -> draft GitHub Release ->
-#   upload + verify every asset -> publish (not Latest) -> mark Latest after success.
+#   upload + verify every asset -> publish (not Latest) -> mark Latest after success
+#   -> npm: publish the same 24 Release tarballs with OIDC + provenance, read back.
 #
 # Repository settings assumed (see docs/operations/release-automation.md):
 #   - ruleset protects refs/tags/v* from update/deletion
@@ -13,8 +14,16 @@ name: Stable Release
 # Safe defaults: manual dispatch defaults dry_run=true. For a full automated
 # one-click release pass dry_run=false and auto_publish=true. auto_publish=true
 # requires secrets.RELEASE_BOT_TOKEN so the release PR can trigger checks and be
-# merged in the same run; it never uses a token in logs. npm publishing is NOT
-# part of this workflow yet (open decision).
+# merged in the same run; it never uses a token in logs.
+#
+# npm (job `npm-publish`, environment `npm-publish`, OIDC trusted publishing):
+#   dry_run=true                      -> `npm publish --dry-run` on the 24 packed tgz
+#   dry_run=false, auto_publish=true  -> download the published Release assets,
+#     verify SHA256SUMS + manifest, `npm publish <tgz> --provenance --access public`
+#     in dependency order, then read back version + integrity for all 24.
+#   No NPM_TOKEN is used. The private dsh-forum package is never packed or published.
+#   npm trusted publisher per package: YangAeronautics / Werden-Science /
+#   stable-release.yml / environment npm-publish / allowed action: npm publish.
 
 on:
   workflow_dispatch:
@@ -37,7 +46,7 @@ on:
         type: boolean
         default: true
       auto_publish:
-        description: Merge the release PR, tag, publish Release and set Latest after all assets verify
+        description: Merge the release PR, tag, publish Release, set Latest, then publish the same tarballs to npm
         type: boolean
         default: false
 
@@ -187,6 +196,18 @@ jobs:
           pnpm run release:check -- --dsh "$DSH_TARGET"
           GITHUB_SHA="$HEAD_SHA" pnpm run release:pack -- --dsh "$DSH_TARGET"
           node scripts/release-artifacts.mjs verify-dir --dir "dist/release/$VERSION" --version "$VERSION" --json
+
+      - name: Hand packed tarballs to the npm dry-run job
+        if: inputs.dry_run == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-dry-run-release-${{ inputs.version }}
+          path: |
+            dist/release/${{ inputs.version }}/*.tgz
+            dist/release/${{ inputs.version }}/release-manifest.json
+            dist/release/${{ inputs.version }}/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 3
 
       - name: Build audited prebuilt distribution commit
         id: distribution
@@ -434,3 +455,117 @@ jobs:
             echo "- Latest verified: \`$latest_tag\`"
           } >> "$GITHUB_STEP_SUMMARY"
           echo "[PASS] stable release $tag published and marked Latest after asset verification."
+
+  npm-publish:
+    name: Publish the Release tarballs to npm (OIDC trusted publishing)
+    needs: stable-release
+    if: inputs.dry_run == true || inputs.auto_publish == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+      DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
+    steps:
+      - name: Checkout main (scripts only)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Setup Node.js 24 (npm >= 11.5.1 for OIDC trusted publishing)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Refuse long-lived npm tokens; check npm CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${NPM_TOKEN:-}" ] || [ -n "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "::error::refusing to run with a long-lived npm token; OIDC trusted publishing must be the only npm credential"
+            exit 1
+          fi
+          npm_version="$(npm --version)"
+          node -e "const [a,b,c]=process.argv[1].split('.').map(Number); if (a<11||(a===11&&(b<5||(b===5&&c<1)))) { console.error('npm '+process.argv[1]+' < 11.5.1'); process.exit(1) }" "$npm_version"
+          echo "npm $npm_version"
+
+      - name: Fetch packed tarballs (dry-run)
+        if: inputs.dry_run == true
+        uses: actions/download-artifact@v4
+        with:
+          name: npm-dry-run-release-${{ inputs.version }}
+          path: ${{ runner.temp }}/release-assets
+
+      - name: Fetch published Release assets (publish)
+        if: inputs.dry_run != true
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > "$RUNNER_TEMP/release.json"
+          node -e "const r=require(process.argv[1]); if (r.draft||r.prerelease||r.immutable!==true) { console.error('::error::Release '+r.tag_name+' must be published, stable and immutable'); process.exit(1) }" "$RUNNER_TEMP/release.json"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/release-assets" \
+            --pattern '*.tgz' --pattern 'release-manifest.json' --pattern 'SHA256SUMS'
+
+      - name: Verify assets and build publish order
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/release-assets"
+          (cd "$dir" && sha256sum --check --strict SHA256SUMS)
+          if ls "$dir" | grep -q 'dsh-forum'; then echo "::error::private dsh-forum must never be published"; exit 1; fi
+          node scripts/npm-publish-plan.mjs --dir "$dir" --version "$VERSION" > "$RUNNER_TEMP/publish-order.txt"
+          test "$(wc -l < "$RUNNER_TEMP/publish-order.txt")" -eq 24
+          echo "[PASS] 24 tarballs match SHA256SUMS and release-manifest.json"
+
+      - name: npm publish (dry-run or OIDC with provenance) in dependency order
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/release-assets"
+          published=0; skipped=0
+          while IFS= read -r tarball; do
+            [ -z "$tarball" ] && continue
+            name="$(node -e "const m=require(process.argv[1]); process.stdout.write(m.packages.find(p=>p.tarball===process.argv[2]).name)" "$dir/release-manifest.json" "$tarball")"
+            if [ "$DRY_RUN" = "true" ]; then
+              npm publish "$dir/$tarball" --dry-run --provenance --access public --tag latest
+              published=$((published + 1))
+              continue
+            fi
+            if npm view "$name@$VERSION" version >/dev/null 2>&1; then
+              echo "[SKIP] $name@$VERSION already on npm (immutable); integrity is checked in read-back"
+              skipped=$((skipped + 1))
+              continue
+            fi
+            npm publish "$dir/$tarball" --provenance --access public --tag latest
+            published=$((published + 1))
+          done < "$RUNNER_TEMP/publish-order.txt"
+          {
+            echo "### npm (dry_run=$DRY_RUN)"
+            echo "- Processed: $published, already on npm: $skipped (of 24); private dsh-forum excluded"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Read back npm version, integrity and provenance
+        if: inputs.dry_run != true
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/release-assets"
+          for attempt in 1 2 3 4 5 6; do
+            if node scripts/npm-publish-plan.mjs --dir "$dir" --version "$VERSION" --verify-registry > "$RUNNER_TEMP/npm-readback.json"; then
+              cat "$RUNNER_TEMP/npm-readback.json"
+              echo "[PASS] 24 packages @$VERSION on npm match the Release assets and carry provenance" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "read-back attempt $attempt not yet consistent; retrying in 20s"
+            sleep 20
+          done
+          cat "$RUNNER_TEMP/npm-readback.json" || true
+          echo "::error::npm read-back did not match the Release assets"
+          exit 1

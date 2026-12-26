@@ -121,7 +121,7 @@
 2. `git ls-remote --tags origin "refs/tags/<tag>^{}"` 的 peeled commit = 分发提交 D；`git cat-file -p D` 为无父提交；与证据一致。
 3. 回填占位符后，仅允许替换后置事实；核对最终 payload 与原批准稿的 diff 仅包含占位符/后置事实行（用脚本 diff 或逐字段比对）。
 4. 论坛/官网/公告栏发布前再次确认“已发布”守卫，禁止提前写完成态。
-5. **npm（每次发布的固定步骤）**：Release 发布后立即 dispatch `npm-publish.yml`（`tag=<tag>`，先 `dry_run=true`，再 `false`）；`mode=stage` 时由维护者在 npmjs.com 用 2FA 批准 24 个 staged 版本。完成后回读：24 个包的 `npm view @werden-science/<pkg>@<version> dist.integrity` 与 Release 附件的 sha512 一致，`dist.attestations.provenance` 存在，dist-tag 指向正确（stable→`latest`，next→`next`）。
+5. **npm（每次 Stable 发布的固定步骤，全自动）**：`stable-release.yml` 在 Release 发布并标记 Latest 后，由同一 run 的 `npm-publish` job 用 OIDC 发布 24 个 Release 附件（`--provenance --access public`），无需人工批准。发布与运维确认该 job 成功，并独立回读：24 个包的 `npm view @werden-science/<pkg>@<version> dist.integrity dist.shasum` 与 Release 附件的 sha512/sha1 一致，`dist.attestations.provenance` 存在，`latest` 指向本版本；私有 `dsh-forum` 未出现在 npm。npm job 失败时 Release 已不可变，不回退 Release；修复原因后重跑 workflow（已发布的包会被跳过），并在发布记录中写明 T+0 未同步的时长。
 
 ---
 
@@ -166,7 +166,7 @@
 
 | 项 | 目标时限 | 负责 | 输入/预审 | 完成定义（验证） |
 | --- | --- | --- | --- | --- |
-| npm 24 包 | **T+0（与 Release 同步）** | 发布与运维（发布）/ 维护者（stage 模式下 2FA 批准） | `npm-publish.yml` dry-run 通过 | 24 包版本可 `npm view`；integrity 与 Release 附件一致；provenance 存在；dist-tag 正确 |
+| npm 24 包 | **T+0（与 Release 同步，同一 run 自动发布）** | 发布与运维 | `stable-release.yml` dry-run（含 npm `--dry-run`）通过；24 包 Trusted Publisher 已配置 | `npm-publish` job 成功；24 包 `npm view` 可见；`dist.integrity`/`dist.shasum` 与 Release 附件一致；provenance 存在；`latest` 指向本版本；`dsh-forum` 未发布 |
 | Release 与 Release Notes | **T+0（发布时）** | 发布与运维 | 预审 Release Notes + 事实表 | Release live、`draft=false`、`published_at` 存在、`immutable=true`、附件 26/清单一致；body = 预审稿（仅回填后置事实） |
 | README / 兼容 / 安装文档 | **≤30 分钟** | 发布与运维 | 预审状态行 + 事实表 | PR 合入 main；回读 main 的 README/README.zh-CN 中版本、verified 区间、安装 tag/commit 与 Release 一致（v0.2.0 实际约 8 分钟） |
 | 官网切换（下载/兼容矩阵/FAQ/changelog） | **≤30 分钟** | 网站设计（内容与物料给文案、发布与运维给事实） | 官网事实卡/预审文案 | 线上页面 HTTP 200，版本、verified 区间、安装命令、下载链接与 Release/事实表一致；记录 URL + 检查时间 + 截图/哈希（v0.2.0 参考 ~25 分钟） |
@@ -225,10 +225,11 @@
 - [ ] 内容与物料文案源已定稿；发布与运维已完成 JSON/Release Notes/feed/论坛/官网 payload 包装
 - [ ] 负责人已预审签收；payload 哈希与批准记录已归档；未提前写“已发布”
 - [ ] 已确认重任务窗口（无并行 gate/重型验收）；长回合已拆分/安排 checkpoint
+- [ ] npm：24 包 Trusted Publisher（`YangAeronautics` / `Werden-Science` / `stable-release.yml` / `npm-publish` / 允许 `npm publish`）已配置；GitHub Environment `npm-publish` 存在；`stable-release.yml` dry-run 的 npm job 24/24 `--dry-run` 通过
 
 **发布时（T-0）**
 - [ ] Release：draft → 上传全部附件 → 校验 → publish → immutable → Latest，回读一致
-- [ ] npm：`npm-publish.yml` dry-run → 发布（stage 模式下 2FA 批准）→ 回读 24 包 version/integrity/provenance/dist-tag
+- [ ] npm：同一 run 的 `npm-publish` job 成功 → 独立回读 24 包 version / integrity / shasum / provenance / `latest`，与 Release 附件逐一比对；`dsh-forum` 不在 npm
 - [ ] 回填后置事实；核对最终 payload 与批准稿仅差占位符
 - [ ] 发 checkpoint（tag / publish）
 
