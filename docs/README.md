@@ -52,7 +52,7 @@ Every package follows the strict two-level layout `packages/<group>/<pkg>` and i
 | **L2 Global** | [`packages/global/calc`](../packages/global/calc/) | `@werden-science/dsh-calc` | Standalone exact rational arithmetic, unit conversion, and date plugin for any DSH session |
 | **L2 Global** | [`packages/global/insights`](../packages/global/insights/) | `@werden-science/dsh-insights` | Local research session telemetry and trajectory insights |
 | **L2 Global** | [`packages/global/knowledge`](../packages/global/knowledge/) | `@werden-science/dsh-knowledge` | Local cross-paper domain knowledge, contribution cards, and living research threads |
-| **L2 Account** | [`packages/account/core`](../packages/account/core/) | `@werden-science/dsh-account` | Optional account service and multi-protocol LLM provider adapter |
+| **L2 Account** | [`packages/account/core`](../packages/account/core/) | `@werden-science/dsh-account` | Optional research account service (standard OIDC sign-in) |
 | **L3 Domain** | [`packages/literature/core`](../packages/literature/core/) | `@werden-science/dsh-literature` | Literature search, citation verification, evidence audit, and shared library catalog |
 | **L3 Domain** | [`packages/literature/scansci`](../packages/literature/scansci/) | `@werden-science/dsh-scansci` | Authorized institutional ScanSci PDF acquisition and library ingestion |
 | **L3 Domain** | [`packages/ideation/core`](../packages/ideation/core/) | `@werden-science/dsh-ideation` | Role-isolated idea generation, FINER blind review, adversarial attack, and hypothesis contracts |
