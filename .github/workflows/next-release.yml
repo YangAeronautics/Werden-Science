@@ -81,6 +81,11 @@ jobs:
         with:
           python-version: '3.12'
 
+      # Release scripts (release-version.mjs -> dsh-gate.mjs) import js-yaml and
+      # other workspace deps at module load, so install before any of them run.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
       - name: Plan Next release
         id: plan
         shell: bash
@@ -158,10 +163,6 @@ jobs:
       - name: Release blocker gate (P0 / release-blocker)
         if: steps.plan.outputs.should_run == 'true'
         run: node scripts/release-blockers.mjs --repo "$GITHUB_REPOSITORY" --json
-
-      - name: Install dependencies
-        if: steps.plan.outputs.should_run == 'true'
-        run: pnpm install --frozen-lockfile
 
       - name: Validate prebuilt bundle tooling
         if: steps.plan.outputs.should_run == 'true'
