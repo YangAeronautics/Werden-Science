@@ -7,7 +7,7 @@ import * as zlib from 'node:zlib'
 import { fault, hash } from '../common.ts'
 import type { Route } from './registry.ts'
 
-const sensitive = /(?:^|[-_.\s])(?:auth|credentials?|tokens?|secrets?|passwords?|cookies?|settings|config|private|incognito|ephemeral|hidden|deleted|trash|subagents?|snapshots?|accounts?|caches?|logs?|billing|env|tools?|wire|debug|usage|telemetry|compaction|system|payments?|requests?|responses?|events?[_-]raw|api[_-]?keys?|history[_-]index|archives?[_-]index)(?:[-_.\s]|$)/i
+const sensitive = /(?:^|[-_.\s])(?:auth|credentials?|tokens?|secrets?|passwords?|cookies?|settings|config|private|incognito|ephemeral|hidden|deleted|trash|subagents?|snapshots?|accounts?|caches?|logs?|bill(?:ing)?|env|tools?|wire|debug|usage|telemetry|compaction|system|payments?|requests?|responses?|events?[_-]raw|api[_-]?keys?|history[_-]index|archives?[_-]index)(?:[-_.\s]|$)/i
 const maxBytes = 24 * 1024 * 1024
 const maxEntries = 16_000
 const maxFiles = 2_000

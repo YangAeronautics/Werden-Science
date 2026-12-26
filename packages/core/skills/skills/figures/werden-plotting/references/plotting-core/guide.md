@@ -72,7 +72,7 @@ description: >-
    - `wp.add_gap_callout(ax, x, y_base, y_ours, "+8.4% (2.3×)")`：直接在差距处拉双箭头标出增益/倍率；
    - `wp.add_regime_band(ax, lo, hi, "Optimal window")` / `wp.add_threshold_line(ax, val, "Cliff")`：标出相变区、等效带或临界阈值。
 2. **轻量机理 / 流程框图（`schematic_svg`）**：用 `wp.emit_schematic_svg(...)`（或同规范毫米级 `<g>` 分组原生 SVG）生成与目标期刊同字体（如 `Arial` `7 pt`、角标 `8 pt bold`）、同调色板 HEX 的干净矢量框图；**严禁以位图替代定量实测图**。
-3. **素材参考 AI 概念底稿 + 分层 SVG 拆解（`ai_raster_to_svg`）**：适用于复杂方法架构图、机理示意图、多模块系统总览或 Figure 1 概念面板。先用 `werden_figure_list` 与 `werden_material_image_resolve` 从素材库挑选同领域参考原图（仅借构图与视觉编码，严禁抄字抄数据），调用 `werden_figure_generate_concept` 生成纯白底概念底稿（慢车道先展示底稿等用户确认构图），确认后调用 `werden_figure_vectorize_svg` 派 Codex/Astra 拆解为 Tavotto 友好分层 SVG（显式毫米尺寸、语义 `<g>` 分组、可编辑 `<text>`、零内嵌位图）并完成多轮渲染对照自查。
+3. **素材参考概念底稿与分层 SVG 编排**：适用于复杂方法架构图、机理示意图、多模块系统总览或 Figure 1 概念面板。先用 `werden_figure_list` 与 `werden_material_image_resolve` 从素材库挑选同领域参考原图（仅借构图与视觉编码，严禁抄字抄数据）；本版本不提供插件内位图绘制或 SVG 拆解模型能力（0.2.1 待接入），请在 Tavotto 中按显式毫米尺寸、语义 `<g>` 分组、可编辑 `<text>`、零内嵌位图的要求编排分层 SVG，并完成渲染对照自查。
 4. **左机理 + 右实测混合首图（`hybrid_panels`）**：锁定同一套期刊字号与跨面板统一语义色（同一方法在左框图/分层 SVG 与右曲线中严守同一 HEX），按双栏总宽（如 Nature `183 mm = 左 108 mm SVG + 右 71 mm werden_plot SVG`）分出真矢量面板后合龙。
 
 ### Step 5：自动预检、成图读图自检与 Tavotto 移交（必做闭环）

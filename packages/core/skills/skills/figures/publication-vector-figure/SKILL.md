@@ -5,7 +5,7 @@ description: 论文 Teaser、方法架构、流程总览、范式对照和多面
 
 # Publication vector figure · 三轨分工，先过素材门禁，再填证据
 
-按图型走**三轨协同**：① 纯统计或高密度数值图（loss curves、散点云、热图）走 `werden-plotting`（`quantitative_py`）；② **Teaser / Method Architecture / Pipeline Overview / Paradigm Contrast / Multi-Panel Diagnostic & Telemetry** 走本技能：HTML5 + Precision Inline SVG → Headless Chromium True-Vector PDF（**禁止用 Matplotlib `FancyBboxPatch` 拼论文架构图或 Teaser**）；③ 需要高表现力 3D/物理场景/拟人视觉或复杂视觉隐喻的旗舰概念图，可走 **素材库参考 → 高精度生图（`werden_figure_generate_concept`，如 GPT Image 2.6，慢车道经研究者确认底稿）→ 分层可编辑 SVG 矢量化（`werden_figure_vectorize_svg`）→ `werden_tavotto_open` 精修**，或把生成插画嵌入本技能/Tavotto 与精准矢量文字混排。
+按图型走**三轨协同**：① 纯统计或高密度数值图（loss curves、散点云、热图）走 `werden-plotting`（`quantitative_py`）；② **Teaser / Method Architecture / Pipeline Overview / Paradigm Contrast / Multi-Panel Diagnostic & Telemetry** 走本技能：HTML5 + Precision Inline SVG → Headless Chromium True-Vector PDF（**禁止用 Matplotlib `FancyBboxPatch` 拼论文架构图或 Teaser**）；③ 需要高表现力 3D/物理场景/拟人视觉或复杂视觉隐喻的旗舰概念图：本版本不提供插件内位图绘制或 SVG 拆解模型能力（0.2.1 待接入）；可参考素材库构图，用本技能或 Tavotto 的分层可编辑 SVG 完成并移交 `werden_tavotto_open` 精修，或使用经授权的现有素材与精准矢量文字混排。
 
 ## 1. 叙事对齐与素材库充足度门禁
 

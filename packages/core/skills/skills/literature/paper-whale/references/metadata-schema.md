@@ -183,7 +183,7 @@
 4. DBLP 无高置信候选时，用 OpenAlex 题名发现兜底（候选池只保留正式版）；
 5. 所有来源都低于阈值：不得写入 DOI，只记录候选供人工复核。
 
-DBLP 题名发现是免费来源且对 CVPR/ICCV/ECCV/NeurIPS/ICLR 等会议收录全；OpenAlex `search` 按量计费（$0.001/次）且带 API key 时对部分查询召回退化，因此作为 DBLP 之后的兜底。
+DBLP 题名发现是免费来源且对 CVPR/ICCV/ECCV/NeurIPS/ICLR 等会议收录全；OpenAlex `search` 按量收费（$0.001/次）且带 API key 时对部分查询召回退化，因此作为 DBLP 之后的兜底。
 
 `10.48550/arxiv.*` 是 arXiv 注册 DOI，不是正式发表证据：有它时仍触发题名发现寻找正式版本；只有发现失败时才把它作为兜底标识符保留。DOI 精确查询返回的标题若与 arXiv 标题相似度低于 0.80，保留原 DOI 但标记 `doi_title_mismatch`，不得静默使用其出版元数据。
 

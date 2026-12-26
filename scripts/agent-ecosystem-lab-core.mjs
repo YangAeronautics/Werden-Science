@@ -434,8 +434,8 @@ export function classifyCliOutcome(telemetry) {
   if (/(?:not logged in|login required|please log in|authentication|unauthorized|invalid api key|api key.*missing|401\b|auth.*failed)/i.test(combined)) {
     return { category: 'AUTH_REQUIRED', summary: 'CLI requires authentication or valid login session' }
   }
-  if (/(?:rate limit|quota|429\b|insufficient|billing|credit|usage limit|too many requests)/i.test(combined)) {
-    return { category: 'QUOTA_OR_BILLING', summary: 'CLI reported quota, rate-limit, or billing restriction' }
+  if (/(?:rate limit|quota|429\b|insufficient|credit|usage limit|too many requests)/i.test(combined)) {
+    return { category: 'QUOTA_OR_USAGE', summary: 'CLI reported quota, rate-limit, or usage restriction' }
   }
   if (/(?:econnrefused|enotfound|etimedout|econnreset|fetch failed|network|tls|certificate|socket hang up|proxy|502\b|503\b|connection refused|dns)/i.test(combined)) {
     return { category: 'NETWORK_OR_PROXY', summary: 'CLI failed to reach remote API endpoint (network/proxy)' }

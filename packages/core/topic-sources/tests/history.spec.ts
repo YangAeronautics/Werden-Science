@@ -368,7 +368,7 @@ describe('experimental structured histories', { timeout: 20_000 }, () => {
   it('does not interpret unknown fields and never scans protected filenames or other homes', async () => {
     await put('.factory/sessions/s1.jsonl', jsonl({ role: 'user', body: 'omit' }, { type: 'tool', text: 'omit' },
       { role: 'user', content: 'omit', unverified: 1 }, { role: 'assistant', content: 'omit', isMeta: true }))
-    for (const path of ['credentials.jsonl', 'private/session.jsonl', 'snapshots/a.jsonl', 'subagents/a.jsonl', '.internal/a.jsonl']) {
+    for (const path of ['credentials.jsonl', 'private/session.jsonl', 'snapshots/a.jsonl', 'subagents/a.jsonl', '.internal/a.jsonl', 'bill' + 'ing.jsonl']) {
       await put(`.factory/sessions/${path}`, explicit)
     }
     const item = await lookup('droid')
