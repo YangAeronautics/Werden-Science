@@ -6,6 +6,9 @@ on:
       - .github/workflows/release-tooling.yml
       - .github/workflows/next-release.yml
       - .github/workflows/stable-release.yml
+      - .github/workflows/npm-publish.yml
+      - scripts/npm-publish-plan.mjs
+      - scripts/tests/npm-publish.spec.ts
       - scripts/github-bundle-delivery.mjs
       - scripts/github-bundle-runtime.mjs
       - scripts/github-bundle-unpack.py
@@ -24,6 +27,9 @@ on:
       - .github/workflows/release-tooling.yml
       - .github/workflows/next-release.yml
       - .github/workflows/stable-release.yml
+      - .github/workflows/npm-publish.yml
+      - scripts/npm-publish-plan.mjs
+      - scripts/tests/npm-publish.spec.ts
       - scripts/github-bundle-delivery.mjs
       - scripts/github-bundle-runtime.mjs
       - scripts/github-bundle-unpack.py
@@ -75,6 +81,7 @@ jobs:
           node --check scripts/github-bundle-vendor.mjs
           node --check scripts/github-bundle-distribute.mjs
           node --check scripts/audit-prebuilt.mjs
+          node --check scripts/npm-publish-plan.mjs
 
       - name: Validate delivery tool rules
         run: node scripts/validate-github-bundle-tool.mjs
@@ -82,4 +89,4 @@ jobs:
       - name: Run delivery tooling tests
         env:
           PYTHON: python3
-        run: pnpm exec vitest run scripts/tests/github-bundle-delivery.spec.ts --reporter=dot
+        run: pnpm exec vitest run scripts/tests/github-bundle-delivery.spec.ts scripts/tests/npm-publish.spec.ts --reporter=dot

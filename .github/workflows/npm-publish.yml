@@ -1,0 +1,202 @@
+name: npm Publish
+
+# Publish the 24 public @werden-science/* packages to npm with OIDC trusted
+# publishing, from the exact tarballs already attached to a published GitHub
+# Release. Nothing is rebuilt or re-packed here, so npm and the GitHub Release
+# stay byte-identical, and every version carries npm provenance.
+#
+# npm trusted publisher (configure on each of the 24 packages):
+#   organization/user: YangAeronautics   repository: Werden-Science
+#   workflow filename: npm-publish.yml   environment: npm-publish
+#   allowed actions:   npm stage publish (always allowed); add npm publish only
+#                      if mode=publish is approved
+#
+# Inputs:
+#   tag       existing published Release tag (vX.Y.Z or vX.Y.Z-next.YYYYMMDD[.N])
+#   mode      stage   -> `npm stage publish`; a maintainer approves on npmjs.com with 2FA
+#             publish -> `npm publish` directly (needs the extra allowed action)
+#   dry_run   true (default): verify assets and run `npm publish --dry-run` only
+#
+# The dist-tag is derived from the tag: stable -> latest, -next.* -> next.
+# Versions already on npm are skipped (npm versions are immutable), so a
+# partially failed run can be re-dispatched safely.
+# No NPM_TOKEN / NODE_AUTH_TOKEN is used; the job refuses to run if one is set.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published GitHub Release tag to publish to npm (e.g. v0.2.1)
+        required: true
+        type: string
+      mode:
+        description: stage (maintainer 2FA approval on npmjs.com) or publish (direct)
+        type: choice
+        options:
+          - stage
+          - publish
+        default: stage
+      dry_run:
+        description: Verify Release assets and run npm publish --dry-run only
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  npm-publish:
+    name: Publish verified Release tarballs to npm
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      INPUT_TAG: ${{ inputs.tag }}
+      MODE: ${{ inputs.mode }}
+      DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
+    steps:
+      - name: Checkout dispatch ref (scripts only)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js 24 (npm >= 11.15 for stage publish and OIDC)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          # No `cache:` input: setup-node@v4 never caches unless asked, so release jobs stay uncached.
+
+      - name: Validate inputs, npm CLI and credentials
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${NPM_TOKEN:-}" ] || [ -n "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "::error::refusing to run with a long-lived npm token in the environment; OIDC must be the only npm credential"
+            exit 1
+          fi
+          if [[ "$INPUT_TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            dist_tag=latest
+          elif [[ "$INPUT_TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+-next\.[0-9]{8}(\.[0-9]+)?)$ ]]; then
+            dist_tag=next
+          else
+            echo "::error::tag must be vX.Y.Z or vX.Y.Z-next.YYYYMMDD[.N]; got $INPUT_TAG"
+            exit 1
+          fi
+          version="${BASH_REMATCH[1]}"
+          case "$MODE" in stage|publish) ;; *) echo "::error::mode must be stage or publish"; exit 1 ;; esac
+          npm_version="$(npm --version)"
+          node -e "const [a,b]=process.argv[1].split('.').map(Number); if (a<11||(a===11&&b<15)) { console.error('npm '+process.argv[1]+' < 11.15.0 (stage publish / OIDC)'); process.exit(1) }" "$npm_version"
+          {
+            echo "version=$version"
+            echo "dist_tag=$dist_tag"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### npm publish request"
+            echo "- Tag: \`$INPUT_TAG\` -> version \`$version\`, dist-tag \`$dist_tag\`"
+            echo "- Mode: \`$MODE\`, dry_run: \`$DRY_RUN\`, npm \`$npm_version\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Require a published, immutable GitHub Release
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$INPUT_TAG" > "$RUNNER_TEMP/release.json"
+          node - "$RUNNER_TEMP/release.json" <<'NODE'
+          const r = JSON.parse(require('fs').readFileSync(process.argv[2], 'utf8'))
+          const problems = []
+          if (r.draft) problems.push('Release is still a draft')
+          if (r.immutable !== true) problems.push('Release is not immutable')
+          if (problems.length) { for (const p of problems) console.error('::error::' + p); process.exit(1) }
+          console.log(`[PASS] Release ${r.tag_name} published (prerelease=${r.prerelease}, immutable=true)`)
+          NODE
+
+      - name: Download Release assets and build publish plan
+        id: plan
+        shell: bash
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/release-assets"
+          mkdir -p "$dir"
+          gh release download "$INPUT_TAG" --repo "$GITHUB_REPOSITORY" --dir "$dir" \
+            --pattern '*.tgz' --pattern 'release-manifest.json' --pattern 'SHA256SUMS'
+          (cd "$dir" && sha256sum --check --strict SHA256SUMS)
+          node scripts/npm-publish-plan.mjs --dir "$dir" --version "$VERSION" > "$RUNNER_TEMP/publish-order.txt"
+          test "$(wc -l < "$RUNNER_TEMP/publish-order.txt")" -eq 24
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          echo "[PASS] 24 tarballs match SHA256SUMS and release-manifest.json"
+
+      - name: Publish (or dry-run) in dependency order
+        shell: bash
+        env:
+          DIR: ${{ steps.plan.outputs.dir }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          DIST_TAG: ${{ steps.meta.outputs.dist_tag }}
+        run: |
+          set -euo pipefail
+          published=0; skipped=0
+          while IFS= read -r tarball; do
+            [ -z "$tarball" ] && continue
+            name="$(node -e "const m=require(process.argv[1]); const p=m.packages.find(x=>x.tarball===process.argv[2]); process.stdout.write(p.name)" "$DIR/release-manifest.json" "$tarball")"
+            if npm view "$name@$VERSION" version >/dev/null 2>&1; then
+              echo "[SKIP] $name@$VERSION already on npm (immutable)"
+              skipped=$((skipped + 1))
+              continue
+            fi
+            if [ "$DRY_RUN" = "true" ]; then
+              npm publish "$DIR/$tarball" --dry-run --access public --tag "$DIST_TAG"
+            elif [ "$MODE" = "stage" ]; then
+              npm stage publish "$DIR/$tarball" --access public --tag "$DIST_TAG"
+            else
+              npm publish "$DIR/$tarball" --access public --tag "$DIST_TAG" --provenance
+            fi
+            published=$((published + 1))
+          done < "$RUNNER_TEMP/publish-order.txt"
+          {
+            echo "### npm ${MODE} result (dry_run=$DRY_RUN)"
+            echo "- Processed: $published, already on npm: $skipped (of 24)"
+            if [ "$DRY_RUN" != "true" ] && [ "$MODE" = "stage" ]; then
+              echo "- Maintainer: approve the staged versions on npmjs.com → Staged Packages with 2FA."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Read back registry (direct publish only)
+        if: inputs.dry_run != true && inputs.mode == 'publish'
+        shell: bash
+        env:
+          DIR: ${{ steps.plan.outputs.dir }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          node - "$DIR/release-manifest.json" "$DIR" "$VERSION" <<'NODE'
+          const fs = require('fs'), path = require('path'), crypto = require('crypto')
+          const [manifestPath, dir, version] = process.argv.slice(2)
+          const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+          ;(async () => {
+            const failures = []
+            for (const pkg of manifest.packages) {
+              const meta = await (await fetch('https://registry.npmjs.org/' + encodeURIComponent(pkg.name))).json()
+              const v = meta.versions?.[version]
+              if (!v) { failures.push(`${pkg.name}@${version} missing on npm`); continue }
+              const bytes = fs.readFileSync(path.join(dir, pkg.tarball))
+              const sri = 'sha512-' + crypto.createHash('sha512').update(bytes).digest('base64')
+              if (v.dist.integrity !== sri) failures.push(`${pkg.name}: npm integrity differs from Release asset`)
+              if (!v.dist.attestations?.provenance) failures.push(`${pkg.name}: no provenance attestation`)
+            }
+            for (const f of failures) console.error('::error::' + f)
+            if (failures.length) process.exit(1)
+            console.log(`[PASS] 24 packages @${version} on npm match Release assets and carry provenance`)
+          })()
+          NODE
