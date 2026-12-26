@@ -1,0 +1,140 @@
+<!doctype html>
+<html dir="ltr" lang="zh-Hans" class="guest-user" data-theme="light" data-colored-header="false">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auth modal fixture (v1.2.7)</title>
+<link rel="stylesheet" href="/preview/assets/forum.css">
+<link rel="stylesheet" href="/theme/forum.css">
+<style>
+  body { padding-bottom: 40px; }
+  .fixture-wrap { max-width: 760px; margin: 44px auto; padding: 0 20px; }
+  .fixture-card { background: var(--ws-paper-2); border: 1px solid var(--ws-line); border-radius: 10px; padding: 22px; }
+  .fixture-h1 { font-family: var(--ws-serif); font-size: 22px; margin: 0 0 8px; color: var(--ws-ink); font-synthesis: none; }
+  .fixture-note { color: var(--ws-muted); font-size: 13px; line-height: 1.6; margin: 0 0 18px; }
+  #fixtureComposer { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--ws-line); border-radius: 8px; background: var(--ws-paper); color: var(--ws-ink); font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="App">
+  <header class="App-header">
+    <div class="container">
+      <div class="Header-secondary">
+        <ul class="Header-controls">
+          <li class="item-signUp"><button class="Button Button--link" type="button" id="fixtureSignUp"><span class="Button-label"><span class="Button-labelText">注册</span></span></button></li>
+          <li class="item-logIn"><button class="Button Button--link" type="button" id="fixtureLogIn"><span class="Button-label"><span class="Button-labelText">登录</span></span></button></li>
+        </ul>
+      </div>
+    </div>
+  </header>
+  <div class="container fixture-wrap">
+    <div class="fixture-card">
+      <h1 class="fixture-h1">本地登录 / 注册弹窗验证夹具</h1>
+      <p class="fixture-note">仅本地测试：弹窗 DOM 结构照 2026-12-26 线上 Flarum 2.1 只读探测（登录 / 注册弹窗 + floxum-oidc 按钮）；Flarum 的弹窗开关、会话与提交由本页脚本模拟，不连接任何线上服务。</p>
+      <button class="Button Button--primary IndexPage-newDiscussion hasIcon" type="button" id="fixtureNewDiscussion"><span class="Button-label"><span class="Button-labelText">发起讨论</span></span></button>
+      <div id="fixtureComposer" hidden>编辑器已打开（发起讨论）</div>
+    </div>
+  </div>
+  <div id="modal"></div>
+</div>
+<script>
+(function () {
+  var F = window.__fixture = { composerOpens: 0, oidcClicks: 0, oidcDefaultPrevented: null, closeCalls: 0, modalShows: [], loginSubmits: 0, signupSubmits: 0 };
+  var params = new URLSearchParams(location.search);
+  var user = null;
+  // scenario=resume：模拟 OIDC 整页返回后，session 已有用户 + 之前保存的「发起讨论」意图
+  if (params.get("scenario") === "resume") {
+    user = { id: 15, username: "demo" };
+    try { sessionStorage.setItem("werden-login-intent", JSON.stringify({ action: "new-discussion", path: location.pathname + location.search, at: Date.now() })); } catch (e) {}
+  }
+  function oidcButton() {
+    return '<div class="LogInButtons"><button class="Button LogInButton LogInButton--oidc LogInButton--werden hasIcon" type="button" data-oidc="1" style="background-color: rgb(26, 35, 50); color: rgb(253, 252, 248); border:none;"><i aria-hidden="true" class="icon fas fa-right-to-bracket Button-icon"></i><span class="Button-label"><span class="Button-labelText">使用 Werden 科研账号登录</span></span></button></div>';
+  }
+  function closeHtml() {
+    return '<div class="Modal-close App-backControl"><button class="Button Button--icon Button--link hasIcon" type="button" data-close="1" aria-label="关闭"><i aria-hidden="true" class="icon fas fa-times Button-icon"></i><span class="Button-label"><span class="Button-labelText"></span></span></button></div>';
+  }
+  function loginModalHtml() {
+    return '<div class="ModalManager modal" data-modal-key="0" data-modal-number="0" role="dialog" aria-modal="true" style="--modal-number: 0;"><div class="Modal modal-dialog fade LogInModal Modal--small in"><div class="Modal-content">' + closeHtml()
+      + '<form data-form="login"><div class="Modal-header"><h3 class="App-titleControl App-titleControl--text">登录</h3></div>'
+      + '<div class="Modal-body">' + oidcButton()
+      + '<div class="Form Form--centered">'
+      + '<div class="Form-group"><input type="text" class="FormControl" name="identification" placeholder="用户名或邮箱" aria-label="用户名或邮箱"></div>'
+      + '<div class="Form-group"><input type="password" class="FormControl" name="password" autocomplete="current-password" placeholder="密码" aria-label="密码"></div>'
+      + '<div class="Form-group"><div><label class="checkbox"><input type="checkbox">记住我的登录状态</label></div></div>'
+      + '<div class="Form-group"><button class="Button Button--primary Button--block" type="submit"><span class="Button-label"><span class="Button-labelText">登录</span></span></button></div>'
+      + '</div></div>'
+      + '<div class="Modal-footer"><p class="LogInModal-forgotPassword"><button class="Button Button--text Button--link" type="button"><span class="Button-label"><span class="Button-labelText">忘记密码？</span></span></button></p>'
+      + '<p class="LogInModal-signUp">还没有账号？<button class="Button Button--text Button--link" type="button" data-goto-signup="1"><span class="Button-label"><span class="Button-labelText">立即注册</span></span></button></p></div>'
+      + '</form></div></div><div class="ModalManager-invisibleBackdrop"></div></div><div class="Modal-backdrop backdrop" data-showing="" style="--modal-count: 1;"></div>';
+  }
+  function signupModalHtml() {
+    return '<div class="ModalManager modal" data-modal-key="0" data-modal-number="0" role="dialog" aria-modal="true" style="--modal-number: 0;"><div class="Modal modal-dialog fade Modal--small SignUpModal in"><div class="Modal-content">' + closeHtml()
+      + '<form data-form="signup"><div class="Modal-header"><h3 class="App-titleControl App-titleControl--text">注册</h3></div>'
+      + '<div class="Modal-body">' + oidcButton()
+      + '<div class="Form Form--centered">'
+      + '<div class="Form-group"><label class="label">用户名</label><input type="text" class="FormControl" name="username" placeholder="用户名" aria-label="用户名"></div>'
+      + '<div class="Form-group"><label class="label">邮箱</label><input type="email" class="FormControl" name="email" placeholder="邮箱" aria-label="邮箱"></div>'
+      + '<div class="Form-group"><label class="label">密码</label><input type="password" class="FormControl" name="password" autocomplete="new-password" placeholder="密码" aria-label="密码"></div>'
+      + '<div class="Form-group"><button class="Button Button--primary Button--block" type="submit"><span class="Button-label"><span class="Button-labelText">注册</span></span></button></div>'
+      + '</div></div>'
+      + '<div class="Modal-footer"><p class="SignUpModal-logIn">已有帐号？ <button class="Button Button--text Button--link" type="button" data-goto-login="1"><span class="Button-label"><span class="Button-labelText">登录</span></span></button></p></div>'
+      + '</form></div></div><div class="ModalManager-invisibleBackdrop"></div></div><div class="Modal-backdrop backdrop" data-showing="" style="--modal-count: 1;"></div>';
+  }
+  function updateHeader() {
+    document.documentElement.classList.toggle("guest-user", !user);
+    var su = document.getElementById("fixtureSignUp"), li = document.getElementById("fixtureLogIn");
+    if (user) {
+      su.style.display = "none"; li.style.display = "none";
+      if (!document.getElementById("fixtureSession")) {
+        var s = document.createElement("li"); s.id = "fixtureSession"; s.className = "item-session SessionDropdown";
+        s.textContent = "已登录：" + user.username; su.parentNode.appendChild(s);
+      }
+    }
+  }
+  var modalHost = document.getElementById("modal");
+  function show(html, kind) { F.modalShows.push(kind); modalHost.innerHTML = html; }
+  function closeModal() {
+    F.closeCalls++;
+    // 模拟 Flarum（Mithril）异步关闭：60ms 后才从 DOM 移除弹窗
+    setTimeout(function () { modalHost.innerHTML = ""; }, 60);
+  }
+  modalHost.addEventListener("click", function (ev) {
+    var t = ev.target;
+    if (t.closest && t.closest("[data-oidc]")) { F.oidcClicks++; F.oidcDefaultPrevented = ev.defaultPrevented; return; }
+    if (t.closest && t.closest("[data-close]")) { closeModal(); return; }
+    if (t.closest && t.closest("[data-goto-signup]")) { show(signupModalHtml(), "signup"); return; }
+    if (t.closest && t.closest("[data-goto-login]")) { show(loginModalHtml(), "login"); return; }
+  });
+  modalHost.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var form = ev.target, kind = form.getAttribute("data-form");
+    if (kind === "login") {
+      var ident = form.querySelector('[name="identification"]').value.trim(), pw = form.querySelector('[name="password"]').value;
+      F.loginSubmits++;
+      if (!ident || !pw) { F.lastError = "empty"; return; }
+      F.loginWith = ident; user = { id: 42, username: "localuser" }; F.setUser(user); closeModal();
+    } else {
+      F.signupSubmits++;
+      F.signupWith = { username: form.querySelector('[name="username"]').value, email: form.querySelector('[name="email"]').value };
+      user = { id: 43, username: F.signupWith.username }; F.setUser(user); closeModal();
+    }
+  });
+  F.setUser = function (u) { user = u; updateHeader(); };
+  F.getUser = function () { return user; };
+  window.app = {
+    forum: { data: { attributes: { allowSignUp: true } }, attribute: function (k) { if (k === "baseUrl") return location.origin; if (k === "allowSignUp") return true; return null; } },
+    session: { get user() { return user; } },
+    modal: { close: closeModal, show: function () {} }
+  };
+  document.getElementById("fixtureLogIn").addEventListener("click", function () { show(loginModalHtml(), "login"); });
+  document.getElementById("fixtureSignUp").addEventListener("click", function () { show(signupModalHtml(), "signup"); });
+  document.getElementById("fixtureNewDiscussion").addEventListener("click", function () {
+    if (!user) { show(loginModalHtml(), "login"); return; }
+    F.composerOpens++;
+    var c = document.getElementById("fixtureComposer"); c.hidden = false; c.style.display = "block";
+  });
+})();
+</script>
+<script src="/theme/direct-login.js"></script>
+</body>
+</html>

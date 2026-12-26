@@ -4,7 +4,7 @@
 
 - 线上论坛：<https://community.werdenai.com>（Flarum 2.1.0，`/opt/flarum`，服务器 `zhunxing-prod-01`）
 - 交付物位置：上线记录、验收报告与截图证据在仓库根的 `deliverables/forum-account-20261225/`（按 `.gitignore` 约定仅保留在本机，不入库）；仓库内只维护主题源码、预览与工具。仓库级基线说明见 [`docs/architecture/forum-and-community.md`](../docs/architecture/forum-and-community.md)。
-- 当前状态：**已部署到线上（2026-12-25）**。扩展包 `werden-science/theme` 线上现为 **v1.2.6**（2026-12-26 01:45 上线；v1.2.4 01:36 上线修复 W333——游客点「发起讨论」→ Keycloak → 浏览器「后退」返回时 bfcache 残留 `html.ws-oidc-redirecting` + `redirecting=true` 导致所有登录入口静默；同时游客点「发起讨论」在捕获阶段直接跳转并把意图存 sessionStorage，登录成功回原页后自动打开编辑器。v1.2.5/v1.2.6 补修回复等经 Flarum `.LogInModal` 入口跳 Keycloak 后浏览器「后退」被弹回 Keycloak（bfcache 恢复时残留弹窗 + `app.modal.close()` 异步重绘时序）；记录见 `deliverables/forum-account-20261225/forum-guest-click-bug-20261226/`、`forum-theme-v1.2.4-deploy-20261226.md` / `forum-theme-v1.2.5-deploy-20261226.md` / `forum-theme-v1.2.6-deploy-20261226.md`；直接登录：页头/抽屉登录与游客动作触发的 `.LogInModal` 直接整页跳 `https://accounts.werdenai.com/...`；v1.2.1 隐藏登录弹窗本地管理员表单 + v1.2.0 的列表纸面卡片、详情纸底刊头继续生效；Server 记录见 `deliverables/forum-account-20261225/forum-theme-v1.2.3-deploy-20261225.md`、v1.2.1 记录见 `deliverables/forum-account-20261225/forum-theme-v1.2.1-deploy-20261225.md`、v1.2.0 记录见 `deliverables/forum-account-20261225/forum-theme-v1.2-deploy-20261225.md`；v1.2.2 因普通 IIFE 缺 `module.exports` 导致 `bootExtensions` 报错已回滚，记录见 `deliverables/forum-account-20261225/forum-theme-v1.2.2-deploy-20261225.md`），并已启用 `fof/synopsis` 2.0.1 提供列表摘要（普通帖子也会出现 `.item-excerpt`，本主题 CSS 已适配）。v1.1.0 的 16 张墨线默认头像保留（规范见 `docs/default-avatars.md`），线上「已解决」标签实际 id=7（`.item-tag7` 已对齐）。本地 `theme/` 与线上一致（**v1.2.6**：`direct-login.js` 保留 `module.exports = { extend: [] }`，`js/forum.js` 为 12,054 bytes、SHA-256 `76610530…`；线上 `forum.js?v=ffe8f764`、`forum.css?v=d942156e`）。线上本地管理员账号已删除（`werdenadmin`、`werden_smoke`），官方管理员为 `admin@werdenai.com`（记录 `deliverables/forum-account-20261225/official-admin-account-20261225.md`）。预览页面见 `preview/pages/`，截图见 `preview/screenshots/v12-*.png`，交付说明见 `deliverables/forum-account-20261225/forum-theme-v1.2-preview/`。历史：v1.0.0 主题部署见 `deliverables/forum-account-20261225/forum-theme-deploy-20261225.md`；v1.1.0 默认头像见 `forum-avatar-deploy-20261225.md`；v1.1.1 LESS 斜杠热修见 `forum-theme-hotfix-1.1.1-20261225.md`。
+- 当前状态：**已部署到线上**。扩展包 `werden-science/theme` 线上现为 **v1.2.7**（2026-12-26 21:54 上线：按用户指示开放本地注册与本地邮箱/密码登录，保留科研账号 OIDC；`forum.css?v=a01dd076`、`forum.js?v=38f792dc`；备份 `/root/werden-backups/forum-theme-v1.2.7-20261226-215415/`；记录见 `deliverables/forum-account-20261225/forum-signup-20261226/`）。v1.2.6（2026-12-26 01:45 上线；v1.2.4 01:36 上线修复 W333——游客点「发起讨论」→ Keycloak → 浏览器「后退」返回时 bfcache 残留 `html.ws-oidc-redirecting` + `redirecting=true` 导致所有登录入口静默；同时游客点「发起讨论」在捕获阶段直接跳转并把意图存 sessionStorage，登录成功回原页后自动打开编辑器。v1.2.5/v1.2.6 补修回复等经 Flarum `.LogInModal` 入口跳 Keycloak 后浏览器「后退」被弹回 Keycloak（bfcache 恢复时残留弹窗 + `app.modal.close()` 异步重绘时序）；记录见 `deliverables/forum-account-20261225/forum-guest-click-bug-20261226/`、`forum-theme-v1.2.4-deploy-20261226.md` / `forum-theme-v1.2.5-deploy-20261226.md` / `forum-theme-v1.2.6-deploy-20261226.md`；直接登录：页头/抽屉登录与游客动作触发的 `.LogInModal` 直接整页跳 `https://accounts.werdenai.com/...`；v1.2.1 隐藏登录弹窗本地管理员表单 + v1.2.0 的列表纸面卡片、详情纸底刊头继续生效；Server 记录见 `deliverables/forum-account-20261225/forum-theme-v1.2.3-deploy-20261225.md`、v1.2.1 记录见 `deliverables/forum-account-20261225/forum-theme-v1.2.1-deploy-20261225.md`、v1.2.0 记录见 `deliverables/forum-account-20261225/forum-theme-v1.2-deploy-20261225.md`；v1.2.2 因普通 IIFE 缺 `module.exports` 导致 `bootExtensions` 报错已回滚，记录见 `deliverables/forum-account-20261225/forum-theme-v1.2.2-deploy-20261225.md`），并已启用 `fof/synopsis` 2.0.1 提供列表摘要（普通帖子也会出现 `.item-excerpt`，本主题 CSS 已适配）。v1.1.0 的 16 张墨线默认头像保留（规范见 `docs/default-avatars.md`），线上「已解决」标签实际 id=7（`.item-tag7` 已对齐）。本地 `theme/` 与线上一致（**v1.2.7**：`direct-login.js` 保留 `module.exports = { extend: [] }`，扩展包 `js/forum.js` 为 10,032 bytes、SHA-256 `c3a86f23…`；`assets/forum.css` 合并后 38,457 bytes、SHA-256 `1a3f4953…`；线上 `forum.js?v=38f792dc`、`forum.css?v=a01dd076`）。线上本地管理员账号已删除（`werdenadmin`、`werden_smoke`），官方管理员为 `admin@werdenai.com`（记录 `deliverables/forum-account-20261225/official-admin-account-20261225.md`）。预览页面见 `preview/pages/`，截图见 `preview/screenshots/v12-*.png`，交付说明见 `deliverables/forum-account-20261225/forum-theme-v1.2-preview/`。历史：v1.0.0 主题部署见 `deliverables/forum-account-20261225/forum-theme-deploy-20261225.md`；v1.1.0 默认头像见 `forum-avatar-deploy-20261225.md`；v1.1.1 LESS 斜杠热修见 `forum-theme-hotfix-1.1.1-20261225.md`。
 
 ## 目录
 
@@ -13,7 +13,7 @@ forum-theme/
 ├─ theme/
 │  ├─ forum-tokens.css      设计令牌：唯一放色值 / 字体 / 尺寸的地方（浅色、深色、两种高对比）
 │  ├─ forum.css             针对 Flarum 2.1 真实 DOM 的主题样式（改这里）
-│  ├─ direct-login.js       v1.2.2 直接登录：登录按钮 / 游客动作触发的 .LogInModal → /auth/oidc 直跳（Server 打包为扩展 js/forum.js）
+│  ├─ direct-login.js       v1.2.7 登录/注册弹窗增强（文件名沿用）：不再自动跳 Keycloak；记「发起讨论」意图并在登录后恢复、OIDC 按钮跳转等待态、bfcache 关残留弹窗（Server 打包为扩展 js/forum.js）
 │  └─ assets/               Logo 浅色 / 深色两版（来自 docs/assets/brand/lockup）
 ├─ preview/
 │  ├─ index.html            打开它 → 跳到 pages/index.html
@@ -25,7 +25,7 @@ forum-theme/
 ├─ tools/
 │  ├─ render.mjs            用线上真实 forum.js + 示例数据在本机渲染页面，输出 preview/pages
 │  ├─ capture-previews.mjs  用无头 Chrome 截 preview/pages 的浅/深/高对比/移动端图 + probe-report-v12.json
-│  ├─ test-direct-login.mjs 无头 Chrome 验直接登录（点击 / baseUrl / observer / 非登录 modal / 降级）+ direct-login-test-report.json
+│  ├─ test-auth-signup.mjs + fixtures/auth-signup.html  v1.2.7 本地验收（登录/注册弹窗 CSS、浅/深/390 宽、OIDC 等待态、登录/注册后恢复「发起讨论」、bfcache）+ preview/screenshots/auth-signup-test-report.json、v127-*.png
 │  ├─ sample-data.mjs       示例版块、用户、帖子（只用于预览；头像用主题的 16 张默认头像）
 │  └─ base-payload.json / rev-manifest.json   从线上首页取的启动数据（邮箱、令牌已替换）
 ├─ live/actual-20261225/    线上原始页面、截图与 Flarum 前端脚本（js/）
@@ -55,19 +55,20 @@ forum-theme/
    ```
 
    改 `tools/render.mjs` 的 `PAGES` 后可加新页面；`detail.html` 用的是 `PAGES` 里的 `detail` + `render.mjs` 内置的 3 楼示例帖。
-5. 验直接登录脚本（预览页是静态快照，脚本由测试服务注入）：
+5. 验 v1.2.7 登录/注册弹窗（自包含夹具 `tools/fixtures/auth-signup.html`，弹窗 DOM 照 2026-12-26 线上只读探测；Flarum 弹窗/会话由夹具脚本模拟，不连线上）：
 
    ```
-   node tools/test-direct-login.mjs
+   set OIL_CHROME_LIB=<oil-ui>/scripts/chrome.mjs && node tools/test-auth-signup.mjs
    ```
 
-   检查：点击 `.item-logIn button` → `/auth/oidc?provider=werden&returnTo=…`；`flarum.core.app.forum.attribute('baseUrl')` 可用时用带 `baseUrl` 的绝对地址；动态插入 `.LogInModal` → `html.ws-oidc-redirecting` + `.ModalManager/.Modal-backdrop` 隐藏 + 跳转；`.ConfirmModal` 不触发；不加载脚本时单按钮弹窗仍正常。输出 `preview/screenshots/direct-login-test-report.json` 与 `v122-direct-login-*.png`。
+   检查（13 步）：`module.exports = { extend: [] }` 导出；页头「注册/登录」可见；登录弹窗本地表单（用户名或邮箱、密码、记住登录）+「立即注册」+ 隐藏「忘记密码」+ OIDC 按钮全宽；注册弹窗 用户名/邮箱/密码 三字段；深色 OIDC 按钮为亮钴蓝；390 宽不溢出；点 OIDC 按钮加 `html.ws-oidc-redirecting` 隐藏弹窗/遮罩且不阻止 floxum onclick、8 秒看门狗恢复；游客「发起讨论」不跳转、本地登录/注册成功后自动打开编辑器；`pageshow(persisted)` 关残留弹窗（模拟 60ms 异步关）不跳转；OIDC 整页返回后恢复「发起讨论」；无意外 `/auth/oidc` 请求、控制台无报错。输出 `preview/screenshots/auth-signup-test-report.json` 与 `v127-*.png`。
+   旧的 `test-direct-login.mjs`（v1.2.2–v1.2.6 直接跳转行为）已随 v1.2.7 移除，其历史报告见 `deliverables/forum-account-20261225/forum-guest-click-bug-20261226/` 与 `preview/screenshots/direct-login-test-report.json`（历史快照）。
 
 ## 陷阱：Flarum 用 LESS 编译主题，会把样式里的 `/` 当除法
 
 Flarum 打包主题时用 LESS 编译 `forum.css`（`forum-tokens.css` 被 `@import` 后一起编译），LESS 在值里遇到 `/` 会先按除法算，再输出 CSS。本地预览直接加载源 CSS、浏览器能正确解析，所以**这两种写法本地看不出来，只有打包/上线后才会坏**：
 
-- **跨列不要写简写**：`grid-column: 1 / -1` 会被算成 `grid-column:-1`，网格列定义随之失效。登录弹窗的本地账号表单曾因此变成 4 列（`50.75px 50.75px 52px 137.5px`）、输入框被挤到只剩几个字宽。跨列请写长写：`grid-column-start: 1; grid-column-end: -1;`。v1.2.1 已把该本地表单整块隐藏，但这两处长写规则仍留在 `theme/forum.css` 里，作为写法回归的防线（不要改回斜杠简写，也不要删掉后与旧版本混淆）。
+- **跨列不要写简写**：`grid-column: 1 / -1` 会被算成 `grid-column:-1`，网格列定义随之失效。v1.1.1 的登录弹窗本地表单曾因此变成 4 列（`50.75px 50.75px 52px 137.5px`）、输入框被挤到只剩几个字宽。跨列请写长写：`grid-column-start: 1; grid-column-end: -1;`。v1.2.1–v1.2.6 曾隐藏本地表单；v1.2.7 恢复本地注册/登录后已重写这段样式，不再使用跨列写法（当前 `forum.css` 没有 `grid-column` 规则）；以后写网格跨列仍请用长写。
 - **半透明色不要写斜杠**：`rgb(26 35 50 / 0.55)` 会被算成实色 `rgb(26 35 90.90909091)`，弹窗遮罩失去透明。请写逗号形式：`rgba(26, 35, 50, 0.55)`。
 
 改了主题 CSS 或令牌后，上线前后都要检查**编译产物**里的 `forum.css`：不应出现 `grid-column:-1` 或 `grid-column: 1 / -1`，应有 `grid-column-start` / `grid-column-end`；`--ws-overlay` 应为逗号形式 `rgba(...)`，不应残留 `rgb(.../...)` 斜杠写法。新写任何跨列 / 比例 / 颜色函数时同样避开 `/`。
@@ -89,30 +90,32 @@ Flarum 打包主题时用 LESS 编译 `forum.css`（`forum-tokens.css` 被 `@imp
 - **版块**：列表和侧栏都只用彩色圆点标版块，不铺色块。「已解决」从版块中分开单列。版块页改成两栏「栏目」页。
 - **单个版块页**：不再铺整块版块色，「发起讨论」按钮也不随版块变色。
 - **页头**：桌面端常驻宽搜索框，点开仍是 Flarum 自带的搜索弹窗。语言切换只留地球图标。
-- **登录（v1.2.2 起：直接登录）**：
-  - 页头 / 移动端抽屉的「登录」按钮（`.item-logIn button`、`.item-logIn a`）和任何游客动作触发的 Flarum 原生 `.LogInModal` 都由 `theme/direct-login.js` 直接跳到 `/auth/oidc?provider=werden&returnTo=<encodeURIComponent(pathname + search)>`（科研账号登录页；floxum-oidc 会 302 到 Keycloak），不再停在只有一个按钮的登录弹窗。
-  - 跳转等待期给 `<html>` 加 `.ws-oidc-redirecting`，CSS 隐藏 `.ModalManager` / `.Modal-backdrop`（不闪遮罩）；只认 `.LogInModal`，不拦截 OIDC 首次登录的注册确认等别的 modal；防重入标志保证只跳一次。
-  - **v1.2.4（W333 修复）**：游客点「发起讨论」（首页 / 标签页 / 移动端头部同一 `.IndexPage-newDiscussion` 按钮）在捕获阶段直接跳 `/auth/oidc`（不再先渲染隐藏登录框），并把「new-discussion + 当前路径」写入 `sessionStorage['werden-login-intent']`（10 分钟有效）；登录成功回到原页且 `app.session.user` 可用时自动点一次该按钮打开编辑器，未登录 / 取消登录不触发并清掉意图。跳转后浏览器「后退」从 bfcache 恢复时，`pagehide` 已还原跳转态、`pageshow(persisted)` 再兜底还原并重启 observer；`go()` 另加 8 秒看门狗，导航被阻止时自动恢复可点击。
-  - **v1.2.5 / v1.2.6（W348 补修：回复入口后退回弹）**：回复/点赞等由 Flarum 打开 `.LogInModal` 的入口，跳 Keycloak 时弹窗留在被冻结 DOM；`pageshow(persisted)` 恢复时先 `closeLeftoverLoginModal()`（优先 `app.modal.close()`），并因 Flarum 弹窗关闭走 Mithril **异步重绘**（DOM 不会同步消失），恢复时用 `startObserver(false)` 不在恢复当下检查"已存在的登录弹窗"、只在 250ms 后再补一次关闭，之后新增的 `.LogInModal` 仍照常直跳；看门狗同样走 `closeLeftoverLoginModal()` + `startObserver(false)`。
-  - **降级**：脚本没加载 / 没执行时，仍是 v1.2.1 的单按钮登录弹窗（「登录」标题 +「使用 Werden 科研账号登录」主按钮 + 关闭）；CSS 不会永久隐藏 `.LogInModal`。
-  - v1.2.1：弹窗内**本地管理员表单已从登录弹窗移除**（`.LogInModal .Modal-body > .Form` 整块 `display:none`，`::before` 文案、分隔线、输入框、按钮样式都不再渲染）。**本地管理员账号已删除，管理员也合并为 Werden 科研账号，不再保留本地账号兜底**；Flarum 核心仍可能渲染旧表单节点，由 CSS 隐藏（不占位、不可聚焦）。深色下 OIDC 按钮仍用亮钴蓝配深字。前台隐藏本地注册入口。
+- **登录 / 注册（v1.2.7，2026-12-26 用户指示开放本地注册）**：
+  - 页头（桌面右上）与移动端抽屉露出「注册」「登录」入口；游客点「登录」「发起讨论」或回复等动作时照常打开 Flarum 原生弹窗，**不再**被脚本直接跳去 Keycloak。
+  - **登录弹窗**：顶部是 floxum-oidc 注入的「使用 Werden 科研账号登录」（全宽主按钮），下面细线 +「或使用邮箱与密码」→ 本地表单（`用户名或邮箱` + `密码` + `记住我的登录状态` + 全宽「登录」按钮），底部「还没有账号？立即注册」。`忘记密码？` 暂时隐藏（`mail_driver=log`，重置邮件发不出去；待 SMTP 配好后再开放）。
+  - **注册弹窗**：顶部同样是科研账号按钮；本地字段为 `用户名`、`邮箱`、`密码`（Flarum 2.1 默认只有这三个，无确认密码）；全宽「注册」按钮；底部「已有帐号？登录」。
+  - 样式：`SignUpModal` / `LogInModal` 的 OIDC 按钮统一全宽（深色用亮钴蓝 `--ws-accent` 覆盖 floxum 的墨色行内样式），输入框 40px 高、主按钮 42px 全宽；390 宽下弹窗全宽不横向溢出。
+  - **注册后无需邮箱验证**：Flarum 2.1.0 没有站点级「邮箱确认」设置，邮箱确认是账号级 `users.is_email_confirmed`（默认 false；未确认用户只有 guest 权限）。2026-12-26 Server 受控把该列默认值改为 `true`（`ALTER TABLE users ALTER COLUMN is_email_confirmed SET DEFAULT true;`，不改已有行），此后自助注册的新用户默认已确认、可立即发帖/回复。**若未来 Flarum 升级迁移重建 `users` 表，需复核该列默认值**。`allow_sign_up=1` 保持开启（OIDC 首登注册确认也依赖它）；未启用注册审核扩展（`flarum/approval` 只管帖子/讨论审核）。
+  - 历史：v1.2.4–v1.2.6 曾把页头登录 / `.LogInModal` / 游客「发起讨论」直接整页跳 `/auth/oidc?provider=werden&returnTo=…`，并修过 bfcache 后退后入口静默、残留 `.LogInModal` 又被弹回 Keycloak、Mithril 异步关弹窗时序（W333/W348，`forum-guest-click-bug-20261226/`）。v1.2.7 不再自动跳转；bfcache 恢复时关闭残留弹窗的清理逻辑仍保留。
+  - 降级：脚本未加载时，弹窗就是 Flarum 原生弹窗（本地表单 + 科研账号按钮），功能不受影响。
 - **空态**：「还没有讨论」，下面一句写明第一帖从哪里发。手机端和桌面端各用各的指引。
 - **深色、高对比**：各有一套独立取值。深色模式下主按钮改为亮钴蓝配深字。
 
-## 直接登录脚本（theme/direct-login.js，v1.2.6）
+## 登录 / 注册弹窗脚本（theme/direct-login.js，v1.2.7）
 
-**行为**
+**行为**（文件名沿用 `direct-login.js`，但已不再直接跳转）
 
-- 捕获阶段监听 `document` 的 `click`：命中 `.item-logIn button, .item-logIn a` → `preventDefault` + 阻止传播（含 `stopImmediatePropagation`）→ 直接跳转。
-- 游客命中 `.IndexPage-newDiscussion`（首页 / 标签页 / 移动端头部）同样在捕获阶段拦下 → 写 `sessionStorage['werden-login-intent']` → 直接跳转；已登录用户不拦截（交给 Flarum 打开编辑器）。
-- `MutationObserver`（`document.documentElement`，`childList + subtree`）盯新增节点里的 `.LogInModal`（页面加载时已存在也会检查一次）→ 立刻加 `html.ws-oidc-redirecting` 并跳转；`redirecting` 标志防重入，触发后断开 observer。
-- 跳转地址：`baseUrl + '/auth/oidc?provider=werden&returnTo=' + encodeURIComponent(location.pathname + location.search)`。`baseUrl` 先读 `flarum.core.app.forum.attribute('baseUrl')`，Flarum 2 的全局实例 `window.app.forum.attribute('baseUrl')` 也兜底；都取不到就用空串（同源相对路径）；末尾斜杠会去掉。
-- 只认 `.LogInModal`：`.ConfirmModal` 等别的 modal（包括 OIDC 首次登录的注册确认）不会触发，也不影响它们。
-- **bfcache 返回**：`pagehide` 时还原跳转态（移除 `html.ws-oidc-redirecting`、`redirecting=false`、断开 observer），写入 bfcache 的是干净页面；`pageshow`（`event.persisted`）时再还原并重启 observer。`go()` 另有 8 秒看门狗：导航被阻止/中断仍停留在本页时自动恢复可点击，避免静默。
-- **登录后恢复原操作**：加载完成（DOMContentLoaded）时若 `sessionStorage['werden-login-intent']` 存在且 action=`new-discussion`、path 等于当前 `pathname + search` 且未过期（10 分钟），则等 `flarum.core.app.session.user` 可用且 `.IndexPage-newDiscussion` 存在后替用户 `click()` 一次（打开编辑器）并清掉意图；若未登录（取消登录）/路径不匹配/超时则清掉意图、不自动触发。
-- 降级：脚本没加载 / 被禁用时保持 v1.2.1 的单按钮登录弹窗；跳转等待期隐藏遮罩只发生在 `html.ws-oidc-redirecting` 下，是临时状态，不是永久隐藏 `.LogInModal`。
+- 捕获阶段监听 `document` 的 `click`，不改任何按钮的默认行为、不阻止传播：
+  - 命中 `.LogInButton--oidc`（floxum-oidc 的科研账号按钮）→ 给 `<html>` 加 `.ws-oidc-redirecting`（CSS 暂时隐藏 `.ModalManager` / `.Modal-backdrop`，跳转等待期不闪弹窗）；8 秒看门狗兜底移除。跳转本身由 floxum-oidc 的 `onclick`（`window.location.href = baseUrl + /auth/oidc?provider=...&returnTo=...`）完成。
+  - 命中 `.IndexPage-newDiscussion` 且当前未登录 → 只写 `sessionStorage['werden-login-intent']`（`{action:"new-discussion", path, at}`，10 分钟有效）并启动本地登录轮询；**不拦截**，Flarum 照常打开登录弹窗。
+- **登录后恢复「发起讨论」**：
+  - 本地登录 / 注册成功（不刷新页面，`app.session.user` 出现）→ `resumeIntentAfterLocalLogin()` 每 250ms 检查，若意图未过期、路径未变且 `.IndexPage-newDiscussion` 存在，替用户 `click()` 一次打开编辑器并清掉意图。
+  - OIDC 整页返回 / 刷新 → DOMContentLoaded 后 `resumeIntentAfterReload()`：意图存在、同路径且已登录 → 点一次；未登录（取消登录）/路径不符/超时 → 清掉意图，不自动触发别的动作。
+- **bfcache（`pageshow` 且 `event.persisted`）**：移除 `html.ws-oidc-redirecting`；关闭残留弹窗（`.ModalManager .Modal`，优先 `app.modal.close()`，兜底移除 `.ModalManager` / `.Modal-backdrop`），因 Flarum 的 `app.modal.close()` 走 Mithril 异步重绘（DOM 不同步消失），250ms 后再补一次。恢复时不自动跳转、不替用户点任何按钮。`pagehide` 时移除跳转态，让 bfcache 存下干净页面。
+- 只处理以上两类元素；不碰 `.ConfirmModal`、OIDC 首次登录的注册确认等其他弹窗。
+- 保留 `module.exports = { extend: [] }`（Flarum 2.1 `Extend\Frontend->js()` 包装要求；v1.2.2 事故根因见下）。
 
-**Server 打包（主题 v1.2.6，直接登录）**
+**Server 打包（主题 v1.2.7）**
 
 - 把 `forum-theme/theme/direct-login.js` 放进扩展包 `js/forum.js`；**v1.2.3 已修复（2026-12-25 22:30 上线）**：Flarum 2.1 的 `Extend\Frontend('forum')->js(...)` 会把该文件包进 `var module={}; … flarum.extensions['werden-science-theme']=module.exports;`，要求文件给 `module.exports` 赋对象。`direct-login.js` 末尾已补 `if (typeof module !== "undefined" && module && !module.exports) { module.exports = { extend: [] }; }`；v1.2.2 未赋值导致 `flarum.extensions[...]` 为 `undefined`、`bootExtensions` 报 `Cannot read properties of undefined (reading 'extend')`，已回滚（见 `forum-theme-v1.2.2-deploy-20261225.md`）。若后续再改该脚本，请保留模块导出（或改用扩展 webpack 打包），并重新跑线上验收。
 - **v1.2.4 已于 2026-12-26 01:36 上线**（`forum.js?v=e8257c0e`；包 `werden-science-theme-1.2.4.zip` SHA-256 `8d76b683…`；`js/forum.js` 10,005 bytes `568fdf9e…`；CSS/extend.php 未变；备份 `/root/werden-backups/forum-theme-v1.2.4-20261225-173443/`；回滚包 1.2.3 仍在 artifact 仓库）。
@@ -125,9 +128,10 @@ Flarum 打包主题时用 LESS 编译 `forum.css`（`forum-tokens.css` 被 `@imp
       ->js(__DIR__ . '/js/forum.js'),
   ```
 
-- 上线后确认页面确实加载了该脚本；点击页头登录 / 触发游客动作后应直接到 `/auth/oidc?...` → 302 到 `accounts.werdenai.com`，不再出现只有按钮的弹窗。
+- **v1.2.7 于 2026-12-26 21:54 上线**（`forum.css?v=a01dd076` / `forum.js?v=38f792dc`；包 `werden-science-theme-1.2.7.zip` SHA-256 `d3d22eac…a7af`；`js/forum.js` 10,032 bytes `c3a86f23…`；`assets/forum.css` 38,457 bytes `1a3f4953…`；备份 `/root/werden-backups/forum-theme-v1.2.7-20261226-215415/`；部署记录 `deliverables/forum-account-20261225/forum-signup-20261226/theme-v1.2.7-deploy-20261226.md`；线上验收 `verify-signup-live-report.json` 14/14：注册 → 回复 → 退出 → 邮箱+密码重登 → OIDC 跳 Keycloak 并返回）。
+- 上线后确认页面确实加载了该脚本；游客点「登录」/「注册」/回复 /「发起讨论」打开 Flarum 弹窗（本地表单 + 科研账号按钮），只有点击弹窗里的「使用 Werden 科研账号登录」才跳 `/auth/oidc?...` → 302 到 `accounts.werdenai.com`。
 
-**本地验证**（`OIL_CHROME_LIB=... node tools/test-direct-login.mjs`，无头 Chrome，全部通过）见 `preview/screenshots/direct-login-test-report.json`；截图 `v122-direct-login-redirecting.png`（跳转等待期登录弹窗、遮罩已隐藏）与 `v122-direct-login-fallback.png`（不加载脚本时的降级弹窗）。v1.2.4 起新增 6 个步骤：游客点「发起讨论」直跳并写意图、跳转后浏览器「后退」(bfcache `persisted=true`) 再点仍跳转、`pageshow(persisted)` 清理残留类、登录后自动恢复编辑器（仅已登录 + 同页 + 有意图）、游客带旧意图不自动点击、键盘 Enter/空格触发；全部通过。线上验收脚本与报告见 `deliverables/forum-account-20261225/forum-guest-click-bug-20261226/verify-v124-live.mjs` / `verify-v124-report.json`（v1.2.6：14/14）。回复入口补测（v1.2.6）：`verify-reply-guest.mjs` / `verify-reply-report.json` 9/9——`/d/17` 的三个桌面回复入口 + 移动端 → Keycloak、后退（bfcache）干净且可再次跳转、登录后回 `/d/17-jie-ru-werden-science`、登录后再点回复打开编辑器（未发帖）。v1.2.6 的本地测试含 `leftoverModalOnBack`（模拟 Flarum 异步关弹窗 60ms 后再移除 DOM：恢复时不跳转、弹窗被关，之后新弹窗仍直跳）。
+**本地验证**（v1.2.7）：`OIL_CHROME_LIB=... node tools/test-auth-signup.mjs`，**13/13 PASS**，报告 `preview/screenshots/auth-signup-test-report.json`，截图 `v127-login-modal-{light,dark,mobile}.png`、`v127-signup-modal-{light,dark,mobile}.png`、`v127-header-guest-light.png`、`v127-oidc-redirecting.png`、`v127-resume-after-{local-login,signup}.png`。**线上验证**（2026-12-26，`deliverables/forum-account-20261225/forum-signup-20261226/verify-signup-live.mjs` / `verify-signup-live-report.json`，**14/14 PASS**）：全新隔离 profile 游客看到「注册/登录」→ 注册弹窗（空提交显示校验提示）→ 用未注册邮箱 + 新用户名 + 密码注册成功（无需邮箱验证，`isEmailConfirmed=true`）→ 在 `/d/17` 真实回复成功 → 退出 → 错误密码提示「登录信息有误。」→ 邮箱 + 密码重登成功 → 深色/390 宽截图 → 弹窗里点「使用 Werden 科研账号登录」→ Keycloak（PKCE S256）→ 管理员登录返回论坛 → 控制台无预期外报错。旧版（v1.2.2–v1.2.6）直接跳转的本地/线上验收（`test-direct-login.mjs`、`verify-v124-live.mjs`、`verify-reply-guest.mjs` 及各自报告）保留在 `deliverables/forum-account-20261225/forum-guest-click-bug-20261226/`，仅作 ≤v1.2.6 的历史记录。
 
 ## 已知边界（v1.2）
 
@@ -136,7 +140,7 @@ Flarum 打包主题时用 LESS 编译 `forum.css`（`forum-tokens.css` 被 `@imp
 - **作者 / 日期行**：来自 Flarum 自己生成的 `DiscussionListItem-author-avatar` 的 `aria-label`（如「Werden 团队 发布于 6 天前」），不是额外数据字段；如果 Flarum 改了这段文案或去掉 `aria-label`，这一行会消失，届时改为扩展字段。
 - **本地预览 vs 线上编译**：预览直接加载源 CSS；打包后仍要按「陷阱」一节检查编译产物，并由 Server 做线上浅 / 深色验收。
 - **搜索页**：只改了两侧 `.DiscussionList:not(.DiscussionList--searchResults)`，搜索结果列表保持 Flarum 原样（去掉点状引线后的基础样式）。
-- **直接登录依赖**：`direct-login.js` 依赖 floxum-oidc 的 `/auth/oidc?provider=werden` 入口与 `returnTo` 参数（已核对线上 302 到 `accounts.werdenai.com`）。如果以后更换 OIDC 扩展 / 参数名 / 登录路径，需要同步改脚本里的 `LOGIN_PATH`；若 JS 未加载或被禁用，降级为 v1.2.1 的单按钮登录弹窗。
+- **科研账号登录（OIDC）依赖**：弹窗里的科研账号按钮与跳转由 floxum-oidc 注入的 `.LogInButton--oidc` 负责（`/auth/oidc?provider=werden&returnTo=…` → 302 到 `accounts.werdenai.com`，已核对）；`direct-login.js` 只在点击它时加跳转等待态类（`.ws-oidc-redirecting`）。如果以后更换 OIDC 扩展 / 按钮类名 / 登录路径，需要同步改脚本与 CSS 的 `.LogInButton--oidc` 选择器；脚本未加载时弹窗即 Flarum 原生弹窗（本地表单 + 科研账号按钮），功能不受影响。
 
 ## 上线需要的后台配置
 
@@ -147,17 +151,18 @@ Flarum 打包主题时用 LESS 编译 `forum.css`（`forum-tokens.css` 被 `@imp
 | 外观 → Logo / 深色 Logo | `theme/assets/logo-light.png` / `logo-dark.png` |
 | 外观 → 主色 | `#1a2332` |
 | 基础 → 欢迎横幅标题 | `开创自由、热爱与审美的学术新时代` |
-| 基础 → 欢迎横幅说明 | `共建科研人真正需要的智能体：你提需求、交 PR，我们快速迭代上线。<span class="ws-guest-only">登录科研账号即可参与。</span>` |
+| 基础 → 欢迎横幅说明 | `共建科研人真正需要的智能体：你提需求、交 PR，我们快速迭代上线。<span class="ws-guest-only">注册或登录即可参与。</span>`（v1.2.7 起；原为「登录科研账号即可参与。」） |
 | 标签 | 6 个主标签：官方公告 `#1e3657`、问题求助 `#d0703c`、使用经验 `#40b5bf`、科研经验 `#8f6bb0`、成果展示 `#259675`、产品建议 `#b08a50`；副标签：已解决 `#6b7a3a`。图标和描述见 `tools/sample-data.mjs` |
 | floxum-oidc 按钮 | 底色 `#1a2332`、文字 `#fdfcf8`、标题「使用 Werden 科研账号登录」、图标 `fas fa-right-to-bracket` |
 
 上线后要在真实环境再核对以下几点：
 
 - 主题 CSS 依赖讨论列表里副标签「已解决」的条目类名是 `item-tag7`。这个类名由标签 id 决定；**线上实际「已解决」标签 id = 7**，工作区 `theme/forum.css` 与扩展合并 CSS 均保留 `.item-tag7`（已对齐，无需改名）；若未来标签重建导致 id 变化，两处需同步修改。
-- 不要关闭「允许注册」。科研账号首次登录时，floxum-oidc 会自动打开 Flarum 的注册确认框，关掉开关可能挡住这一步。前台的注册入口已经用 CSS 隐藏。
+- 保持 `allow_sign_up=1`（不要关闭）：本地注册入口已开放（v1.2.7），科研账号首次登录时 floxum-oidc 的注册确认框也依赖它。
+- **注册免邮箱验证的现状（2026-12-26）**：Flarum 2.1.0 没有站点级「邮箱确认」设置；未确认用户只有 guest 权限。Server 已把 `users.is_email_confirmed` 列默认值改为 `true`（不改已有行；管理员 id 15 仍为已确认），自助注册的新用户默认已确认、可立即发帖/回复。**Flarum 升级迁移若重建 `users` 表，需要复核该列默认值**（否则新注册用户会停在未确认状态）。执行过：`ALTER TABLE users ALTER COLUMN is_email_confirmed SET DEFAULT true;`；回滚为 `SET DEFAULT false`（不删数据）。
+- **忘记密码**：`mail_driver=log` 时重置邮件发不出去，登录弹窗的 `.LogInModal-forgotPassword` 仍 `display:none`；配好 SMTP 后可去掉该隐藏规则。注册时 Flarum 仍可能写激活邮件到日志（不影响账号已确认/可直接使用）。
 - 在一台没装思源宋体的 Windows 上截图，确认宋体回退后标题仍然清楚。
-- v1.2.1 登录弹窗：只应看到「登录」标题 +「使用 Werden 科研账号登录」按钮 + 关闭；本地管理员账号已删除，无本地用户名/密码兜底；若 Flarum 核心仍渲染旧的 `.LogInModal .Form` 节点，必须被 `display:none` 隐藏（不占位、不可聚焦）；深色按钮为亮钴蓝、移动端弹窗仅标题 + 按钮 + 关闭。
-- v1.2.2 直接登录：页头登录 / 移动端抽屉登录 / 游客动作（发起讨论、回复、点赞等）→ 浏览器直接跳 `/auth/oidc?provider=werden&returnTo=…` → 302 到 `accounts.werdenai.com`；中途不闪现登录弹窗 / 遮罩；`returnTo` 能回到原页面（查询串保留）；OIDC 首次登录的注册确认弹窗不被拦截；脚本未加载或禁用 JS 时回退到单按钮登录弹窗。
+- v1.2.7 线上验收要点：游客页头/移动端抽屉可见「注册」「登录」；登录弹窗（OIDC 按钮 + 「或使用邮箱与密码」+ 用户名或邮箱/密码/记住登录 + 登录 + 立即注册）、注册弹窗（用户名/邮箱/密码 + 注册 + 已有帐号登录）；空提交有校验提示（Flarum 文案 `username/email/password 不得为空。`）；注册后自动登录、无需邮箱验证；真实回复成功；退出后错误密码提示「登录信息有误。」、正确邮箱+密码可重登；点科研账号按钮跳 `accounts.werdenai.com`（PKCE S256）后可返回论坛登录；深色 OIDC 按钮为亮钴蓝；390 宽弹窗全宽不溢出；控制台无非预期报错。证据见 `deliverables/forum-account-20261225/forum-signup-20261226/verify-signup-live-report.json` 与 `screenshots/live-v127-*.png`。
 
 ## 线上路径参考（给 Server）
 

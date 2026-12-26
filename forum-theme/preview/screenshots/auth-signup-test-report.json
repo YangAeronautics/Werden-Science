@@ -1,0 +1,239 @@
+{
+  "generatedAt": "2026-12-26T13:47:57.801Z",
+  "origin": "http://127.0.0.1:3196",
+  "theme": "v1.2.7",
+  "steps": {
+    "moduleExport": {
+      "ok": true,
+      "detail": "{\"extend\":[]}"
+    },
+    "headerEntry": {
+      "signUp": {
+        "display": "list-item",
+        "visibility": "visible",
+        "width": 52,
+        "height": 36,
+        "text": "注册"
+      },
+      "logIn": {
+        "display": "list-item",
+        "visibility": "visible",
+        "width": 52,
+        "height": 36,
+        "text": "登录"
+      },
+      "signUpButtonColor": "rgb(21, 84, 168)",
+      "signUpButtonWeight": "600",
+      "ok": true
+    },
+    "loginModalLight": {
+      "path": "/fixture",
+      "redirectClass": false,
+      "title": "登录",
+      "formDisplay": "flex",
+      "formRect": {
+        "w": 315,
+        "h": 285,
+        "top": 276
+      },
+      "oidcRect": {
+        "w": 315,
+        "h": 46,
+        "top": 214
+      },
+      "oidcDisplay": "flex",
+      "identification": {
+        "w": 315,
+        "h": 40,
+        "top": 323
+      },
+      "identificationAria": "用户名或邮箱",
+      "password": {
+        "w": 315,
+        "h": 40,
+        "top": 387
+      },
+      "signUpDisplay": "block",
+      "signUpText": "还没有账号？\n立即注册",
+      "forgotDisplay": "none",
+      "footerDisplay": "block",
+      "bodyText": "使用 Werden 科研账号登录 记住我的登录状态 登录",
+      "ok": true
+    },
+    "signupModalLight": {
+      "title": "注册",
+      "formDisplay": "flex",
+      "formRect": {
+        "w": 315,
+        "h": 347
+      },
+      "oidcRect": {
+        "w": 315,
+        "h": 46
+      },
+      "fields": [
+        {
+          "name": "username",
+          "type": "text",
+          "placeholder": "用户名",
+          "rect": {
+            "w": 315,
+            "h": 40
+          }
+        },
+        {
+          "name": "email",
+          "type": "email",
+          "placeholder": "邮箱",
+          "rect": {
+            "w": 315,
+            "h": 40
+          }
+        },
+        {
+          "name": "password",
+          "type": "password",
+          "placeholder": "密码",
+          "rect": {
+            "w": 315,
+            "h": 40
+          }
+        }
+      ],
+      "labels": [
+        "用户名",
+        "邮箱",
+        "密码"
+      ],
+      "submitText": "注册",
+      "footerText": "已有帐号？ 登录",
+      "bodyText": "使用 Werden 科研账号登录 用户名 邮箱 密码 注册",
+      "ok": true
+    },
+    "darkTheme": {
+      "oidcBg": "rgb(141, 184, 233)",
+      "oidcColor": "rgb(25, 23, 20)",
+      "inlineBg": "rgb(26, 35, 50)",
+      "inputBg": "rgb(25, 23, 20)",
+      "inputColor": "rgb(236, 230, 218)",
+      "pageBg": "rgb(25, 23, 20)",
+      "ok": true,
+      "screenshot": "v127-signup-modal-dark.png, v127-login-modal-dark.png"
+    },
+    "mobile390": {
+      "signup": {
+        "innerWidth": 390,
+        "scrollWidth": 390,
+        "modalLeft": 0,
+        "modalRight": 390,
+        "modalWidth": 390,
+        "inputs": [
+          330,
+          330,
+          330
+        ],
+        "oidcWidth": 330,
+        "formWidth": 330
+      },
+      "login": {
+        "modalLeft": 0,
+        "modalRight": 390,
+        "innerWidth": 390,
+        "scrollWidth": 390,
+        "signUpVisible": true
+      },
+      "ok": true
+    },
+    "oidcRedirecting": {
+      "during": {
+        "cls": true,
+        "clicks": 1,
+        "defaultPrevented": false,
+        "visibleOverlays": 0,
+        "path": "/fixture"
+      },
+      "afterWatchdog": {
+        "cls": false,
+        "modalVisible": true
+      },
+      "ok": true
+    },
+    "localLoginResumes": {
+      "beforeLocal": {
+        "path": "/fixture?scenario=local-login",
+        "intent": {
+          "action": "new-discussion",
+          "path": "/fixture?scenario=local-login",
+          "at": 1798292907386
+        },
+        "cls": false,
+        "modal": true
+      },
+      "afterLocal": {
+        "path": "/fixture?scenario=local-login",
+        "composerOpens": 1,
+        "intent": null,
+        "user": {
+          "id": 42,
+          "username": "localuser"
+        },
+        "loginWith": "local@example.com",
+        "modals": 0,
+        "composerVisible": true
+      },
+      "ok": true
+    },
+    "signupResumes": {
+      "afterSignup": {
+        "composerOpens": 1,
+        "intent": null,
+        "user": {
+          "id": 43,
+          "username": "new_local_user"
+        },
+        "signupWith": {
+          "username": "new_local_user",
+          "email": "new-local@example.com"
+        },
+        "modals": 0,
+        "composerVisible": true
+      },
+      "ok": true
+    },
+    "bfcacheRestore": {
+      "early": {
+        "cls": false,
+        "closeCalls": 1
+      },
+      "late": {
+        "modals": 0,
+        "manager": 0,
+        "closeCalls": 1,
+        "composerOpens": 0,
+        "path": "/fixture"
+      },
+      "ok": true
+    },
+    "reloadResume": {
+      "composerOpens": 1,
+      "intent": null,
+      "user": {
+        "id": 15,
+        "username": "demo"
+      },
+      "ok": true
+    },
+    "noUnexpectedRedirect": {
+      "oidcRequests": 0,
+      "ok": true
+    },
+    "noConsoleErrors": {
+      "errors": [],
+      "ok": true
+    }
+  },
+  "errors": [],
+  "oidcRequests": [],
+  "allOk": true,
+  "finishedAt": "2026-12-26T13:48:39.775Z"
+}
