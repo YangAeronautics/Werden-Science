@@ -356,17 +356,28 @@ describe('ManagedRunService local end-to-end, atomic GPU quota, stop, and eviden
   it('refuses stop if processToken is tampered and marks the run lost', async () => {
     const { ctx, exp, service } = await setupWorkspace()
     try {
-      // Simulate tampered status.json token -> runner must mark lost and refuse killing unrelated PID
+      // Simulate tampered status.json token -> runner must mark lost and refuse killing unrelated PID.
+      // The scenario needs a ledger record that is still active when the tampered status is read: refreshRun
+      // deliberately keeps a settled non-lost record (run-service.ts terminal guard). A child that exits at once
+      // lets launchRun's own status probe store 'completed' on a fast host, so this child waits for a release file.
+      const releaseDir = tempRoot()
+      const releasePath = join(releaseDir, 'release')
       const launched2 = await service.launchRun({
         objectId: exp.id, topicId: 't1', targetId: 'local', runId: 'run-token-test',
         label: 'Token Check', role: 'sanity_check',
-        command: { executable: process.execPath, args: ['-e', 'process.exit(0)'] },
+        command: {
+          executable: process.execPath,
+          args: ['-e', "const fs=require('fs');const p=process.argv[1];const t=setInterval(()=>{if(fs.existsSync(p)){clearInterval(t);process.exit(0)}},20)", releasePath],
+        },
         gpuCount: 0,
       })
+      const active = await waitForRunState(service, launched2.runId, 'running')
+      expect(active.state).toBe('running')
       const tamperStatusPath = join(launched2.handle.runDir, 'status.json')
-      // Wait for the short-lived supervisor's own terminal write before tampering; otherwise that write can race
-      // with the test and restore the original token between writeFileSync and refreshRun. Under load the child
-      // can take seconds to start, so wait on a deadline and fail clearly instead of tampering too early.
+      // Release the child, then wait for the supervisor's own terminal write before tampering; otherwise that write
+      // (or a heartbeat) can restore the original token between writeFileSync and refreshRun. Nothing refreshes the
+      // ledger meanwhile, so it stays 'running' while the disk settles.
+      writeFileSync(releasePath, '1', 'utf8')
       const terminalDeadline = Date.now() + 8000
       let diskState: string | undefined
       while (Date.now() < terminalDeadline) {
@@ -379,6 +390,7 @@ describe('ManagedRunService local end-to-end, atomic GPU quota, stop, and eviden
         await new Promise(resolve => setTimeout(resolve, 25))
       }
       expect(['completed', 'failed', 'stopped', 'lost']).toContain(diskState)
+      expect(service.getRun(launched2.runId)?.state).toBe('running')
       writeFileSync(tamperStatusPath, JSON.stringify({
         state: 'running', pid: 999999, supervisorPid: 999998, processToken: 'wrong-token',
       }), 'utf8')
