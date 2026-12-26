@@ -1,25 +1,8 @@
 import Schema from '@deepseek-ai/schemastery'
 
-export const DEFAULT_CLOUD_PROVIDER_ID = 'werden-cloud'
-export const DEFAULT_CLOUD_PROVIDER_NAME = 'Werden 云模型'
-
 export interface AccountConfig {
-  /** Enable registering the `werden-cloud` provider on `ctx.llm`. */
+  /** Enable the optional research account service. */
   enabled: boolean
-  /** Control-plane base URL (e.g. `https://api.example.com`). Empty string keeps cloud login honestly unconfigured. */
-  apiBaseUrl: string
-  /** Optional inference gateway base URL; defaults to `apiBaseUrl` when empty. */
-  gatewayBaseUrl: string
-  /** DSH provider route id exposed in `ctx.llm` and model pickers. */
-  providerId: string
-  /** Human-readable provider display name. */
-  providerName: string
-  /** Renew the 30-minute short-lived gateway token when remaining lifetime drops below this threshold (ms). */
-  renewBeforeMs: number
-  /** In-memory TTL for `/api/v1/models` catalog responses (ms). */
-  catalogTtlMs: number
-  /** Timeout for control-plane HTTP requests (ms). */
-  requestTimeoutMs: number
   /** Enable the standard OIDC Authorization Code + PKCE account client. */
   oidcEnabled: boolean
   /** Keycloak realm issuer URL (discovery `/.well-known/openid-configuration` is resolved from it). */
@@ -46,13 +29,6 @@ export interface AccountConfig {
 
 export const DEFAULT_ACCOUNT_CONFIG: Readonly<AccountConfig> = Object.freeze({
   enabled: true,
-  apiBaseUrl: '',
-  gatewayBaseUrl: '',
-  providerId: DEFAULT_CLOUD_PROVIDER_ID,
-  providerName: DEFAULT_CLOUD_PROVIDER_NAME,
-  renewBeforeMs: 5 * 60 * 1_000,
-  catalogTtlMs: 5 * 60 * 1_000,
-  requestTimeoutMs: 15_000,
   oidcEnabled: true,
   oidcIssuer: 'https://accounts.werdenai.com/realms/werden',
   oidcClientId: 'dsh-web',
@@ -69,34 +45,7 @@ export const DEFAULT_ACCOUNT_CONFIG: Readonly<AccountConfig> = Object.freeze({
 export const Config: Schema<AccountConfig> = Schema.object({
   enabled: Schema.boolean()
     .default(DEFAULT_ACCOUNT_CONFIG.enabled)
-    .description('Enable the optional account service and model provider registration.'),
-  apiBaseUrl: Schema.string()
-    .default(DEFAULT_ACCOUNT_CONFIG.apiBaseUrl)
-    .description('Optional control-plane HTTPS origin (for example https://api.example.com). Empty disables remote calls.'),
-  gatewayBaseUrl: Schema.string()
-    .default(DEFAULT_ACCOUNT_CONFIG.gatewayBaseUrl)
-    .description('Optional inference gateway HTTPS origin; defaults to apiBaseUrl when omitted.'),
-  providerId: Schema.string()
-    .default(DEFAULT_ACCOUNT_CONFIG.providerId)
-    .description('Registered DSH LLM provider route key (default: werden-cloud).'),
-  providerName: Schema.string()
-    .default(DEFAULT_ACCOUNT_CONFIG.providerName)
-    .description('Human-readable provider label displayed in model selectors.'),
-  renewBeforeMs: Schema.number()
-    .min(30_000)
-    .max(15 * 60 * 1_000)
-    .default(DEFAULT_ACCOUNT_CONFIG.renewBeforeMs)
-    .description('Renew short-lived gateway tokens this many milliseconds before expiry.'),
-  catalogTtlMs: Schema.number()
-    .min(5_000)
-    .max(60 * 60 * 1_000)
-    .default(DEFAULT_ACCOUNT_CONFIG.catalogTtlMs)
-    .description('Cache TTL for remote model catalog metadata in milliseconds.'),
-  requestTimeoutMs: Schema.number()
-    .min(1_000)
-    .max(120_000)
-    .default(DEFAULT_ACCOUNT_CONFIG.requestTimeoutMs)
-    .description('Timeout for account control-plane HTTP requests in milliseconds.'),
+    .description('Enable the optional research account service.'),
   oidcEnabled: Schema.boolean()
     .default(DEFAULT_ACCOUNT_CONFIG.oidcEnabled)
     .description('Enable the standard OIDC Authorization Code + PKCE account client.'),
@@ -164,13 +113,6 @@ export function resolveAccountConfig(input?: Partial<AccountConfig>): AccountCon
   }
   const merged: AccountConfig = {
     enabled: input?.enabled ?? DEFAULT_ACCOUNT_CONFIG.enabled,
-    apiBaseUrl: normalizeBaseUrl(input?.apiBaseUrl ?? DEFAULT_ACCOUNT_CONFIG.apiBaseUrl),
-    gatewayBaseUrl: normalizeBaseUrl(input?.gatewayBaseUrl ?? DEFAULT_ACCOUNT_CONFIG.gatewayBaseUrl),
-    providerId: (input?.providerId ?? DEFAULT_ACCOUNT_CONFIG.providerId).trim() || DEFAULT_CLOUD_PROVIDER_ID,
-    providerName: (input?.providerName ?? DEFAULT_ACCOUNT_CONFIG.providerName).trim() || DEFAULT_CLOUD_PROVIDER_NAME,
-    renewBeforeMs: input?.renewBeforeMs ?? DEFAULT_ACCOUNT_CONFIG.renewBeforeMs,
-    catalogTtlMs: input?.catalogTtlMs ?? DEFAULT_ACCOUNT_CONFIG.catalogTtlMs,
-    requestTimeoutMs: input?.requestTimeoutMs ?? DEFAULT_ACCOUNT_CONFIG.requestTimeoutMs,
     oidcEnabled: input?.oidcEnabled ?? DEFAULT_ACCOUNT_CONFIG.oidcEnabled,
     oidcIssuer: normalizeBaseUrl(input?.oidcIssuer ?? DEFAULT_ACCOUNT_CONFIG.oidcIssuer),
     oidcClientId: (input?.oidcClientId ?? DEFAULT_ACCOUNT_CONFIG.oidcClientId).trim() || DEFAULT_ACCOUNT_CONFIG.oidcClientId,

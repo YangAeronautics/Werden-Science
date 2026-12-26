@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Account & Models",
-    "description": "Optional account service and protocol-aware model provider adapter for routing to research models."
+    "title": "Research account",
+    "description": "Optional research account service: sign in, sign out and manage your account with standard OIDC."
   }
 }

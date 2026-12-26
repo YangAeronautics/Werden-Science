@@ -1,7 +1,7 @@
 {
   "name": "@werden-science/dsh-account",
   "version": "0.2.0",
-  "description": "Independently toggleable account service and protocol-aware LLM provider adapter (Anthropic Messages, OpenAI Responses, OpenAI Chat) for DeepSeek Harness.",
+  "description": "Independently toggleable research account service (standard OIDC Authorization Code + PKCE) for DeepSeek Harness.",
   "publishConfig": {
     "access": "public"
   },
@@ -39,14 +39,12 @@
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.2.1",
     "@deepseek-ai/dsh-credentials": ">=0.3.0-rc.1 <0.4.0-0",
-    "@deepseek-ai/dsh-error": ">=0.3.0-rc.1 <0.4.0-0",
-    "@deepseek-ai/dsh-llm": ">=0.3.0-rc.1 <0.4.0-0"
+    "@deepseek-ai/dsh-error": ">=0.3.0-rc.1 <0.4.0-0"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "~4.2.1",
     "@deepseek-ai/dsh-credentials": "0.3.0-rc.4",
-    "@deepseek-ai/dsh-error": "0.3.0-rc.4",
-    "@deepseek-ai/dsh-llm": "0.3.0-rc.4"
+    "@deepseek-ai/dsh-error": "0.3.0-rc.4"
   },
   "engines": {
     "dsh": ">=0.3.0-rc.1 <0.4.0-0",

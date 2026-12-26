@@ -1,10 +1,8 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { AccountUsageInput } from '@werden-science/dsh-contracts'
 import { AccountError, type WerdenAccountService } from './service.ts'
 
 const ROUTE_PREFIX = '/werden/api/account'
-const MAX_BODY_BYTES = 64 * 1024
 
 interface PeerLike {
   principal: { kind: string }
@@ -35,43 +33,6 @@ function sendJson(res: ServerResponse, status: number, payload: unknown): void {
       'X-Content-Type-Options': 'nosniff',
     })
     .end(JSON.stringify(payload))
-}
-
-async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
-  const contentType = req.headers['content-type']?.split(';')[0]?.trim().toLowerCase()
-  const chunks: Buffer[] = []
-  let total = 0
-  for await (const chunk of req) {
-    const buf = Buffer.from(chunk)
-    total += buf.length
-    if (total > MAX_BODY_BYTES) {
-      throw new AccountError(413, 'BODY_LIMIT', '请求体超过限制')
-    }
-    chunks.push(buf)
-  }
-  const raw = Buffer.concat(chunks).toString('utf8').trim()
-  if (!raw) return {}
-  if (contentType !== 'application/json') {
-    throw new AccountError(415, 'JSON_REQUIRED', '需要 application/json 请求体')
-  }
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(raw)
-  } catch (cause) {
-    throw new AccountError(400, 'INVALID_JSON', '请求正文不是有效 JSON', cause)
-  }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    throw new AccountError(400, 'INVALID_ARGS', '请求正文必须为 JSON 对象')
-  }
-  return parsed as Record<string, unknown>
-}
-
-function requireStringField(body: Record<string, unknown>, key: string): string {
-  const val = body[key]
-  if (typeof val !== 'string' || !val.trim()) {
-    throw new AccountError(400, 'INVALID_ARGS', `${key} 必须为非空字符串`)
-  }
-  return val.trim()
 }
 
 export function registerAccountRoutes(ctx: Context, account: WerdenAccountService): () => void {
@@ -108,53 +69,13 @@ export function registerAccountRoutes(ctx: Context, account: WerdenAccountServic
       const method = req.method ?? 'GET'
 
       if (method === 'GET' && (subroute === '' || subroute === 'state')) {
-        const freshness = url.searchParams.get('freshness') === 'authoritative' ? 'authoritative' : 'cached'
-        const state =
-          freshness === 'authoritative'
-            ? await account.refreshProfile({ freshness: 'authoritative', signal })
-            : await account.getSnapshotSummary(signal)
+        const state = await account.getSnapshotSummary(signal)
         sendJson(res, 200, state)
         return
       }
 
-      if (method === 'GET' && subroute === 'models') {
-        const forceRefresh = url.searchParams.get('refresh') === '1'
-        const models = await account.listCloudModels({ forceRefresh, signal })
-        sendJson(res, 200, { providerId: account.providerId, models })
-        return
-      }
-
-      if (method === 'POST' && subroute === 'register') {
-        const body = await readJsonBody(req)
-        const inviteCode = typeof body.inviteCode === 'string' && body.inviteCode.trim() ? body.inviteCode.trim() : undefined
-        const result = await account.register(
-          {
-            email: requireStringField(body, 'email'),
-            username: requireStringField(body, 'username'),
-            password: requireStringField(body, 'password'),
-            ...(inviteCode ? { inviteCode } : {}),
-          },
-          signal,
-        )
-        sendJson(res, 201, result)
-        return
-      }
-
-      if (method === 'POST' && subroute === 'login') {
-        const body = await readJsonBody(req)
-        const snapshot = await account.login(
-          {
-            email: requireStringField(body, 'email'),
-            password: requireStringField(body, 'password'),
-          },
-          signal,
-        )
-        sendJson(res, 200, snapshot)
-        return
-      }
-
       if (method === 'POST' && subroute === 'logout') {
-        const result = await account.logout(signal)
+        const result = await account.logout()
         sendJson(res, 200, result)
         return
       }
@@ -174,47 +95,6 @@ export function registerAccountRoutes(ctx: Context, account: WerdenAccountServic
       if (method === 'POST' && subroute === 'oidc/refresh') {
         const snapshot = await account.refreshOidcSession()
         sendJson(res, 200, snapshot)
-        return
-      }
-
-      if (method === 'POST' && subroute === 'refresh') {
-        const snapshot = await account.refreshProfile({ freshness: 'authoritative', signal })
-        sendJson(res, 200, snapshot)
-        return
-      }
-
-      if (method === 'POST' && subroute === 'redeem') {
-        const body = await readJsonBody(req)
-        const result = await account.redeemCode(requireStringField(body, 'code'), signal)
-        sendJson(res, 200, result)
-        return
-      }
-
-      if (method === 'POST' && subroute === 'org') {
-        const body = await readJsonBody(req)
-        const snapshot = await account.switchOrg(requireStringField(body, 'orgId'), signal)
-        sendJson(res, 200, snapshot)
-        return
-      }
-
-      if (method === 'POST' && subroute === 'quote') {
-        const body = await readJsonBody(req)
-        const model = requireStringField(body, 'model')
-        const rawUsage = body.usage as Record<string, unknown> | undefined
-        if (!rawUsage || typeof rawUsage !== 'object' || Array.isArray(rawUsage)) {
-          throw new AccountError(400, 'INVALID_ARGS', 'usage 必须为对象')
-        }
-        const usage: AccountUsageInput = {
-          inputTokens: Number(rawUsage.inputTokens ?? 0),
-          outputTokens: Number(rawUsage.outputTokens ?? 0),
-          ...(rawUsage.cacheReadTokens !== undefined ? { cacheReadTokens: Number(rawUsage.cacheReadTokens) } : {}),
-          ...(rawUsage.cacheWriteTokens !== undefined ? { cacheWriteTokens: Number(rawUsage.cacheWriteTokens) } : {}),
-          ...(rawUsage.reasoningTokens !== undefined ? { reasoningTokens: Number(rawUsage.reasoningTokens) } : {}),
-          ...(rawUsage.isEmptyResponse === true ? { isEmptyResponse: true } : {}),
-        }
-        const at = typeof body.at === 'string' && body.at.trim() ? new Date(body.at) : undefined
-        const quote = await account.quoteCost(model, usage, at, signal)
-        sendJson(res, 200, quote)
         return
       }
 
