@@ -2,7 +2,7 @@
 
 > 核对：2026-12-24；2026-12-26 更新。参照 [DeepSeek-Balance-Whale-Widget 的安装章节](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget#安装)。
 >
-> **当前状态：本文的 Web/Desktop npm 提示词仍是 npm 发布后模板，当前不能对用户宣称已可从 npm 安装。** 事实是 `@werden-science/*` 尚未发布到 npm（`npm view @werden-science/dsh-science` 为 404）；当前公开分发修订仍为 **v0.1.0-r5**（包内版本 `0.1.0`，源码提交 `f9500e48c7f570dc15eee1ee7dc19e5a500895d0`，分发提交 `def56ed3a5586e0cc363acd0f506e41ed30524ae`），安装源为本仓发布分支固定提交 `github:YangAeronautics/Werden-Science#def56ed3a5586e0cc363acd0f506e41ed30524ae`（tag / Release `v0.1.0-r5`），支持 DSH `0.3.0-rc.1`–`0.3.0-rc.4`（Windows x64，编译基线 `0.3.0-rc.4`）。**下一未发布候选**声明 `>=0.3.0-rc.1 <0.4.0-0`，单源已验证范围更新为 `0.3.0-rc.1`–`0.3.0-rc.5`（S3/D3 Web+Desktop 真实 PASS；D3_final 复验与发布待完成），因此当前公开安装仍只能按 r5 的 rc.1–rc.4 执行；下一候选发布后再切换安装范围。`v0.1.0-r4` 仍可访问、仅声明 `0.3.0-rc.2`–`0.3.0-rc.4`、不自动升级；`v0.1.0-r3` 仍可访问、仅声明 `0.3.0-rc.4`、不自动升级；旧的 `v0.1.0` / `v0.1.0-r2` 不再在本仓提供。旧的 `0.2.2-rc.5` 隔离 Web smoke 仅作历史记录，不再属于当前支持范围。状态与阻断见 [publishing.md](publishing.md)，版本策略见 [versioning-and-compatibility.md](versioning-and-compatibility.md)。
+> **当前状态（2026-12-26 v0.2.0 发布后）：本文的 Web/Desktop npm 提示词仍是 npm 发布后模板，当前不能对用户宣称已可从 npm 安装。** `@werden-science/*` 尚未发布到 npm（`npm view @werden-science/dsh-science` 为 404）；当前公开分发修订为 **v0.2.0**（包内版本 `0.2.0`，源码提交 `dda04d0d0a8b7f4c1da8dfaa87b5344f544eec08`，分发提交 `3287e7f00efeb41d9737ce38077d80c87752146d`，tag / Release `v0.2.0`），安装源 `github:YangAeronautics/Werden-Science#v0.2.0`，支持 DSH `0.3.0-rc.1`–`0.3.0-rc.5`（Windows x64，编译基线 `0.3.0-rc.4`）。**本文其余段落中凡称“当前公开 v0.1.0-r5 / 下一未发布候选 / D3_final 待复验”的内容均为 v0.2.0 发布前历史表述，以本段与 [publishing.md](publishing.md) 为准。** 旧 `v0.1.0-r5`（rc.1–rc.4）、`v0.1.0-r4`（rc.2–rc.4）、`v0.1.0-r3`（rc.4）仍可访问、不追溯改范围、不自动升级；npm 仍未发布；`0.3.0` 正式版/0.3.x 声明内未验证（显示不阻断警告）；`0.4.0-alpha.1`、`0.2.x`、低于 rc.1 的 `0.3.0-alpha.*` 不在声明范围。
 
 ## 一、当前事实与可用性（2026-12-26）
 
@@ -38,7 +38,7 @@
 | `pnpm pack` 生成的 `.tgz`（如 `dsh plugin --profile <p> add ./pkg-0.1.0.tgz`） | 安装打包后的单个包归档；不依赖源目录路径 | 入口 tarball 仍从 registry 解析 23 个内部包；当前内部包 404，且 `release:pack` 产物是局部的，未发布到 GitHub Release，不能离线独立安装。 |
 | zip | 无 DSH 原生安装语义 | 必须先解压成目录；若目录是已构建 bundle，再按本地目录安装；Web/Desktop 普通用户路径不提供 zip。 |
 
-**结论：npm 未发布前，对外安装只给“单仓发布分支的固定提交”（当前公开 r5 为 `def56ed3a5586e0cc363acd0f506e41ed30524ae`）；当前公开 r5 支持 DSH `0.3.0-rc.1`–`0.3.0-rc.4`（Windows x64，编译基线 `0.3.0-rc.4`）；下一未发布候选已验证 `0.3.0-rc.1`–`0.3.0-rc.5`（D3_final 复验后发布，发布前不得宣传为可用安装源）。`v0.1.0-r4` 仍可访问、仅声明 `0.3.0-rc.2`–`0.3.0-rc.4`、不自动升级；`v0.1.0-r3` 仍可访问、仅声明 `0.3.0-rc.4`、不自动升级；旧 v0.1.0 / v0.1.0-r2 不再在本仓提供；npm 命令要等 24 包发布后才启用。** 不要把源码根 GitHub 直装、zip、单入口 tarball 或 Discover 写成现成可用路线；源码 smoke 与贡献者本地联调只放在 Contributing。
+**结论（v0.2.0 发布后）：npm 未发布前，对外安装只给“单仓发布版本 tag”（当前 `v0.2.0`，指向预构建分发提交 `3287e7f00efeb41d9737ce38077d80c87752146d`）；当前公开 v0.2.0 支持 DSH `0.3.0-rc.1`–`0.3.0-rc.5`（Windows x64，编译基线 `0.3.0-rc.4`）。`v0.1.0-r5` 仍可访问、仅声明 `0.3.0-rc.1`–`0.3.0-rc.4`、不自动升级；`v0.1.0-r4` 仅声明 `0.3.0-rc.2`–`0.3.0-rc.4`、`v0.1.0-r3` 仅声明 `0.3.0-rc.4`；旧 v0.1.0 / v0.1.0-r2 不再在本仓提供；npm 命令要等 24 包发布后才启用。** 不要把源码根 GitHub 直装、zip、单入口 tarball 或 Discover 写成现成可用路线；源码 smoke 与贡献者本地联调只放在 Contributing。
 
 ### 面向用户的页面结构
 
@@ -60,7 +60,7 @@
 
 **两类豁免都要明确禁止**：Web CLI 的 `dsh plugin --profile <p> allow-version <package@version> --dsh-version <runtime> --accept-risk`（以及 `version-exemptions` / `revoke-version`），和 Desktop/`plugin_manager` 的 `set_version_exemption`（需 `acceptRisk: true`）。提示词必须同时禁止 CLI 与 tool 两条路径，不允许修改 `engines`/`peerDependencies` 来绕过版本检查。
 
-**未发布/未验证时的统一停止规则**：提示词先只读确认目标版本是否已公开发布并列出支持的宿主范围与发布状态。当前公开分发修订 v0.1.0-r5 支持 DSH `0.3.0-rc.1`–`0.3.0-rc.4`（Windows x64，编译基线 `0.3.0-rc.4`），npm 仍为 404，因此 **npm 安装提示词必须立即停止、不做任何写操作**（用户显式要求单仓发布分支时，只允许使用已发布 Release 中的固定提交 `def56ed3a5586e0cc363acd0f506e41ed30524ae`）；禁止回退到源码 clone/build、`link:`、单入口 tarball、Discover、旧内测 zip 或任何版本豁免；报告运行形态、DSH 版本（未知写未知）、profile（未确认写未确认）、原因、已做更改=无、下一步。下一候选已验证 `0.3.0-rc.1`–`0.3.0-rc.5` 但尚未发布（D3_final 复验待完成）；发布前仍按 r5 的 rc.1–rc.4 执行安装判断。若用户要求按源码安装，说明那是贡献者路径，不接管构建；若当前 DSH 不在当前公开 Release 的已验证区间（当前 r5 排除 rc.5、`0.3.0` 正式版、`0.4.0-alpha.1`、`0.2.x`、低于 rc.1 的 `0.3.0-alpha.*`、其他 OS/架构）则停止；Desktop 无 `plugin_manager` 时停止并引导去插件页，不另找安装道路；已有安装只读报告并询问，不自动卸载/覆盖/升级。`v0.1.0-r4` 仍可访问但只声明 `0.3.0-rc.2`–`0.3.0-rc.4`，`v0.1.0-r3` 仍可访问但只声明 `0.3.0-rc.4`，两者均不自动升级。
+**未发布/未验证时的统一停止规则**：提示词先只读确认目标版本是否已公开发布并列出支持的宿主范围与发布状态。当前公开分发修订 v0.2.0 支持 DSH `0.3.0-rc.1`–`0.3.0-rc.5`（Windows x64，编译基线 `0.3.0-rc.4`），npm 仍为 404，因此 **npm 安装提示词必须立即停止、不做任何写操作**（用户显式要求单仓发布版本时，只允许使用已发布 Release 的 tag `v0.2.0` / 固定分发提交 `3287e7f00efeb41d9737ce38077d80c87752146d`）；禁止回退到源码 clone/build、`link:`、单入口 tarball、Discover、旧内测 zip 或任何版本豁免；报告运行形态、DSH 版本（未知写未知）、profile（未确认写未确认）、原因、已做更改=无、下一步。若用户要求按源码安装，说明那是贡献者路径，不接管构建；若当前 DSH 不在当前公开 Release 的已验证区间（当前 v0.2.0 排除 `0.3.0` 正式版、`0.4.0-alpha.1`、`0.2.x`、低于 rc.1 的 `0.3.0-alpha.*`、其他 OS/架构）则停止；Desktop 无 `plugin_manager` 时停止并引导去插件页，不另找安装道路；已有安装只读报告并询问，不自动卸载/覆盖/升级。`v0.1.0-r5` 仍可访问但只声明 `0.3.0-rc.1`–`0.3.0-rc.4`，`v0.1.0-r4` 只声明 rc.2–rc.4，`v0.1.0-r3` 只声明 rc.4，均不自动升级。
 
 ### 3.1 Desktop 提示词（发布后模板；在 DSH Desktop 会话里使用）
 

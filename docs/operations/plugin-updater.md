@@ -38,7 +38,7 @@
 - 检查更新时优先读取目标 tag 的 `packages/bundle/science/package.json`（源码树）；若该路径 404（经审计的预构建分发树根只含入口包 `package.json`），回退读取仓库根 `package.json`。两条路径都校验 `name === @werden-science/dsh-science`、`version === tag 版本`、`engines.dsh` 为合法范围、入口（`main`/`exports`）安全相对路径与 `dsh.bundle.patch` 安全相对路径；已存在但字段无效的清单直接拒绝，不静默回退掩盖损坏。
 - 当前 DSH 低于目标要求的最低版本时：拒绝安装（`DSH_UPDATE_REQUIRED`），界面明确提示 **「需要先升级 DeepSeek Harness」**，并展示当前 DSH 版本、目标要求范围/最低版本与升级方法。不会添加版本豁免。
 - 当前 DSH 高于/不符合目标范围但不属于“落后”时：拒绝安装并提示 DSH 与目标版本不兼容（`DSH_INCOMPATIBLE`），而不是误导用户升级。
-- 当前 DSH 在声明范围内但尚未验证（如 `0.3.0` 正式版或后续 0.3.x；`0.3.0-rc.5` 已纳入下一候选 verified）：沿用兼容策略 B，允许安装但显示「当前 DSH 版本尚未经过我们验证」的未验证提示（已验证范围以 `packages/core/contracts/src/dsh-compatibility.ts` 为单一事实源）。
+- 当前 DSH 在声明范围内但尚未验证（如 `0.3.0` 正式版或后续 0.3.x；`0.3.0-rc.5` 已纳入 v0.2.0 verified）：沿用兼容策略 B，允许安装但显示「当前 DSH 版本尚未经过我们验证」的未验证提示（已验证范围以 `packages/core/contracts/src/dsh-compatibility.ts` 为单一事实源）。
 - 当前 DSH 无法确认时保守拒绝（`DSH_VERSION_UNKNOWN`）并请用户确认/升级 DSH 后重试。
 
 ### 低于声明下界时的宿主行为（安装说明 / Release Notes 必读）
