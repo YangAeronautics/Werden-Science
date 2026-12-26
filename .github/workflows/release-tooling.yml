@@ -25,6 +25,7 @@ on:
       - scripts/audit-prebuilt.mjs
       - scripts/validate-github-bundle-tool.mjs
       - scripts/tests/github-bundle-delivery.spec.ts
+      - scripts/tests/release-workflow-jobs.spec.ts
   push:
     branches: [main]
     paths:
@@ -50,6 +51,7 @@ on:
       - scripts/audit-prebuilt.mjs
       - scripts/validate-github-bundle-tool.mjs
       - scripts/tests/github-bundle-delivery.spec.ts
+      - scripts/tests/release-workflow-jobs.spec.ts
   workflow_dispatch:
 
 permissions:
@@ -97,7 +99,7 @@ jobs:
       - name: Run delivery tooling tests
         env:
           PYTHON: python3
-        run: pnpm exec vitest run scripts/tests/github-bundle-delivery.spec.ts scripts/tests/npm-publish.spec.ts --reporter=dot
+        run: pnpm exec vitest run scripts/tests/github-bundle-delivery.spec.ts scripts/tests/npm-publish.spec.ts scripts/tests/release-workflow-jobs.spec.ts --reporter=dot
 
   gate-linux-specs:
     # Linux counterpart of the two gate cases that failed in stable dry-run 52013851378: the medical pack E2E
