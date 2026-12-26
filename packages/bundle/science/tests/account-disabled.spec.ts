@@ -1,3 +1,4 @@
+import { listenFetchSafeServer } from '../../../../scripts/test-support/fetch-safe-ports.ts'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -41,7 +42,7 @@ describe('Independent component toggle: disabling @werden-science/dsh-account de
       if (match) void match[1](req, res)
       else res.writeHead(404).end()
     })
-    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+    await listenFetchSafeServer(server)
     const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
 
     const registeredAdapters = new Map<string, LlmAdapter>()

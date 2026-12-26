@@ -7,22 +7,16 @@ import { Context } from '@deepseek-ai/cordis'
 import * as workspace from '@werden-science/dsh-workspace'
 import { expect, it, vi } from 'vitest'
 import * as bridge from '../src/index.ts'
+import { listenFetchSafeServer } from '../../../../scripts/test-support/fetch-safe-ports.ts'
 
 /** Real SQLite + filesystem object service; substitute only DSH transport and session controller. */
 async function fixture(options: { activeDomains?: string[]; customPresetRegistration?: boolean } = {}) {
   const root=await mkdtemp(join(tmpdir(),'werden-management-')),ctx=new Context()
   await ctx.plugin(workspace,{dataRoot:root}).await()
   let handler:((req:IncomingMessage,res:ServerResponse)=>Promise<void>)|undefined
-  // Node's fetch refuses "bad ports" (6000, 6665-6669, 10080, ...). Ephemeral ports can fall inside that range
-  // on hosts with a wide dynamic range, so re-listen instead of turning a port-assignment coincidence into a flake.
-  const blockedFetchPorts = new Set([6000, 6566, 6665, 6666, 6667, 6668, 6669, 6697, 10080])
-  let server = createServer((req,res)=>handler?void handler(req,res):res.writeHead(404).end())
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    await new Promise<void>(ok=>server.listen(0,'127.0.0.1',ok))
-    if (!blockedFetchPorts.has((server.address() as AddressInfo).port)) break
-    await new Promise<void>(resolve=>server.close(()=>resolve()))
-    server = createServer((req,res)=>handler?void handler(req,res):res.writeHead(404).end())
-  }
+  // Bind through the shared fetch-safe helper so Node fetch never receives a WHATWG blocked port.
+  const server = createServer((req,res)=>handler?void handler(req,res):res.writeHead(404).end())
+  await listenFetchSafeServer(server)
   const base=`http://127.0.0.1:${(server.address() as AddressInfo).port}/werden/api/`
   type Route = {path:string;fetch(request:Request):Promise<Response>}
   const routes=new Map<string,Route>()

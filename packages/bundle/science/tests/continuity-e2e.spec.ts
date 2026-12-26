@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import * as bridge from '@werden-science/dsh-bridge'
 import { createBackendHarness, type BackendHarness } from './backend-harness.ts'
+import { listenFetchSafeServer } from '../../../../scripts/test-support/fetch-safe-ports.ts'
 
 const topicId = 'drift'
 const supervisor = 'werden-supervisor'
@@ -132,10 +133,7 @@ async function withBridge<T = void>(
   let handler: ((req: IncomingMessage, res: ServerResponse) => Promise<void>) | undefined
   const server = createServer((req, res) => handler ? void handler(req, res) : res.writeHead(404).end())
   try {
-    await new Promise<void>((resolve, reject) => {
-      server.once('error', reject)
-      server.listen(0, '127.0.0.1', resolve)
-    })
+    await listenFetchSafeServer(server)
     const address = server.address()
     if (!address || typeof address === 'string') throw new Error('Missing test server port')
     ctx.provide('webServer' as never, {

@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it, vi } from 'vitest'
 import * as plugin from '../src/index.ts'
-import { listenFetchSafe } from './fetch-safe-server.ts'
+import { listenFetchSafe } from '../../../../scripts/test-support/fetch-safe-ports.ts'
 import {
   ensureRoutableSessionModel,
   isClearDefaultModelRequest,

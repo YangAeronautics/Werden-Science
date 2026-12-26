@@ -1,3 +1,4 @@
+import { listenFetchSafeServer } from '../../../../scripts/test-support/fetch-safe-ports.ts'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -48,7 +49,7 @@ it('serves knowledge summary, insights, review, distill, session switches and en
   const ctx = new Context()
   let handler: ((req: IncomingMessage, res: ServerResponse) => Promise<void>) | undefined
   const server = createServer((req, res) => handler ? void handler(req, res) : res.writeHead(404).end())
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  await listenFetchSafeServer(server)
   const request = (route: string, method = 'GET', body?: unknown, owner = true) => fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/werden/api/${route}`, {
     method, headers: { cookie: owner ? 'owner' : '', 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })
