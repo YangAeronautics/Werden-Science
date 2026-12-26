@@ -1,6 +1,6 @@
 import { Service, type Context } from '@deepseek-ai/cordis'
 import type { WerdenWorkspaceService } from '@werden-science/dsh-workspace'
-import { PluginMarketError, rethrowAbort } from './errors.ts'
+import { PluginMarketError, isAbortError, rethrowAbort } from './errors.ts'
 import {
   CALC_HOST_INSTALL_REASON, CALC_PLUGIN_ID, isCalcPackage,
   bundleInstalled, hostLifecycleMethods, inspectInstallSpec, inspectRejectsInstall, inspectableInstallSpec,
@@ -59,6 +59,45 @@ function toolsPresent(ctx: Context, tools: readonly string[]): boolean | undefin
   return tools.every(name => registry.get!(name) !== undefined && registry.get!(name) !== null)
 }
 
+function sameTicketIdentity(record: PluginMarketRecord, ticket: PluginInstallTicket): boolean {
+  return record.packageName === ticket.packageName
+    && record.version === ticket.version
+    && record.sha256 === ticket.sha256
+    && record.spec === ticket.spec
+}
+
+function installedIdentityMismatch(
+  ticket: PluginInstallTicket,
+  stored: PluginMarketRecord | undefined,
+  bundle: BundleInfo | undefined,
+): boolean {
+  if (stored && stored.packageName === ticket.packageName && !sameTicketIdentity(stored, ticket)) return true
+  const source = bundle?.source
+  if (typeof source === 'string' && source.length > 0) {
+    if (source === ticket.spec || source === ticket.version) return false
+    if (stored && sameTicketIdentity(stored, ticket)) return false
+    return true
+  }
+  return false
+}
+
+function withStatus(record: PluginMarketRecord, patch: Partial<PluginMarketRecord> & Pick<PluginMarketRecord, 'status'>): PluginMarketRecord {
+  return {
+    ...record,
+    ...patch,
+    status: patch.status,
+    label: STATUS_LABEL[patch.status],
+    updatedAt: Date.now(),
+  }
+}
+
+function mayReportReady(record: PluginMarketRecord): boolean {
+  if (record.assembled && isCalcPackage(record.packageName)) return true
+  if (record.application === 'applied') return true
+  if (record.needsRestart && record.application === 'restart-required') return true
+  return false
+}
+
 export class PluginMarketService extends Service {
   static inject = ['werdenWorkspace']
   private disposed = false
@@ -83,6 +122,10 @@ export class PluginMarketService extends Service {
     this.assertLive()
     writePluginRecord(this.workspace(), record, () => this.disposed)
     return record
+  }
+
+  private probeSignal(signal: AbortSignal): AbortSignal {
+    return signal.aborted ? new AbortController().signal : signal
   }
 
   private async probe(packageName: string, signal: AbortSignal): Promise<{
@@ -115,14 +158,100 @@ export class PluginMarketService extends Service {
     return pluginRowActive(plugins, packageName, pluginId)
   }
 
+  private liveReady(record: Pick<PluginMarketRecord, 'packageName' | 'tools'>, plugins: readonly PluginRow[], bundles: readonly BundleInfo[]): boolean {
+    if (!this.assembled(record.packageName, plugins)) return false
+    if (isCalcPackage(record.packageName)) return true
+    if (!bundleInstalled(bundles, record.packageName)) return false
+    return toolsPresent(this.ctx, record.tools) !== false
+  }
+
   private readyAfterApply(ticket: PluginInstallTicket, plugins: readonly PluginRow[], bundles: readonly BundleInfo[], application: string | undefined): boolean {
     if (application !== 'applied') return false
-    if (!this.assembled(ticket.packageName, plugins)) return false
-    if (isCalcPackage(ticket.packageName)) return true
-    const installed = bundleInstalled(bundles, ticket.packageName)
-    if (!installed) return false
-    const tools = toolsPresent(this.ctx, ticket.tools)
-    return tools !== false
+    return this.liveReady(ticket, plugins, bundles)
+  }
+
+  private storedForTicket(ticket: PluginInstallTicket): PluginMarketRecord | undefined {
+    const stored = readPluginState(this.workspace()).plugins
+    return stored[ticket.id] ?? Object.values(stored).find(record => record.packageName === ticket.packageName)
+  }
+
+  private refuseVersionChange(ticket: PluginInstallTicket): PluginMarketRecord {
+    return this.persist(recordOf(ticket, {
+      status: 'not-ready',
+      degraded: true,
+      reason: '宿主已安装同名插件，但已安装版本、摘要或 spec 与本次票据不一致；installBundle 不是更新器',
+      application: null,
+    }))
+  }
+
+  private async persistAbortReconcile(ticket: PluginInstallTicket): Promise<void> {
+    if (this.disposed) return
+    try {
+      const after = await this.probe(ticket.packageName, new AbortController().signal)
+      if (!after.reason && this.liveReady(ticket, after.plugins, after.bundles)) {
+        this.persist(recordOf(ticket, {
+          status: 'not-ready', degraded: true,
+          reason: '安装过程被取消，宿主清单显示插件行已激活，但缺少 applied 结果，不能标为已就绪',
+        }))
+        return
+      }
+    } catch (cause) {
+      if (this.disposed) return
+      this.persist(recordOf(ticket, {
+        status: 'not-ready', degraded: true,
+        reason: cause instanceof Error ? `安装过程被取消：${cause.message}` : '安装过程被取消',
+        application: 'cancelled',
+      }))
+      return
+    }
+    this.persist(recordOf(ticket, {
+      status: 'not-ready', degraded: true, reason: '安装过程被取消', application: 'cancelled',
+    }))
+  }
+
+  private async finishInstall(ticket: PluginInstallTicket, result: ChangeResult, signal: AbortSignal): Promise<PluginMarketRecord> {
+    const application = typeof result.application === 'string' ? hostApplication(result.application) : undefined
+    if (application === undefined) {
+      return this.persist(recordOf(ticket, {
+        status: 'not-ready', degraded: true,
+        reason: result.application ? `宿主返回未知 application：${result.application}` : '宿主未返回 application',
+        application: result.application ?? null,
+      }))
+    }
+    switch (application) {
+      case 'restart-required':
+        return this.persist(recordOf(ticket, {
+          status: 'configuring', degraded: false, reason: '需要重启后才能完成安装',
+          needsRestart: true, application,
+        }))
+      case 'applied': {
+        const after = await this.probe(ticket.packageName, this.probeSignal(signal))
+        if (after.reason) {
+          return this.persist(recordOf(ticket, { status: 'not-ready', degraded: true, reason: after.reason, application }))
+        }
+        if (this.readyAfterApply(ticket, after.plugins, after.bundles, application)) {
+          return this.persist(recordOf(ticket, { status: 'ready', degraded: false, reason: null, application }))
+        }
+        return this.persist(recordOf(ticket, {
+          status: 'not-ready', degraded: true, reason: '安装返回 applied，但宿主清单未显示插件行已激活', application,
+        }))
+      }
+      case 'failed':
+      case 'cancelled':
+      case 'overridden':
+        return this.persist(recordOf(ticket, {
+          status: 'not-ready', degraded: true,
+          reason: result.error?.message ?? `宿主返回 ${application}`,
+          application,
+        }))
+      default: {
+        const unexpected: never = application
+        return this.persist(recordOf(ticket, {
+          status: 'not-ready', degraded: true, reason: `宿主返回未知 application：${String(unexpected)}`,
+          application: String(unexpected),
+        }))
+      }
+    }
   }
 
   async confirmInstall(ticket: PluginInstallTicket, signal: AbortSignal): Promise<PluginMarketRecord> {
@@ -133,7 +262,18 @@ export class PluginMarketService extends Service {
     }
 
     const probed = await this.probe(ticket.packageName, signal)
+    const stored = this.storedForTicket(ticket)
+    const installed = bundleInstalled(probed.bundles, ticket.packageName)
+    const scienceCalcAssembled = isCalcPackage(ticket.packageName) && this.assembled(ticket.packageName, probed.plugins)
+
+    if (scienceCalcAssembled) {
+      return this.persist(recordOf(ticket, {
+        status: 'ready', degraded: false, reason: null, assembled: true, application: 'applied',
+      }))
+    }
+
     if (this.assembled(ticket.packageName, probed.plugins)) {
+      if (installedIdentityMismatch(ticket, stored, installed)) return this.refuseVersionChange(ticket)
       return this.persist(recordOf(ticket, {
         status: 'ready', degraded: false, reason: null, assembled: true, application: 'applied',
       }))
@@ -168,24 +308,27 @@ export class PluginMarketService extends Service {
       throw new PluginMarketError('宿主 inspect 失败', 'PLUGIN_SPEC_INVALID', { cause })
     }
 
-    if (bundleInstalled(probed.bundles, ticket.packageName)) {
+    if (installed) {
+      if (installedIdentityMismatch(ticket, stored, installed)) return this.refuseVersionChange(ticket)
       const active = this.assembled(ticket.packageName, probed.plugins)
       return this.persist(recordOf(ticket, {
         status: active ? 'ready' : 'not-ready',
         degraded: !active,
         reason: active ? null : '插件已安装，但 installBundle 不是更新器；当前插件行未激活',
-        application: null,
+        application: active ? 'applied' : null,
       }))
     }
 
     this.persist(recordOf(ticket, { status: 'configuring', degraded: false, reason: '正在安装插件' }))
     let result: ChangeResult
     try {
-      signal.throwIfAborted()
       result = await manager.installBundle!(ticket.spec, { saveExact: true })
-      signal.throwIfAborted()
     } catch (cause) {
-      rethrowAbort(cause, signal)
+      if (signal.aborted || isAbortError(cause)) {
+        await this.persistAbortReconcile(ticket)
+        rethrowAbort(cause, signal)
+        throw cause
+      }
       const failed = recordOf(ticket, {
         status: 'not-ready', degraded: true, reason: '宿主 installBundle 失败', application: 'failed',
       })
@@ -193,48 +336,9 @@ export class PluginMarketService extends Service {
       throw new PluginMarketError('宿主 installBundle 失败', 'PLUGIN_INSTALL_FAILED', { cause })
     }
 
-    const application = typeof result.application === 'string' ? hostApplication(result.application) : undefined
-    if (application === undefined) {
-      return this.persist(recordOf(ticket, {
-        status: 'not-ready', degraded: true,
-        reason: result.application ? `宿主返回未知 application：${result.application}` : '宿主未返回 application',
-        application: result.application ?? null,
-      }))
-    }
-    switch (application) {
-      case 'restart-required':
-        return this.persist(recordOf(ticket, {
-          status: 'configuring', degraded: false, reason: '需要重启后才能完成安装',
-          needsRestart: true, application,
-        }))
-      case 'applied': {
-        const after = await this.probe(ticket.packageName, signal)
-        if (after.reason) {
-          return this.persist(recordOf(ticket, { status: 'not-ready', degraded: true, reason: after.reason, application }))
-        }
-        if (this.readyAfterApply(ticket, after.plugins, after.bundles, application)) {
-          return this.persist(recordOf(ticket, { status: 'ready', degraded: false, reason: null, application }))
-        }
-        return this.persist(recordOf(ticket, {
-          status: 'not-ready', degraded: true, reason: '安装返回 applied，但宿主清单未显示插件行已激活', application,
-        }))
-      }
-      case 'failed':
-      case 'cancelled':
-      case 'overridden':
-        return this.persist(recordOf(ticket, {
-          status: 'not-ready', degraded: true,
-          reason: result.error?.message ?? `宿主返回 ${application}`,
-          application,
-        }))
-      default: {
-        const unexpected: never = application
-        return this.persist(recordOf(ticket, {
-          status: 'not-ready', degraded: true, reason: `宿主返回未知 application：${String(unexpected)}`,
-          application: String(unexpected),
-        }))
-      }
-    }
+    const record = await this.finishInstall(ticket, result, signal)
+    signal.throwIfAborted()
+    return record
   }
 
   async status(id: string | undefined, signal: AbortSignal): Promise<PluginMarketStatusView> {
@@ -255,11 +359,43 @@ export class PluginMarketService extends Service {
       if (probed.reason) {
         degraded = true
         reason = probed.reason
-        items.push({ ...current, status: current.status === 'ready' ? 'not-ready' : current.status, label: STATUS_LABEL[current.status === 'ready' ? 'not-ready' : current.status], degraded: true, reason: probed.reason })
+        const nextStatus = current.status === 'ready' ? 'not-ready' : current.status
+        const next = {
+          ...current,
+          status: nextStatus,
+          label: STATUS_LABEL[nextStatus],
+          degraded: true,
+          reason: probed.reason,
+        }
+        items.push(nextStatus === current.status && current.degraded && current.reason === probed.reason ? current : this.persist(next))
         continue
       }
-      if (this.assembled(current.packageName, probed.plugins) && !current.needsRestart) {
-        items.push({ ...current, status: 'ready', label: STATUS_LABEL.ready, degraded: false, reason: null, assembled: true })
+      const live = this.liveReady(current, probed.plugins, probed.bundles)
+      if (current.needsRestart) {
+        if (live && mayReportReady(current)) {
+          items.push(this.persist(withStatus(current, {
+            status: 'ready', degraded: false, reason: null, needsRestart: false,
+            assembled: isCalcPackage(current.packageName), application: 'applied',
+          })))
+          continue
+        }
+        items.push(current)
+        continue
+      }
+      if (live && mayReportReady(current)) {
+        const ready = current.status === 'ready' && !current.degraded && current.reason === null
+          ? current
+          : this.persist(withStatus(current, {
+            status: 'ready', degraded: false, reason: null, assembled: current.assembled || isCalcPackage(current.packageName),
+          }))
+        items.push(ready)
+        continue
+      }
+      if (current.status === 'ready') {
+        items.push(this.persist(withStatus(current, {
+          status: 'not-ready', degraded: true, assembled: false,
+          reason: '宿主清单未显示插件行已激活',
+        })))
         continue
       }
       items.push(current)
@@ -271,11 +407,15 @@ export class PluginMarketService extends Service {
       try {
         const plugins = typeof manager?.listPlugins === 'function' ? await manager.listPlugins() : []
         signal.throwIfAborted()
-        const calcRow = plugins.find(row => pluginRowActive([row], row.moduleName ?? '', CALC_PLUGIN_ID))
-        if (calcRow?.moduleName && isCalcPackage(calcRow.moduleName)) {
+        const calcRow = plugins.find(row => {
+          const entryId = row.entryId ?? ''
+          const idMatch = entryId === CALC_PLUGIN_ID || entryId === `include:${CALC_PLUGIN_ID}` || entryId.endsWith(`:${CALC_PLUGIN_ID}`)
+          return idMatch && row.enabled === true && row.fiberPhase === 'active' && (!row.moduleName || isCalcPackage(row.moduleName))
+        })
+        if (calcRow) {
           items.push({
             id: 'assembled/werden-calc', version: '', sha256: '', runtime: 'dsh-bundle',
-            packageName: calcRow.moduleName, spec: '', tools: ['calc_eval', 'calc_convert', 'calc_date'],
+            packageName: calcRow.moduleName ?? '', spec: '', tools: ['calc_eval', 'calc_convert', 'calc_date'],
             permissions: { network: 'none', subprocess: false, credentials: [] },
             status: 'ready', label: '已就绪', degraded: false, reason: null, needsRestart: false,
             assembled: true, application: 'applied', updatedAt: Date.now(),

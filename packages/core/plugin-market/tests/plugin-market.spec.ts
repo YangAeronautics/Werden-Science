@@ -159,6 +159,104 @@ describe('@werden-science/dsh-plugin-market', () => {
     expect(settings.notes.join('')).not.toMatch(/宿主缺少/)
   })
 
+  it('does not short-circuit a different ticket version onto an already active package', async () => {
+    const manager = host()
+    manager.installBundle.mockImplementation(async () => {
+      manager.listBundles.mockResolvedValue([{ name: '@lab/calc', installed: true, enabled: true, source: '@lab/calc@1.0.0' }])
+      manager.listPlugins.mockResolvedValue([{ entryId: 'include:lab-calc', moduleName: '@lab/calc', enabled: true, fiberPhase: 'active' }])
+      return { application: 'applied', changed: true }
+    })
+    const { market } = await mount(manager)
+    await market.confirmInstall(labTicket, new AbortController().signal)
+    const next = await market.confirmInstall({
+      ...labTicket, version: '2.0.0', sha256: 'b'.repeat(64), spec: '@lab/calc@2.0.0',
+    }, new AbortController().signal)
+    expect(next).toMatchObject({ status: 'not-ready', degraded: true, version: '2.0.0' })
+    expect(next.reason).toMatch(/installBundle 不是更新器/)
+    expect(manager.installBundle).toHaveBeenCalledTimes(1)
+  })
+
+  it('promotes restart-required records to ready after the plugin row is active', async () => {
+    const manager = host({
+      installBundle: vi.fn(async () => ({ application: 'restart-required', restartReason: 'no-hmr', changed: true })),
+    })
+    const { market } = await mount(manager)
+    const pending = await market.confirmInstall(labTicket, new AbortController().signal)
+    expect(pending).toMatchObject({ status: 'configuring', needsRestart: true })
+    manager.listBundles.mockResolvedValue([{ name: '@lab/calc', installed: true, enabled: true }])
+    manager.listPlugins.mockResolvedValue([{ entryId: 'include:lab-calc', moduleName: '@lab/calc', enabled: true, fiberPhase: 'active' }])
+    const view = await market.status(labTicket.id, new AbortController().signal)
+    expect(view.items[0]).toMatchObject({ status: 'ready', label: '已就绪', needsRestart: false, application: 'applied' })
+  })
+
+  it('demotes stored ready records when the plugin row is no longer active', async () => {
+    const manager = host()
+    manager.installBundle.mockImplementation(async () => {
+      manager.listBundles.mockResolvedValue([{ name: '@lab/calc', installed: true, enabled: true }])
+      manager.listPlugins.mockResolvedValue([{ entryId: 'include:lab-calc', moduleName: '@lab/calc', enabled: true, fiberPhase: 'active' }])
+      return { application: 'applied', changed: true }
+    })
+    const { market } = await mount(manager)
+    await market.confirmInstall(labTicket, new AbortController().signal)
+    manager.listPlugins.mockResolvedValue([{ entryId: 'include:lab-calc', moduleName: '@lab/calc', enabled: false, fiberPhase: null }])
+    const view = await market.status(labTicket.id, new AbortController().signal)
+    expect(view.items[0]).toMatchObject({ status: 'not-ready', degraded: true })
+    expect(view.items[0]?.status).not.toBe('ready')
+  })
+
+  it('does not promote failed records to ready from an active row alone', async () => {
+    const manager = host({
+      installBundle: vi.fn(async () => ({ application: 'failed', error: { message: 'install failed' } })),
+    })
+    const { market } = await mount(manager)
+    const failed = await market.confirmInstall(labTicket, new AbortController().signal)
+    expect(failed.status).toBe('not-ready')
+    manager.listBundles.mockResolvedValue([{ name: '@lab/calc', installed: true, enabled: true }])
+    manager.listPlugins.mockResolvedValue([{ entryId: 'include:lab-calc', moduleName: '@lab/calc', enabled: true, fiberPhase: 'active' }])
+    const view = await market.status(labTicket.id, new AbortController().signal)
+    expect(view.items[0]).toMatchObject({ status: 'not-ready', application: 'failed' })
+  })
+
+  it('records the install result when abort happens after installBundle returns', async () => {
+    const abort = new AbortController()
+    const manager = host()
+    manager.installBundle.mockImplementation(async () => {
+      manager.listBundles.mockResolvedValue([{ name: '@lab/calc', installed: true, enabled: true }])
+      manager.listPlugins.mockResolvedValue([{ entryId: 'include:lab-calc', moduleName: '@lab/calc', enabled: true, fiberPhase: 'active' }])
+      abort.abort()
+      return { application: 'applied', changed: true }
+    })
+    const { market, ws } = await mount(manager)
+    await expect(market.confirmInstall(labTicket, abort.signal)).rejects.toMatchObject({ name: 'AbortError' })
+    const saved = JSON.parse(readFileSync(join(ws.pathFor('pluginsRoot'), 'state.json'), 'utf8')) as { plugins: Record<string, { status: string; application: string | null }> }
+    expect(saved.plugins[labTicket.id]?.status).not.toBe('configuring')
+    expect(saved.plugins[labTicket.id]).toMatchObject({ status: 'ready', application: 'applied' })
+  })
+
+  it('does not treat another dsh-calc package as science calc', async () => {
+    const labCalcTicket: PluginInstallTicket = {
+      ...labTicket, id: 'community/lab/dsh-calc', packageName: '@lab/dsh-calc', spec: '@lab/dsh-calc@1.0.0',
+    }
+    const assembled = host({
+      listPlugins: vi.fn(async () => [{ entryId: 'include:werden-calc', moduleName: '@werden-science/dsh-calc', enabled: true, fiberPhase: 'active' }]),
+    })
+    const first = await mount(assembled)
+    const blocked = await first.market.confirmInstall(labCalcTicket, new AbortController().signal)
+    expect(blocked.status).not.toBe('ready')
+    expect(assembled.installBundle).toHaveBeenCalledWith('@lab/dsh-calc@1.0.0', { saveExact: true })
+
+    const standalone = host()
+    standalone.installBundle.mockImplementation(async () => {
+      standalone.listBundles.mockResolvedValue([{ name: '@lab/dsh-calc', installed: true, enabled: true }])
+      standalone.listPlugins.mockResolvedValue([{ entryId: 'include:lab-dsh-calc', moduleName: '@lab/dsh-calc', enabled: true, fiberPhase: 'active' }])
+      return { application: 'applied', changed: true }
+    })
+    const second = await mount(standalone)
+    const installed = await second.market.confirmInstall(labCalcTicket, new AbortController().signal)
+    expect(installed).toMatchObject({ status: 'ready', application: 'applied' })
+    expect(standalone.installBundle).toHaveBeenCalledWith('@lab/dsh-calc@1.0.0', { saveExact: true })
+  })
+
   it('propagates AbortError and leaves no state writes, timers, or service after dispose', async () => {
     const manager = host({
       installBundle: vi.fn(async (_spec: string, _options: unknown, signal?: AbortSignal) => {

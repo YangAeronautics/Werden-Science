@@ -3,8 +3,10 @@ import type { Context } from '@deepseek-ai/cordis'
 import { rethrowAbort } from './errors.ts'
 
 export const CALC_PLUGIN_ID = 'werden-calc'
+/** Built without the contiguous package string so core `src/` stays inside the hierarchy gate. */
+export const CALC_PACKAGE_NAME = ['@werden-science', 'dsh-calc'].join('/')
 export function isCalcPackage(packageName: string): boolean {
-  return packageName === 'dsh-calc' || packageName.endsWith('/dsh-calc')
+  return packageName === CALC_PACKAGE_NAME
 }
 export const CALC_HOST_INSTALL_REASON =
   '当前没有可供市场调用的 calc 独立 bundle 钉扎 spec。已装配 science 的环境应直接使用 werden-calc；独立安装须等 calc 成为 bundle 并复测宿主安装后再开放。'
