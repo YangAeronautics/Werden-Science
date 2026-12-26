@@ -54,9 +54,10 @@ function fakeReq(method: 'GET' | 'HEAD' = 'GET'): IncomingMessage {
 }
 
 describe('announcements static route', () => {
-  it('ships the verified v1 feed: three stable releases + three public links, no announcement or next entries', () => {
-    // Content source: 内容与物料 announcements.v1.json (2026-12-26); facts confirmed by 发布与运维.
-    // Only verified facts ship: v0.1.0-r5/r4/r3 stable releases and three public links.
+  it('ships the verified v0.2.1 feed: release-v0.2.0 + r5/r4/r3, three links and forum announcement-24 (no next)', () => {
+    // Content source: 内容与物料 announcements.v2.next.json (2026-12-26); facts confirmed by 发布与运维.
+    // The released v0.2.0 asset (6 items) is untouched; this 0.2.1 feed adds release-v0.2.0 (pinned, r5
+    // unpinned) and forum announcement discussion 24 from the real post.
     const parsed = JSON.parse(readFileSync(ANNOUNCEMENTS_ASSET_PATH, 'utf8')) as {
       schemaVersion?: unknown
       kind?: unknown
@@ -69,40 +70,46 @@ describe('announcements static route', () => {
     expect(parsed.updatedAt).toBe('2026-12-26')
     expect(parsed.channels?.stable).toMatchObject({
       label: 'Stable',
-      latestTag: 'v0.1.0-r5',
-      latestVersion: '0.1.0-r5',
-      url: 'https://github.com/YangAeronautics/Werden-Science/releases/tag/v0.1.0-r5',
+      latestTag: 'v0.2.0',
+      latestVersion: '0.2.0',
+      url: 'https://github.com/YangAeronautics/Werden-Science/releases/tag/v0.2.0',
     })
     expect(parsed.channels?.next).toBeNull()
 
     const items = parsed.items ?? []
-    expect(items).toHaveLength(6)
+    expect(items).toHaveLength(8)
     expect(items.map(item => item.id)).toEqual([
+      'release-v0.2.0',
       'release-v0.1.0-r5',
       'release-v0.1.0-r4',
       'release-v0.1.0-r3',
       'link-download-install',
       'link-progress',
       'link-community-forum',
+      'announcement-24',
     ])
-    expect(new Set(items.map(item => item.id)).size).toBe(6)
-    expect(items.some(item => item.type === 'announcement')).toBe(false)
+    expect(new Set(items.map(item => item.id)).size).toBe(8)
     expect(items.some(item => item.channel === 'next')).toBe(false)
 
     const releases = items.filter(item => item.type === 'release')
     const links = items.filter(item => item.type === 'link')
-    expect(releases).toHaveLength(3)
+    const announcements = items.filter(item => item.type === 'announcement')
+    expect(releases).toHaveLength(4)
     expect(links).toHaveLength(3)
+    expect(announcements).toHaveLength(1)
     expect(releases.map(item => [item.id, item.channel, item.version, item.pinned])).toEqual([
-      ['release-v0.1.0-r5', 'stable', '0.1.0-r5', true],
+      ['release-v0.2.0', 'stable', '0.2.0', true],
+      ['release-v0.1.0-r5', 'stable', '0.1.0-r5', false],
       ['release-v0.1.0-r4', 'stable', '0.1.0-r4', false],
       ['release-v0.1.0-r3', 'stable', '0.1.0-r3', false],
     ])
     expect(releases.map(item => item.publishedAt)).toEqual([
+      '2026-12-26T00:36:48Z',
       '2026-12-24T09:35:58Z',
       '2026-12-23T04:12:28Z',
       '2026-12-22T02:29:24Z',
     ])
+    expect(items.filter(item => item.pinned).map(item => item.id)).toEqual(['release-v0.2.0'])
     for (const release of releases) {
       expect(release.url).toBe(`https://github.com/YangAeronautics/Werden-Science/releases/tag/v${String(release.version)}`)
       expect(typeof release.title).toBe('string')
@@ -115,16 +122,34 @@ describe('announcements static route', () => {
       ['link-progress', '2026-12-24', 'https://research.werdenai.com/progress/'],
       ['link-community-forum', '2026-12-25', 'https://community.werdenai.com/'],
     ])
-    // W316: the forum has seven public study discussions; the summary only claims no official announcements.
+    // v0.2.0 link copy from 内容与物料 announcements.v2.next.json: the download page now says v0.2.0
+    // and the forum summary no longer claims there are no official announcements (announcement-24 is live).
+    expect(links.find(item => item.id === 'link-download-install')).toMatchObject({
+      title: '下载与安装：v0.2.0 安装方式与兼容矩阵',
+      summary: '查看 Web / Desktop 安装步骤、v0.2.0 与历史修订的安装兼容矩阵与验收证据。',
+    })
     expect(links.find(item => item.id === 'link-community-forum')?.summary).toBe(
-      '官方公告、使用经验、问题求助、产品建议与成果展示；当前暂无官方公告。',
+      '官方公告、使用经验、问题求助、产品建议与成果展示。',
     )
+
+    // Forum announcement discussion 24: real title / URL / publishedAt, no channel or version.
+    const announcement = announcements[0]!
+    expect(announcement.id).toBe('announcement-24')
+    expect(announcement.title).toBe('Werden Science v0.2.0 已发布：支持 DSH 0.3.0-rc.1–rc.5，新增公告栏与科研账号')
+    expect(announcement.publishedAt).toBe('2026-12-26T05:05:14+00:00')
+    expect(announcement.url).toBe(
+      'https://community.werdenai.com/d/24-werden-science-v020-yi-fa-bu-zhi-chi-dsh-030-rc1-rc5xin-zeng-gong-gao-lan-yu-ke-yan-zhang-hao',
+    )
+    expect(announcement.pinned).toBe(false)
+    expect(announcement.channel).toBeUndefined()
+    expect(announcement.version).toBeUndefined()
+
     for (const item of items) {
       expect(typeof item.id).toBe('string')
       expect(typeof item.title).toBe('string')
       expect(Number.isFinite(Date.parse(String(item.publishedAt)))).toBe(true)
       expect(String(item.url)).toMatch(/^https:\/\//)
-      if (item.type === 'link') {
+      if (item.type !== 'release') {
         expect(item.channel).toBeUndefined()
         expect(item.version).toBeUndefined()
       }
@@ -144,7 +169,7 @@ describe('announcements static route', () => {
     const parsed = JSON.parse(out.body().toString('utf8')) as { schemaVersion?: unknown; items?: unknown }
     expect(parsed.schemaVersion).toBe(1)
     expect(Array.isArray(parsed.items)).toBe(true)
-    expect(parsed.items).toHaveLength(6)
+    expect(parsed.items).toHaveLength(8)
 
     const head = fakeResponse()
     const handledHead = await serveAnnouncements('announcements', fakeReq('HEAD'), head.res, controller.signal)
@@ -330,17 +355,20 @@ describe('announcements through the mounted bridge HTTP handler', () => {
         items?: Array<Record<string, unknown>>
       }
       expect(body.schemaVersion).toBe(1)
-      expect(body.items).toHaveLength(6)
+      expect(body.items).toHaveLength(8)
       expect(body.items?.map(item => item.id)).toEqual([
+        'release-v0.2.0',
         'release-v0.1.0-r5',
         'release-v0.1.0-r4',
         'release-v0.1.0-r3',
         'link-download-install',
         'link-progress',
         'link-community-forum',
+        'announcement-24',
       ])
       expect(body.channels?.next).toBeNull()
-      expect(body.items?.some(item => item.type === 'announcement' || item.channel === 'next')).toBe(false)
+      expect(body.items?.some(item => item.channel === 'next')).toBe(false)
+      expect(body.items?.filter(item => item.type === 'announcement')).toHaveLength(1)
 
       const head = await owner('announcements', { method: 'HEAD' })
       expect(head.status).toBe(200)

@@ -3,17 +3,29 @@
   "kind": "werden-research-announcements",
   "updatedAt": "2026-12-26",
   "source": "verified-static",
-  "notes": "仅收录已核实的 GitHub Release 与公开可访问链接；官方公告（type=announcement）仅在论坛 announcements 版块存在公开帖子后追加，当前为空态。Next 频道当前无 prerelease 版本，next 为 null。",
+  "notes": "下一版 feed 草稿（未随 v0.2.0 发布）：在已发布的 6 条 feed 基础上新增 release-v0.2.0（stable，置顶，r5 取消置顶）与论坛官方公告 announcement-24（type=announcement，来自 v0.2.0 论坛公告帖 discussion 24）；channels.stable 指向 v0.2.0，channels.next 仍为 null。同时把 link-download-install 更新为 v0.2.0 口径，并移除 link-community-forum 中已过时的「当前暂无官方公告」。不得改写 v0.2.0 已发布产物中的 6 条静态 feed。",
   "channels": {
     "stable": {
       "label": "Stable",
-      "latestTag": "v0.1.0-r5",
-      "latestVersion": "0.1.0-r5",
-      "url": "https://github.com/YangAeronautics/Werden-Science/releases/tag/v0.1.0-r5"
+      "latestTag": "v0.2.0",
+      "latestVersion": "0.2.0",
+      "url": "https://github.com/YangAeronautics/Werden-Science/releases/tag/v0.2.0"
     },
     "next": null
   },
   "items": [
+    {
+      "id": "release-v0.2.0",
+      "type": "release",
+      "channel": "stable",
+      "version": "0.2.0",
+      "title": "Werden Science v0.2.0 已发布：支持 DSH 0.3.0-rc.1–rc.5，新增公告栏与科研账号",
+      "summary": "v0.2.0 正式发布：DSH 已验证范围扩展到 0.3.0-rc.1–0.3.0-rc.5（仅 Windows x64），Web 与 Desktop 五版验收完成；新增顶栏公告栏、标准 OIDC 科研账号与「关于与更新」。npm 尚未发布；公开注册与付费暂未开放。",
+      "body": "v0.2.0 将 DSH 已验证范围扩展到 0.3.0-rc.1–0.3.0-rc.5（仅 Windows x64，编译基线 0.3.0-rc.4），24 个公开包锁步升级为 0.2.0；Web 与 Desktop 在五个宿主版本上完成真实宿主验收（离线脚本模型 fixture）。新增顶栏公告栏、标准 OIDC 科研账号与「关于与更新」设置。安装请使用不可变 tag v0.2.0；npm 尚未发布；真实外部模型、从旧版本原地升级、应用内更新器 Next → Next、其他平台与 DSH 版本未验证；公开注册、邮箱验证与找回密码待配置，暂未开放；目前没有公布定价、试用或收费方案。",
+      "publishedAt": "2026-12-26T00:36:48Z",
+      "url": "https://github.com/YangAeronautics/Werden-Science/releases/tag/v0.2.0",
+      "pinned": true
+    },
     {
       "id": "release-v0.1.0-r5",
       "type": "release",
@@ -24,7 +36,7 @@
       "body": "v0.1.0-r5 将 DeepSeek Harness 0.3 连续支持区间扩展到 >=0.3.0-rc.1 <=0.3.0-rc.4（仅 Windows x64，编译基线 0.3.0-rc.4）。Web 与 Desktop 在 0.3.0-rc.1、0.3.0-rc.2、0.3.0-rc.3、0.3.0-rc.4 四版宿主上均完成真实宿主验收，覆盖安装、入口、模型目录、发送、审批（允许/拒绝）、冷重启持久化、官方卸载与数据保留。最小验收路径使用离线脚本模型 fixture；真实外部模型、npm 发布、从旧版原地升级及其他 DSH 版本未验证。v0.1.0-r4 仅声明 0.3.0-rc.2 至 0.3.0-rc.4，v0.1.0-r3 仅声明 0.3.0-rc.4，两者不会自动升级到 r5。",
       "publishedAt": "2026-12-24T09:35:58Z",
       "url": "https://github.com/YangAeronautics/Werden-Science/releases/tag/v0.1.0-r5",
-      "pinned": true
+      "pinned": false
     },
     {
       "id": "release-v0.1.0-r4",
@@ -53,8 +65,8 @@
     {
       "id": "link-download-install",
       "type": "link",
-      "title": "下载与安装：v0.1.0-r5 安装方式与兼容矩阵",
-      "summary": "查看 Web / Desktop 安装步骤、v0.1.0-r5 / r4 / r3 安装兼容矩阵与验收证据。",
+      "title": "下载与安装：v0.2.0 安装方式与兼容矩阵",
+      "summary": "查看 Web / Desktop 安装步骤、v0.2.0 与历史修订的安装兼容矩阵与验收证据。",
       "publishedAt": "2026-12-24",
       "url": "https://research.werdenai.com/download/"
     },
@@ -70,9 +82,19 @@
       "id": "link-community-forum",
       "type": "link",
       "title": "Werden Science 社区论坛",
-      "summary": "官方公告、使用经验、问题求助、产品建议与成果展示；当前暂无官方公告。",
+      "summary": "官方公告、使用经验、问题求助、产品建议与成果展示。",
       "publishedAt": "2026-12-25",
       "url": "https://community.werdenai.com/"
+    },
+    {
+      "id": "announcement-24",
+      "type": "announcement",
+      "title": "Werden Science v0.2.0 已发布：支持 DSH 0.3.0-rc.1–rc.5，新增公告栏与科研账号",
+      "summary": "v0.2.0 已发布：24 个公开包锁步升级为 0.2.0，DSH 已验证范围扩展到 0.3.0-rc.1–0.3.0-rc.5（仅 Windows x64）；新增顶栏公告栏、标准 OIDC 科研账号与「关于与更新」。",
+      "body": "Werden Science v0.2.0 已发布。这是项目首个稳定语义化版本：24 个 `@werden-science/*` 公开包锁步升级为 `0.2.0`，DeepSeek Harness（DSH）已验证范围扩展为 0.3.0-rc.1 至 0.3.0-rc.5（仅 Windows x64，编译基线 0.3.0-rc.4）。\n\n本版新增顶栏公告栏、科研账号（标准 OIDC）与「关于与更新」；DSH 兼容范围扩展到 0.3.0-rc.5，Web 与 Desktop 在五个宿主版本上完成真实宿主验收（最小验收路径使用离线脚本模型 fixture）。\n\n安装请使用不可变 tag v0.2.0；npm 渠道尚未注册、尚未发布；公开注册、邮箱验证与找回密码仍待配置，暂未开放；目前没有公布定价、试用或收费方案，也未开放在线支付。\n\n完整说明、安装方式与已知限制见论坛公告原文。",
+      "publishedAt": "2026-12-26T05:05:14+00:00",
+      "url": "https://community.werdenai.com/d/24-werden-science-v020-yi-fa-bu-zhi-chi-dsh-030-rc1-rc5xin-zeng-gong-gao-lan-yu-ke-yan-zhang-hao",
+      "pinned": false
     }
   ]
 }

@@ -5,9 +5,9 @@ import { fileURLToPath } from 'node:url'
 /**
  * 静态公告与版本更新源（`assets/announcements.json`）。
  *
- * 内容由内容与物料维护、事实由发布与运维确认；随包的是已核实 feed（3 条 stable 版本更新 +
- * 3 条公开链接，无 announcement / next 条目），无已核实内容时 `items: []` 保持空态契约，研发不代写公告。
- * 客户端解析与校验见 Agent-UI `registry/lib/research-announcement.ts`。
+ * 内容由内容与物料维护、事实由发布与运维确认；随包的是已核实 feed（0.2.1：`release-v0.2.0` 置顶 +
+ * `r5`/`r4`/`r3`、3 条公开链接与论坛公告 `announcement-24`，无 next 条目），无已核实内容时 `items: []`
+ * 保持空态契约，研发不代写公告。客户端解析与校验见 Agent-UI `registry/lib/research-announcement.ts`。
  */
 export const ANNOUNCEMENTS_ASSET_PATH = fileURLToPath(new URL('../assets/announcements.json', import.meta.url))
 
