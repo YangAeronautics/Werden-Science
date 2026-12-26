@@ -70,6 +70,15 @@ function strings(value: unknown): string[] {
   if (value && typeof value === 'object') return Object.values(value).flatMap(strings)
   return []
 }
+function githubRepoFromGitSpec(base: string): string | undefined {
+  if (base.startsWith('github:')) {
+    const repo = base.slice('github:'.length)
+    return /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) ? repo : undefined
+  }
+  if (!base.startsWith('git+https://github.com/')) return undefined
+  const path = base.slice('git+https://github.com/'.length).replace(/\.git$/, '')
+  return /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(path) ? path : undefined
+}
 function pinnedInstall(spec: string, packageName: string, source: PluginManifestV1['source'], version: string): void {
   if (!spec || spec.length > 512 || /\s/.test(spec) || /[;&|`$<>]/.test(spec) || spec.includes('..') || /^(?:file|link|portal):/i.test(spec)) fail('插件安装 spec 必须钉扎且不可执行')
   if (source.type === 'npm') {
@@ -81,11 +90,8 @@ function pinnedInstall(spec: string, packageName: string, source: PluginManifest
   if (hash < 0) fail('git 插件必须钉扎 40 位 commit')
   const ref = spec.slice(hash + 1)
   if (!COMMIT.test(ref)) fail('git 插件禁止 tag 或 branch，必须钉扎 40 位 commit')
-  const base = spec.slice(0, hash)
-  if (base === `github:${source.repository}`) return
-  const url = base.startsWith('git+https://') ? `https://${base.slice('git+https://'.length)}` : base
-  https(url)
-  if (!url.startsWith('https://')) fail('git 插件必须钉扎公开 HTTPS 源')
+  const repo = githubRepoFromGitSpec(spec.slice(0, hash))
+  if (!repo || repo.toLowerCase() !== source.repository.toLowerCase()) fail('git 插件安装 spec 必须钉扎到来源仓库的 40 位 commit')
 }
 
 export function isPluginManifestV2(manifest: PluginManifest): manifest is PluginManifestV2 {

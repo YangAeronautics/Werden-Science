@@ -54,6 +54,10 @@ describe('plugin manifest v2', () => {
     })
     expect(preview.content).toBe(JSON.stringify(pluginV2, null, 2))
     expect(previewPluginManifest(JSON.stringify(pluginV2Git)).canInstall).toBe(true)
+    expect(previewPluginManifest(JSON.stringify({
+      ...pluginV2Git,
+      install: { packageName: '@lab/calc', spec: 'git+https://github.com/lab/calc.git#0123456789abcdef0123456789abcdef01234567' },
+    })).canInstall).toBe(true)
   })
   it('rejects a missing pin, tag, branch or range spec', () => {
     expect(() => previewPluginManifest(JSON.stringify({ ...pluginV2, install: { packageName: '@lab/calc', spec: '@lab/calc@^1.0.0' } }))).toThrow('精确版本')
@@ -61,6 +65,20 @@ describe('plugin manifest v2', () => {
     expect(() => previewPluginManifest(JSON.stringify({ ...pluginV2Git, install: { packageName: '@lab/calc', spec: 'github:lab/calc' } }))).toThrow('commit')
     expect(() => previewPluginManifest(JSON.stringify({ ...pluginV2Git, install: { packageName: '@lab/calc', spec: 'github:lab/calc#main' } }))).toThrow('commit')
     expect(() => previewPluginManifest(JSON.stringify({ ...pluginV2Git, install: { packageName: '@lab/calc', spec: 'github:lab/calc#v1.0.0' } }))).toThrow('commit')
+  })
+  it('rejects git specs that leave the declared repository or use a plain HTTPS tarball', () => {
+    expect(() => previewPluginManifest(JSON.stringify({
+      ...pluginV2Git,
+      install: { packageName: '@lab/calc', spec: 'github:other/calc#0123456789abcdef0123456789abcdef01234567' },
+    }))).toThrow('来源仓库')
+    expect(() => previewPluginManifest(JSON.stringify({
+      ...pluginV2Git,
+      install: { packageName: '@lab/calc', spec: 'git+https://github.com/other/calc.git#0123456789abcdef0123456789abcdef01234567' },
+    }))).toThrow('来源仓库')
+    expect(() => previewPluginManifest(JSON.stringify({
+      ...pluginV2Git,
+      install: { packageName: '@lab/calc', spec: 'https://github.com/lab/calc/archive/0123456789abcdef0123456789abcdef01234567.tar.gz#0123456789abcdef0123456789abcdef01234567' },
+    }))).toThrow('来源仓库')
   })
   it('rejects embedded secrets, private paths and executable scripts', () => {
     expect(previewPluginManifest(JSON.stringify({ ...pluginV2, description: 'sk-test-12345678901234567890' })).canInstall).toBe(false)
