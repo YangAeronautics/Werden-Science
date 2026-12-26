@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
-import { AlertTriangle, Download, ExternalLink, FileUp, PackageOpen, RefreshCw, Search, ShieldCheck, Upload } from 'lucide-react'
+import { AlertTriangle, Download, ExternalLink, FileUp, PackageOpen, RefreshCw, Search, Settings, ShieldCheck, Upload } from 'lucide-react'
 import { Button } from './registry/ui/button.tsx'
 import { Input } from './registry/ui/input.tsx'
 import { request } from './hub-http.ts'
 
 type Kind = 'all' | 'skill' | 'agent' | 'plugin'
+type MarketState = 'loading' | 'empty' | 'degraded' | 'ready'
+type PluginMarketStatus = 'not-installed' | 'configuring' | 'ready' | 'not-ready'
+type PluginMarketLabel = '未安装' | '配置中' | '已就绪' | '未就绪'
 type CommunityItem = {
   kind: 'agent' | 'skill' | 'plugin'
   id: string
@@ -20,6 +23,22 @@ type CommunityItem = {
 type SkillRow = { id: string; name: string; description: string; tags: string[] }
 type LocalSkill = { id: string; description: string }
 type PluginRow = { id: string; name: string; kind: 'plugin' | 'mcp'; status: 'available' | 'unavailable'; hostStatus: string | null }
+type PluginPermissions = { network: string; subprocess: boolean; credentials: string[] }
+type PluginManifestView = {
+  schemaVersion?: string
+  id: string
+  name: string
+  version: string
+  license: string
+  description: string
+  compatibility: { dsh: string }
+  source: { type: string; url: string; package?: string; repository?: string }
+  permissions: PluginPermissions
+  runtime?: string
+  install?: { packageName: string; spec: string }
+  tools?: string[]
+  setup?: { credentials: string[] }
+}
 type AgentPreview = {
   manifest: {
     id: string; name: string; version: string; license: string; description: string; entryAgentId: string
@@ -40,9 +59,59 @@ type SkillPreview = {
   canConfirm: boolean; conflicts?: string[]; archiveBase64?: string; filename?: string; previewToken?: string
 }
 type PluginPreview = {
-  manifest: { id: string; name: string; version: string; license: string; description: string; compatibility: { dsh: string }; source: { type: string; url: string }; permissions: { network: string; subprocess: boolean; credentials: string[] } }
-  path: string; content: string; canConfirm: boolean
+  manifest: PluginManifestView
+  path: string; content: string; canConfirm: boolean; canInstall?: boolean
   findings: Array<{ code: string; message: string; severity: 'error' | 'warning' }>
+}
+type CommunityPluginPreview = PluginPreview & {
+  item: CommunityItem
+  sha256: string
+  previewToken?: string
+}
+type PluginMarketRecord = {
+  id: string
+  version: string
+  sha256: string
+  runtime: 'dsh-bundle'
+  packageName: string
+  spec: string
+  tools: string[]
+  permissions: PluginPermissions
+  status: PluginMarketStatus
+  label: PluginMarketLabel
+  degraded: boolean
+  reason: string | null
+  needsRestart: boolean
+  assembled: boolean
+  application: string | null
+  updatedAt: number
+}
+type PluginMarketStatusView = {
+  items: PluginMarketRecord[]
+  degraded: boolean
+  reason: string | null
+}
+type PluginMarketSettingsView = Partial<PluginMarketRecord> & {
+  degraded?: boolean
+  reason?: string | null
+  host?: {
+    pluginManager: boolean
+    inspect: boolean
+    installBundle: boolean
+    listBundles: boolean
+    listPlugins: boolean
+    removeBundle: boolean
+    setBundleEnabled: boolean
+    setPluginEnabled: boolean
+  }
+  uninstallAvailable?: boolean
+  notes?: string[]
+}
+type PluginSettingsPanel = {
+  item: CommunityItem
+  preview: CommunityPluginPreview | null
+  settings: PluginMarketSettingsView | null
+  record: PluginMarketRecord | null
 }
 
 const CONTRIBUTING_URL = 'https://github.com/YangAeronautics/werden-science-community/blob/main/CONTRIBUTING.md'
@@ -52,6 +121,7 @@ const MARKET_KINDS: Array<{ id: Kind; label: string }> = [
   { id: 'agent', label: '智能体' },
   { id: 'plugin', label: '插件' },
 ]
+const CALC_PARAM_NOTES = 'calc 参数说明：calc_eval 计算表达式，calc_convert 换算单位，calc_date 处理日期。第一期不写密钥。'
 
 function base64Bytes(base64: string): ArrayBuffer {
   const binary = atob(base64)
@@ -83,6 +153,87 @@ function kindLabel(kind: CommunityItem['kind']) {
   return kind === 'agent' ? '智能体' : kind === 'skill' ? 'Skill' : '插件'
 }
 
+function pluginSlug(id: string) {
+  return id.split('/').at(-1) ?? id
+}
+
+function isCalcLike(value: string) {
+  const lower = value.toLowerCase()
+  return lower === 'calc' || lower.includes('dsh-calc') || lower.includes('werden-calc')
+}
+
+function pluginStatusLabel(status: PluginMarketStatus | undefined): PluginMarketLabel {
+  switch (status) {
+    case 'not-installed': return '未安装'
+    case 'configuring': return '配置中'
+    case 'ready': return '已就绪'
+    case 'not-ready': return '未就绪'
+    case undefined: return '未安装'
+    default: {
+      const unexpected: never = status
+      return unexpected
+    }
+  }
+}
+
+function matchPluginStatus(item: CommunityItem, records: PluginMarketRecord[]) {
+  const slug = pluginSlug(item.id)
+  return records.find(row => row.id === item.id)
+    ?? (slug === 'calc' ? records.find(row => isCalcLike(`${row.id} ${row.packageName}`)) : undefined)
+    ?? records.find(row => row.packageName === slug || row.packageName.endsWith(`/${slug}`))
+}
+
+function hostPluginCoveredByCommunity(host: PluginRow, community: CommunityItem[]) {
+  return community.filter(item => item.kind === 'plugin').some(item => {
+    const slug = pluginSlug(item.id)
+    if (host.id === item.id || host.name === item.name) return true
+    if (host.id === slug || host.id.endsWith(`:${slug}`) || host.id.endsWith(`/${slug}`)) return true
+    return slug === 'calc' && (isCalcLike(host.id) || isCalcLike(host.name))
+  })
+}
+
+function gitPinnedSpec(spec: string | undefined) {
+  return !!spec && (spec.startsWith('github:') || spec.startsWith('git+https://') || spec.startsWith('git+ssh://'))
+}
+
+function permissionText(permissions: PluginPermissions | undefined) {
+  if (!permissions) return '未提供'
+  return `网络 ${permissions.network} · 子进程 ${permissions.subprocess ? '允许' : '禁止'} · 凭据 ${permissions.credentials.join('、') || '无'}`
+}
+
+function pinnedSourceText(preview: CommunityPluginPreview | null, record: PluginMarketRecord | null) {
+  const spec = preview?.manifest.install?.spec || record?.spec
+  const url = preview?.manifest.source.url
+  if (spec && url) return `${spec} · ${url}`
+  return spec || url || '未提供钉扎来源'
+}
+
+function restartNeedText(record: PluginMarketRecord | null) {
+  if (record?.needsRestart) return '需要重启：当前状态为配置中，宿主返回 restart-required。'
+  return '是否需要重启：待宿主安装结果确认。若返回 restart-required，状态停在配置中。'
+}
+
+function allowBuildsNeedText(preview: CommunityPluginPreview | null, record: PluginMarketRecord | null) {
+  const spec = preview?.manifest.install?.spec || record?.spec
+  const sourceType = preview?.manifest.source.type
+  if (gitPinnedSpec(spec) || sourceType === 'github') {
+    return '需要 allowBuilds：Git 钉扎安装可能要求 pnpm allowBuilds。市场不会静默放行构建脚本。'
+  }
+  if (spec) return '需要 allowBuilds：否。当前钉扎为精确版本 spec，通常不需要放行构建脚本。'
+  return '需要 allowBuilds：清单未提供可安装 spec，无法判断。'
+}
+
+function isCalcPlugin(item: CommunityItem, preview: CommunityPluginPreview | null, record: PluginMarketRecord | null) {
+  return pluginSlug(item.id) === 'calc' || isCalcLike(preview?.manifest.install?.packageName ?? '') || isCalcLike(record?.packageName ?? '')
+}
+
+function marketStateOf(loading: boolean, degraded: boolean, count: number): MarketState {
+  if (loading) return 'loading'
+  if (degraded) return 'degraded'
+  if (count === 0) return 'empty'
+  return 'ready'
+}
+
 /** Unified market over skills, native agents and host-managed plugins. Never auto-executes payloads. */
 export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => void }) {
   const [kind, setKind] = useState<Kind>('all')
@@ -91,6 +242,7 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
   const [skills, setSkills] = useState<SkillRow[]>([])
   const [localSkills, setLocalSkills] = useState<LocalSkill[]>([])
   const [plugins, setPlugins] = useState<PluginRow[]>([])
+  const [pluginRecords, setPluginRecords] = useState<PluginMarketRecord[]>([])
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -104,16 +256,20 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
   const [skillFile, setSkillFile] = useState('')
   const [skillFileName, setSkillFileName] = useState('')
   const [pluginPreview, setPluginPreview] = useState<PluginPreview | null>(null)
+  const [pluginConfirm, setPluginConfirm] = useState<CommunityPluginPreview | null>(null)
+  const [pluginChecked, setPluginChecked] = useState(false)
+  const [pluginSettings, setPluginSettings] = useState<PluginSettingsPanel | null>(null)
 
   const load = async (signal?: AbortSignal) => {
     setLoading(true)
     setError('')
     try {
-      const [market, skillRows, installed, pluginInventory] = await Promise.allSettled([
+      const [market, skillRows, installed, pluginInventory, pluginStatus] = await Promise.allSettled([
         request<{ items: CommunityItem[] }>('community/market-search', { query: query.trim() }, signal),
         request<SkillRow[]>('catalog/skills', { query: query.trim(), limit: 100, offset: 0 }, signal),
         request<{ items: LocalSkill[] }>('skills/local-list', {}, signal),
         request<{ items: PluginRow[] }>('catalog/plugins-and-mcps', {}, signal),
+        request<PluginMarketStatusView>('plugins/status', {}, signal),
       ])
       if (signal?.aborted) return
       const degraded: string[] = []
@@ -138,6 +294,13 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
         setPlugins([])
         degraded.push('宿主插件清单暂不可用')
       }
+      if (pluginStatus.status === 'fulfilled') {
+        setPluginRecords(pluginStatus.value.items)
+        if (pluginStatus.value.degraded) degraded.push(pluginStatus.value.reason || '插件状态探测降级')
+      } else {
+        setPluginRecords([])
+        degraded.push('插件市场状态暂不可用')
+      }
       if (degraded.length) setError(degraded.join('；'))
     } catch (cause) {
       if (!(cause instanceof Error && cause.name === 'AbortError')) setError(cause instanceof Error ? cause.message : '科研能力市场暂不可用')
@@ -158,12 +321,15 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
     const needle = query.trim().toLowerCase()
     const match = (...values: string[]) => !needle || values.join(' ').toLowerCase().includes(needle)
     const installed = new Set(localSkills.map(skill => skill.id))
+    const community = items.filter(item => (kind === 'all' || item.kind === kind) &&
+      match(item.kind, item.name, item.description, item.publisher, item.license, item.id))
     return {
-      community: items.filter(item => (kind === 'all' || item.kind === kind) &&
-        match(item.kind, item.name, item.description, item.publisher, item.license, item.id)),
+      community,
       skills: (kind === 'all' || kind === 'skill') ? skills.filter(item => match(item.name, item.description, item.tags.join(' '))) : [],
       localSkills: (kind === 'all' || kind === 'skill') ? localSkills.filter(item => match(item.id, item.description)) : [],
-      plugins: (kind === 'all' || kind === 'plugin') ? plugins.filter(item => match(item.name, item.id)) : [],
+      plugins: (kind === 'all' || kind === 'plugin')
+        ? plugins.filter(item => match(item.name, item.id) && !hostPluginCoveredByCommunity(item, items))
+        : [],
       installed,
     }
   }, [items, kind, localSkills, plugins, query, skills])
@@ -178,7 +344,7 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
       const filename = result.item.path.split('/').at(-1) ?? `${result.item.id}.bin`
       downloadBase64(filename, item.kind === 'plugin' ? 'application/json' : 'application/zip', result.archiveBase64)
       setMessage(item.kind === 'plugin'
-        ? `已下载插件元数据清单 ${filename}。实际安装请在 DSH 宿主插件页完成。`
+        ? `已下载插件元数据清单 ${filename}。安装前仍需预览并确认。`
         : `已下载 ${item.name} · ${item.version}（${filename}）。导入前仍需预览并确认。`)
     } catch (cause) {
       setMessage('')
@@ -193,6 +359,8 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
       const data = item.kind === 'agent'
         ? await request<AgentPreview>('agents/community-preview', { id: item.id, version: item.version, sha256: item.sha256 })
         : await request<SkillPreview>('skills/community-preview', { id: item.id, version: item.version, sha256: item.sha256 })
+      setPluginConfirm(null)
+      setPluginSettings(null)
       setReview(data)
       setReviewKind(item.kind as 'agent' | 'skill')
       setReviewSource('community')
@@ -229,6 +397,92 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '确认失败，请重新预览')
     }
+  }
+
+  async function previewPluginInstall(item: CommunityItem) {
+    setMessage('')
+    setError('')
+    setReview(null)
+    setReviewKind(null)
+    setReviewSource(null)
+    setPluginSettings(null)
+    try {
+      const data = await request<CommunityPluginPreview>('plugins/preview', { id: item.id, version: item.version, sha256: item.sha256 })
+      setPluginConfirm(data)
+      setPluginChecked(false)
+    } catch (cause) {
+      setPluginConfirm(null)
+      setError(cause instanceof Error ? cause.message : '插件预览失败')
+    }
+  }
+
+  async function usePlugin(item: CommunityItem) {
+    const record = matchPluginStatus(item, pluginRecords)
+    if (record?.status === 'ready') {
+      await openPluginSettings(item)
+      return
+    }
+    await previewPluginInstall(item)
+  }
+
+  async function confirmPluginInstall() {
+    if (!pluginConfirm || !pluginChecked || !pluginConfirm.canInstall || !pluginConfirm.previewToken) return
+    setError('')
+    try {
+      const result = await request<PluginMarketRecord>('plugins/confirm-install', {
+        previewToken: pluginConfirm.previewToken, reviewed: true,
+      })
+      setPluginConfirm(null)
+      setPluginChecked(false)
+      if (result.status === 'not-ready') {
+        setError(`未就绪 · degraded: ${String(result.degraded)} · reason: ${result.reason ?? '未提供'}`)
+      } else if (result.needsRestart) {
+        setMessage(`${result.label} · 需要重启后才能完成安装`)
+      } else {
+        setMessage(`${pluginConfirm.manifest.name} · ${result.label}`)
+      }
+      await load()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '确认安装失败，请重新预览')
+    }
+  }
+
+  async function openPluginSettings(item: CommunityItem) {
+    setMessage('')
+    setError('')
+    setReview(null)
+    setReviewKind(null)
+    setReviewSource(null)
+    setPluginConfirm(null)
+    let previewData: CommunityPluginPreview | null = null
+    try {
+      previewData = await request<CommunityPluginPreview>('plugins/preview', { id: item.id, version: item.version, sha256: item.sha256 })
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '插件设置预览失败')
+    }
+    let settings: PluginMarketSettingsView | null = null
+    try {
+      settings = await request<PluginMarketSettingsView>('plugins/settings', { id: item.id })
+    } catch (cause) {
+      if (!(cause instanceof Error && cause.name === 'AbortError')) settings = null
+    }
+    let record = matchPluginStatus(item, pluginRecords)
+    if (!record || !settings?.status) {
+      try {
+        const status = await request<PluginMarketStatusView>('plugins/status', {})
+        setPluginRecords(status.items)
+        record = matchPluginStatus(item, status.items) ?? record
+        if (status.degraded && !settings) {
+          settings = { degraded: true, reason: status.reason, notes: status.reason ? [status.reason] : [] }
+        }
+      } catch (cause) {
+        if (!(cause instanceof Error && cause.name === 'AbortError') && !settings) {
+          settings = { degraded: true, reason: cause instanceof Error ? cause.message : '插件市场状态暂不可用', notes: [] }
+        }
+      }
+    }
+    if (settings?.status) record = { ...(record ?? settings as PluginMarketRecord), ...settings, status: settings.status, label: settings.label ?? pluginStatusLabel(settings.status) }
+    setPluginSettings({ item, preview: previewData, settings, record: record ?? null })
   }
 
   async function onSkillFile(event: ChangeEvent<HTMLInputElement>) {
@@ -287,12 +541,14 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
   }
 
   const count = visible.community.length + visible.skills.length + visible.localSkills.length + visible.plugins.length
+  const marketState = marketStateOf(loading, !!error, count)
+  const confirmRecord = pluginConfirm ? matchPluginStatus(pluginConfirm.item, pluginRecords) ?? null : null
   return (
-    <section data-slot="capability-market" className="flex min-h-full flex-col gap-4 rounded-xl border border-border/70 bg-card/40 p-4 text-foreground">
+    <section data-slot="capability-market" data-market-state={marketState} className="flex min-h-full flex-col gap-4 rounded-xl border border-border/70 bg-card/40 p-4 text-foreground">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-sm font-medium">科研能力市场</p>
-          <p className="mt-1 text-xs text-muted-foreground">统一发现 Skill、智能体与插件。下载或预览前先核对来源、版本、权限和依赖。</p>
+          <p className="mt-1 text-xs text-muted-foreground">统一发现 Skill、智能体与插件。插件先核对钉扎来源与权限，确认后才安装。</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="outline" onClick={() => void load()} disabled={loading}><RefreshCw className="size-3.5" />刷新市场</Button>
@@ -331,14 +587,14 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
         </div>
         <div className="space-y-2 rounded-lg border border-border/70 p-3">
           <p className="text-sm font-medium">上传插件元数据</p>
-          <p className="text-xs text-muted-foreground">插件是可执行宿主扩展：市场只接收并验证 werden-plugin.v1 清单，不执行、不安装、不托管二进制。</p>
+          <p className="text-xs text-muted-foreground">插件是可执行宿主扩展。上传只校验 werden-plugin.v1 / v2 清单；社区 v2 插件通过使用与设置确认后安装。</p>
           <label className="block text-xs">选择插件清单 JSON<input type="file" accept=".json,application/json" aria-label="选择插件清单 JSON" onChange={event => void onPluginFile(event)} className="mt-1 block w-full text-xs" /></label>
           {pluginPreview && <div className="space-y-1 rounded-md bg-muted/40 p-2 text-xs" role="status">
             <p>{pluginPreview.canConfirm ? '清单格式有效' : '清单未通过安全检查'} · {pluginPreview.manifest.name} {pluginPreview.manifest.version}</p>
             <p className="break-all font-mono text-2xs">投稿路径：{pluginPreview.path}</p>
             {pluginPreview.findings.map(finding => <p key={finding.code} className="text-destructive">{finding.message}</p>)}
             {pluginPreview.canConfirm && <Button size="sm" variant="outline" onClick={() => downloadText('plugin.werden-plugin.json', 'application/json', pluginPreview.content)}><Download className="size-3.5" />下载规范化清单</Button>}
-            <p className="text-muted-foreground">真实安装与启用请走 DSH 宿主插件管理和逐次审批。</p>
+            <p className="text-muted-foreground">上传预览不会安装插件。社区目录中的 v2 插件需在确认页核对后再安装。</p>
           </div>}
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={onOpenAgents}><FileUp className="size-3.5" />上传 / 分享智能体包</Button>
@@ -346,7 +602,7 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
           </div>
         </div>
       </section> : null}
-      {loading ? <p role="status" className="text-xs text-muted-foreground">正在读取社区索引、Skill 目录、本机 Skill 和宿主插件清单…</p> : null}
+      {loading ? <p role="status" className="text-xs text-muted-foreground">正在读取社区索引、Skill 目录、本机 Skill、宿主插件清单和插件状态…</p> : null}
       {error ? <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">{error}</p> : null}
       {message ? <p role="status" className="rounded-md border border-border bg-muted/40 p-3 text-xs">{message}</p> : null}
       {review ? <section aria-label={reviewKind === 'agent' ? '智能体导入预览' : 'Skill 预览'} className="space-y-3 rounded-xl border border-border bg-background p-4">
@@ -382,24 +638,74 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
           </div>
         </> : <p role="alert" className="text-xs text-destructive">检查未通过或存在冲突，当前不能确认。</p>}
       </section> : null}
-      {!loading && !error && count === 0 ? <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">没有匹配的科研能力。可以在上方上传 Skill 或插件清单，或打开智能体导入。</div> : null}
+      {pluginConfirm ? <section aria-label="插件安装确认" className="space-y-3 rounded-xl border border-border bg-background p-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <p className="text-sm font-medium">插件安装确认 · {pluginConfirm.manifest.name} {pluginConfirm.manifest.version}</p>
+            <p className="text-xs text-muted-foreground">{pluginConfirm.manifest.description} · {pluginConfirm.manifest.license}</p>
+            <p className="break-all font-mono text-2xs text-muted-foreground">SHA-256: {pluginConfirm.sha256}</p>
+          </div>
+          <Button size="sm" variant="ghost" onClick={() => { setPluginConfirm(null); setPluginChecked(false) }}>关闭确认</Button>
+        </div>
+        <div className="space-y-1 rounded-md bg-muted/40 p-3 text-xs">
+          <p>钉扎来源：{pinnedSourceText(pluginConfirm, confirmRecord)}</p>
+          <p>权限：{permissionText(pluginConfirm.manifest.permissions)}</p>
+          <p>{restartNeedText(confirmRecord)}</p>
+          <p>{allowBuildsNeedText(pluginConfirm, confirmRecord)}</p>
+        </div>
+        {pluginConfirm.findings.map(finding => <p key={`${finding.code}-${finding.message}`} className="text-xs text-destructive"><AlertTriangle className="mr-1 inline size-3" />{finding.message}</p>)}
+        {pluginConfirm.canInstall && pluginConfirm.previewToken ? <>
+          <label className="block text-xs"><input type="checkbox" checked={pluginChecked} onChange={event => setPluginChecked(event.target.checked)} /> 我已核对钉扎来源、权限，以及是否需要重启或 allowBuilds</label>
+          <Button size="sm" disabled={!pluginChecked} onClick={() => void confirmPluginInstall()}>确认安装并探测</Button>
+        </> : <p role="alert" className="text-xs text-destructive">该清单不能一键安装。v1 或检查未通过的插件只能展示，不能确认安装。</p>}
+      </section> : null}
+      {pluginSettings ? <section aria-label="插件设置" className="space-y-3 rounded-xl border border-border bg-background p-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <p className="text-sm font-medium">插件设置 · {pluginSettings.preview?.manifest.name ?? pluginSettings.item.name}</p>
+            <p className="text-xs text-muted-foreground">第一期不写密钥。</p>
+          </div>
+          <Button size="sm" variant="ghost" onClick={() => setPluginSettings(null)}>关闭设置</Button>
+        </div>
+        <div className="space-y-1 rounded-md bg-muted/40 p-3 text-xs">
+          <p>版本：{pluginSettings.preview?.manifest.version ?? pluginSettings.record?.version ?? pluginSettings.item.version}</p>
+          <p>钉扎来源：{pinnedSourceText(pluginSettings.preview, pluginSettings.record)}</p>
+          <p>权限：{permissionText(pluginSettings.preview?.manifest.permissions ?? pluginSettings.record?.permissions)}</p>
+          <p>宿主状态：{pluginSettings.record?.label ?? pluginStatusLabel(pluginSettings.record?.status)}{pluginSettings.record?.assembled ? ' · 已由宿主装配' : ''}{pluginSettings.settings?.host ? ` · pluginManager ${pluginSettings.settings.host.pluginManager ? '可用' : '缺失'}` : ''}</p>
+          {pluginSettings.record?.status === 'not-ready' ? <p>未就绪 · degraded: {String(pluginSettings.record.degraded)} · reason: {pluginSettings.record.reason ?? pluginSettings.settings?.reason ?? '未提供'}</p> : null}
+          {pluginSettings.settings?.degraded && pluginSettings.record?.status !== 'not-ready' ? <p>degraded: true · reason: {pluginSettings.settings.reason ?? '未提供'}</p> : null}
+          {isCalcPlugin(pluginSettings.item, pluginSettings.preview, pluginSettings.record) ? <p>{CALC_PARAM_NOTES}</p> : null}
+          {(pluginSettings.settings?.notes ?? []).map(note => <p key={note}>{note}</p>)}
+        </div>
+      </section> : null}
+      {marketState === 'empty' ? <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">没有匹配的科研能力。可以在上方上传 Skill 或插件清单，或打开智能体导入。</div> : null}
       <div className="grid gap-3 md:grid-cols-2">
-        {visible.community.map(item => <article key={`${item.kind}:${item.id}@${item.version}`} className="flex flex-col gap-3 rounded-xl border border-border bg-background p-4">
+        {visible.community.map(item => {
+          const record = item.kind === 'plugin' ? matchPluginStatus(item, pluginRecords) : undefined
+          const label = item.kind === 'plugin' ? (record?.label ?? pluginStatusLabel(record?.status)) : null
+          return <article key={`${item.kind}:${item.id}@${item.version}`} data-plugin-card={item.kind === 'plugin' ? item.id : undefined} className="flex flex-col gap-3 rounded-xl border border-border bg-background p-4">
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="text-sm font-medium">{item.name}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{kindLabel(item.kind)} · {item.version} · {item.publisher} · {item.license}{visible.installed.has(item.id.split('/').at(-1) ?? '') && item.kind === 'skill' ? ' · 已安装' : ''}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{kindLabel(item.kind)} · {item.version} · {item.publisher} · {item.license}{visible.installed.has(item.id.split('/').at(-1) ?? '') && item.kind === 'skill' ? ' · 已安装' : ''}{label ? ` · ${label}` : ''}</p>
             </div>
             <ShieldCheck className="size-4 text-success" />
           </div>
           <p className="line-clamp-2 text-xs text-muted-foreground">{item.description}</p>
           <p className="break-all font-mono text-2xs text-muted-foreground">SHA-256: {item.sha256}</p>
+          {record?.status === 'not-ready' ? <p role="status" className="rounded-md bg-warning/10 p-2 text-xs text-muted-foreground">未就绪 · degraded: {String(record.degraded)} · reason: {record.reason ?? '未提供'}</p> : null}
           <div className="mt-auto flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => void download(item)}><Download className="size-3.5" />下载{item.kind === 'plugin' ? '清单' : '包'}</Button>
-            {item.kind !== 'plugin' ? <Button size="sm" variant="outline" onClick={() => void preview(item)}><ShieldCheck className="size-3.5" />预览并导入</Button>
-              : <a className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2.5 text-xs hover:bg-accent" href={`https://github.com/YangAeronautics/werden-science-community/blob/main/${item.path}`} target="_blank" rel="noopener noreferrer"><ExternalLink className="size-3.5" />查看宿主安装说明</a>}
+            {item.kind === 'plugin' ? <>
+              <Button size="sm" onClick={() => void usePlugin(item)}>使用</Button>
+              <Button size="sm" variant="outline" onClick={() => void openPluginSettings(item)}><Settings className="size-3.5" />设置</Button>
+              <Button size="sm" variant="outline" onClick={() => void download(item)}><Download className="size-3.5" />下载清单</Button>
+            </> : <>
+              <Button size="sm" onClick={() => void download(item)}><Download className="size-3.5" />下载包</Button>
+              <Button size="sm" variant="outline" onClick={() => void preview(item)}><ShieldCheck className="size-3.5" />预览并导入</Button>
+            </>}
           </div>
-        </article>)}
+        </article>
+        })}
         {visible.skills.map(item => <article key={`catalog:${item.id}`} className="flex flex-col gap-3 rounded-xl border border-border bg-background p-4">
           <div className="flex items-start justify-between gap-2">
             <div><p className="text-sm font-medium">{item.name}</p><p className="mt-1 text-xs text-muted-foreground">Skill · {item.tags.join(' · ') || '科研工作流'} · 随包目录</p></div>
@@ -419,6 +725,7 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
         {visible.plugins.map(item => <article key={`plugin:${item.id}`} className="flex flex-col gap-3 rounded-xl border border-border bg-background p-4">
           <div className="flex items-start justify-between gap-2"><div><p className="text-sm font-medium">{item.name}</p><p className="mt-1 text-xs text-muted-foreground">插件 · 宿主插件 · {item.id}</p></div><ExternalLink className="size-4 text-warning" /></div>
           <p className="text-xs text-muted-foreground">宿主状态：{item.hostStatus ?? '未提供'} · {item.status === 'available' ? '已发现' : '未就绪'}</p>
+          {item.status !== 'available' ? <p role="status" className="rounded-md bg-warning/10 p-2 text-xs text-muted-foreground">未就绪 · degraded: true · reason: 宿主插件未就绪</p> : null}
           <p className="rounded-md bg-warning/10 p-2 text-xs text-muted-foreground">插件由 DSH 宿主管理。市场只展示目录和元数据，不自行解压、执行或静默安装。</p>
           <Button size="sm" variant="outline" onClick={() => setNoticeSafe('回到 DSH 宿主插件页启用或安装插件；科研工作台不会绕过宿主审批。')}>查看宿主安装说明</Button>
         </article>)}
