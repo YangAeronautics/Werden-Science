@@ -6,7 +6,7 @@
 
 This package only provides account sign-in/sign-out and account state; it registers no model provider.
 
-Disabling `werden-account` in `packages/bundle/science/cordis.patch.yml` leaves the core workbench and DSH native/BYOK models fully operational.
+Disabling `werden-account` in `packages/bundle/science/cordis.patch.yml` leaves the core workbench and DSH host models fully operational.
 
 ### DSH standard OIDC account client
 
