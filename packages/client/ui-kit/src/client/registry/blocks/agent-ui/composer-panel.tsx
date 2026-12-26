@@ -1710,6 +1710,8 @@ export function ComposerModelPicker({
   >(defaultReasoningEffort)
   const [searchQuery, setSearchQuery] = React.useState("")
   const searchInputRef = React.useRef<HTMLInputElement>(null)
+  const triggerRef = React.useRef<HTMLButtonElement>(null)
+  const focusTriggerOnCloseRef = React.useRef(false)
   const optionRefs = React.useRef<Array<HTMLButtonElement | null>>([])
   const selectedRowRef = React.useRef<HTMLDivElement | null>(null)
   const listId = `composer-model-list-${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
@@ -1816,6 +1818,13 @@ export function ComposerModelPicker({
     }
   }, [open])
 
+  // 由组件自身 Esc 路径关闭后，把焦点稳定还回触发按钮（不依赖宿主或 Radix 的焦点恢复时机）。
+  React.useEffect(() => {
+    if (open || !focusTriggerOnCloseRef.current) return
+    focusTriggerOnCloseRef.current = false
+    triggerRef.current?.focus()
+  }, [open])
+
   const focusOption = (index: number) => {
     const nodes = optionRefs.current.filter(
       (node): node is HTMLButtonElement => node !== null && !node.disabled
@@ -1872,6 +1881,26 @@ export function ComposerModelPicker({
   }, [onOpenDshSettings])
   const dshSettingsAction = onOpenDshSettings ? openDshSettings : undefined
 
+  /**
+   * 组件自己接管 Escape，不依赖 Radix DismissableLayer 的 document 级默认关闭
+   * （那条路径只在 keydown 未被其他监听 preventDefault 时才 dismiss；在 Electron/Desktop 宿主里
+   * 首次 Escape 可能先被环境消费，表现为「清空搜索后按一次 Esc 不关闭」）。
+   * 判定只看 React state `searchQuery`（不看输入框 DOM value）：
+   * - 搜索非空：第一次 Esc 清空搜索并保持面板打开，焦点留在搜索框；
+   * - 搜索为空：Esc 直接关闭面板，并在关闭后把焦点还给触发按钮。
+   */
+  const handleEscapeKey = () => {
+    if (searchQuery.length > 0) {
+      setSearchQuery("")
+      searchInputRef.current?.focus()
+      return
+    }
+    focusTriggerOnCloseRef.current = true
+    setSearchQuery("")
+    setEffortOpen(false)
+    setOpen(false)
+  }
+
   return (
     <Popover
       open={open}
@@ -1885,6 +1914,7 @@ export function ComposerModelPicker({
     >
       <PopoverTrigger asChild>
         <Button
+          ref={triggerRef}
           type="button"
           variant="ghost"
           size="xs"
@@ -1935,14 +1965,17 @@ export function ComposerModelPicker({
         sideOffset={8}
         data-slot="composer-model-panel"
         onEscapeKeyDown={(event) => {
-          // 第一次 Esc 先清空搜索并留在面板内；再按一次才关闭（Radix 默认关闭已 preventDefault）。
-          if (searchQuery.length > 0) {
-            event.preventDefault()
-            setSearchQuery("")
-            searchInputRef.current?.focus()
-          }
+          // 兜底路径（Escape 不经面板 onKeyDown 时）：同样走组件自己的 state 判定并阻止 Radix 默认关闭。
+          event.preventDefault()
+          handleEscapeKey()
         }}
         onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault()
+            e.stopPropagation()
+            handleEscapeKey()
+            return
+          }
           if (
             (e.key === "/" ||
               ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k")) &&
