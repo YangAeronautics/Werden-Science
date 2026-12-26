@@ -1,4 +1,6 @@
 import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { isCredentialEnvName, stripCredentialEnv } from '../test-support/credential-env.ts'
 
@@ -32,6 +34,32 @@ describe('credential env isolation for tests', () => {
     const child = spawnSync(process.execPath, ['-e', 'process.stdout.write(Object.keys(process.env).join("\\n"))'], { encoding: 'utf8' })
     expect(child.status).toBe(0)
     for (const name of child.stdout.split('\n').filter(Boolean)) expect(isCredentialEnvName(name)).toBe(false)
+  })
+
+  it('hides fake ANTHROPIC_API_KEY / ANTHROPIC_BASE_URL injected by the launching shell from a vitest worker', () => {
+    const root = resolve(import.meta.dirname, '../..')
+    const vitestBin = resolve(root, 'node_modules/vitest/vitest.mjs')
+    const probe = 'scripts/tests/fixtures/credential-env-probe.spec.ts'
+    const child = spawnSync(process.execPath, [vitestBin, 'run', probe, '--reporter=dot'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        ANTHROPIC_API_KEY: 'sk-ant-fake-injected-for-test',
+        ANTHROPIC_BASE_URL: 'https://fake-anthropic.example.invalid',
+        WERDEN_CREDENTIAL_PROBE: '1',
+      },
+    })
+    expect(child.status, `${child.stdout}\n${child.stderr}`).toBe(0)
+    expect(`${child.stdout}${child.stderr}`).not.toContain('sk-ant-fake-injected-for-test')
+  }, 60_000)
+
+  it('is wired into the root vitest config that `pnpm run test` (and therefore the gate pipeline) uses', () => {
+    const root = resolve(import.meta.dirname, '../..')
+    const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> }
+    expect(pkg.scripts.test).toBe('vitest run')
+    expect(readFileSync(resolve(root, 'scripts/dsh-gate.mjs'), 'utf8')).toMatch(/\['typecheck', 'test', 'build'\]/)
+    expect(readFileSync(resolve(root, 'vitest.config.ts'), 'utf8')).toContain("setupFiles: ['./scripts/test-support/vitest-setup-credential-env.ts']")
   })
 
   it('still lets a spec opt in explicitly with vi.stubEnv', () => {
