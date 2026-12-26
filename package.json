@@ -1,6 +1,6 @@
 {
   "name": "werden-science",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "MIT",
   "description": "Multi-component scientific Super-Agent plugin workspace for DeepSeek Harness (DSH).",

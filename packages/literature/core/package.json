@@ -1,6 +1,6 @@
 {
   "name": "@werden-science/dsh-literature",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Independently toggleable Literature Intelligence sub-plugin (search, citation verification, and shared library catalog) for Werden Science.",
   "publishConfig": {
     "access": "public"

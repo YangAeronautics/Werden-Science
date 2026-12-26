@@ -1,6 +1,6 @@
 {
   "name": "@werden-science/dsh-compute-ssh",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Optional SSH compute runner plugin for Werden Science managed experiments (Linux GPU hosts + tmux supervision).",
   "publishConfig": {
     "access": "public"

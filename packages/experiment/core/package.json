@@ -1,6 +1,6 @@
 {
   "name": "@werden-science/dsh-experiment",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Managed experiment protocols, run evidence, dataset registration and independent audits.",
   "publishConfig": {
     "access": "public"

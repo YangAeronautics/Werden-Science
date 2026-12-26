@@ -1,6 +1,6 @@
 {
   "name": "@werden-science/dsh-resume-session",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Import Claude Code or Codex history into a DSH session and continue it.",
   "publishConfig": {
     "access": "public"
