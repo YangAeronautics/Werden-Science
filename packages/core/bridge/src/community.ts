@@ -1,4 +1,9 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import {
+  PLUGIN_MANIFEST_LIMIT, PLUGIN_MANIFEST_SCHEMA, PLUGIN_MANIFEST_SCHEMA_V2,
+  isPluginManifestV2, previewPluginManifest, WorkspaceError,
+  type PluginManifestPreview, type PluginManifestV2,
+} from '@werden-science/dsh-workspace'
 import { ResourceError } from './resources.ts'
 
 export type CommunityKind = 'agent' | 'skill' | 'plugin'
@@ -166,10 +171,12 @@ export async function fetchCommunityPackage(id: string, version: string, sha256:
     throw new ResourceError(502, 'COMMUNITY_INTEGRITY', '社区包大小或摘要校验失败')
   }
   if (item.kind === 'plugin') {
-    if (archive.length > PACKAGE_LIMIT || archive[0] !== 0x7b) throw new ResourceError(502, 'COMMUNITY_INTEGRITY', '插件清单不是 JSON 对象')
+    if (archive.length > PLUGIN_MANIFEST_LIMIT) throw new ResourceError(413, 'COMMUNITY_SIZE_LIMIT', '社区插件清单超过允许大小')
+    if (archive[0] !== 0x7b) throw new ResourceError(502, 'COMMUNITY_INTEGRITY', '插件清单不是 JSON 对象')
     let parsed: unknown
     try { parsed = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(archive)) } catch { throw new ResourceError(502, 'COMMUNITY_INTEGRITY', '插件清单不是合法 JSON') }
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || (parsed as { schemaVersion?: unknown }).schemaVersion !== 'werden-plugin.v1') {
+    const schemaVersion = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as { schemaVersion?: unknown }).schemaVersion : undefined
+    if (schemaVersion !== PLUGIN_MANIFEST_SCHEMA && schemaVersion !== PLUGIN_MANIFEST_SCHEMA_V2) {
       throw new ResourceError(502, 'COMMUNITY_INTEGRITY', '插件清单版本不受支持')
     }
   } else if (archive.length < 4 || archive.readUInt32LE(0) !== 0x04034b50) {
@@ -177,4 +184,82 @@ export async function fetchCommunityPackage(id: string, version: string, sha256:
   }
   // Only return bytes for the separate manifest, content and permission review. Never unpack or install here.
   return { item, archiveBase64: archive.toString('base64') }
+}
+
+export type CommunityPluginInstallTicket = {
+  id: string
+  version: string
+  sha256: string
+  runtime: PluginManifestV2['runtime']
+  packageName: string
+  spec: string
+  tools: string[]
+  permissions: PluginManifestV2['permissions']
+}
+export type CommunityPluginPreview = PluginManifestPreview & {
+  item: CommunityItem
+  sha256: string
+  previewToken?: string
+}
+type PendingPluginPreview = { expires: number; ticket: CommunityPluginInstallTicket }
+
+function pluginPreviewFailure(cause: unknown): never {
+  if (cause instanceof WorkspaceError) {
+    const error = new ResourceError(422, cause.code, cause.message)
+    error.cause = cause
+    throw error
+  }
+  throw cause
+}
+
+function matchesPluginIndex(preview: PluginManifestPreview, item: CommunityItem): boolean {
+  const manifest = preview.manifest
+  return manifest.id === item.id && manifest.version === item.version && manifest.name === item.name &&
+    manifest.description === item.description && manifest.license === item.license &&
+    manifest.publisher.displayName === item.publisher
+}
+
+/** Download a community plugin, return a normalized preview, and issue a one-time confirm ticket for installable v2. */
+export class CommunityPluginPreviewStore {
+  private readonly pending = new Map<string, PendingPluginPreview>()
+
+  async preview(id: string, version: string, sha256: string, signal: AbortSignal): Promise<CommunityPluginPreview> {
+    const remote = await fetchCommunityPackage(id, version, sha256, signal, 'plugin')
+    signal.throwIfAborted()
+    let preview: PluginManifestPreview
+    try {
+      preview = previewPluginManifest(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.from(remote.archiveBase64, 'base64')))
+    } catch (cause) {
+      pluginPreviewFailure(cause)
+    }
+    if (!matchesPluginIndex(preview, remote.item) && preview.canConfirm) {
+      throw new ResourceError(422, 'COMMUNITY_INTEGRITY', '索引与插件清单不一致')
+    }
+    const result: CommunityPluginPreview = { ...preview, item: remote.item, sha256: remote.item.sha256 }
+    if (!preview.canInstall || !isPluginManifestV2(preview.manifest)) return result
+    const manifest = preview.manifest
+    const now = Date.now()
+    for (const [key, row] of this.pending) if (row.expires <= now) this.pending.delete(key)
+    if (this.pending.size >= 16) this.pending.delete(this.pending.keys().next().value!)
+    const previewToken = randomUUID()
+    this.pending.set(previewToken, {
+      expires: now + 5 * 60_000,
+      ticket: {
+        id: manifest.id, version: manifest.version, sha256: remote.item.sha256,
+        runtime: manifest.runtime, packageName: manifest.install.packageName, spec: manifest.install.spec,
+        tools: [...manifest.tools], permissions: { ...manifest.permissions, credentials: [...manifest.permissions.credentials] },
+      },
+    })
+    return { ...result, previewToken }
+  }
+
+  consume(previewToken: unknown): CommunityPluginInstallTicket {
+    if (typeof previewToken !== 'string' || !previewToken.trim()) throw new ResourceError(400, 'REVIEW_REQUIRED', '请先预览并核对插件来源、钉扎与权限')
+    const item = this.pending.get(previewToken)
+    this.pending.delete(previewToken)
+    if (!item || item.expires <= Date.now()) throw new ResourceError(410, 'IMPORT_PREVIEW_EXPIRED', '请重新预览插件清单')
+    return item.ticket
+  }
+
+  clear(): void { this.pending.clear() }
 }

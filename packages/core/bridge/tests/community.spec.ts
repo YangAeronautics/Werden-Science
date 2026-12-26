@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { Context } from '@deepseek-ai/cordis'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { fetchCommunityPackage, searchCommunity, type CommunityItem } from '../src/community.ts'
+import { CommunityPluginPreviewStore, fetchCommunityPackage, searchCommunity, type CommunityItem } from '../src/community.ts'
 import { ResourceError } from '../src/resources.ts'
 
 const base = 'https://raw.githubusercontent.com/YangAeronautics/werden-science-community/main/'
@@ -91,6 +91,74 @@ it('accepts legacy v1 agent indexes and v2 typed indexes including skill and plu
   await expect(fetchCommunityPackage(skill.id, skill.version, skill.sha256, signal, 'agent')).rejects.toMatchObject({ code: 'COMMUNITY_KIND_MISMATCH' })
   network.mockResolvedValueOnce(registry(plugin)).mockResolvedValueOnce(new Response(pluginBytes))
   await expect(fetchCommunityPackage(plugin.id, plugin.version, plugin.sha256, signal, 'plugin')).resolves.toEqual({ item: plugin, archiveBase64: pluginBytes.toString('base64') })
+})
+
+const calcManifest = {
+  schemaVersion: 'werden-plugin.v2', id: 'community/lab/calc', name: 'Calc', version: '1.0.0',
+  publisher: { id: 'lab', displayName: 'Lab' }, license: 'MIT', description: 'Pinned calculator bundle',
+  compatibility: { dsh: '>=0.2.2-rc.5 <0.3.0-0' },
+  source: { type: 'npm', package: '@lab/calc', url: 'https://www.npmjs.com/package/@lab/calc' },
+  permissions: { network: 'none', subprocess: false, credentials: [] }, provenance: { source: 'local' },
+  runtime: 'dsh-bundle', install: { packageName: '@lab/calc', spec: '@lab/calc@1.0.0' },
+  tools: ['calc_eval', 'calc_convert', 'calc_date'], setup: { credentials: [] },
+}
+const calcV1 = {
+  schemaVersion: 'werden-plugin.v1', id: 'community/lab/calc', name: 'Calc', version: '1.0.0',
+  publisher: { id: 'lab', displayName: 'Lab' }, license: 'MIT', description: 'Pinned calculator bundle',
+  compatibility: { dsh: '>=0.2.2-rc.5 <0.3.0-0' },
+  source: { type: 'npm', package: '@lab/calc', url: 'https://www.npmjs.com/package/@lab/calc' },
+  permissions: { network: 'none', subprocess: false, credentials: [] }, provenance: { source: 'local' },
+}
+function pluginItem(manifest: object, extras: Partial<CommunityItem> = {}): { bytes: Buffer; item: CommunityItem } {
+  const bytes = Buffer.from(JSON.stringify(manifest))
+  return {
+    bytes,
+    item: {
+      kind: 'plugin', id: 'community/lab/calc', version: '1.0.0', name: 'Calc', description: 'Pinned calculator bundle',
+      license: 'MIT', publisher: 'Lab', sha256: hash(bytes), bytes: bytes.length,
+      path: 'packages/lab/calc/1.0.0/plugin.werden-plugin.json', ...extras,
+    },
+  }
+}
+
+it('downloads community plugin manifests for both v1 and v2 after index, size and digest checks', async () => {
+  const v1 = pluginItem(calcV1)
+  const v2 = pluginItem(calcManifest)
+  network.mockResolvedValueOnce(registry(v1.item)).mockResolvedValueOnce(new Response(v1.bytes))
+  await expect(fetchCommunityPackage(v1.item.id, v1.item.version, v1.item.sha256, signal, 'plugin')).resolves.toEqual({ item: v1.item, archiveBase64: v1.bytes.toString('base64') })
+  network.mockResolvedValueOnce(registry(v2.item)).mockResolvedValueOnce(new Response(v2.bytes))
+  await expect(fetchCommunityPackage(v2.item.id, v2.item.version, v2.item.sha256, signal, 'plugin')).resolves.toEqual({ item: v2.item, archiveBase64: v2.bytes.toString('base64') })
+})
+
+it('rejects plugin digest mismatch, oversized JSON and unsupported manifest versions', async () => {
+  const v2 = pluginItem(calcManifest)
+  const tampered = Buffer.from(v2.bytes)
+  tampered[tampered.length - 2] = 0x20
+  network.mockResolvedValueOnce(registry(v2.item)).mockResolvedValueOnce(new Response(tampered))
+  await expect(fetchCommunityPackage(v2.item.id, v2.item.version, v2.item.sha256, signal, 'plugin')).rejects.toMatchObject({ code: 'COMMUNITY_INTEGRITY' })
+  const oversized = pluginItem({ ...calcManifest, description: 'x'.repeat(33 * 1024) })
+  network.mockResolvedValueOnce(registry(oversized.item)).mockResolvedValueOnce(new Response(oversized.bytes))
+  await expect(fetchCommunityPackage(oversized.item.id, oversized.item.version, oversized.item.sha256, signal, 'plugin')).rejects.toMatchObject({ code: 'COMMUNITY_SIZE_LIMIT' })
+  const unsupported = pluginItem({ schemaVersion: 'werden-plugin.v3' })
+  network.mockResolvedValueOnce(registry(unsupported.item)).mockResolvedValueOnce(new Response(unsupported.bytes))
+  await expect(fetchCommunityPackage(unsupported.item.id, unsupported.item.version, unsupported.item.sha256, signal, 'plugin')).rejects.toMatchObject({ code: 'COMMUNITY_INTEGRITY', message: '插件清单版本不受支持' })
+})
+
+it('returns a normalized v2 preview with a one-time confirm ticket and keeps v1 display-only', async () => {
+  const store = new CommunityPluginPreviewStore()
+  const v2 = pluginItem(calcManifest)
+  network.mockResolvedValueOnce(registry(v2.item)).mockResolvedValueOnce(new Response(v2.bytes))
+  const preview = await store.preview(v2.item.id, v2.item.version, v2.item.sha256, signal)
+  expect(preview).toMatchObject({ canConfirm: true, canInstall: true, sha256: v2.item.sha256, manifest: { install: calcManifest.install } })
+  expect(preview.previewToken).toBeTruthy()
+  expect(store.consume(preview.previewToken)).toMatchObject({ id: v2.item.id, spec: '@lab/calc@1.0.0', sha256: v2.item.sha256, tools: calcManifest.tools })
+  expect(() => store.consume(preview.previewToken)).toThrow(expect.objectContaining({ status: 410, code: 'IMPORT_PREVIEW_EXPIRED' }))
+  const v1 = pluginItem(calcV1)
+  network.mockResolvedValueOnce(registry(v1.item)).mockResolvedValueOnce(new Response(v1.bytes))
+  const display = await store.preview(v1.item.id, v1.item.version, v1.item.sha256, signal)
+  expect(display).toMatchObject({ canConfirm: true, canInstall: false })
+  expect(display.previewToken).toBeUndefined()
+  store.clear()
 })
 
 it('rejects v2 entries missing kind or with kind-incompatible paths', async () => {
