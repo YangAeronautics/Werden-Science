@@ -1,4 +1,4 @@
-# Werden Science offline installer orchestration module.
+﻿# Werden Science offline installer orchestration module.
 #
 # Contract: deliverables/windows-installer-20261227/01-installer-design.md (v2), sections 3, 6, 7.
 # Compatible with Windows PowerShell 5.1 (present on every standard-user machine) and PowerShell 7.
@@ -45,16 +45,25 @@ function Get-WerdenExitCodeTable {
   return $script:ExitCodes
 }
 
-# A failure carries a stable exit-code name so the entry script can map it without string matching.
-class WerdenInstallerError : System.Exception {
-  [string]$CodeName
-  WerdenInstallerError([string]$codeName, [string]$message) : base($message) { $this.CodeName = $codeName }
-}
-
+# A failure carries a stable exit-code name in Exception.Data so callers can map it without string matching.
+# (A PowerShell class would not be visible to scripts that Import-Module this file, so none is used.)
 function New-WerdenError {
   param([Parameter(Mandatory = $true)][string]$CodeName, [Parameter(Mandatory = $true)][string]$Message)
   [void](Get-WerdenExitCode -Name $CodeName)
-  return [WerdenInstallerError]::new($CodeName, $Message)
+  $e = New-Object System.Exception $Message
+  $e.Data['WerdenCode'] = $CodeName
+  return $e
+}
+
+# Returns the exit-code name carried by an exception or any inner exception, or $null for unexpected errors.
+function Get-WerdenErrorCodeName {
+  param([AllowNull()]$Exception)
+  $e = $Exception
+  while ($null -ne $e) {
+    if ($e.Data -and $e.Data.Contains('WerdenCode')) { return [string]$e.Data['WerdenCode'] }
+    $e = $e.InnerException
+  }
+  return $null
 }
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -63,7 +72,7 @@ function New-WerdenError {
 function Get-WerdenInstallerRoot {
   param([string]$LocalAppData = $env:LOCALAPPDATA)
   if ([string]::IsNullOrWhiteSpace($LocalAppData)) { throw 'LOCALAPPDATA is not set' }
-  return (Join-Path $LocalAppData 'WerdenScience\Installer')
+  return [IO.Path]::Combine($LocalAppData, 'WerdenScience\Installer')
 }
 
 function Get-WerdenLogDir {
@@ -77,7 +86,8 @@ function Resolve-WerdenDshHome {
   if (-not [string]::IsNullOrWhiteSpace($Explicit)) { return $Explicit }
   if (-not [string]::IsNullOrWhiteSpace($EnvValue)) { return $EnvValue }
   if ([string]::IsNullOrWhiteSpace($UserProfile)) { throw 'Cannot resolve DSH_HOME: USERPROFILE is not set' }
-  return (Join-Path $UserProfile '.dsh')
+  # [IO.Path]::Combine, not Join-Path: Windows PowerShell 5.1 Join-Path fails when the drive is not a mounted PSDrive.
+  return [IO.Path]::Combine($UserProfile, '.dsh')
 }
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -492,8 +502,8 @@ function Get-WerdenInstalledDesktop {
 function Get-WerdenDesktopPaths {
   param([Parameter(Mandatory = $true)][string]$InstallLocation)
   return [pscustomobject]@{
-    Exe = (Join-Path $InstallLocation 'DeepSeek Harness.exe')
-    Cli = (Join-Path $InstallLocation 'resources\runtime\cli\bin\dsh.cmd')
+    Exe = [IO.Path]::Combine($InstallLocation, 'DeepSeek Harness.exe')
+    Cli = [IO.Path]::Combine($InstallLocation, 'resources\runtime\cli\bin\dsh.cmd')
   }
 }
 
@@ -502,7 +512,7 @@ function Get-WerdenDesktopPaths {
 # ---------------------------------------------------------------------------------------------------------------
 function Get-WerdenDesktopProfilePath {
   param([Parameter(Mandatory = $true)][string]$DshHome)
-  return (Join-Path $DshHome 'profiles\desktop\package.json')
+  return [IO.Path]::Combine($DshHome, 'profiles\desktop\package.json')
 }
 
 function Test-WerdenDesktopProfileJson {
@@ -515,7 +525,7 @@ function Test-WerdenDesktopProfileJson {
     $bundles = @($pkg.dsh.profile.bundles)
   }
   $deps = @()
-  if ($pkg.PSObject.Properties['dependencies'] -and $pkg.dependencies) { $deps = @($pkg.dependencies.PSObject.Properties.Name) }
+  if ($pkg.PSObject.Properties['dependencies'] -and $pkg.dependencies) { $deps = @($pkg.dependencies.PSObject.Properties | ForEach-Object { $_.Name }) }
   return (($bundles -contains '@deepseek-ai/dsh-desktop-host') -or ($deps -contains '@deepseek-ai/dsh-desktop-host'))
 }
 

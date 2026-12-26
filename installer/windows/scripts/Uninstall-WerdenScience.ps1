@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Removes only the Werden Science parts (design v2 §7.2).
 
@@ -53,11 +53,10 @@ try {
 
   $exit = Get-WerdenExitCode -Name 'Success'
 } catch {
-  $inner = $_.Exception
-  while ($inner -and -not ($inner -is [WerdenInstallerError]) -and $inner.InnerException) { $inner = $inner.InnerException }
-  if ($inner -is [WerdenInstallerError]) {
-    $exit = Get-WerdenExitCode -Name $inner.CodeName
-    Write-WerdenLog -Log $log -Message ("error {0}: {1}" -f $inner.CodeName, $inner.Message)
+  $codeName = Get-WerdenErrorCodeName -Exception $_.Exception
+  if ($codeName) {
+    $exit = Get-WerdenExitCode -Name $codeName
+    Write-WerdenLog -Log $log -Message ("error {0}: {1}" -f $codeName, $_.Exception.Message)
   } else {
     $exit = Get-WerdenExitCode -Name 'Unexpected'
     Write-WerdenLog -Log $log -Message ("unexpected: {0}" -f $_.Exception.ToString())

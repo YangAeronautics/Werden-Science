@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Stages and verifies the offline installer payload (design v2 §2.1, §3, §5).
 
@@ -25,12 +25,15 @@ param(
   [Parameter(Mandatory = $true)][string]$ThirdPartyLicenses,
   [Parameter(Mandatory = $true)][string]$NsisLicense,
   [Parameter(Mandatory = $true)][string]$OutDir,
-  [string]$PinsPath = (Join-Path $PSScriptRoot '..\pins.json'),
-  [string]$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path,
+  # Defaults resolved below: Windows PowerShell 5.1 leaves $PSScriptRoot empty inside param() defaults.
+  [string]$PinsPath,
+  [string]$RepoRoot,
   [ValidateSet('none', 'dsh-installer', 'plugin-tgz', 'payload-file')][string]$Tamper = 'none'
 )
 
 $ErrorActionPreference = 'Stop'
+if (-not $PinsPath) { $PinsPath = Join-Path $PSScriptRoot '..\pins.json' }
+if (-not $RepoRoot) { $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path }
 Import-Module (Join-Path $PSScriptRoot '..\scripts\WerdenInstaller.psm1') -Force
 
 function Fail([string]$msg) { throw "PAYLOAD BUILD FAILED: $msg" }
@@ -83,7 +86,25 @@ Copy-Item -LiteralPath $DshInstaller -Destination (Join-Path $OutDir 'dsh')
 foreach ($name in @($release.packages | ForEach-Object { $_.tarball }) + 'SHA256SUMS', 'release-manifest.json') {
   Copy-Item -LiteralPath (Join-Path $ReleaseDir $name) -Destination (Join-Path $OutDir 'plugins')
 }
-Copy-Item -Path (Join-Path $PnpmStore '*') -Destination (Join-Path $OutDir 'pnpm-store') -Recurse
+# Copy the content-addressed store only. pnpm keeps junctions back to the builder project under
+# <store>/v*/projects; following them would embed that project's whole node_modules (seen: +1.39 GB).
+# Reparse points are rejected outright so nothing outside the store can be pulled in.
+$storeRoot = (Resolve-Path -LiteralPath $PnpmStore).Path.TrimEnd('\')
+foreach ($item in Get-ChildItem -LiteralPath $storeRoot -Recurse -Force -Attributes ReparsePoint -ErrorAction SilentlyContinue) {
+  $rel = $item.FullName.Substring($storeRoot.Length + 1)
+  if ($rel -notmatch '^v\d+\\projects(\\|$)') { Fail "offline pnpm store contains a reparse point outside projects\: $rel" }
+}
+$storeOut = Join-Path $OutDir 'pnpm-store'
+foreach ($top in Get-ChildItem -LiteralPath $storeRoot -Force) {
+  if ($top.PSIsContainer) {
+    $dst = Join-Path $storeOut $top.Name
+    [void](New-Item -ItemType Directory -Force -Path $dst)
+    foreach ($child in Get-ChildItem -LiteralPath $top.FullName -Force) {
+      if ($child.Name -eq 'projects') { continue }
+      Copy-Item -LiteralPath $child.FullName -Destination $dst -Recurse
+    }
+  } else { Copy-Item -LiteralPath $top.FullName -Destination $storeOut }
+}
 foreach ($s in 'WerdenInstaller.psm1', 'Install-WerdenScience.ps1', 'Uninstall-WerdenScience.ps1') {
   Copy-Item -LiteralPath (Join-Path $PSScriptRoot "..\scripts\$s") -Destination (Join-Path $OutDir 'scripts')
 }

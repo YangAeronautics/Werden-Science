@@ -1,0 +1,182 @@
+name: Windows Offline Installer
+
+# PR / push: Pester + NSIS compile smoke with a synthetic payload (no official installer download).
+# workflow_dispatch with full=true: download and verify the pinned official installer and the Release
+# plugin tarballs, build the offline pnpm store, stage the real payload and compile the full exe.
+# This workflow never runs the installer and never publishes anything.
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/windows-installer.yml
+      - installer/windows/**
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/windows-installer.yml
+      - installer/windows/**
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Build the full offline exe (downloads the official installer and Release assets)
+        type: boolean
+        default: false
+      release_tag:
+        description: GitHub Release tag whose plugin tarballs are embedded (full build only)
+        type: string
+        default: v0.2.0
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-installer-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # NSIS is pinned to 3.13 from the official SourceForge file page. The published SHA-256 is checked before use;
+  # nothing is installed system-wide, makensis is called by full path from a workspace directory.
+  NSIS_VERSION: '3.13'
+  NSIS_ZIP_URL: https://sourceforge.net/projects/nsis/files/NSIS%203/3.13/nsis-3.13.zip/download
+  NSIS_ZIP_SHA256: ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8
+
+jobs:
+  test-and-smoke:
+    name: Pester + NSIS compile smoke
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Fetch NSIS ${{ env.NSIS_VERSION }} (portable zip, hash-pinned)
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'nsis.zip'
+          curl.exe -q --location --fail --silent --show-error --proto '=https' --proto-redir '=https' --output $zip $env:NSIS_ZIP_URL
+          $actual = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $env:NSIS_ZIP_SHA256) { throw "NSIS zip SHA-256 mismatch: $actual" }
+          Expand-Archive $zip -DestinationPath (Join-Path $env:RUNNER_TEMP 'nsis')
+          $mk = Get-ChildItem (Join-Path $env:RUNNER_TEMP 'nsis') -Recurse -Filter makensis.exe | Select-Object -First 1
+          "MAKENSIS=$($mk.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "NSIS_COPYING=$(Join-Path $mk.DirectoryName 'COPYING')" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          & $mk.FullName /VERSION
+
+      - name: Pester (Windows PowerShell 5.1, Pester 3.4 — the installer's target runtime)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Get-Module -ListAvailable Pester | Where-Object { $_.Version -eq [version]'3.4.0' })) {
+            Install-Module Pester -RequiredVersion 3.4.0 -Scope CurrentUser -Force -SkipPublisherCheck
+          }
+          Import-Module Pester -RequiredVersion 3.4.0
+          $r = Invoke-Pester -Path installer\windows\tests -PassThru -OutputFile pester-results.xml -OutputFormat NUnitXml
+          if ($r.FailedCount -gt 0 -or $r.TotalCount -eq 0) { throw "Pester: $($r.FailedCount) failed of $($r.TotalCount)" }
+
+      - name: Compile smoke exe (synthetic payload, never releasable)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $p = Join-Path $env:RUNNER_TEMP 'smoke-payload'
+          .\installer\windows\build\New-SmokePayload.ps1 -OutDir $p -NsisLicense $env:NSIS_COPYING
+          Push-Location installer\windows\nsis
+          & $env:MAKENSIS /V3 /DPRODUCT_VERSION=0.0.0-ci "/DPAYLOAD_DIR=$p" "/DOUTFILE=$env:RUNNER_TEMP\WerdenScienceSetup-smoke.exe" WerdenScienceSetup.nsi
+          if ($LASTEXITCODE -ne 0) { throw "makensis exit $LASTEXITCODE" }
+          Pop-Location
+          "smoke exe bytes: $((Get-Item "$env:RUNNER_TEMP\WerdenScienceSetup-smoke.exe").Length)"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pester-results
+          path: pester-results.xml
+          if-no-files-found: ignore
+
+  full-build:
+    name: Full offline exe (manual)
+    if: github.event_name == 'workflow_dispatch' && inputs.full
+    needs: test-and-smoke
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Fetch NSIS ${{ env.NSIS_VERSION }} (portable zip, hash-pinned)
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'nsis.zip'
+          curl.exe -q --location --fail --silent --show-error --proto '=https' --proto-redir '=https' --output $zip $env:NSIS_ZIP_URL
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:NSIS_ZIP_SHA256) { throw 'NSIS zip SHA-256 mismatch' }
+          Expand-Archive $zip -DestinationPath (Join-Path $env:RUNNER_TEMP 'nsis')
+          $mk = Get-ChildItem (Join-Path $env:RUNNER_TEMP 'nsis') -Recurse -Filter makensis.exe | Select-Object -First 1
+          "MAKENSIS=$($mk.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "NSIS_COPYING=$(Join-Path $mk.DirectoryName 'COPYING')" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+
+      - name: Download pinned official installer and Release assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          $in = 'C:\wi'; New-Item -ItemType Directory -Force "$in\dsh", "$in\rel" | Out-Null
+          $pins = Get-Content installer\windows\pins.json -Raw | ConvertFrom-Json
+          curl.exe -q --location --fail --silent --show-error --proto '=https' --tlsv1.2 --max-filesize 400000000 --output "$in\dsh\$($pins.dsh.file)" $pins.dsh.url
+          gh release download $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --dir "$in\rel" --pattern '*.tgz' --pattern 'SHA256SUMS' --pattern 'release-manifest.json'
+          $ver = ((Get-Content "$in\rel\release-manifest.json" -Raw | ConvertFrom-Json).version)
+          curl.exe -q --fail --silent --show-error --output "$in\dsh-npm.tgz" "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-$($pins.dsh.version).tgz"
+          tar -xzf "$in\dsh-npm.tgz" -C $in package/LICENSE
+          Copy-Item "$in\package\LICENSE" "$in\LICENSE-DeepSeekHarness.txt"
+          "PLUGIN_VERSION=$ver" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Build offline pnpm store (win32-x64, no scripts)
+        shell: pwsh
+        run: |
+          # Strip model/service credentials from this step (team rule; nothing here needs them).
+          Get-ChildItem env: | Where-Object { $_.Name -match '^(ANTHROPIC|OPENAI|DEEPSEEK|GEMINI|OPENROUTER|MINERU|VISION|WERDEN_LLM)' } | ForEach-Object { Remove-Item "env:$($_.Name)" }
+          npm install -g pnpm@10.28.2
+          $w = 'C:\wi'; New-Item -ItemType Directory -Force "$w\proj", "$w\store" | Out-Null
+          $m = Get-Content "$w\rel\release-manifest.json" -Raw | ConvertFrom-Json
+          $ov = [ordered]@{}; foreach ($pk in $m.packages) { $ov[$pk.name] = "file:../rel/$($pk.tarball)" }
+          [ordered]@{ name = 'werden-offline-store-builder'; private = $true; version = '0.0.0'
+            dependencies = [ordered]@{ '@werden-science/dsh-science' = $ov['@werden-science/dsh-science'] }
+            pnpm = [ordered]@{ overrides = $ov; supportedArchitectures = [ordered]@{ os = @('win32'); cpu = @('x64'); libc = @() } } } |
+            ConvertTo-Json -Depth 6 | Set-Content "$w\proj\package.json" -Encoding ascii
+          'packages: []' | Set-Content "$w\proj\pnpm-workspace.yaml" -Encoding ascii
+          Push-Location "$w\proj"
+          $env:CI = 'true'
+          pnpm install --ignore-scripts --store-dir "$w\store" --package-import-method copy
+          if ($LASTEXITCODE -ne 0) { throw "pnpm install exit $LASTEXITCODE" }
+          Pop-Location
+          # Third-party license list from the store closure plus the verified canvas supplement.
+          node installer\windows\build\gen-third-party.cjs "$w\proj\pnpm-lock.yaml" "$w\store" "$w\THIRD-PARTY-LICENSES.txt"
+          $sup = 'scripts\github-bundle-license-supplements\napi-rs-canvas-win32-x64-msvc-0.1.100-LICENSE.txt'
+          Add-Content "$w\THIRD-PARTY-LICENSES.txt" ("`n" + ('=' * 78) + "`n@napi-rs/canvas-win32-x64-msvc@0.1.100 license supplement (see scripts/github-bundle-license-supplements.json)`n`n" + (Get-Content $sup -Raw))
+
+      - name: Stage payload and compile full exe
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $w = 'C:\wi'; $pins = Get-Content installer\windows\pins.json -Raw | ConvertFrom-Json
+          .\installer\windows\build\New-InstallerPayload.ps1 -DshInstaller "$w\dsh\$($pins.dsh.file)" -ReleaseDir "$w\rel" -PnpmStore "$w\store" `
+            -DshLicense "$w\LICENSE-DeepSeekHarness.txt" -ThirdPartyLicenses "$w\THIRD-PARTY-LICENSES.txt" -NsisLicense $env:NSIS_COPYING -OutDir "$w\payload"
+          Push-Location installer\windows\nsis
+          & $env:MAKENSIS /V3 "/DPRODUCT_VERSION=$env:PLUGIN_VERSION" "/DPAYLOAD_DIR=$w\payload" "/DOUTFILE=$w\WerdenScienceSetup-$env:PLUGIN_VERSION.exe" WerdenScienceSetup.nsi
+          if ($LASTEXITCODE -ne 0) { throw "makensis exit $LASTEXITCODE" }
+          Pop-Location
+          $exe = Get-Item "$w\WerdenScienceSetup-$env:PLUGIN_VERSION.exe"
+          if ($exe.Length -gt [long]$pins.limits.maxInstallerBytes) { throw "exe $($exe.Length) bytes exceeds cap" }
+          "exe bytes: $($exe.Length)  sha256: $((Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower())"
+
+      - name: Upload unsigned exe (internal artifact, not a release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: werden-science-offline-installer-unsigned
+          path: C:\wi\WerdenScienceSetup-*.exe
+          retention-days: 7

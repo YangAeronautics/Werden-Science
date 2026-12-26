@@ -1,4 +1,4 @@
-# Pester tests for the offline installer orchestration module (design v2 §3, §6, §7).
+﻿# Pester tests for the offline installer orchestration module (design v2 §3, §6, §7).
 # Syntax is Pester 3.4 compatible (Windows PowerShell 5.1 ships 3.4) and also runs on Pester 5.
 # These tests never launch an installer, the official Desktop, or the Desktop CLI.
 
@@ -18,9 +18,8 @@ function Write-Bytes([string]$Path, [byte[]]$Bytes) {
 
 function Get-CodeName([scriptblock]$Action) {
   try { & $Action; return '<no error>' } catch {
-    $e = $_.Exception
-    while ($e -and -not ($e -is [WerdenInstallerError]) -and $e.InnerException) { $e = $e.InnerException }
-    if ($e -is [WerdenInstallerError]) { return $e.CodeName }
+    $name = Get-WerdenErrorCodeName -Exception $_.Exception
+    if ($name) { return $name }
     return '<other: ' + $_.Exception.Message + '>'
   }
 }
@@ -413,5 +412,18 @@ Describe 'run log (design v2 §6.1)' {
     $root = New-TestRoot
     try { { New-WerdenRunLog -Kind install -RunId '..\x' -LogDir $root } | Should Throw }
     finally { Remove-Item -Recurse -Force $root }
+  }
+}
+
+Describe 'source encoding (Windows PowerShell 5.1 reads BOM-less UTF-8 as the ANSI code page)' {
+  It 'keeps a UTF-8 BOM on every PowerShell source so Chinese literals survive' {
+    $roots = Join-Path $here '..'
+    # Filter by extension explicitly: on Windows PowerShell 5.1 -Include is ignored together with -LiteralPath.
+    $sources = @(Get-ChildItem -LiteralPath $roots -Recurse -File | Where-Object { $_.Extension -in '.ps1', '.psm1' })
+    $sources.Count | Should BeGreaterThan 4
+    foreach ($f in $sources) {
+      $b = [IO.File]::ReadAllBytes($f.FullName)
+      ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF) | Should Be $true
+    }
   }
 }

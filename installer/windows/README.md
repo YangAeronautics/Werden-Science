@@ -67,14 +67,28 @@
 
 两个开关都只在测试时使用：没有 `WERDEN_INSTALLER_TEST_MODE=1`，阈值覆盖不生效；坏包目录会被显式标记。
 
+## 构建工具：NSIS 3.13（固定版本）
+
+- **来源**：NSIS 官方 SourceForge 文件页 `https://sourceforge.net/projects/nsis/files/NSIS%203/3.13/` 上的便携包 `nsis-3.13.zip`。
+- **校验值**（页面公布值，与本机下载核对一致）：
+  - SHA-1 `db14f8af2ea346b786c6ae19343f61aaf5e09b8e`
+  - MD5 `530e3623c077cba879ed2ae6e13be362`
+  - SHA-256 `ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8`
+- **只解压，不安装**：不提权、不写注册表、不改 PATH，按完整路径调用 `makensis.exe`。winget 上的 `NSIS.NSIS` 只提供机器级安装器（需要 UAC），不采用。
+- **CI（正式构建路径）**：`.github/workflows/windows-installer.yml` 在 `windows-latest` 上按同一 URL 下载，先核对 SHA-256，再用完整路径调用。
+  - PR 和 push：跑 Pester，再用合成 payload 做一次编译冒烟。
+  - 手动触发且 `full=true`：下载并校验官方 installer 与 Release 附件，构建离线 pnpm store，编译完整 exe。产物是未签名的内部 artifact，**不是发布产物**。
+- 本机编译只算预检证据，不算发布产物。
+
 ## 构建
 
 ```powershell
-# 1) 准备输入（CI 负责下载）：官方 installer、Release 附件目录、离线 pnpm store、DSH LICENSE、第三方许可清单、NSIS 许可
+# 1) 准备输入（CI 负责下载）：官方 installer、Release 附件目录、离线 pnpm store、DSH LICENSE、第三方许可清单（build/gen-third-party.cjs 生成）、NSIS 许可
 ./build/New-InstallerPayload.ps1 -DshInstaller <exe> -ReleaseDir <dir> -PnpmStore <dir> `
   -DshLicense <txt> -ThirdPartyLicenses <txt> -NsisLicense <txt> -OutDir build/payload
 # 2) 编译
-makensis /DPRODUCT_VERSION=<x.y.z> /DPAYLOAD_DIR=..\build\payload nsis/WerdenScienceSetup.nsi
+<nsis-3.13>\makensis.exe /DPRODUCT_VERSION=<x.y.z> /DPAYLOAD_DIR=<payload> nsis/WerdenScienceSetup.nsi
+# 路径注意：pnpm store 的内容文件名很长，payload 放在短的 ASCII 路径下（例如 C:\wi\payload），否则 makensis 会超出 MAX_PATH 打不开文件。
 ```
 
 ## 测试
