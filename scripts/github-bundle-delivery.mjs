@@ -263,6 +263,37 @@ export function checkPatch(source) {
   for (const name of directories.keys()) if (name !== internal + 'contracts') check(names.has(name), `missing patch plugin: ${name}`)
 }
 
+/** Standalone calc is a second installable bundle; its patch inserts only the shared werden-calc row. */
+export function checkCalcPatch(source) {
+  const patch = yaml.load(source, { schema })
+  check(Array.isArray(patch) && patch.length === 1 && Array.isArray(patch[0]?.insert), 'invalid calc patch operations')
+  const rows = patch[0].insert
+  check(rows.length === 1, 'calc bundle patch must insert exactly one row')
+  check(rows[0]?.id === 'werden-calc' && rows[0]?.name === '@werden-science/dsh-calc',
+    'calc bundle patch must insert werden-calc')
+}
+
+/**
+ * The flattened science distribution still has one profile entry bundle.
+ * Calc may also declare dsh.bundle so it can be installed on its own; other
+ * vendored packages must not.
+ */
+export function checkInternalBundle(pkg, patchText) {
+  if (pkg.name === entry) {
+    check(pkg.dsh?.bundle?.patch === './cordis.patch.yml', 'invalid bundle patch path')
+    check(typeof patchText === 'string' && patchText.length, `${pkg.name} missing cordis.patch.yml`)
+    checkPatch(patchText)
+    return
+  }
+  if (pkg.name === `${internal}calc`) {
+    check(pkg.dsh?.bundle?.patch === './cordis.patch.yml', 'invalid calc bundle patch path')
+    check(typeof patchText === 'string' && patchText.length, `${pkg.name} missing cordis.patch.yml`)
+    checkCalcPatch(patchText)
+    return
+  }
+  check(pkg.dsh?.bundle === undefined, 'unexpected second bundle')
+}
+
 export function validateAssetPaths(pkg, files) {
   function present(path) {
     check(typeof path === 'string' && !path.includes('\\') && !path.includes(':') && !path.startsWith('/') &&
@@ -359,11 +390,8 @@ function validateInternal(node, pkg, release, record, files, get, compileBaselin
     check(locale && Object.keys(locale).length, `empty locale: ${pkg.name}`)
     if (locale.meta?.detail) need(locale.meta.detail.replace(/^\.\//, ''))
   }
-  if (pkg.name === entry) {
-    check(pkg.dsh?.bundle?.patch === './cordis.patch.yml', 'invalid bundle patch path')
-    need('cordis.patch.yml')
-    checkPatch(text(get('cordis.patch.yml')))
-  } else check(pkg.dsh?.bundle === undefined, 'unexpected second bundle')
+  if (pkg.name === entry || pkg.name === `${internal}calc`) need('cordis.patch.yml')
+  checkInternalBundle(pkg, files.has('cordis.patch.yml') ? text(get('cordis.patch.yml')) : undefined)
   if (['resume-session', 'calc'].includes(suffix)) need('NOTICE.md')
   if (suffix === 'bridge') {
     const ids = Array.from({ length: 17 }, (_, i) => String(i + 1).padStart(2, '0'))

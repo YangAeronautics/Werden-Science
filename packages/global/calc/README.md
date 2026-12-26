@@ -24,3 +24,4 @@ The plugin adds three tool schemas to sessions where it is installed. It does no
 - `maxBits` cannot be configured above 1,000,000, and expressions cannot be configured above 4096 characters.
 - Preset assignment (experiment, math, writing) is not wired here. That waits on a separate host check. Calc remains a standalone global package and must not depend on other `@werden-science/*` packages.
 - A pinned public install spec for this bundle shape is not recorded here. Published `@werden-science/dsh-calc@0.2.0` currently has no `dsh.bundle` declaration.
+- Science already inserts `werden-calc`. Installing this calc bundle into a profile that already has the science bundle would insert that same row id twice. Standalone calc is for profiles that do not already assemble science.

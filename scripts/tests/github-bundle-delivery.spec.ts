@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   assertSourceGit,
+  checkCalcPatch,
+  checkInternalBundle,
   validateAssetPaths,
   validateCompatRange,
   validateHostRanges,
@@ -104,6 +106,24 @@ describe('github-bundle-delivery strategy B', () => {
     ])
     expect(() => validateAssetPaths(pkg, files)).not.toThrow()
     expect(() => validateAssetPaths(pkg, new Set(['dist/types/jws/flattened/module.d.ts']))).toThrow(/missing export/)
+  })
+
+  it('allows the science entry bundle and a standalone calc bundle, and rejects any other second bundle', () => {
+    const calcPatch = "- insert:\n    - id: werden-calc\n      name: '@werden-science/dsh-calc'\n"
+    expect(() => checkCalcPatch(calcPatch)).not.toThrow()
+    expect(() => checkInternalBundle({
+      name: '@werden-science/dsh-calc',
+      dsh: { bundle: { patch: './cordis.patch.yml' } },
+    }, calcPatch)).not.toThrow()
+    expect(() => checkInternalBundle({ name: '@werden-science/dsh-workspace' }, undefined)).not.toThrow()
+    expect(() => checkInternalBundle({
+      name: '@werden-science/dsh-workspace',
+      dsh: { bundle: { patch: './cordis.patch.yml' } },
+    }, "- insert:\n    - id: werden-workspace\n      name: '@werden-science/dsh-workspace'\n")).toThrow(/unexpected second bundle/)
+    expect(() => checkInternalBundle({
+      name: '@werden-science/dsh-calc',
+    }, calcPatch)).toThrow(/invalid calc bundle patch path/)
+    expect(() => checkCalcPatch("- insert:\n    - id: other\n      name: '@werden-science/dsh-calc'\n")).toThrow(/werden-calc/)
   })
 
   it('requires a clean source git HEAD matching --source-commit', () => {
