@@ -693,7 +693,7 @@ describe('@werden-science/dsh-figure-studio Batch 2 capabilities', () => {
     expect(studio).toBeDefined()
     const figuresSpec = ws.agents.get('werden-figures')!
     const experimentSpec = ws.agents.get('werden-experiment')!
-    expect(engine.domainFor(figuresSpec).tools).toHaveLength(10)
+    expect(engine.domainFor(figuresSpec).tools).toHaveLength(8)
     expect(engine.domainFor(experimentSpec).tools).toHaveLength(6)
 
     // Disposing the service fiber must clean up specialist domains, sidecar, and context property
@@ -705,7 +705,7 @@ describe('@werden-science/dsh-figure-studio Batch 2 capabilities', () => {
 
     // Ensure createFigureStudioTools still works without throwing on catalog lookup
     const tools = createFigureStudioTools(studio)
-    expect(tools).toHaveLength(10)
+    expect(tools).toHaveLength(8)
 
     await engine.dispose()
     await wsFiber.dispose()

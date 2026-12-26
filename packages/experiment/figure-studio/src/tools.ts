@@ -13,7 +13,6 @@ import {
   getFigurePlottingCatalog,
 } from './plotting-catalog.ts'
 import { turnProvenance } from '@werden-science/dsh-agents'
-import type { FigureVectorizeEffort } from './svg-vectorizer.ts'
 import {
   FIGURE_RENDER_MODES,
   FIGURE_SOURCE_KINDS,
@@ -730,7 +729,7 @@ export function createFigureStudioTools(
   const materialImageTool = defineTool({
     name: 'werden_material_image_resolve',
     description:
-      '根据素材库图表 materialId 解析原图切图的本地安全路径与元信息，便于 read_image 审阅构图或作为参考图传入 werden_figure_generate_concept / werden_figure_vectorize_svg。',
+      '根据素材库图表 materialId 解析原图切图的本地安全路径与元信息，便于 read_image 审阅构图。',
     parameters: {
       materialId: { type: 'string', required: true, description: '共享素材库图表 ID（先用 werden_figure_list 检索获得）。' },
     },
@@ -760,7 +759,7 @@ export function createFigureStudioTools(
           type: 'text',
           text: value.degraded
             ? `素材切图解析失败（${value.materialId}）：${value.reason}`
-            : `已解析素材 ${value.materialId} [${value.figureTaxonomy}] 切图：${value.relativePath}（${value.sizeBytes} B，绝对路径：${value.imagePath}）。可用 read_image 审阅构图，或传给 werden_figure_generate_concept 作为风格/版式参考（仅借构图，禁挪用文字与数据）。`,
+            : `已解析素材 ${value.materialId} [${value.figureTaxonomy}] 切图：${value.relativePath}（${value.sizeBytes} B，绝对路径：${value.imagePath}）。可用 read_image 审阅构图（仅借构图，禁挪用文字与数据）。`,
         },
       ],
       presentationMeta: (_args, value) => ({
@@ -814,289 +813,6 @@ export function createFigureStudioTools(
           degraded: true,
           reason: error instanceof Error ? error.message : String(error),
         }
-      }
-    },
-  })
-
-  const generateConceptTool = defineTool({
-    name: 'werden_figure_generate_concept',
-    description:
-      '基于可选的素材库参考原图（referenceMaterialIds）调用图像生成模型，在 kind="figure" 对象 assets/ 下生成科研机理图/架构图/Figure 1 概念底稿（纯白底、矢量友好）。严禁用于捏造实测数据曲线；慢车道出图后先请研究者确认底稿，再调用 werden_figure_vectorize_svg 转为分层可编辑 SVG。',
-    parameters: {
-      prompt: { type: 'string', required: true, description: '清晰、结构化的画面与模块描述（含主阅读流、模块关系与准确标签）。' },
-      filename: { type: 'string', description: '可选：底稿文件名（如 concept_v1.png），默认 concept_v1。' },
-      userConfirmed: { type: 'boolean', description: '只在研究者明确确认此构图时记录，不作为生图或数据绘图的前置条件。' },
-      singleClaim: { type: 'string', description: '可选：该图唯一要论证的核心论点（写入 figure.json）。' },
-      rhetoricalRole: { type: 'string', description: '可选：修辞角色（如 pipeline / prior-vs-ours / overview-framework / concept）。' },
-      lane: { type: 'string', enum: ['slow_design', 'fast_direct'], description: '慢车道（默认，出底稿后请用户确认再矢量化）或快车道（一条龙）。' },
-      journal: { type: 'string', description: `目标期刊预设：${Object.keys(JOURNAL_SPECS).join(', ')}，默认 nature。` },
-      palette: { type: 'string', description: '可选：调色板 ID（如 okabe_ito、npg、nature_restrained）。' },
-      aspectRatio: { type: 'string', description: '可选：画幅比例（如 16:9、2:1、4:3），会写入提示词以兼容忽略 size 的中转站。' },
-      widthMm: { type: 'number', description: '可选：目标物理宽度（毫米）。' },
-      heightMm: { type: 'number', description: '可选：目标物理高度（毫米）。' },
-      size: { type: 'string', description: '可选：请求像素分辨率（如 1536x864、1536x1024）。' },
-      quality: { type: 'string', description: '可选：请求质量档位（如 high）。' },
-      model: { type: 'string', description: '可选：覆盖默认生图模型（如 gpt-image-2.5-sunburst / gpt-image-2.5-flare）。' },
-      referenceMaterialIds: { type: 'array', items: { type: 'string' }, description: '可选：1–N 个素材库图表 materialId，自动解析原图走 images/edits 参考构图与视觉编码。' },
-      objectId: { type: 'string', description: '推荐：目标 kind="figure" 对象 UUID；不传时按 topicId 自动创建新对象。' },
-      topicId: { type: 'string', description: '可选：归属课题 ID 或 slug。' },
-      nodeId: { type: 'string', description: '可选：关联画布图表节点 ID。' },
-      targetQuestionId: { type: 'string', description: '可选：目标科学问题 ID 或编号（如 "Q1"），生成后自动挂载到演进画布对应问题下。' },
-    },
-    output: {
-      schema: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          objectId: { type: 'string', required: true },
-          version: { type: 'number', required: true },
-          draftRevision: { type: 'number', required: true },
-          address: { type: 'string', required: true },
-          assetName: { type: 'string', required: true },
-          assetPath: { type: 'string', required: true },
-          relativePath: { type: 'string', required: true },
-          previewUrl: { type: 'string', required: true },
-          model: { type: 'string', required: true },
-          endpointUsed: { type: 'string', required: true },
-          compiledPrompt: { type: 'string', required: true },
-          revisedPrompt: { type: 'string', required: true },
-          referenceMaterialIds: { type: 'array', required: true, items: { type: 'string' } },
-          figureDocumentWritten: { type: 'boolean', required: true },
-          awaitingUserConfirmation: { type: 'boolean', required: true },
-          degraded: { type: 'boolean', required: true },
-          reason: { type: 'string', required: true },
-        },
-      },
-      render: (_args, value) => [
-        {
-          type: 'text',
-          text: value.degraded && !value.assetName
-            ? `AI 概念生图已降级（仅返回简报）：${value.reason}`
-            : [
-                `已通过 ${value.model}（${value.endpointUsed}）生成科研概念底稿 ${value.relativePath}${value.objectId ? `（figure 对象 ${value.objectId}）` : ''}。`,
-                value.referenceMaterialIds.length > 0
-                  ? `参考素材库构图：${value.referenceMaterialIds.join('、')}。`
-                  : '',
-                value.awaitingUserConfirmation
-                  ? '慢车道暂停点：请用 read_image 检视并向研究者展示底稿；确认构图满意后再调用 werden_figure_vectorize_svg 转成分层可编辑 SVG。'
-                  : '可直接调用 werden_figure_vectorize_svg 将底稿拆解为 Tavotto 可编辑分层 SVG。',
-                value.degraded && value.reason ? `注意（降级）：${value.reason}` : '',
-              ]
-                .filter(Boolean)
-                .join('\n'),
-        },
-      ],
-      presentationMeta: (_args, value) => ({
-        kind: value.objectId ? 'figure' : 'tavotto',
-        title: value.assetName ? `科研概念底稿 · ${value.assetName}` : '科研概念图简报（未配置生图服务）',
-        summary: value.degraded && !value.assetName
-          ? value.reason
-          : `${value.model} · ${value.awaitingUserConfirmation ? '待确认后转分层 SVG' : '已落盘 assets/'}${value.referenceMaterialIds.length ? ` · 参考 ${value.referenceMaterialIds.length} 份素材` : ''}`,
-        deliverable: Boolean(value.assetName),
-        ...(value.assetName
-          ? {
-              address: value.address,
-              deliverableKind: value.objectId ? 'figure' : 'file',
-              version: value.version || null,
-            }
-          : {}),
-        objectId: value.objectId,
-        previewUrl: value.previewUrl,
-        degraded: value.degraded,
-        degradedReason: value.reason,
-        reason: value.reason,
-      }),
-    },
-    async execute(args, exec) {
-      exec.signal.throwIfAborted()
-      if (!args.prompt || !args.prompt.trim()) {
-        throw new ToolArgsError(['必须提供 prompt'])
-      }
-      const journal = args.journal?.trim().toLowerCase() as JournalThemeId | undefined
-      if (journal && !(journal in JOURNAL_SPECS)) {
-        throw new ToolArgsError([`不支持的期刊预设：${args.journal}；可选：${Object.keys(JOURNAL_SPECS).join(', ')}`])
-      }
-      const provenance = objectProvenance?.(exec)
-      const res = await studio.generateConceptFigure({
-        prompt: args.prompt,
-        ...(args.userConfirmed !== undefined ? { userConfirmed: args.userConfirmed } : {}),
-        ...(args.filename ? { filename: args.filename } : {}),
-        ...(args.singleClaim ? { singleClaim: args.singleClaim } : {}),
-        ...(args.rhetoricalRole ? { rhetoricalRole: args.rhetoricalRole } : {}),
-        ...(args.lane === 'slow_design' || args.lane === 'fast_direct' ? { lane: args.lane } : {}),
-        ...(journal ? { journal } : {}),
-        ...(args.palette ? { palette: args.palette } : {}),
-        ...(args.aspectRatio ? { aspectRatio: args.aspectRatio } : {}),
-        ...(args.widthMm !== undefined ? { widthMm: args.widthMm } : {}),
-        ...(args.heightMm !== undefined ? { heightMm: args.heightMm } : {}),
-        ...(args.size ? { size: args.size } : {}),
-        ...(args.quality ? { quality: args.quality } : {}),
-        ...(args.model ? { model: args.model } : {}),
-        ...(Array.isArray(args.referenceMaterialIds) ? { referenceMaterialIds: args.referenceMaterialIds } : {}),
-        ...(args.objectId ? { objectId: args.objectId } : {}),
-        ...(args.topicId ? { topicId: args.topicId } : {}),
-        ...(args.nodeId ? { nodeId: args.nodeId } : {}),
-        ...(args.targetQuestionId ? { targetQuestionId: args.targetQuestionId } : {}),
-        ...(provenance ? { provenance } : {}),
-        signal: exec.signal,
-      })
-      return {
-        objectId: res.objectId ?? '',
-        version: res.version,
-        draftRevision: res.draftRevision,
-        address: res.address,
-        assetName: res.assetName,
-        assetPath: res.assetPath,
-        relativePath: res.relativePath,
-        previewUrl: res.previewUrl,
-        model: res.model,
-        endpointUsed: res.endpointUsed,
-        compiledPrompt: res.compiledPrompt,
-        revisedPrompt: res.revisedPrompt,
-        referenceMaterialIds: [...res.referenceMaterialIds],
-        figureDocumentWritten: res.figureDocumentWritten,
-        awaitingUserConfirmation: res.awaitingUserConfirmation,
-        degraded: res.degraded,
-        reason: res.reason,
-      }
-    },
-  })
-
-  const vectorizeSvgTool = defineTool({
-    name: 'werden_figure_vectorize_svg',
-    description:
-      '通过受控 Codex CLI 派发 Astra 模型将概念底稿（objects/<objectId>/assets/*.png）或素材原图拆解为 Tavotto 可编辑分层 SVG（显式毫米尺寸、语义 <g> 分组、真实可编辑 <text>、零内嵌位图），内置 Playwright 渲染并排对照脚本强制多轮视觉自查，落盘至 objects/<objectId>/draft/*.svg。',
-    parameters: {
-      objectId: { type: 'string', description: '推荐：目标 kind="figure" 对象 UUID；不传时按 topicId 创建新对象。' },
-      topicId: { type: 'string', description: '可选：归属课题 ID 或 slug。' },
-      nodeId: { type: 'string', description: '可选：关联画布图表节点 ID。' },
-      targetQuestionId: { type: 'string', description: '可选：目标科学问题 ID 或编号（如 "Q1"），生成后自动挂载到演进画布对应问题下。' },
-      sourceAssetName: { type: 'string', description: '可选：对象 assets/ 下待拆解的图片名（缺省自动取最新概念底稿）。' },
-      sourceMaterialId: { type: 'string', description: '可选：直接指定素材库图表 materialId 的原图作为构图骨架拆解源（仅借骨架，须在 extraInstructions 中指定替换的新文字/模块）。' },
-      outputFilename: { type: 'string', description: '可选：输出分层 SVG 文件名（如 fig1_arch.svg）。' },
-      journal: { type: 'string', description: `目标期刊预设：${Object.keys(JOURNAL_SPECS).join(', ')}，默认 nature。` },
-      widthMm: { type: 'number', description: '可选：SVG 物理宽度（毫米）。' },
-      heightMm: { type: 'number', description: '可选：SVG 物理高度（毫米）。' },
-      minReviewRounds: { type: 'number', description: '可选：要求 Astra 最少完成的视觉对照自查轮次（1–5，默认 2）。' },
-      extraInstructions: { type: 'string', description: '可选：给 Astra 的额外精细拆解/改字/配色约束。' },
-      allowEmbeddedRaster: { type: 'boolean', description: '可选：是否放行局部内嵌位图（默认 false，严格纯矢量）。' },
-      model: { type: 'string', description: '可选：覆盖默认拆解模型（默认读设置，缺省 auto/gpt-6.3-astra）。' },
-      reasoningEffort: {
-        type: 'string',
-        enum: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'],
-        description: '可选：覆盖 Codex reasoning effort（默认读设置，缺省 high）。',
-      },
-    },
-    output: {
-      schema: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          objectId: { type: 'string', required: true },
-          version: { type: 'number', required: true },
-          draftRevision: { type: 'number', required: true },
-          address: { type: 'string', required: true },
-          svgFilename: { type: 'string', required: true },
-          svgPath: { type: 'string', required: true },
-          relativePath: { type: 'string', required: true },
-          previewUrl: { type: 'string', required: true },
-          compareAssetName: { type: 'string', required: true },
-          comparePreviewUrl: { type: 'string', required: true },
-          model: { type: 'string', required: true },
-          reasoningEffort: { type: 'string', required: true },
-          roundsReported: { type: 'number', required: true },
-          visualComparisonVerified: { type: 'boolean', required: true },
-          auditPass: { type: 'boolean', required: true },
-          layerIds: { type: 'array', required: true, items: { type: 'string' } },
-          textCount: { type: 'number', required: true },
-          embeddedImageCount: { type: 'number', required: true },
-          auditIssues: { type: 'array', required: true, items: { type: 'string' } },
-          cliSummary: { type: 'string', required: true },
-          figureDocumentWritten: { type: 'boolean', required: true },
-          degraded: { type: 'boolean', required: true },
-          reason: { type: 'string', required: true },
-        },
-      },
-      render: (_args, value) => [
-        {
-          type: 'text',
-          text: [
-            `已由 ${value.model} 生成分层 SVG：${value.relativePath}。报告自查 ${value.roundsReported} 轮，视觉对照${value.visualComparisonVerified ? '有通过记录和对照图' : '未验证'}。`,
-            `静态可编辑门禁：${value.auditPass ? '通过' : '未完全通过'}（语义层 ${value.layerIds.length} 个：[${value.layerIds.join(', ')}]，可编辑 <text> ${value.textCount} 个，内嵌位图 ${value.embeddedImageCount} 个）。`,
-            value.compareAssetName ? `对照图已存入 assets/${value.compareAssetName}，建议用 read_image 复核后调 werden_tavotto_open 进右侧 Tavotto 精修。` : '可调 werden_tavotto_open 进右侧 Tavotto 精修，确认定稿后用 werden_figure_freeze 冻结快照。',
-            value.degraded && value.reason ? `警告（降级）：${value.reason}` : '',
-          ]
-            .filter(Boolean)
-            .join('\n'),
-        },
-      ],
-      presentationMeta: (_args, value) => ({
-        kind: value.objectId ? 'figure' : 'tavotto',
-        title: `分层可编辑 SVG · ${value.svgFilename}`,
-        summary: value.auditPass
-          ? `${value.model} · ${value.layerIds.length} 层 · ${value.textCount} 处可编辑文字 · 可直接进 Tavotto`
-          : value.reason || '分层 SVG 已生成，但存在静态门禁提示',
-        deliverable: !value.degraded,
-        address: value.address,
-        deliverableKind: value.objectId ? 'figure' : 'file',
-        version: value.version || null,
-        objectId: value.objectId,
-        previewUrl: value.previewUrl,
-        degraded: value.degraded,
-        degradedReason: value.reason,
-        reason: value.reason,
-      }),
-    },
-    async execute(args, exec) {
-      exec.signal.throwIfAborted()
-      const journal = args.journal?.trim().toLowerCase() as JournalThemeId | undefined
-      if (journal && !(journal in JOURNAL_SPECS)) {
-        throw new ToolArgsError([`不支持的期刊预设：${args.journal}；可选：${Object.keys(JOURNAL_SPECS).join(', ')}`])
-      }
-      const provenance = objectProvenance?.(exec)
-      const res = await studio.vectorizeFigureToSvg({
-        ...(args.objectId ? { objectId: args.objectId } : {}),
-        ...(args.topicId ? { topicId: args.topicId } : {}),
-        ...(args.nodeId ? { nodeId: args.nodeId } : {}),
-        ...(args.targetQuestionId ? { targetQuestionId: args.targetQuestionId } : {}),
-        ...(args.sourceAssetName ? { sourceAssetName: args.sourceAssetName } : {}),
-        ...(args.sourceMaterialId ? { sourceMaterialId: args.sourceMaterialId } : {}),
-        ...(args.outputFilename ? { outputFilename: args.outputFilename } : {}),
-        ...(journal ? { journal } : {}),
-        ...(args.widthMm !== undefined ? { widthMm: args.widthMm } : {}),
-        ...(args.heightMm !== undefined ? { heightMm: args.heightMm } : {}),
-        ...(args.minReviewRounds !== undefined ? { minReviewRounds: args.minReviewRounds } : {}),
-        ...(args.extraInstructions ? { extraInstructions: args.extraInstructions } : {}),
-        ...(args.allowEmbeddedRaster !== undefined ? { allowEmbeddedRaster: args.allowEmbeddedRaster } : {}),
-        ...(args.model ? { model: args.model } : {}),
-        ...(args.reasoningEffort ? { reasoningEffort: args.reasoningEffort as FigureVectorizeEffort } : {}),
-        ...(provenance ? { provenance } : {}),
-        signal: exec.signal,
-      })
-      return {
-        objectId: res.objectId ?? '',
-        version: res.version,
-        draftRevision: res.draftRevision,
-        address: res.address,
-        svgFilename: res.svgFilename,
-        svgPath: res.svgPath,
-        relativePath: res.relativePath,
-        previewUrl: res.previewUrl,
-        compareAssetName: res.compareAssetName,
-        comparePreviewUrl: res.comparePreviewUrl,
-        model: res.model,
-        reasoningEffort: res.reasoningEffort,
-        roundsReported: res.roundsReported,
-        visualComparisonVerified: res.visualComparisonVerified,
-        auditPass: res.audit.pass,
-        layerIds: [...res.audit.layerIds],
-        textCount: res.audit.textCount,
-        embeddedImageCount: res.audit.embeddedImageCount,
-        auditIssues: [...res.audit.issues],
-        cliSummary: res.cliSummary,
-        figureDocumentWritten: res.figureDocumentWritten,
-        degraded: res.degraded,
-        reason: res.reason,
       }
     },
   })
@@ -1280,8 +996,6 @@ export function createFigureStudioTools(
     auditTool,
     freezeTool,
     materialImageTool,
-    generateConceptTool,
-    vectorizeSvgTool,
     setupPanelsTool,
   ] as const
 }
