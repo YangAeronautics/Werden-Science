@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { DossierStore } from '@werden-science/dsh-workspace'
 import { FirstRunStore, PreferencesStore } from '@werden-science/dsh-workspace'
 import { handleFirstRunRoute } from '../src/first-run-routes.ts'
-import { probeMathLean, probePythonOcr, probeVisionEndpoint } from '../src/tool-probes.ts'
+import { isToolProbeRoute, probeMathLean, probePythonOcr } from '../src/tool-probes.ts'
 import { RuntimeBootstrapController } from '../src/runtime-bootstrap.ts'
 
 const dirs: string[] = []
@@ -53,18 +53,14 @@ describe('first-run routes, tool probes, and runtime bootstrap queue', () => {
     expect(ws.preferences.getProfile().interests).toEqual(['空气动力学', '机器学习'])
   })
 
-  it('handles vision, python, and lean probes gracefully when unconfigured or invalid', async () => {
+  it('handles python and lean probes gracefully when unconfigured or invalid and exposes only those probe routes', async () => {
     const ws = fakeWorkspace()
     const ctx = { get: () => undefined } as never
     const ac = new AbortController()
 
-    const visionEmpty = await probeVisionEndpoint(ctx, ws as never, {}, ac.signal)
-    expect(visionEmpty.ready).toBe(false)
-    expect(visionEmpty.degraded).toBe(true)
-
-    const visionBadUrl = await probeVisionEndpoint(ctx, ws as never, { endpoint: 'ftp://invalid' }, ac.signal)
-    expect(visionBadUrl.ready).toBe(false)
-    expect(visionBadUrl.code).toBe('VISION_INVALID_URL')
+    expect(isToolProbeRoute('settings/python/probe')).toBe(true)
+    expect(isToolProbeRoute('settings/math/probe')).toBe(true)
+    expect(isToolProbeRoute('settings/unknown/probe')).toBe(false)
 
     const leanMissing = await probeMathLean(ws as never, { leanCommand: join(ws.dir, 'nonexistent-lean-bin') }, ac.signal)
     expect(leanMissing.ready).toBe(false)
@@ -73,88 +69,6 @@ describe('first-run routes, tool probes, and runtime bootstrap queue', () => {
     const pyMissing = await probePythonOcr(ctx, ws as never, { pythonCommand: join(ws.dir, 'nonexistent-py') }, ac.signal)
     expect(pyMissing.ready).toBe(false)
     expect(pyMissing.code).toBe('PYTHON_EXEC_FAILED')
-  })
-
-  it('recognizes DSH host native multimodal model (deepseek-flash) in probeVisionEndpoint without external VLM key', async () => {
-    const ws = fakeWorkspace()
-    const ctx = { get: () => undefined } as never
-    const ac = new AbortController()
-    const host = {
-      modelCatalog: async () => ({
-        default: { provider: 'deepseek-official', model: 'deepseek-reasoner', reasoningEffort: 'high' },
-        routableProviders: ['deepseek-official'],
-        groups: [
-          {
-            id: 'deepseek-official',
-            name: 'DeepSeek',
-            models: [
-              { id: 'deepseek-reasoner', name: 'DeepSeek-Chat', inputModalities: ['text'] },
-              { id: 'deepseek-flash', name: 'DeepSeek-Chat', inputModalities: ['text', 'image'] },
-            ],
-          },
-        ],
-        failures: [],
-      }),
-    }
-
-    const res = await probeVisionEndpoint(ctx, ws as never, {}, ac.signal, host)
-    expect(res.ready).toBe(true)
-    expect(res.degraded).toBe(false)
-    expect(res.code).toBe('HOST_NATIVE_VISION')
-    expect(res.detail).toContain('DeepSeek-Chat')
-
-    // Unauthenticated werden-cloud must NOT be reported as ready native vision
-    const unauthCtx = {
-      get: (name: string) =>
-        name === 'werdenAccount'
-          ? { providerId: 'werden-cloud', getSnapshotSummary: async () => ({ status: 'signed_out' }) }
-          : undefined,
-    } as never
-    const cloudOnlyHost = {
-      modelCatalog: async () => ({
-        default: { provider: 'werden-cloud', model: 'gemini-4-neon' },
-        routableProviders: ['werden-cloud'],
-        groups: [
-          {
-            id: 'werden-cloud',
-            name: 'Werden 云',
-            models: [{ id: 'gemini-4-neon', name: 'Gemini 4 Neon', inputModalities: ['text', 'image'] }],
-          },
-        ],
-        failures: [],
-      }),
-    }
-    const unauthRes = await probeVisionEndpoint(unauthCtx, ws as never, {}, ac.signal, cloudOnlyHost)
-    expect(unauthRes.ready).toBe(false)
-  })
-
-  it('uses ctx.modelController.catalog for native vision when sessionController no longer exposes modelCatalog', async () => {
-    const ws = fakeWorkspace()
-    const ac = new AbortController()
-    const ctx = {
-      get: (name: string) =>
-        name === 'modelController'
-          ? {
-              catalog: async () => ({
-                default: { provider: 'deepseek-official', model: 'deepseek-reasoner' },
-                routableProviders: ['deepseek-official'],
-                groups: [
-                  {
-                    id: 'deepseek-official',
-                    name: 'DeepSeek',
-                    models: [
-                      { id: 'deepseek-flash', name: 'DeepSeek-Chat', inputModalities: ['text', 'image'] },
-                    ],
-                  },
-                ],
-                failures: [],
-              }),
-            }
-          : undefined,
-    } as never
-    const res = await probeVisionEndpoint(ctx, ws as never, {}, ac.signal, {})
-    expect(res).toMatchObject({ ready: true, degraded: false, code: 'HOST_NATIVE_VISION' })
-    expect(res.detail).toContain('DeepSeek-Chat')
   })
 
   it('returns UI-compatible bullets/summary/additions for profile/assist and auto-lowers reasoning effort', async () => {

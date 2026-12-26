@@ -24,9 +24,7 @@ type Rules<T> = { [K in keyof T]-?: (v: unknown) => boolean }
 const preferences: Rules<BridgePreferences> = {
   skin: oneOf('studio', 'caffeine', 'mono'), colorMode: oneOf('system', 'light', 'dark'), density: oneOf('default', 'compact', 'comfortable'),
   autoIngest: bool, allowCloudUpload: bool, mineruChannel: oneOf('auto', 'local', 'cloud', 'text-only'),
-  digupDownloadSource: oneOf('huggingface', 'hf-mirror', 'local'), visionModel: text, visionEndpoint: text,
-  imageGenModel: text, imageGenEndpoint: text,
-  figureVectorizeModel: text, figureVectorizeEffort: oneOf('low', 'medium', 'high', 'xhigh', 'max', 'ultra'),
+  digupDownloadSource: oneOf('huggingface', 'hf-mirror', 'local'),
   localMineruCommand: text, pythonCommand: text, scholarMailto: text,
   maxSearchResults: v => typeof v === 'number' && Number.isSafeInteger(v) && v >= 1 && v <= 100,
   autoAuditEvidence: bool, defaultPageCitations: bool, notifyLongTasks: bool, defaultModel: string, reasoningModel: string, fastModel: string,
@@ -49,9 +47,22 @@ function validate<T>(value: unknown, rules: Rules<T>): asserts value is Partial<
     throw new HarnessError('偏好或画像包含无效字段', 'INVALID_ARGS')
   }
 }
-function read<T extends object>(path: string, fallback: T, rules: Rules<T>): T {
+function read<T extends object>(
+  path: string,
+  fallback: T,
+  rules: Rules<T>,
+  options: { dropUnknown?: boolean } = {},
+): T {
   try {
-    const data: unknown = JSON.parse(readFileSync(path, 'utf8'))
+    const raw: unknown = JSON.parse(readFileSync(path, 'utf8'))
+    // Preferences written by older releases may contain fields this version has
+    // retired. Keep the stored document readable by keeping only allow-listed keys;
+    // the next successful save rewrites it without the retired keys. PUT requests
+    // stay strict because putPreferences validates the incoming patch directly.
+    const data =
+      options.dropUnknown && raw && typeof raw === 'object' && !Array.isArray(raw)
+        ? Object.fromEntries(Object.entries(raw).filter(([key]) => Object.hasOwn(rules, key)))
+        : raw
     validate(data, rules)
     return { ...structuredClone(fallback), ...data }
   } catch (error) {
@@ -71,7 +82,7 @@ function save<T>(path: string, value: T): T {
 /** Small owner documents: synchronous read/merge/rename cannot interleave within this host. */
 export class PreferencesStore {
   constructor(private readonly prefsPath: string, private readonly profilePath: string) {}
-  getPreferences() { return read(this.prefsPath, defaults, preferences) }
+  getPreferences() { return read(this.prefsPath, defaults, preferences, { dropUnknown: true }) }
   getProfile() { return read(this.profilePath, blank, profile) }
   putPreferences(patch: unknown) {
     validate(patch, preferences)

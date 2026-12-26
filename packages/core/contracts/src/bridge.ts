@@ -202,17 +202,6 @@ export interface BridgePreferences {
   allowCloudUpload?: boolean
   mineruChannel?: 'auto' | 'local' | 'cloud' | 'text-only'
   digupDownloadSource?: 'huggingface' | 'hf-mirror' | 'local'
-  visionModel?: string
-  /** OpenAI-compatible multimodal endpoint override for figure reading (literature `visionEndpoint`). */
-  visionEndpoint?: string
-  /** OpenAI-compatible image generation model (e.g. `gpt-image-2.5-sunburst`, `gpt-image-2.5-flare`). */
-  imageGenModel?: string
-  /** OpenAI-compatible image generation endpoint (e.g. `https://ip2.hackstart.org/v1` or CPA pool `/v1`). */
-  imageGenEndpoint?: string
-  /** Codex CLI model used to decompose generated concept rasters into Tavotto-editable layered SVG (e.g. `auto/gpt-6.3-astra`). */
-  figureVectorizeModel?: string
-  /** Reasoning effort passed to Codex CLI when vectorizing figures into layered SVG. */
-  figureVectorizeEffort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra'
   /** Administrator-usable CLI overrides surfaced as advanced engine settings. */
   localMineruCommand?: string
   pythonCommand?: string

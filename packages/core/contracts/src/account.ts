@@ -51,8 +51,6 @@ export interface AccountUserSummary {
 export interface AccountSnapshotSummary {
   readonly status: 'unauthenticated' | 'authenticated' | 'offline_degraded'
   readonly apiConfigured: boolean
-  /** Optional host provider key retained for host-level bookkeeping; absent for OIDC-only snapshots. */
-  readonly providerId?: string
   readonly user?: AccountUserSummary
   readonly degradedReason?: string | null
   /** DSH standard OIDC account state; absent when the host ran an older account plugin. */

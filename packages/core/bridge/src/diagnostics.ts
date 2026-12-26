@@ -5,7 +5,7 @@ import type { BridgeDiagnosticCheck, BridgeDiagnostics } from '@werden-science/d
 import { resolveHostModelCatalog, SCIENCE_LAYOUT, SCIENCE_LAYOUT_VERSION, WORKSPACE_SCHEMA_VERSION, type WerdenWorkspaceService } from '@werden-science/dsh-workspace'
 import { accessSync, constants, existsSync, statSync } from 'node:fs'
 import { basename, isAbsolute, join, resolve } from 'node:path'
-import { findHostNativeVisionModel, readModelCatalog, type HostModelCatalog, type ModelHost } from './models.ts'
+import { findHostMultimodalModel, readModelCatalog, type HostModelCatalog, type ModelHost } from './models.ts'
 import { detectDshVersion, dshCompatibilityCheck, resolveDshCompatibility } from './dsh-compatibility.ts'
 
 /**
@@ -17,8 +17,6 @@ import { detectDshVersion, dshCompatibilityCheck, resolveDshCompatibility } from
 export const isDiagnosticsRoute = (route: string) => route === 'diagnostics'
 
 const mineruKey = credentialRef('MINERU_API_KEY')
-const visionKey = credentialRef('VISION_API_KEY')
-const imageGenKey = credentialRef('IMAGE_GEN_API_KEY')
 
 interface RetrieverLike {
   status(signal: AbortSignal): Promise<{
@@ -199,62 +197,45 @@ async function modelCheck(
   }
 }
 
-async function visionCheck(ctx: Context, ws: WerdenWorkspaceService, host?: ModelHost): Promise<BridgeDiagnosticCheck> {
-  const prefs = ws.preferences?.getPreferences()
-  const credential = await presence(ctx, visionKey)
-  let nativeVision: ReturnType<typeof findHostNativeVisionModel> = null
+async function visionCheck(ctx: Context, host?: ModelHost): Promise<BridgeDiagnosticCheck> {
+  let nativeVision: ReturnType<typeof findHostMultimodalModel> = null
+  let catalogError = false
   const catalogSource = resolveHostModelCatalog<HostModelCatalog>(ctx, host)
   if (catalogSource) {
     try {
-      const account = ctx.get('werdenAccount' as never) as {
-        providerId?: string
-        getSnapshotSummary?: () => Promise<{ status?: string }>
-      } | undefined
-      const excludeProviders = new Set<string>()
-      if (account?.getSnapshotSummary) {
-        try {
-          const snap = await account.getSnapshotSummary()
-          if (snap?.status !== 'authenticated') {
-            excludeProviders.add(account.providerId || 'werden-cloud')
-          }
-        } catch (error) {
-          void error
-          excludeProviders.add(account.providerId || 'werden-cloud')
-        }
-      }
-      nativeVision = findHostNativeVisionModel(await catalogSource.read(), { excludeProviders })
+      nativeVision = findHostMultimodalModel(await catalogSource.read())
     } catch (error) {
       void error
+      catalogError = true
     }
   }
   const details = [
-    `视觉模型：${prefs?.visionModel?.trim() || (nativeVision ? `${nativeVision.provider}/${nativeVision.id}（DSH 原生多模态）` : '跟随宿主默认')}`,
-    `自定义端点：${prefs?.visionEndpoint?.trim() || (nativeVision ? '复用 DSH 原生多模态路由' : '未配置（回退 OpenAI 兼容默认）')}`,
-    '未配置独立视觉密钥时会优先复用 DSH 支持图像输入的原生多模态模型，否则回退仅提取原图注。',
+    nativeVision
+      ? `视觉模型：${nativeVision.provider}/${nativeVision.id}（DSH 模型目录）`
+      : catalogError ? '视觉模型：无法读取 DSH 模型目录' : '视觉模型：未在 DSH 模型目录中找到支持图像输入的模型',
+    '模型路由与凭据：由 DSH 设置统一管理',
+    '缺少可用多模态模型时，图表精读显式降级为仅保留原图注。',
   ]
-  if (credential?.configured === true) {
-    return {
-      id: 'vision',
-      label: '图表多模态精读',
-      status: 'missing',
-      summary: '独立视觉密钥已配置，尚未验证',
-      detail: '请用实际图表追问或在首启引导/设置页中运行连通性测试验证服务。',
-      details,
-    }
-  }
   if (nativeVision) {
     return {
       id: 'vision',
       label: '图表多模态精读',
       status: 'ready',
-      summary: `已就绪 · 复用 DSH 原生多模态（${nativeVision.name}）`,
-      detail: 'DSH 宿主目录包含原生支持图像输入的多模态模型，无需额外配置外部 VLM API Key。',
+      summary: `已就绪 · 使用 DSH 多模态模型（${nativeVision.name}）`,
+      detail: 'DSH 模型目录中存在支持图像输入的多模态模型，模型与凭据均由 DSH 管理，无需在插件内另行配置。',
       details,
     }
   }
   return {
-    id: 'vision', label: '图表多模态精读', status: 'missing', summary: credential?.configured === undefined ? '无法确认视觉密钥状态' : '未配置独立视觉密钥',
-    detail: '当前将回退已有模型凭据或仅提取原图注，不构成完整的图表精读。', details, action: { id: 'open-models', label: '去配置' },
+    id: 'vision',
+    label: '图表多模态精读',
+    status: catalogError ? 'failed' : 'missing',
+    summary: catalogError ? '无法读取 DSH 模型目录' : '未找到可用的 DSH 多模态模型',
+    detail: catalogError
+      ? '无法确认 DSH 是否提供多模态模型，请检查宿主模型目录后重试。'
+      : '请在 DSH 设置中配置支持图像输入的模型并确认凭据可用，再重试图表精读。',
+    details,
+    action: { id: 'return-dsh', label: '返回 DSH 配置' },
   }
 }
 
@@ -298,11 +279,6 @@ async function tavottoCheck(ctx: Context, ws: WerdenWorkspaceService, signal: Ab
   if (!studio) return null
   const prefs = ws.preferences?.getPreferences()
   const configuredCmd = prefs?.tavottoCommand?.trim()
-  const imageGenCred = await presence(ctx, imageGenKey)
-  const imageGenModel = prefs?.imageGenModel?.trim() || 'gpt-image-2.5-sunburst'
-  const imageGenEndpoint = prefs?.imageGenEndpoint?.trim() || ''
-  const vectorizeModel = prefs?.figureVectorizeModel?.trim() || 'auto/gpt-6.3-astra'
-  const vectorizeEffort = prefs?.figureVectorizeEffort || 'high'
   try {
     const status = await studio.status(signal)
     const details = [
@@ -310,8 +286,6 @@ async function tavottoCheck(ctx: Context, ws: WerdenWorkspaceService, signal: Ab
       `运行状态：${status.state}`,
       `已安装：${status.installed ? `是${status.version ? `（v${status.version}）` : ''}` : '否'}`,
       status.installSpec ? `安装规格：${status.installSpec}` : '安装规格：未报告',
-      `AI 概念生图：${imageGenCred?.configured ? `密钥已配置（${truncate(imageGenModel, 60)}${imageGenEndpoint ? ` @ ${truncate(imageGenEndpoint, 80)}` : ''}）` : '未配置独立生图密钥'}`,
-      `SVG 拆解矢量化：${truncate(vectorizeModel, 60)}（reasoning=${vectorizeEffort}）`,
       status.reason ? `说明：${truncate(status.reason, 160)}` : '说明：无',
     ]
     return status.installed && !status.degraded
@@ -572,7 +546,7 @@ export async function handleDiagnostics(
   const [model, mineru, vision, digup, tavotto] = await Promise.all([
     modelCheck(ctx, host, ws),
     mineruCheck(ctx, ws),
-    visionCheck(ctx, ws, host),
+    visionCheck(ctx, host),
     digupCheck(ctx, ws, signal),
     tavottoCheck(ctx, ws, signal),
   ])

@@ -567,12 +567,11 @@ describe('werden-bridge HTTP model routes', () => {
     }
   })
 
-  it('repairs unroutable placeholder modelSelection onto a ready non-cloud provider before prompting', async () => {
+  it('repairs unroutable placeholder modelSelection onto the first routable host provider before prompting', async () => {
     const unroutableDefaultCatalog: HostModelCatalog = {
       default: { provider: 'deepseek-official', model: 'deepseek-flash' },
-      routableProviders: ['werden-cloud', 'deepseek-account', 'relay'],
+      routableProviders: ['deepseek-account', 'relay'],
       groups: [
-        { id: 'werden-cloud', name: 'Werden 云', models: [{ id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5' }] },
         { id: 'deepseek-account', name: 'DeepSeek Account', models: [{ id: 'deepseek-flash', name: 'DeepSeek-Chat' }] },
         { id: 'relay', name: 'Relay', models: [{ id: 'auto/gpt-6.3-astra', name: 'GPT-6.3 Astra' }] },
       ],

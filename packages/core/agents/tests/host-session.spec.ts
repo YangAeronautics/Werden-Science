@@ -167,7 +167,7 @@ it('probes controller state when a partial registry only exposes list', async ()
   await expect(host.available?.('existing', new AbortController().signal)).resolves.toBe(true)
 })
 
-it('repairs newly created sessions onto a routable non-cloud model when host catalog.default is unroutable', async () => {
+it('repairs newly created sessions onto the first routable host model when host catalog.default is unroutable', async () => {
   const selected: Array<{ sessionId: string; provider: string; model: string }> = []
   const host = createSessionHost({
     controller: {
@@ -175,10 +175,10 @@ it('repairs newly created sessions onto a routable non-cloud model when host cat
       cancel() {},
       modelCatalog: async () => ({
         default: { provider: 'deepseek-official', model: 'deepseek-flash' },
-        routableProviders: ['werden-cloud', 'relay'],
+        routableProviders: ['relay', 'backup'],
         groups: [
-          { id: 'werden-cloud', models: [{ id: 'claude-sonnet-5-5' }] },
           { id: 'relay', models: [{ id: 'auto/gpt-6.3-astra' }] },
+          { id: 'backup', models: [{ id: 'backup-model' }] },
         ],
       }),
       selectModel: async input => {
@@ -197,10 +197,10 @@ it('uses ctx.modelController.catalog for create repair and confirmModel when ses
   let defaultSelection = { provider: 'deepseek-official', model: 'deepseek-flash' }
   const catalog = async () => ({
     default: defaultSelection,
-    routableProviders: ['werden-cloud', 'relay'],
+    routableProviders: ['relay', 'backup'],
     groups: [
-      { id: 'werden-cloud', models: [{ id: 'claude-sonnet-5-5' }] },
       { id: 'relay', models: [{ id: 'auto/gpt-6.3-astra' }] },
+      { id: 'backup', models: [{ id: 'backup-model' }] },
     ],
   })
   const host = createSessionHost({

@@ -174,7 +174,7 @@ it('exposes the extended research control-panel preferences and the aggregated d
   expectTypeOf<BridgePreferences['canvasCreatePolicy']>().toEqualTypeOf<'propose' | 'draft-only' | undefined>()
   expectTypeOf<BridgePreferences['citationStyle']>().toEqualTypeOf<'apa' | 'ieee' | 'gbt7714' | 'bibtex' | undefined>()
   expectTypeOf<BridgePreferences['maxSearchResults']>().toEqualTypeOf<number | undefined>()
-  expectTypeOf<BridgePreferences['visionEndpoint']>().toEqualTypeOf<string | undefined>()
+  expectTypeOf<BridgePreferences['mineruChannel']>().toEqualTypeOf<'auto' | 'local' | 'cloud' | 'text-only' | undefined>()
   expectTypeOf<BridgeProfile['institution']>().toEqualTypeOf<string | undefined>()
   expectTypeOf<BridgeDiagnosticCheck['status']>().toEqualTypeOf<'ready' | 'missing' | 'failed'>()
   expectTypeOf<BridgeDiagnosticCheck['action']>().toEqualTypeOf<

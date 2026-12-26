@@ -58,7 +58,7 @@ it('reconciles a persisted native binding before reading its snapshot', async ()
     expect(f.ensureSession).toHaveBeenCalledWith({ sessionId: 'mine', topicId: 'test-topic' }, expect.any(AbortSignal))
   } finally { await f.close() }
 })
-it('projects optional werdenAccount snapshot summary with zero hard dependency and degrades cleanly on error', async () => {
+it('projects optional OIDC account snapshot summary with zero hard dependency and degrades cleanly on error', async () => {
   const f = await fixture()
   try {
     // 1. Without werdenAccount registered -> snapshot returns account: null
@@ -66,22 +66,18 @@ it('projects optional werdenAccount snapshot summary with zero hard dependency a
     expect(snapWithout.account).toBeNull()
     expect(snapWithout.firstRun).toBeUndefined()
 
-    // 2. With optional werdenAccount service registered -> snapshot includes CNY summary
+    // 2. With optional werdenAccount service registered -> snapshot includes the OIDC summary only
     let shouldFail = false
     f.ctx.provide('werdenAccount' as never, {
-      providerId: 'werden-cloud',
       getSnapshotSummary: async () => {
         if (shouldFail) throw new Error('upstream timeout')
         return {
           status: 'authenticated',
           apiConfigured: true,
-          providerId: 'werden-cloud',
-          wallet: {
-            promoMicroCny: 5_000_000,
-            planMicroCny: 0,
-            cashMicroCny: 25_000_000,
-            totalMicroCny: 30_000_000,
-            invoiceableMicroCny: 25_000_000,
+          user: { id: 'user-1', email: 'researcher@example.edu', username: 'researcher', emailVerified: true },
+          oidc: {
+            phase: 'authenticated',
+            user: { displayName: 'Researcher', email: 'researcher@example.edu', emailVerified: true },
           },
         }
       },
@@ -89,18 +85,21 @@ it('projects optional werdenAccount snapshot summary with zero hard dependency a
     const snapWith = await (await f.get('snapshot')).json()
     expect(snapWith.account).toMatchObject({
       status: 'authenticated',
-      providerId: 'werden-cloud',
-      wallet: { totalMicroCny: 30_000_000, invoiceableMicroCny: 25_000_000 },
+      apiConfigured: true,
+      user: { id: 'user-1', email: 'researcher@example.edu' },
+      oidc: { phase: 'authenticated', user: { email: 'researcher@example.edu' } },
     })
+    expect(snapWith.account).not.toHaveProperty('providerId')
 
     // 3. When optional account service throws -> snapshot still returns 200 with offline_degraded account
     shouldFail = true
     const snapDegraded = await (await f.get('snapshot')).json()
     expect(snapDegraded.account).toMatchObject({
       status: 'offline_degraded',
-      providerId: 'werden-cloud',
+      apiConfigured: true,
       degradedReason: 'upstream timeout',
     })
+    expect(snapDegraded.account).not.toHaveProperty('providerId')
   } finally {
     await f.close()
   }

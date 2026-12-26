@@ -116,7 +116,6 @@ it('propagates live environment settings to diagnostics and external CLI runtime
     expect(keyJson).not.toContain('sk-super-secret-value')
     expect(JSON.parse(keyJson)).toMatchObject({ mineruApiKey: { source: 'file', configured: true, writable: true } })
     expect(secrets.get('MINERU_API_KEY')).toBe('sk-super-secret-value')
-    expect(JSON.parse(keyJson).visionApiKey.configured).toBe(false)
 
     // Configure environment settings via PUT /werden/api/preferences.
     const putRes = await req('preferences', {
@@ -124,7 +123,6 @@ it('propagates live environment settings to diagnostics and external CLI runtime
       body: JSON.stringify({
         localMineruCommand: fakeMineru,
         pythonCommand: '/opt/custom/python3',
-        visionEndpoint: 'https://vision.internal.test/v1',
         scholarMailto: 'researcher@lab.edu',
         maxSearchResults: 35,
         leanCommand: fakeLake,
@@ -142,7 +140,6 @@ it('propagates live environment settings to diagnostics and external CLI runtime
     expect(enginesBody).toMatchObject({
       localMineruCommand: fakeMineru,
       pythonCommand: '/opt/custom/python3',
-      visionEndpoint: 'https://vision.internal.test/v1',
       scholarMailto: 'researcher@lab.edu',
       maxSearchResults: 35,
       leanCommand: fakeLake,
@@ -173,7 +170,7 @@ it('propagates live environment settings to diagnostics and external CLI runtime
     expect(mineru).toMatchObject({ status: 'missing', summary: '密钥已配置，云端解析未验证' })
     expect(mineru?.details?.join('\n')).toContain('已退役的本地解析设置不生效')
     expect(mineru?.details?.join('\n')).not.toContain(fakeMineru)
-    expect(diag1.checks.find(c => c.id === 'vision')?.details?.join('\n')).toContain('https://vision.internal.test/v1')
+    expect(diag1.checks.find(c => c.id === 'vision')?.details?.join('\n')).toContain('模型路由与凭据：由 DSH 设置统一管理')
     expect(diag1.checks.find(c => c.id === 'digup')?.details?.join('\n')).toContain(fakeDigup)
     expect(diag1.checks.find(c => c.id === 'tavotto')?.details?.join('\n')).toContain('/opt/tavotto/bin/tavotto')
 

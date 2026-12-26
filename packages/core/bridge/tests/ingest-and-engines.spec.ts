@@ -78,17 +78,25 @@ it('admits owners, validates mutations, projects safe engine settings and remove
     expect((await request(settings, 'PUT', { mineruApiKey: secret })).status).toBe(503)
     expect(set).not.toHaveBeenCalled()
     expect(resolve).not.toHaveBeenCalled()
-    const changed = await request(settings, 'PUT', { visionApiKey: secret })
-    expect(changed.status).toBe(200)
-    const publicSettings = await changed.json()
-    expect(publicSettings).toMatchObject({ degraded: false, visionApiKey: { configured: true, maskedHint: '••••••••' } })
-    expect(JSON.stringify(publicSettings)).not.toContain(secret)
-    expect(stored.get('VISION_API_KEY')).toBe(secret)
+    // Only the explicit engine-settings allow-list is accepted; any other key (including retired model fields) is rejected.
+    for (const unknownKey of ['legacyModelApiKey', 'legacyModelEndpoint', 'legacyImageKey', 'legacyImageEndpoint']) {
+      const rejected = await request(settings, 'PUT', { [unknownKey]: secret })
+      expect(rejected.status).toBe(400)
+      expect(await rejected.text()).not.toContain(secret)
+    }
     set.mockRejectedValueOnce(new Error(secret))
     const failure = await request(settings, 'PUT', { mineruApiKey: secret })
     expect(failure.status).toBe(503)
     expect(await failure.text()).not.toContain(secret)
-    expect(await (await request(settings, 'PUT', { visionApiKey: null })).json()).toMatchObject({ visionApiKey: { configured: false } })
+    const listedSettings = await (await request(settings)).json() as Record<string, unknown>
+    expect(Object.keys(listedSettings).filter(key => !new Set([
+      'mineruApiKey', 'autoIngest', 'allowCloudUpload', 'digupDownloadSource', 'mineruChannel', 'defaultModel',
+      'localMineruCommand', 'pythonCommand', 'scholarMailto', 'maxSearchResults', 'leanCommand', 'lakeProjectDir',
+      'tavottoCommand', 'claudeExecutable', 'codexExecutable', 'digupCommand', 'domainKnowledgeAutoExtract',
+      'domainKnowledgeDefaultInChat', 'knowledgeWeakModel', 'knowledgeStrongModel', 'indexedFigures', 'indexedTexts',
+      'degraded', 'reason',
+    ]).has(key))).toEqual([])
+    expect(JSON.stringify(listedSettings)).not.toContain(secret)
     for (const source of ['env', 'project-env', 'user-env'] as const) {
       ambient = source
       resolve.mockClear()
@@ -121,19 +129,12 @@ it('admits owners, validates mutations, projects safe engine settings and remove
     expect((await request(settings, 'PUT', { mineruChannel: 'unsupported' })).status).toBe(400)
     expect(await (await request(settings, 'PUT', { autoIngest: false, mineruChannel: 'local' })).json()).toMatchObject({ autoIngest: false, mineruChannel: 'local' })
     // Advanced engine fields are allow-listed, validated, and echoed back without leaking anything.
-    expect(await (await request(settings, 'PUT', { visionEndpoint: 'https://vision.example.edu/v1', localMineruCommand: '/opt/mineru', pythonCommand: '', scholarMailto: 'researcher@example.edu', maxSearchResults: 50 })).json())
-      .toMatchObject({ visionEndpoint: 'https://vision.example.edu/v1', localMineruCommand: '/opt/mineru', maxSearchResults: 50 })
-    expect(await (await request(settings, 'PUT', { imageGenApiKey: secret })).json())
-      .toMatchObject({ imageGenApiKey: { configured: true, maskedHint: '••••••••' } })
-    expect(stored.get('IMAGE_GEN_API_KEY')).toBe(secret)
-    expect(await (await request(settings, 'PUT', { imageGenEndpoint: 'https://ip2.hackstart.org/v1', imageGenModel: 'gpt-image-2.5-sunburst', figureVectorizeModel: 'auto/gpt-6.3-astra', figureVectorizeEffort: 'xhigh' })).json())
-      .toMatchObject({ imageGenEndpoint: 'https://ip2.hackstart.org/v1', imageGenModel: 'gpt-image-2.5-sunburst', figureVectorizeModel: 'auto/gpt-6.3-astra', figureVectorizeEffort: 'xhigh' })
-    expect((await request(settings, 'PUT', { figureVectorizeEffort: 'invalid-effort' })).status).toBe(400)
-    expect(await (await request(settings, 'PUT', { imageGenApiKey: null })).json())
-      .toMatchObject({ imageGenApiKey: { configured: false } })
+    expect(await (await request(settings, 'PUT', { localMineruCommand: '/opt/mineru', pythonCommand: '', scholarMailto: 'researcher@example.edu', maxSearchResults: 50 })).json())
+      .toMatchObject({ localMineruCommand: '/opt/mineru', scholarMailto: 'researcher@example.edu', maxSearchResults: 50 })
+    expect((await request(settings, 'PUT', { unexpectedEngineField: 'invalid' })).status).toBe(400)
     expect((await request(settings, 'PUT', { maxSearchResults: 0 })).status).toBe(400)
     expect((await request(settings, 'PUT', { maxSearchResults: '50' })).status).toBe(400)
-    expect((await request(settings, 'PUT', { visionEndpoint: 7 })).status).toBe(400)
+    expect((await request(settings, 'PUT', { localMineruCommand: 7 })).status).toBe(400)
     expect(readFileSync(join(root, '.werden', 'preferences.json'), 'utf8')).not.toContain(secret)
     expect(await (await request('models/digup/status')).json()).toMatchObject({ tier: 'R0', degraded: true })
     expect(await (await request('models/digup/status')).json()).toMatchObject({ indexedFigures: 0, indexedTexts: 0 })

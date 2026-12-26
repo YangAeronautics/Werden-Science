@@ -28,8 +28,10 @@ describe('research account OIDC contracts', () => {
     expect(cancelled.cancelled).toBe(true)
   })
 
-  it('keeps the account snapshot free of billing, wallet and model-catalog fields', () => {
-    expectTypeOf<keyof AccountSnapshotSummary>().not.toMatchTypeOf<'wallet' | 'orgs' | 'activeOrg' | 'paymentCapabilities' | 'usageSyncedAt'>()
-    expectTypeOf<keyof AccountUserSummary>().not.toMatchTypeOf<'accountTier' | 'passwordHash'>()
+  it('keeps the account snapshot to an explicit OIDC identity allow-list', () => {
+    const snapshotKeys: Array<keyof AccountSnapshotSummary> = ['status', 'apiConfigured', 'user', 'degradedReason', 'oidc']
+    expectTypeOf<keyof AccountSnapshotSummary>().toEqualTypeOf<(typeof snapshotKeys)[number]>()
+    const userKeys: Array<keyof AccountUserSummary> = ['id', 'email', 'username', 'emailVerified']
+    expectTypeOf<keyof AccountUserSummary>().toEqualTypeOf<(typeof userKeys)[number]>()
   })
 })

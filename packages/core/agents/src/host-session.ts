@@ -230,9 +230,7 @@ export function createSessionHost(deps: SessionHostDeps): SessionHost {
         )
         if (catalog && !defRoutable) {
           const routableSet = new Set(catalog.routableProviders)
-          const fallbackGroup =
-            catalog.groups.find(g => routableSet.has(g.id) && g.id !== 'werden-cloud' && g.models.length > 0) ??
-            catalog.groups.find(g => routableSet.has(g.id) && g.models.length > 0)
+          const fallbackGroup = catalog.groups.find(g => routableSet.has(g.id) && g.models.length > 0)
           const fallbackModel = fallbackGroup?.models[0]
           if (fallbackGroup && fallbackModel) {
             await controller.selectModel({

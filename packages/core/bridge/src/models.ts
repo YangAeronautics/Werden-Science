@@ -104,7 +104,7 @@ export function parseModelSelectionInput(data: Record<string, unknown>): HostMod
   return { provider, model, reasoningEffort: rawEffort.trim() }
 }
 
-export interface HostNativeVisionModel {
+export interface HostMultimodalModel {
   provider: string
   providerName: string
   id: string
@@ -112,7 +112,7 @@ export interface HostNativeVisionModel {
   inputModalities?: readonly string[]
 }
 
-const HOST_NATIVE_VISION_MODEL_RE =
+const HOST_MULTIMODAL_MODEL_RE =
   /(?:^|[-_/:.])(?:vl\d*|vision|multimodal|omni|gpt-4o|gpt-4\.1|gpt-4\.5|gpt-5|claude-(?:3|4|sonnet-4|opus-4|haiku-4)|gemini-(?:1\.5|2|3|4|flash|pro)|deepseek-(?:v4(?:\.\d+)?-)?flash)/i
 
 export function catalogModelSupportsImageInput(model: HostModelCatalogModel): boolean {
@@ -125,13 +125,13 @@ export function catalogModelSupportsImageInput(model: HostModelCatalogModel): bo
       return list.some(m => m === 'image' || m === 'vision')
     }
   }
-  return HOST_NATIVE_VISION_MODEL_RE.test(model.id)
+  return HOST_MULTIMODAL_MODEL_RE.test(model.id)
 }
 
-export function findHostNativeVisionModel(
+export function findHostMultimodalModel(
   catalog: HostModelCatalog,
   options?: { excludeProviders?: ReadonlySet<string> },
-): HostNativeVisionModel | null {
+): HostMultimodalModel | null {
   const excluded = options?.excludeProviders
   const routable = new Set(
     catalog.routableProviders.filter(id => !excluded?.has(id)),
@@ -264,12 +264,13 @@ export function pickFallbackRoutableModel(
       if (isRoutableCatalogModel(catalog, candidate)) return candidate
     }
   }
-  if (catalog.default.provider !== 'werden-cloud' && isRoutableCatalogModel(catalog, catalog.default)) {
+  if (isRoutableCatalogModel(catalog, catalog.default)) {
     return catalog.default
   }
+  // Fallback only uses the DSH host catalog: the first routable provider group
+  // (in host order) that actually exposes at least one model.
   const routableSet = new Set(catalog.routableProviders)
-  const nonCloudGroups = catalog.groups.filter(g => routableSet.has(g.id) && g.id !== 'werden-cloud' && g.models.length > 0)
-  const firstGroup = nonCloudGroups[0] ?? catalog.groups.find(g => routableSet.has(g.id) && g.models.length > 0)
+  const firstGroup = catalog.groups.find(g => routableSet.has(g.id) && g.models.length > 0)
   const firstModel = firstGroup?.models[0]
   if (!firstGroup || !firstModel) return null
   return {
