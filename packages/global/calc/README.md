@@ -2,7 +2,9 @@
 
 ## Overview
 
-Global DeepSeek Harness plugin for exact arithmetic, unit conversion, and calendar dates. It registers `calc_eval`, `calc_convert`, and `calc_date` on `ctx.tools` and does not depend on any other Werden package. The science bundle does not load it; install the package on its own when a session should be able to calculate.
+Global DeepSeek Harness plugin for exact arithmetic, unit conversion, and calendar dates. It registers `calc_eval`, `calc_convert`, and `calc_date` on `ctx.tools` and does not depend on any other Werden package.
+
+The package is an independently installable DSH bundle: `dsh.bundle.patch` points at `cordis.patch.yml`, which inserts the `werden-calc` row for `@werden-science/dsh-calc`. The science bundle continues to assemble the same `werden-calc` row, so existing science installs keep the calc tools.
 
 The behavior follows `@magpie-community/tools-calc` at `magpie-community/plugins@86298250`. See `NOTICE.md`.
 
@@ -20,4 +22,5 @@ The plugin adds three tool schemas to sessions where it is installed. It does no
 
 - In `calc_eval`, `sqrt(x)` and fractional powers of nonnegative bases use floating point. The result includes `approximate: true` and omits `exact`. Unit conversion accepts only exact expressions.
 - `maxBits` cannot be configured above 1,000,000, and expressions cannot be configured above 4096 characters.
-- Preset assignment (experiment, math, writing) is not wired here. That waits on a separate host check and must not make the science bundle depend on this package.
+- Preset assignment (experiment, math, writing) is not wired here. That waits on a separate host check. Calc remains a standalone global package and must not depend on other `@werden-science/*` packages.
+- A pinned public install spec for this bundle shape is not recorded here. Published `@werden-science/dsh-calc@0.2.0` currently has no `dsh.bundle` declaration.
