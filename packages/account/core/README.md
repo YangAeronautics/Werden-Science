@@ -20,6 +20,14 @@ Disabling `werden-account` in `packages/bundle/science/cordis.patch.yml` leaves 
 - **UI**: `ResearchAccountState.oidc` mirrors the snapshot; Agent-UI's `OidcAccountCard` renders the four states in settings, the account dialog and the first-run account step. Cancellation (`error.cancelled === true`) is a neutral result (`data-phase="cancelled"`, `role="status"`), failures use user-facing copy mapped from `OIDC_*` codes, and logout goes through a confirmation dialog describing its scope.
 - **Error copy**: host error messages are user language (`登录未完成，请重试。`, `科研账号服务暂时不可用，请稍后重试。`, `等待登录超时，请重试。`, `登录已取消，可随时重新登录。`, etc.); technical codes remain only in `error.code` for diagnostics, and callback HTML pages never expose protocol parameters or ports.
 
+## Model Experience
+
+`@werden-science/dsh-account` contributes no model-visible prompt section or tool schema. Its OIDC account state is consumed only by the workbench UI and the owner-only account route; it does not register a model provider or inject credentials into model calls. Model choices and model credentials remain in DSH settings.
+
+#### KV Cache effect
+
+No dynamic account state is injected into model-visible prompts or tool schemas, preserving reusable prompt prefixes.
+
 ## Known Limitations and Deferred Work
 
 - Desktop hosts must set `oidcClientId: 'dsh-desktop'` and `oidcCallbackPort: 43121` (matching the registered redirect URI); the package default targets `dsh-web` / `43120`. Real Desktop UI acceptance is still pending; the OIDC flow itself was verified against the real DSH 0.3.0-rc.4 Web host for both formal client ids.
