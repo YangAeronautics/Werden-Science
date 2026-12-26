@@ -80,7 +80,7 @@ $node = Join-Path $alpha3Prefix 'node_modules/node/bin/node.exe'
 & $node scripts/smoke-science-host.mjs --backend-only --scripted-model --topic-intake
 ```
 
-每条检查 `$LASTEXITCODE` 和 `SMOKE` 收据。每轮生成独立临时根；同一轮的两个 worker 顺序加载同一 profile，第二个进程不重建数据库或伪造历史。两版官方 `dsh-web-app` 在 `directory-picker` 行的说明均允许用 profile overlay 固定后端与客户端交互对；本场景固定官方 `browse`，不弹原生选择器。脚本在制备夹具前核对 `homedir()`、`HOME`、`USERPROFILE`、`dshHomePath()` 和科研根。它只通过本机宿主服务测试，不发 HTTP 请求、不取浏览器令牌、不读日常目录。在测试 profile 的 `agent-default-model` 行选择 `werden-smoke-offline / topic-intake-scripted`。通过官方 `LlmAdapter` 和 `ctx.llm.registerAdapter` 注册此离线模型，提供真实的 `listModels`、`resolveModel`、`stream` 实现；`llm/stream` 只阻止其他路由，避免外部调用。由 DSH 原生 `sessionController.modelCatalog()` 确认可路由，不覆盖目录、不冒充其他提供商，不证明真实外部模型推理质量。两版发行包证据：`dsh-base/cordis.patch.yml:90–94`；`dsh-llm/src/index.ts`（rc.5 `223–318,416–445`；alpha.3 `190,383`）。
+每条检查 `$LASTEXITCODE` 和 `SMOKE` 收据。每轮生成独立临时根；同一轮的两个 worker 顺序加载同一 profile，第二个进程不重建数据库或伪造历史。两版官方 `dsh-web-app` 在 `directory-picker` 行的说明均允许用 profile overlay 固定后端与客户端交互对；本场景固定官方 `browse`，不弹原生选择器。脚本在制备夹具前核对 `homedir()`、`HOME`、`USERPROFILE`、`dshHomePath()` 和科研根。它只通过本机宿主服务测试，不发 HTTP 请求、不取浏览器令牌、不读日常目录。在测试 profile 的 `agent-default-model` 行选择 `werden-smoke-offline / topic-intake-scripted`。通过官方 `LlmAdapter` 及宿主提供的离线适配器注册接缝接入此离线模型，提供真实的 `listModels`、`resolveModel`、`stream` 实现；`llm/stream` 只阻止其他路由，避免外部调用。由 DSH 原生 `sessionController.modelCatalog()` 确认可路由，不覆盖目录、不冒充其他提供商，不证明真实外部模型推理质量。两版发行包证据：`dsh-base/cordis.patch.yml:90–94`；`dsh-llm/src/index.ts`（rc.5 `223–318,416–445`；alpha.3 `190,383`）。
 
 | 收据 | 通过条件 |
 | --- | --- |

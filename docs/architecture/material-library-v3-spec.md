@@ -89,7 +89,7 @@
 
 ### 2.4 统一全局 API 与导入后台任务队列
 
-- **统一解析器 `resolveGlobalResearchLlm`**：只读取 DSH 全局模型配置与默认选择（模型与 API Key 均在 DSH 设置中配置）；需看图而当前模型不支持视觉能力或无可用模型时，返回明确 `NO_MODEL_CONFIGURED` 错误并引导至 DSH 设置页配置可用模型，绝不静默伪造回答。
+- **统一宿主模型入口（`host-llm.ts` 的 `resolveHostModel` / `runHostLlm`）**：只读取 DSH 宿主模型目录与默认选择（模型与 API Key 均在 DSH 设置中配置），经 `ctx.llm.prepareCall` 调用，图像经 `ctx.attachments.saveImage` 转为宿主图像块；需看图而当前模型不支持图像输入或无可用模型时，返回明确 `NO_MODEL_CONFIGURED` / `HOST_IMAGE_MODEL_UNAVAILABLE` 错误并引导至 DSH 设置页配置可用模型，绝不静默伪造回答。
 - **上下文检索**：导入解析论文后，针对每张图表自动从 `paper_sentences` 与 `table_structures` 检索引用该图编号（如 `Fig. 2` / `Table 2` / `图 2` / `表 2`）的正文段落与表格文本，连同图注、OCR 与图像一起送入模型。
 - **后台全量生成与进度可见**：导入论文时自动把全篇图表入队后台生成解读与分类；论文详情页逐张展示 `queued / running / done / failed` 状态、失败原因与单张/批量重试入口。
 
@@ -135,7 +135,7 @@
 ### 4.2 分期实施里程碑（每期独立提交并同步更新说明文档）
 
 - **M1（底座与数据模型）**：`Facts` v8 → v9 迁移与全部新表/列、`paper_metadata_ext`、`custom_purpose_tags`、`figure_analysis_history`、`paper_figure_dialogues`、`table_structures`、`evidence`、`exp_methods`、`exp_runs`、`exp_metrics`、`metric_registry` + 存量迁移与单测。
-- **M2（后端管线与全局 API 接入）**：统一 `resolveGlobalResearchLlm`、图表正文上下文检索 + 按用途动态解读 Prompt + 两级研究用途分类 + 术语 AI 补库（去套话） + 同篇论文跨图连续对话 + `runPaperMaterialPipeline`（表格还原 + 双模硬溯源 + 方法档案 + 实验条件 + 指标计算口径 + 可比性校验）+ Bridge 路由与持久化升级队列。
+- **M2（后端管线与宿主模型接入）**：统一 `host-llm.ts` 的 DSH 宿主模型入口、图表正文上下文检索 + 按用途动态解读 Prompt + 两级研究用途分类 + 术语 AI 补库（去套话） + 同篇论文跨图连续对话 + `runPaperMaterialPipeline`（表格还原 + 双模硬溯源 + 方法档案 + 实验条件 + 指标计算口径 + 可比性校验）+ Bridge 路由与持久化升级队列。
 - **M3（前端全套改版）**：扫图多维筛选（领域多选 OR / 期刊会议 / 正式年月与预印本开关 / 两级用途 / 高级论文类型）+ 极简瀑布流卡片；图表阅读器（去按钮、滚轮缩放/留白切图/中键与空格平移/方向键、固定三栏、已有术语虚线高亮与新词补库弹卡、候选逐段采纳、后台进度）；实验库极简两视图（跨论文对比表 + 行内 Ours + 指标怎么来的详情抽屉 + 方法配方视图）。
 - **M4（全量门禁与真实端到端实测验收）**：
   1. `pnpm run gate` 六道门禁全绿（含 `hierarchy`、`manifests`、`cordis` OKLCH 沙箱、`docs-tests`、`git-hygiene`、`pipeline` 双端产物冒烟）；
