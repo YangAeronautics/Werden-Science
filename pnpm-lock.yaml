@@ -132,6 +132,9 @@ importers:
       '@werden-science/dsh-math':
         specifier: workspace:*
         version: link:../../math/core
+      '@werden-science/dsh-plugin-market':
+        specifier: workspace:*
+        version: link:../../core/plugin-market
       '@werden-science/dsh-resume-session':
         specifier: workspace:*
         version: link:../../core/resume-session
@@ -309,6 +312,9 @@ importers:
       '@werden-science/dsh-contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@werden-science/dsh-plugin-market':
+        specifier: workspace:*
+        version: link:../plugin-market
       '@werden-science/dsh-workspace':
         specifier: workspace:*
         version: link:../workspace
@@ -334,6 +340,22 @@ importers:
       '@deepseek-ai/cordis':
         specifier: ~4.2.1
         version: 4.2.1
+
+  packages/core/plugin-market:
+    dependencies:
+      '@deepseek-ai/schemastery':
+        specifier: ^3.20.1
+        version: 3.20.1
+      '@werden-science/dsh-workspace':
+        specifier: workspace:*
+        version: link:../workspace
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: ~4.2.1
+        version: 4.2.1
+      '@deepseek-ai/dsh-error':
+        specifier: 0.3.0-rc.4
+        version: 0.3.0-rc.4(@deepseek-ai/cordis@4.2.1)
 
   packages/core/resume-session:
     dependencies:

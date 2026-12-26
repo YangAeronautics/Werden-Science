@@ -20,6 +20,9 @@
       "path": "./packages/core/contracts"
     },
     {
+      "path": "./packages/core/plugin-market"
+    },
+    {
       "path": "./packages/core/resume-session"
     },
     {
@@ -32,10 +35,10 @@
       "path": "./packages/core/workspace"
     },
     {
-      "path": "./packages/experiment/core"
+      "path": "./packages/experiment/compute-ssh"
     },
     {
-      "path": "./packages/experiment/compute-ssh"
+      "path": "./packages/experiment/core"
     },
     {
       "path": "./packages/experiment/figure-studio"

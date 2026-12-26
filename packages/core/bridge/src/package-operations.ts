@@ -9,7 +9,8 @@ import {
   listInstalledSkills, previewAgentPackage, previewPluginManifest, previewSkillPackage, previewSkillUpload, skillPackageForDownload, WorkspaceError,
   writeReviewedSkill, type SkillPackagePreview, type WerdenWorkspaceService,
 } from '@werden-science/dsh-workspace'
-import { fetchCommunityPackage, searchCommunity, type CommunityItem, type CommunityKind } from './community.ts'
+import { PluginMarketError, type PluginInstallTicket, type PluginMarketService } from '@werden-science/dsh-plugin-market'
+import { CommunityPluginPreviewStore, fetchCommunityPackage, searchCommunity, type CommunityItem, type CommunityKind } from './community.ts'
 import { catalogSelection, type ModelHost } from './models.ts'
 import { ResourceError } from './resources.ts'
 
@@ -26,6 +27,10 @@ export const packageRoutes = {
   'skills/import-confirm': ['previewToken','reviewed'],
   'skills/local-list': [],
   'plugins/upload-preview': ['content'],
+  'plugins/preview': ['id', 'version', 'sha256'],
+  'plugins/confirm-install': ['previewToken', 'reviewed'],
+  'plugins/status': ['id'],
+  'plugins/settings': ['id'],
   'agents/revisions': ['id'], 'agents/rollback': ['id','expectedRevision','revision'], 'agents/restore': ['id','expectedRevision'],
 }
 
@@ -33,7 +38,26 @@ type Pending = { root: string; archive: string; expires: number; conflicts: stri
 type SkillPending = { root: string; archive: string; expires: number; conflicts: string[]; source: 'local' | 'community'; sha256: string }
 const pending = new WeakMap<Context,Map<string,Pending>>()
 const skillPending = new WeakMap<Context,Map<string,SkillPending>>()
-export function clearPackagePreviews(ctx: Context) { pending.delete(ctx); skillPending.delete(ctx) }
+const pluginPreviews = new WeakMap<Context, CommunityPluginPreviewStore>()
+function pluginPreviewStore(ctx: Context) {
+  const existing = pluginPreviews.get(ctx)
+  if (existing) return existing
+  const store = new CommunityPluginPreviewStore()
+  pluginPreviews.set(ctx, store)
+  return store
+}
+export function clearPackagePreviews(ctx: Context) {
+  pending.delete(ctx)
+  skillPending.delete(ctx)
+  pluginPreviews.get(ctx)?.clear()
+  pluginPreviews.delete(ctx)
+}
+function pluginMarket(ctx: Context): PluginMarketService | undefined {
+  return ctx.get('werdenPluginMarket') as PluginMarketService | undefined
+}
+function missingMarket() {
+  return { items: [], degraded: true, reason: '插件市场编排器不可用' }
+}
 function invalid(): never { throw new ResourceError(400,'INVALID_ARGS','请检查包参数、版本与确认选项') }
 function text(value: unknown, max = 128) {
   if (typeof value !== 'string' || !value.trim() || value.length > max) invalid()
@@ -140,6 +164,34 @@ async function perform(ctx: Context, ws: WerdenWorkspaceService, route: string, 
     case 'plugins/upload-preview': {
       if (typeof data.content !== 'string') invalid()
       return previewPluginManifest(data.content)
+    }
+    case 'plugins/preview': {
+      return pluginPreviewStore(ctx).preview(text(data.id, 256), text(data.version, 64), text(data.sha256, 64), signal)
+    }
+    case 'plugins/confirm-install': {
+      if (data.reviewed !== true || typeof data.previewToken !== 'string') throw new ResourceError(400, 'REVIEW_REQUIRED', '请先预览并核对插件来源、钉扎与权限')
+      const ticket = pluginPreviewStore(ctx).consume(data.previewToken) as PluginInstallTicket
+      signal.throwIfAborted()
+      const market = pluginMarket(ctx)
+      if (!market) {
+        return {
+          id: ticket.id, version: ticket.version, sha256: ticket.sha256, runtime: ticket.runtime,
+          packageName: ticket.packageName, spec: ticket.spec, tools: ticket.tools, permissions: ticket.permissions,
+          status: 'not-ready', label: '未就绪', degraded: true, reason: '插件市场编排器不可用',
+          needsRestart: false, assembled: false, application: null, updatedAt: Date.now(),
+        }
+      }
+      return market.confirmInstall(ticket, signal)
+    }
+    case 'plugins/status': {
+      const market = pluginMarket(ctx)
+      if (!market) return missingMarket()
+      return market.status(data.id === undefined ? undefined : text(data.id, 256), signal)
+    }
+    case 'plugins/settings': {
+      const market = pluginMarket(ctx)
+      if (!market) return { degraded: true, reason: '插件市场编排器不可用', notes: ['插件市场编排器不可用'] }
+      return market.settings(text(data.id, 256), signal)
     }
     case 'skills/upload-preview': {
       if (typeof data.content !== 'string' || Buffer.byteLength(data.content) > 64 * 1024) invalid()
@@ -258,6 +310,14 @@ export async function packageOperation(ctx: Context, ws: WerdenWorkspaceService,
   try { return await perform(ctx,ws,route,data,signal) }
   catch (cause) {
     signal.throwIfAborted()
+    if (cause instanceof PluginMarketError) {
+      const status = cause.code === 'PLUGIN_MARKET_DISPOSED' || cause.code === 'PLUGIN_MANAGER_UNAVAILABLE' ? 503
+        : cause.code.startsWith('INVALID_') || cause.code === 'REVIEW_REQUIRED' ? 400
+        : cause.code === 'PLUGIN_SPEC_INVALID' ? 400 : 409
+      const error = new ResourceError(status, cause.code, cause.message)
+      error.cause = cause.cause ?? cause
+      throw error
+    }
     if (!(cause instanceof WorkspaceError)) throw cause
     const status = cause.code.endsWith('_NOT_FOUND') ? 404 : cause.code.startsWith('INVALID_') ? 400 : 409
     const error = new ResourceError(status,cause.code,cause.message)

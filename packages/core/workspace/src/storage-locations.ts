@@ -22,6 +22,7 @@ export const SCIENCE_LAYOUT = Object.freeze({
   runLogsRoot: '.werden/runs',
   experimentRunsRoot: '.werden/experiment-runs',
   insightsRoot: '.werden/insights',
+  pluginsRoot: '.werden/plugins',
   skillsRoot: 'skills',
   libraryBlobs: 'library/.blobs',
   libraryInbox: 'library/inbox',

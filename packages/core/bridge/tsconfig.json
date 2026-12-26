@@ -2,5 +2,5 @@
   "extends": "../../../tsconfig.base.json",
   "compilerOptions": { "rootDir": "src", "outDir": "lib/types" },
   "include": ["src"],
-  "references": [{"path":"../contracts"},{"path":"../workspace"},{"path":"../agents"}]
+  "references": [{"path":"../contracts"},{"path":"../workspace"},{"path":"../agents"},{"path":"../plugin-market"}]
 }

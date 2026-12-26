@@ -86,6 +86,9 @@
       ],
       "@werden-science/dsh-topic-sources": [
         "./packages/core/topic-sources/src/index.ts"
+      ],
+      "@werden-science/dsh-plugin-market": [
+        "./packages/core/plugin-market/src/index.ts"
       ]
     }
   }

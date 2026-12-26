@@ -9,6 +9,10 @@ import * as workspace from '../src/index.ts'
 import { Facts } from '../src/facts.ts'
 import { resolveStorageLocations, SCIENCE_LAYOUT, SCIENCE_LAYOUT_VERSION } from '../src/storage-locations.ts'
 
+it('keeps plugin market state under the science control root', () => {
+  expect(SCIENCE_LAYOUT.pluginsRoot).toBe('.werden/plugins')
+})
+
 // Never fall through to the account running Vitest, even on platforms that cache the OS home.
 const sandbox = vi.hoisted(() => ({ home: '', readOnly: '' }))
 vi.mock('node:os', async original => ({

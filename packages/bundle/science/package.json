@@ -59,6 +59,7 @@
     "@werden-science/dsh-literature": "workspace:*",
     "@werden-science/dsh-scansci": "workspace:*",
     "@werden-science/dsh-math": "workspace:*",
+    "@werden-science/dsh-plugin-market": "workspace:*",
     "@werden-science/dsh-manuscript": "workspace:*",
     "@werden-science/dsh-resume-session": "workspace:*",
     "@werden-science/dsh-retrieval-digup": "workspace:*",

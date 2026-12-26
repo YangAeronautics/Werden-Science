@@ -10,6 +10,8 @@
       name: '@werden-science/dsh-agents'
     - id: werden-bridge
       name: '@werden-science/dsh-bridge'
+    - id: werden-plugin-market
+      name: '@werden-science/dsh-plugin-market'
     - id: werden-insights
       name: '@werden-science/dsh-insights'
     - id: werden-knowledge
