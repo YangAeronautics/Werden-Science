@@ -231,7 +231,9 @@ describe('stable-release.yml npm-publish job contract', () => {
   it('dry-run never reaches a real publish or the registry read-back', () => {
     const publishStep = job.steps.find(step => step.name === 'npm publish (dry-run or OIDC with provenance) in dependency order')
     const run = publishStep?.run ?? ''
-    const dryBranch = run.slice(run.indexOf('if [ "$DRY_RUN" = "true" ]'), run.indexOf('continue'))
+    const dryStart = run.indexOf('if [ "$DRY_RUN" = "true" ]')
+    expect(dryStart).toBeGreaterThan(-1)
+    const dryBranch = run.slice(dryStart, run.indexOf('continue', dryStart))
     expect(dryBranch).toContain('--dry-run')
     expect(dryBranch).not.toMatch(/npm publish "\$dir\/\$tarball" --provenance/)
     const fetchDry = job.steps.find(step => step.name === 'Fetch packed tarballs (dry-run)')
