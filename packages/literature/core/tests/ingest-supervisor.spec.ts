@@ -5,20 +5,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import * as workspace from '@werden-science/dsh-workspace'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { IngestSupervisor } from '../src/auto-organizer.ts'
 import { ParseError } from '../src/fulltext.ts'
 import { effectiveParseOptions } from '../src/parse-tools.ts'
-
-beforeEach(() => {
-  for (const key of [
-    'WERDEN_LLM_API_KEY', 'VISION_API_KEY', 'DEEPSEEK_API_KEY', 'OPENAI_API_KEY',
-    'ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'OPENROUTER_API_KEY',
-    'DASHSCOPE_API_KEY', 'QWEN_API_KEY', 'ZHIPU_API_KEY', 'BIGMODEL_API_KEY', 'SILICONFLOW_API_KEY',
-    'MINERU_API_KEY', 'WERDEN_LLM_BASE_URL', 'VISION_API_BASE', 'DEEPSEEK_API_BASE', 'OPENAI_BASE_URL', 'VISION_MODEL',
-  ]) vi.stubEnv(key, undefined)
-})
-afterEach(() => vi.unstubAllEnvs())
+import { installHostTestLlm } from './host-llm-test-helpers.ts'
 
 it('imports direct sources, passes their immutable segments to the encoder, and rereads engine preferences', async () => {
   const root = mkdtempSync(join(tmpdir(), 'werden-direct-ingest-'))
@@ -45,8 +36,8 @@ it('imports direct sources, passes their immutable segments to the encoder, and 
       expect(supervisor.getStatus().jobs).toHaveLength(0)
       expect(effectiveParseOptions(ws, config)).not.toHaveProperty('allowCloudUpload')
       expect(effectiveParseOptions(ws, config)).not.toHaveProperty('localMineruCommand')
-      ws.preferences.putPreferences({ mineruChannel: 'cloud', visionModel: 'camera-model' })
-      expect(effectiveParseOptions(ws, config)).toMatchObject({ visionModel: 'camera-model' })
+      ws.preferences.putPreferences({ mineruChannel: 'cloud', pythonCommand: '/camera/bin/python3' })
+      expect(effectiveParseOptions(ws, config)).toMatchObject({ pythonCommand: '/camera/bin/python3' })
       await supervisor.control('scan')
       await supervisor.waitForIdle()
       expect(modalities).toEqual(new Set(['text','image']))
@@ -537,11 +528,7 @@ it('decouples V2 LLM from parsing and degrades cleanly in deriving on per-reques
     body += 'xref\n0 6\n0000000000 65535 f \n' + offsets.slice(1).map(n => `${String(n).padStart(10, '0')} 00000 n \n`).join('') + `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
     writeFileSync(join(dir, 'source.pdf'), Buffer.from(body))
 
-    vi.stubEnv('WERDEN_LLM_API_KEY', 'test-key')
-    vi.stubEnv('WERDEN_LLM_BASE_URL', 'https://llm.invalid/v1')
-    const hangingFetch = vi.fn<typeof fetch>((_input, init) => new Promise((_resolve, reject) => {
-      init?.signal?.addEventListener('abort', () => reject(init.signal?.reason ?? new DOMException('timeout', 'TimeoutError')), { once: true })
-    }))
+    const host = installHostTestLlm(ctx, { hang: true })
     ctx.provide('werdenRetriever', { indexSource: async () => ({ degraded: false, reason: null }) } as never)
 
     const supervisor = new IngestSupervisor(ctx, ws, {
@@ -549,14 +536,12 @@ it('decouples V2 LLM from parsing and degrades cleanly in deriving on per-reques
       parsingStageTimeoutMs: 5_000,
       derivingStageTimeoutMs: 10_000,
       llmTimeoutMs: 40,
-      fetch: hangingFetch,
-      fetchImpl: hangingFetch,
     })
     try {
       await supervisor.triggerScan(paperId)
       await supervisor.waitForIdle()
       // LLM calls happened in deriving and timed out cleanly to offline fallback instead of failing the job!
-      expect(hangingFetch).toHaveBeenCalled()
+      expect(host.calls.length).toBeGreaterThan(0)
       const job = supervisor.getStatus().jobs.find(j => j.sourceId === paperId)
       expect(job).toMatchObject({
         parseDone: true,
@@ -569,7 +554,6 @@ it('decouples V2 LLM from parsing and degrades cleanly in deriving on per-reques
       expect(ws.textLibrary.listForPaper(paperId).length).toBeGreaterThan(0)
       expect(ws.materialIngest.getSource(paperId)?.activeParseId).toBeTruthy()
     } finally {
-      vi.unstubAllEnvs()
       await supervisor.dispose()
     }
   } finally {

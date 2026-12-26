@@ -18,13 +18,11 @@ export async function parseSourceStamp(dir: string): Promise<string> {
 }
 
 /** Persist only approved data options; credentials and runtime functions are never serialized. */
-function snapshot({pythonCommand, pythonCandidates, visionEndpoint, visionModel}: ParseOptions) {
+function snapshot({ pythonCommand, pythonCandidates }: ParseOptions) {
   return {
     pythonCommand: pythonCommand ?? '',
     // Omitted candidates allow Python auto-discovery; an explicit empty list does not.
     ...(pythonCandidates === undefined ? {} : { pythonCandidates: [...pythonCandidates] }),
-    visionEndpoint: visionEndpoint ?? '',
-    visionModel: visionModel ?? '',
   }
 }
 
@@ -121,11 +119,10 @@ export class ParseJobQueue {
       if (request.sourceSha256 && request.sourceSha256 !== sha) throw new ParseError('SOURCE_CHANGED', '原始文件 SHA 已变化')
       signal.throwIfAborted()
       if (!this.ws.parseRequests.bindSourceSha(jobId, claimToken, sha)) return
-      const { fetch, fetchImpl, visionAnalyzer, onMineruSuccess } = this.options
+      const { fetch, visionAnalyzer, onMineruSuccess } = this.options
       const options: ParseOptions = {
         ...request.optionsSnapshot,
         ...(fetch ? { fetch } : {}),
-        ...(fetchImpl ? { fetchImpl } : {}),
         ...(visionAnalyzer ? { visionAnalyzer } : {}),
         ...(onMineruSuccess ? { onMineruSuccess } : {}),
       }

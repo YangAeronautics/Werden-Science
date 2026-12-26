@@ -1,4 +1,5 @@
 import { awaitParsedPaper } from './parse-fixtures.ts'
+import { installHostTestLlm, testHostCatalog } from './host-llm-test-helpers.ts'
 import { ParseJobQueue } from '../src/parse-job-queue.ts'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -8,7 +9,7 @@ import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
 import * as agents from '@werden-science/dsh-agents'
 import * as workspace from '@werden-science/dsh-workspace'
 import { strToU8, zipSync } from 'fflate'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { deriveFiguresFromExtraction } from '../src/figure-extractor.ts'
 import { layout } from '../src/mineru.ts'
 import { enrichDerivedFigures } from '../src/figure-vision.ts'
@@ -84,14 +85,6 @@ function mineruFigureZip(): Buffer {
 }
 
 describe('figure & table extraction, OCR, glossary, and vision enrichment pipeline', () => {
-  beforeEach(() => {
-    for (const key of [
-      'WERDEN_LLM_API_KEY', 'VISION_API_KEY', 'DEEPSEEK_API_KEY', 'OPENAI_API_KEY', 'MINERU_API_KEY',
-      'WERDEN_LLM_BASE_URL', 'VISION_API_BASE', 'DEEPSEEK_API_BASE', 'OPENAI_BASE_URL', 'VISION_MODEL',
-    ]) vi.stubEnv(key, undefined)
-  })
-  afterEach(() => vi.unstubAllEnvs())
-
   it('only maps page spans onto exact table crops, never onto arbitrary cloud images or HTML', () => {
     const raw = { type: 'table', page_idx: 0, bbox: [100, 200, 500, 600], img_path: 'images/cloud.png',
       table_caption: 'Table 1', table_body: '<table><tr><td>Placeholder text</td></tr></table>' }
@@ -118,43 +111,28 @@ describe('figure & table extraction, OCR, glossary, and vision enrichment pipeli
     expect(crop?.ocrBlocks).toEqual([{ id: 'ocr-1', text: 'Measured', bbox: [100, 100, 500, 200] }])
   })
 
-  it('reports missing vision configuration for a figure without a prior explanation', async () => {
+  it('reports missing host model configuration for a figure without a prior explanation', async () => {
     const figure = { kind: 'figure', title: 'Figure 1', caption: 'A test figure' } as const
-    const fetchImpl = vi.fn<typeof fetch>()
-    try {
-      for (const key of ['WERDEN_LLM_API_KEY', 'VISION_API_KEY', 'DEEPSEEK_API_KEY', 'OPENAI_API_KEY']) vi.stubEnv(key, undefined)
-      const [result] = await enrichDerivedFigures({
-        figures: [figure as never],
-        paperTitle: 'Test',
-        images: new Map(),
-        options: { fetchImpl },
-        signal: new AbortController().signal,
-      })
-      expect(result?.deepExplanation).toEqual({ summaryZh: '', degraded: true, reason: 'VISION_LLM_NOT_CONFIGURED' })
-      expect(fetchImpl).not.toHaveBeenCalled()
-    } finally {
-      vi.unstubAllEnvs()
-    }
+    const [result] = await enrichDerivedFigures({
+      figures: [figure as never],
+      paperTitle: 'Test',
+      images: new Map(),
+      signal: new AbortController().signal,
+    })
+    expect(result?.deepExplanation).toEqual({ summaryZh: '', degraded: true, reason: 'NO_MODEL_CONFIGURED' })
+    expect(result?.analysisState).toBe('unconfigured')
   })
 
-  it('preserves a prior deep explanation when vision enrichment is unconfigured', async () => {
+  it('preserves a prior deep explanation when host model enrichment is unconfigured', async () => {
     const prior = { summaryZh: '已有深度解读', degraded: false }
     const figure = { kind: 'figure', title: 'Figure 1', caption: 'A test figure', deepExplanation: prior } as const
-    const fetchImpl = vi.fn<typeof fetch>()
-    try {
-      for (const key of ['WERDEN_LLM_API_KEY', 'VISION_API_KEY', 'DEEPSEEK_API_KEY', 'OPENAI_API_KEY']) vi.stubEnv(key, undefined)
-      const [result] = await enrichDerivedFigures({
-        figures: [figure as never],
-        paperTitle: 'Test',
-        images: new Map(),
-        options: { fetchImpl },
-        signal: new AbortController().signal,
-      })
-      expect(result?.deepExplanation).toEqual(prior)
-      expect(fetchImpl).not.toHaveBeenCalled()
-    } finally {
-      vi.unstubAllEnvs()
-    }
+    const [result] = await enrichDerivedFigures({
+      figures: [figure as never],
+      paperTitle: 'Test',
+      images: new Map(),
+      signal: new AbortController().signal,
+    })
+    expect(result?.deepExplanation).toEqual(prior)
   })
   it('projects enriched material cards with bounded single-line text and an explicit degradation reason', async () => {
     const ctx = new Context()
@@ -163,54 +141,14 @@ describe('figure & table extraction, OCR, glossary, and vision enrichment pipeli
       const args = { materialId: 'figure-id' }
       const value = { ...args, summaryTagZh: '架构图', explanationZh: '跟踪\n与建图', captionZh: '', degraded: false, reason: '' }
       expect(output.presentationMeta!(args, value as never)).toMatchObject({ address: 'werden:material/figure-id', deliverableKind: 'material', title: '架构图', summary: '跟踪 与建图', degradedReason: '', version: null, verifiedCount: 0 })
-      expect(output.presentationMeta!(args, { ...value, degraded: true, reason: 'NON_VISION_MODEL_FALLBACK' } as never)).toMatchObject({ degradedReason: 'NON_VISION_MODEL_FALLBACK', degraded: true })
+      expect(output.presentationMeta!(args, { ...value, degraded: true, reason: 'TEXT_ONLY_ENRICHMENT' } as never)).toMatchObject({ degradedReason: 'TEXT_ONLY_ENRICHMENT', degraded: true })
     } finally { await ctx.fiber.dispose() }
   })
   it('derives OCR blocks, table abbreviations, honest degradation, and vision enrichment end-to-end', async () => {
     const root = mkdtempSync(join(tmpdir(), 'werden-fig-pipe-'))
     const ctx = new Context()
-    let visionKey: string | undefined
-    let rejectVisionImageOnce = false
-
     const mockFetch: typeof fetch = async (input, init) => {
       const url = String(input)
-      if (url.includes('vision.example.local')) {
-        const parsedBody = JSON.parse(String(init?.body ?? '{}')) as {
-          messages?: { role: string; content: unknown }[]
-        }
-        const userContent = parsedBody.messages?.find(m => m.role === 'user')?.content
-        if (rejectVisionImageOnce && Array.isArray(userContent)) {
-          rejectVisionImageOnce = false
-          return new Response('vision unsupported', { status: 400 })
-        }
-        return Response.json({
-          choices: [
-            {
-              message: {
-                content: JSON.stringify({
-                  summaryTagZh: '3DGS-SLAM 双线程跟踪建图总架构',
-                  captionZh: '图 1：具备实时 FPS 跟踪能力的 3DGS-SLAM 总体管线架构。',
-                  notesZh: '注：R=Replica 数据集；T=TUM 数据集；F2M=帧到模型跟踪；RQ=渲染质量。',
-                  abbreviationZhMap: { R: 'Replica 室内重建数据集', F2M: '帧到模型位姿跟踪策略' },
-                  ocrBlocks: [{ text: 'Raster Block SLAM', bbox: [120, 140, 360, 210] }],
-                  structuredTranslation: {
-                    hasDenseText: true,
-                    titleZh: '3DGS-SLAM 架构分区翻译',
-                    sections: [
-                      { label: '区域 1', sourceText: 'Introduction', zhText: '简介模块' },
-                      { label: '区域 2', sourceText: 'Optimization', zhText: '优化模块' },
-                    ],
-                  },
-                  deepExplanation: {
-                    summaryZh: '从左至右依次执行相机位姿跟踪、自适应高斯稠密化与光栅化回环优化。',
-                    keyTakeaways: ['前端采用帧到模型光度加几何残差跟踪', '后端关键帧池维持高 FPS 与低显存'],
-                  },
-                }),
-              },
-            },
-          ],
-        })
-      }
       if (init?.method === 'POST') {
         return Response.json({
           code: 0,
@@ -241,11 +179,33 @@ describe('figure & table extraction, OCR, glossary, and vision enrichment pipeli
         resolve: async (ref: unknown) => {
           const serialized = JSON.stringify(ref)
           if (serialized.includes('MINERU')) return { value: 'mineru-token' }
-          if (serialized.includes('VISION') && visionKey) return { value: visionKey }
           return undefined
         },
       })
       await ctx.plugin(workspace, { dataRoot: root }).await()
+      const visionReply = (): string => JSON.stringify({
+        summaryTagZh: '3DGS-SLAM 双线程跟踪建图总架构',
+        captionZh: '图 1：具备实时 FPS 跟踪能力的 3DGS-SLAM 总体管线架构。',
+        notesZh: '注：R=Replica 数据集；T=TUM 数据集；F2M=帧到模型跟踪；RQ=渲染质量。',
+        abbreviationZhMap: { R: 'Replica 室内重建数据集', F2M: '帧到模型位姿跟踪策略' },
+        ocrBlocks: [{ text: 'Raster Block SLAM', bbox: [120, 140, 360, 210] }],
+        structuredTranslation: {
+          hasDenseText: true,
+          titleZh: '3DGS-SLAM 架构分区翻译',
+          sections: [
+            { label: '区域 1', sourceText: 'Introduction', zhText: '简介模块' },
+            { label: '区域 2', sourceText: 'Optimization', zhText: '优化模块' },
+          ],
+        },
+        deepExplanation: {
+          summaryZh: '从左至右依次执行相机位姿跟踪、自适应高斯稠密化与光栅化回环优化。',
+          keyTakeaways: ['前端采用帧到模型光度加几何残差跟踪', '后端关键帧池维持高 FPS 与低显存'],
+        },
+      })
+      const host = installHostTestLlm(ctx, {
+        catalog: testHostCatalog({ imageModel: null }),
+        respond: visionReply,
+      })
       const ws = ctx.werdenWorkspace
       ws.upsertTopic({ id: 't-3dgs', slug: '3dgs-slam', title: '3DGS SLAM', phase: 'surveying', updatedAt: 1 })
       ws.bindSession({
@@ -273,15 +233,11 @@ describe('figure & table extraction, OCR, glossary, and vision enrichment pipeli
       const parseOptions = {
         importDirectory: root,
         fetch: mockFetch,
-        visionEndpoint: 'https://vision.example.local/v1',
       }
       const queue = new ParseJobQueue(ctx, ws, parseOptions)
       ctx.effect(() => () => queue.dispose())
       const pTools = parseTools(ctx, parseOptions, queue)
-      const fTools = figureTools(ctx, {
-        visionEndpoint: 'https://vision.example.local/v1',
-        fetchImpl: mockFetch,
-      })
+      const fTools = figureTools(ctx, {})
       const exec: ToolRunContext = { agent: { id: 'sess-lit' }, signal: new AbortController().signal }
       const runParse = (name: string, args: Record<string, unknown>) =>
         pTools.find(t => t.name === name)!.execute(args as never, exec)
@@ -301,7 +257,7 @@ describe('figure & table extraction, OCR, glossary, and vision enrichment pipeli
         figureTaxonomy: 'architecture',
         explanationDegraded: true,
       })
-      expect(overviewRes.figures[0]?.explanationReason).toContain('VISION_LLM_NOT_CONFIGURED')
+      expect(overviewRes.figures[0]?.explanationReason).toContain('NO_MODEL_CONFIGURED')
       expect(overviewRes.degraded).toBe(true)
 
       const figDetail = ws.materialGallery.get(overviewRes.figures[0]!.materialId)!
@@ -354,18 +310,15 @@ describe('figure & table extraction, OCR, glossary, and vision enrichment pipeli
       expect(termOut.termKey).toBe('3dgs')
       expect(termOut.baiduUrl).toContain('baike.baidu.com/item/3DGS')
 
-      // Enrich with vision API key: first verify non-vision fallback on HTTP 400, then full multimodal
-      visionKey = 'sk-test-vision'
-      rejectVisionImageOnce = true
-      const fallbackEnrich = (await runFig('werden_figure_enrich', {
+      // Without a DSH image-capable model, enrichment stays explicitly degraded with guidance.
+      const degradedEnrich = (await runFig('werden_figure_enrich', {
         materialId: figDetail.materialId,
-      })) as { degraded: boolean; reason: string; captionZh: string }
-      expect(fallbackEnrich).toMatchObject({
-        degraded: true,
-        reason: 'NON_VISION_MODEL_FALLBACK',
-        captionZh: '图 1：具备实时 FPS 跟踪能力的 3DGS-SLAM 总体管线架构。',
-      })
+      })) as { degraded: boolean; reason: string }
+      expect(degradedEnrich.degraded).toBe(true)
+      expect(degradedEnrich.reason).toContain('NO_MODEL_CONFIGURED')
 
+      // Once DSH exposes an image-capable model, enrichment uses it through the host runtime.
+      host.setCatalog(testHostCatalog())
       const fullEnrich = (await runFig('werden_figure_enrich', {
         materialId: figDetail.materialId,
       })) as { degraded: boolean; reason: string; explanationZh: string }
@@ -425,10 +378,7 @@ describe('figure & table extraction, OCR, glossary, and vision enrichment pipeli
       ctx.provide('sessionController', { create: async (r: { sessionId: string; agentPreset: string }) => r })
       await ctx.plugin(workspace, { dataRoot: root }).await()
       await ctx.plugin(agents).await()
-      const litFiber = ctx.plugin(literature, {
-        visionEndpoint: '',
-        visionModel: 'deepseek-vl',
-      })
+      const litFiber = ctx.plugin(literature, {})
       await litFiber.await()
       const ws = ctx.werdenWorkspace
       ws.upsertTopic({ id: 't1', slug: 't1', title: 'T1', phase: 'surveying', updatedAt: 1 })
@@ -502,44 +452,23 @@ describe('figure & table extraction, OCR, glossary, and vision enrichment pipeli
   it('answers material questions via configured LLM endpoint and validates real Python crop/OCR when available', async () => {
     const root = mkdtempSync(join(tmpdir(), 'werden-qa-ocr-'))
     const ctx = new Context()
-    let capturedBody: { messages?: { role: string; content: unknown }[] } | null = null
-    const qaFetch: typeof fetch = async (_input, init) => {
-      capturedBody = JSON.parse(String(init?.body ?? '{}')) as { messages?: { role: string; content: unknown }[] }
-      const sys = String(capturedBody.messages?.find(m => m.role === 'system')?.content ?? '')
-      if (sys.includes('科研论文术语解释助手')) {
-        return Response.json({
-          choices: [
-            {
-              message: {
-                content: JSON.stringify({
-                  zhShortTitle: '相机位姿估计',
-                  zhExplanation: '根据输入图像推算相机在三维空间中的位置与朝向，本图中用于前端关键帧位姿优化。',
-                }),
-              },
-            },
-          ],
-        })
-      }
-      return Response.json({
-        choices: [{ message: { content: '图1展示了双分支编码器（Dual Encoder，提取几何与外观特征的并行主干）与多尺度融合模块。' } }],
-      })
-    }
-
     try {
       ctx.provide('workspaceRegistry', { create: async () => ({ id: 'science-root' }) })
       ctx.provide('sessionController', { create: async (r: { sessionId: string; agentPreset: string }) => r })
-      ctx.provide('credentials', {
-        describe: async () => ({ configured: true }),
-        resolve: async (ref: unknown) =>
-          JSON.stringify(ref).includes('VISION') ? { value: 'sk-test-qa-key' } : undefined,
-      })
       await ctx.plugin(workspace, { dataRoot: root }).await()
       await ctx.plugin(agents).await()
-      await ctx.plugin(literature, {
-        visionEndpoint: 'https://vision.example.local/v1',
-        visionModel: 'deepseek-vl',
-        fetchImpl: qaFetch,
-      }).await()
+      const host = installHostTestLlm(ctx, {
+        respond: (call) => {
+          if (call.system.includes('科研论文术语解释助手')) {
+            return JSON.stringify({
+              zhShortTitle: '相机位姿估计',
+              zhExplanation: '根据输入图像推算相机在三维空间中的位置与朝向，本图中用于前端关键帧位姿优化。',
+            })
+          }
+          return '图1展示了双分支编码器（Dual Encoder，提取几何与外观特征的并行主干）与多尺度融合模块。'
+        },
+      })
+      await ctx.plugin(literature, {}).await()
 
       const ws = ctx.werdenWorkspace
       ws.upsertTopic({ id: 't2', slug: 't2', title: 'T2', phase: 'surveying', updatedAt: 1 })
@@ -614,9 +543,9 @@ describe('figure & table extraction, OCR, glossary, and vision enrichment pipeli
       expect(qa.degraded).toBe(true)
       expect(qa.reason).toBe('TEXT_ONLY_QA')
       expect(qa.answer).toContain('双分支编码器')
-      expect(capturedBody?.messages?.some(m => m.role === 'assistant' && m.content === '上一轮回答')).toBe(true)
+      expect(host.calls.at(-1)?.assistantTexts).toContain('上一轮回答')
 
-      // A table may carry a rendered crop (imageName), but table dialogue must stay text-only: never send image_url.
+      // A table may carry a rendered crop (imageName), but table dialogue must stay text-only: never send an image block.
       const tableFigureDir = join(ws.pathFor('libraryDerived'), paper.paperId, 'parse', 'p2', 'figures')
       mkdirSync(tableFigureDir, { recursive: true })
       writeFileSync(
@@ -636,7 +565,7 @@ describe('figure & table extraction, OCR, glossary, and vision enrichment pipeli
         figureTaxonomy: 'result_table',
         imageName: 'table.png',
       })
-      capturedBody = null
+      const callsBeforeTable = host.calls.length
       const tableQa = await provider.answerPaperDialogue!(
         paper.paperId,
         '表 1 的主要结果是什么？',
@@ -646,9 +575,8 @@ describe('figure & table extraction, OCR, glossary, and vision enrichment pipeli
       expect(tableQa.degraded).toBe(true)
       expect(tableQa.reason).toBe('TEXT_ONLY_QA')
       expect(tableQa.answer).toContain('双分支编码器')
-      const tableUserContent = capturedBody?.messages?.find(m => m.role === 'user')?.content
-      expect(typeof tableUserContent).toBe('string')
-      expect(JSON.stringify(tableUserContent)).not.toContain('image_url')
+      expect(host.calls.length).toBe(callsBeforeTable + 1)
+      expect(host.calls.at(-1)?.imageCount).toBe(0)
 
       const termExp = await provider.explainMaterialTerm!(
         'PoseEstimation',
@@ -695,7 +623,7 @@ describe('figure & table extraction, OCR, glossary, and vision enrichment pipeli
     }
   }, 30000)
 
-  it('preserves OCR warnings alongside VISION_LLM_NOT_CONFIGURED instead of shadowing', async () => {
+  it('preserves OCR warnings alongside NO_MODEL_CONFIGURED instead of shadowing', async () => {
     const root = mkdtempSync(join(tmpdir(), 'werden-ocr-warn-'))
     const ctx = new Context()
     const mockFetch: typeof fetch = async (input, init) => {
@@ -773,7 +701,7 @@ describe('figure & table extraction, OCR, glossary, and vision enrichment pipeli
       expect(figures.length).toBeGreaterThanOrEqual(1)
       for (const fig of figures) {
         expect(fig.deepExplanation?.degraded).toBe(true)
-        expect(fig.deepExplanation?.reason).toContain('VISION_LLM_NOT_CONFIGURED')
+        expect(fig.deepExplanation?.reason).toContain('NO_MODEL_CONFIGURED')
         expect(fig.deepExplanation?.reason).toContain('PyMuPDF')
       }
     } finally {

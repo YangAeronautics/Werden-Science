@@ -24,11 +24,7 @@ import {
   inferTaskDomain,
   resolveFormalPublishedInfo,
 } from './experiment-extractor.ts'
-import {
-  fetchWithTransientRetry,
-  resolveGlobalResearchLlm,
-  type ResolveGlobalResearchLlmOptions,
-} from './llm-config.ts'
+import { resolveHostModel, runHostLlm } from './host-llm.ts'
 import { segmentParseSentences } from './text-curator.ts'
 
 export interface ExperimentV2StoreLike {
@@ -122,9 +118,7 @@ export interface ExperimentV2PipelineOptions {
   readonly publishedPrecision?: ExpPublishedPrecision | undefined
   readonly taskDomain?: string | undefined
   readonly defaultDataset?: string | undefined
-  readonly llmOptions?: ResolveGlobalResearchLlmOptions | undefined
   readonly llmTimeoutMs?: number | undefined
-  readonly fetch?: typeof fetch | undefined
   readonly signal?: AbortSignal | undefined
 }
 
@@ -486,58 +480,37 @@ function parseJsonObjectFromLlm(content: string): Record<string, unknown> | null
 }
 
 async function invokeTextLlmJson(
-  fetchImpl: typeof fetch,
-  endpoint: string,
-  apiKey: string,
-  model: string,
+  ctx: Context | undefined,
   systemPrompt: string,
   userPrompt: string,
   signal: AbortSignal | undefined,
   llmTimeoutMs?: number,
 ): Promise<Record<string, unknown> | null> {
-  const url = `${endpoint.replace(/\/+$/u, '')}/chat/completions`
   const timeoutMs =
     typeof llmTimeoutMs === 'number' && Number.isFinite(llmTimeoutMs) && llmTimeoutMs > 0
       ? llmTimeoutMs
       : DEFAULT_EXP_V2_LLM_TIMEOUT_MS
   const deadline = AbortSignal.timeout(timeoutMs)
   const requestSignal = signal ? AbortSignal.any([signal, deadline]) : deadline
-  let res: Response
+  let hostResult
   try {
-    res = await fetchWithTransientRetry(
-      fetchImpl,
-      url,
-      {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
-          model,
-          temperature: 0,
-          response_format: { type: 'json_object' },
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt },
-          ],
-        }),
-      },
-      requestSignal,
-    )
+    hostResult = await runHostLlm({
+      ctx,
+      signal: requestSignal,
+      system: systemPrompt,
+      prompt: userPrompt,
+      maxTokens: 3072,
+    })
   } catch (err) {
     signal?.throwIfAborted()
     if (deadline.aborted) throw new Error('LLM_REQUEST_TIMEOUT', { cause: err })
     throw err
   }
-  if (!res.ok) {
-    throw new Error(`LLM_HTTP_${res.status}`)
+  if (!hostResult.ok) {
+    if (hostResult.reason === 'MODEL_ABORTED' && deadline.aborted) throw new Error('LLM_REQUEST_TIMEOUT')
+    throw new Error(hostResult.reason || 'LLM_CALL_FAILED')
   }
-  const payload = (await res.json()) as {
-    choices?: { message?: { content?: string | null } }[]
-  }
-  const text = payload.choices?.[0]?.message?.content ?? ''
-  return parseJsonObjectFromLlm(text)
+  return parseJsonObjectFromLlm(hostResult.text)
 }
 
 function inferPrimaryMethod(paperTitle: string): string {
@@ -657,29 +630,22 @@ export async function runExperimentV2Pipeline(
     tableItems.push({ tableIndex: tableItems.length, anchor, parsed, saved, candidates })
   }
 
-  // Resolve global text LLM (requiresVision = false)
-  const llm = await resolveGlobalResearchLlm(options.ctx, {
-    ...options.llmOptions,
-    requiresVision: false,
-    signal,
-  })
-  const fetchImpl = options.fetch ?? globalThis.fetch
-  let extractionMode: 'llm' | 'offline' = llm.ok && Boolean(llm.apiKey && llm.endpoint && llm.activeModel) ? 'llm' : 'offline'
+  // Resolve a DSH-hosted text model; no plugin-owned key or endpoint is involved.
+  const llm = await resolveHostModel(options.ctx, { requiresImage: false, signal })
+  const llmSelection = llm.ok ? llm.selection : undefined
+  let extractionMode: 'llm' | 'offline' = llmSelection ? 'llm' : 'offline'
   let degraded = extractionMode === 'offline'
-  let degradedReason: string | undefined = degraded ? llm.code : undefined
+  let degradedReason: string | undefined = degraded ? (llm.reason || 'NO_MODEL_CONFIGURED') : undefined
 
   const tableMappings = new Map<number, LlmTableMappingEntry>()
   let methodProfile: LlmMethodProfileResponse | null = null
 
-  if (extractionMode === 'llm' && llm.apiKey) {
+  if (extractionMode === 'llm') {
     try {
       // S3: Table semantic mapping (LLM outputs row/col refs only, NEVER numeric values)
       if (tableItems.length > 0) {
         const s3Raw = await invokeTextLlmJson(
-          fetchImpl,
-          llm.endpoint,
-          llm.apiKey,
-          llm.activeModel,
+          options.ctx,
           '你是严谨的科研实验表格语义映射助手。你只能输出列索引 c、行索引 r 与语义标签（dataset/metricKey/unit/methodName/runKind/conditions），严禁抄写或输出任何指标数字。未披露的条件字段请留空字符串。只输出合法 JSON 对象。',
           `论文：《${paper.title}》\n请为以下表格输出 JSON：{"tables":[{"tableIndex":0,"conditions":{"split":"","modality":"","resolution":"","hardware":"","protocol":""},"columns":[{"c":1,"dataset":"","metricKey":"","unit":""}],"rows":[{"r":1,"methodName":"","isProposed":false,"runKind":"main","variantLabel":""}]}]}\n表格结构：\n${buildTablePromptPayload(tableItems)}`,
           signal,
@@ -699,10 +665,7 @@ export async function runExperimentV2Pipeline(
           text: s.originalText,
         }))
         const s4Raw = await invokeTextLlmJson(
-          fetchImpl,
-          llm.endpoint,
-          llm.apiKey,
-          llm.activeModel,
+          options.ctx,
           '你是严谨的科研方法与评测口径抽取助手。仅依据给定句子输出本文方法档案、实验条件（未披露留空）与论文明确披露的指标计算口径 derivation（必须引用输入中的真实 sentenceId，绝不脑补，绝不把通用知识伪装成论文披露）。只输出合法 JSON 对象。',
           `论文：《${paper.title}》\n请输出 JSON：{"methodName":"","archSummaryZh":"","components":[{"role":"","name":"","src":"explicit","sentenceId":""}],"hyperparams":[{"key":"","label":"","raw":"","src":"explicit","sentenceId":""}],"methodSentenceIds":[],"conditions":{"split":"","modality":"","resolution":"","hardware":"","protocol":""},"metricDerivations":[{"metricKey":"","zhSummary":"","formula":"","inputPreprocessing":"","aggregation":"","evalProtocol":"","evidenceSentenceIds":[]}]}\n正文句子：\n${JSON.stringify(sentencePayload)}`,
           signal,
@@ -976,8 +939,8 @@ export async function runExperimentV2Pipeline(
     extractionMode,
     degraded,
     ...(degradedReason ? { degradedReason } : {}),
-    ...(llm.activeModel ? { activeModel: llm.activeModel } : {}),
-    ...(llm.provider ? { provider: llm.provider } : {}),
+    ...(llmSelection?.activeModel ? { activeModel: llmSelection.activeModel } : {}),
+    ...(llmSelection?.provider ? { provider: llmSelection.provider } : {}),
     tablesSaved: tableItems.length,
     evidencesSaved,
     methodsSaved: methodsMap.size,

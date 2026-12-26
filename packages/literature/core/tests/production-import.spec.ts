@@ -6,6 +6,8 @@ import * as agents from '@werden-science/dsh-agents'
 import * as workspace from '@werden-science/dsh-workspace'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as literature from '../src/index.ts'
+import { resolveHostModel, runHostLlm } from '../src/host-llm.ts'
+import { installHostTestLlm } from './host-llm-test-helpers.ts'
 
 function escapePdfText(s: string): string {
   return s.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)')
@@ -57,71 +59,45 @@ function buildAcademicPdfWithVectorFigure(): Buffer {
 }
 
 describe('Production end-to-end paper import and cloud parse degradation', () => {
-  beforeEach(() => {
-    // Credentials and endpoint selection must not depend on the developer's shell.
-    for (const key of [
-      'WERDEN_LLM_API_KEY', 'VISION_API_KEY', 'DEEPSEEK_API_KEY', 'OPENAI_API_KEY', 'MINERU_API_KEY',
-      'WERDEN_LLM_BASE_URL', 'VISION_API_BASE', 'DEEPSEEK_API_BASE', 'OPENAI_BASE_URL', 'VISION_MODEL',
-    ]) vi.stubEnv(key, undefined)
-  })
-  afterEach(() => vi.unstubAllEnvs())
-
-  it('auto-resolves DEEPSEEK/OPENAI LLM endpoints and retries transient 429/503 responses', async () => {
+  it('resolves available DSH host models and delegates calls through ctx.llm.prepareCall', async () => {
     const ctx = new Context()
-    let credential = 'DEEPSEEK_API_KEY'
-    ctx.provide('credentials', {
-      describe: async () => ({ configured: true }),
-      resolve: async (ref: unknown) =>
-        JSON.stringify(ref).includes(credential) ? { value: 'test-api-key' } : undefined,
-    } as never)
-
-    const autoOptions = { visionEndpoint: '' }
-    vi.stubEnv('OPENAI_BASE_URL', 'https://openai-gateway.example/v1')
-    const resolved = await literature.resolveLiteratureLlmConfig(ctx, autoOptions)
-    expect(resolved).toEqual({
-      apiKey: 'test-api-key',
-      endpoint: 'https://api.deepseek.com/v1',
-      model: 'deepseek-chat',
-      source: 'deepseek',
-    })
-    vi.stubEnv('DEEPSEEK_API_BASE', 'https://deepseek-gateway.example/v1')
-    expect(await literature.resolveLiteratureLlmConfig(ctx, autoOptions)).toMatchObject({
-      endpoint: 'https://deepseek-gateway.example/v1',
-      source: 'deepseek',
-    })
-    vi.stubEnv('DEEPSEEK_API_BASE', undefined)
-    vi.stubEnv('OPENAI_BASE_URL', undefined)
-
-    credential = 'OPENAI_API_KEY'
-    expect(await literature.resolveLiteratureLlmConfig(ctx, autoOptions)).toEqual({
-      apiKey: 'test-api-key',
-      endpoint: 'https://api.openai.com/v1',
-      model: 'gpt-4o-mini',
-      source: 'openai',
-    })
-    // An explicit model is the caller's choice; provider auto-selection must not replace it.
-    expect(await literature.resolveLiteratureLlmConfig(ctx, { visionEndpoint: '', visionModel: 'deepseek-chat' })).toEqual({
-      apiKey: 'test-api-key',
-      endpoint: 'https://api.openai.com/v1',
-      model: 'deepseek-chat',
-      source: 'openai',
-    })
-
-    let attempts = 0
-    const res = await literature.fetchWithTransientRetry(
-      async () => {
-        attempts += 1
-        if (attempts === 1) return new Response('rate limit', { status: 429 })
-        if (attempts === 2) return new Response('unavailable', { status: 503 })
-        return Response.json({ ok: true })
+    const host = installHostTestLlm(ctx, {
+      catalog: {
+        default: { provider: 'deepseek-official', model: 'deepseek-chat' },
+        routableProviders: ['deepseek-official'],
+        groups: [{
+          id: 'deepseek-official',
+          models: [{ id: 'deepseek-chat' }, { id: 'deepseek-vl', supportsVision: true }],
+        }],
       },
-      `${resolved.endpoint}/chat/completions`,
-      { method: 'POST' },
-      new AbortController().signal,
-      2,
-    )
-    expect(res.ok).toBe(true)
-    expect(attempts).toBe(3)
+      respond: (call) => `echo:${call.model}`,
+    })
+    try {
+      const text = await resolveHostModel(ctx, { requiresImage: false })
+      expect(text).toMatchObject({
+        ok: true,
+        selection: {
+          provider: 'deepseek-official',
+          model: 'deepseek-chat',
+          activeModel: 'deepseek-official/deepseek-chat',
+          supportsImage: false,
+        },
+      })
+      const image = await resolveHostModel(ctx, { requiresImage: true })
+      expect(image).toMatchObject({
+        ok: true,
+        selection: { model: 'deepseek-vl', supportsImage: true },
+      })
+      const reply = await runHostLlm({ ctx, signal: new AbortController().signal, prompt: 'hello' })
+      expect(reply).toMatchObject({
+        ok: true,
+        text: 'echo:deepseek-chat',
+        activeModel: 'deepseek-official/deepseek-chat',
+      })
+      expect(host.calls).toHaveLength(1)
+    } finally {
+      await ctx.fiber.dispose()
+    }
   })
 
   it('follows safe *.arxiv.org HTTPS redirects and blocks cross-domain redirects during identifier import', async () => {

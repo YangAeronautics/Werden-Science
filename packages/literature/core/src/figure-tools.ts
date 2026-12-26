@@ -2,7 +2,6 @@ import { sharedReadTopic } from './shared-reads.ts'
 import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
-import { credentialRef } from '@deepseek-ai/dsh-credentials'
 import { HarnessError } from '@deepseek-ai/dsh-error'
 import { defineTool, ToolArgsError, type ToolRunContext } from '@deepseek-ai/dsh-tools'
 import {
@@ -28,8 +27,6 @@ import {
 import { missing, readFigureImage } from './fulltext.ts'
 import { extractOcrWithPython } from './python-ocr.ts'
 import { degradation, deliverable, preview, summary } from './tool-summary.ts'
-
-export const VISION_API_KEY_REF = credentialRef('VISION_API_KEY')
 
 const str = { type: 'string', required: true } as const
 const flag = { type: 'boolean', required: true } as const
@@ -76,13 +73,9 @@ export async function enrichMaterialRecord(params: {
 }): Promise<FigureMaterialRecord> {
   const { ctx, ws, materialId, signal } = params
   const prefs = ws.preferences?.getPreferences()
-  const preferredModel = prefs?.visionModel?.trim()
-  const preferredEndpoint = prefs?.visionEndpoint?.trim()
   const preferredPython = prefs?.pythonCommand?.trim()
   const options = {
     ...params.options,
-    ...(preferredModel ? { visionModel: preferredModel } : {}),
-    ...(preferredEndpoint ? { visionEndpoint: preferredEndpoint } : {}),
     ...(preferredPython ? { pythonCommand: preferredPython } : {}),
   }
   signal.throwIfAborted()

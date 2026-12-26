@@ -6,6 +6,7 @@ import { Context } from '@deepseek-ai/cordis'
 import * as workspace from '@werden-science/dsh-workspace'
 import { SqlExperimentV2Store } from '@werden-science/dsh-workspace'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { installHostTestLlm } from './host-llm-test-helpers.ts'
 import {
   DEFAULT_EXP_V2_LLM_TIMEOUT_MS,
   filterSectionSentences,
@@ -136,50 +137,40 @@ describe('experiment-v2-pipeline', () => {
       expect(filterSectionSentences(savedSents).map(s => s.sentenceId)).not.toContain('s-ref-1')
 
       let callCount = 0
-      const mockFetch: typeof fetch = async () => {
-        callCount += 1
-        if (callCount === 1) {
-          return Response.json({
-            choices: [{
-              message: {
-                content: JSON.stringify({
-                  tables: [{
-                    tableIndex: 0,
-                    conditions: { split: '8-scene', modality: 'RGB-D', hardware: '1x RTX 4090' },
-                    columns: [
-                      { c: 1, dataset: 'Replica', metricKey: 'psnr', unit: 'dB' },
-                      { c: 2, dataset: 'Replica', metricKey: 'ate_rmse', unit: 'm' },
-                      { c: 3, dataset: 'Replica', metricKey: 'fps', unit: 'FPS' },
-                    ],
-                    rows: [
-                      { r: 2, methodName: 'NICE-SLAM', isProposed: false, runKind: 'main' },
-                      { r: 3, methodName: 'MotionGS', isProposed: true, runKind: 'main' },
-                    ],
-                  }],
-                }),
-              },
-            }],
-          })
-        }
-        return Response.json({
-          choices: [{
-            message: {
-              content: JSON.stringify({
-                methodName: 'MotionGS',
-                archSummaryZh: '稀疏三维高斯建图与实时位姿优化',
-                components: [{ role: 'map', name: 'Sparse 3DGS', src: 'explicit', sentenceId: 's-m1' }],
-                hyperparams: [{ key: 'lr', label: '学习率', raw: '1e-3', num: 0.001, src: 'explicit', sentenceId: 's-m1' }],
-                methodSentenceIds: ['s-m1', 'hallucinated-id'],
+      const host = installHostTestLlm(ctx, {
+        respond: () => {
+          callCount += 1
+          if (callCount === 1) {
+            return JSON.stringify({
+              tables: [{
+                tableIndex: 0,
                 conditions: { split: '8-scene', modality: 'RGB-D', hardware: '1x RTX 4090' },
-                metricDerivations: [
-                  { metricKey: 'psnr', zhSummary: '8 场景 RGB-D 均值', aggregation: 'per-scene average over 8 scenes', evalProtocol: 'official script', evidenceSentenceIds: ['s-e1'] },
-                  { metricKey: 'ate_rmse', zhSummary: '伪造出处应被拒绝', evidenceSentenceIds: ['non-existent-id'] },
+                columns: [
+                  { c: 1, dataset: 'Replica', metricKey: 'psnr', unit: 'dB' },
+                  { c: 2, dataset: 'Replica', metricKey: 'ate_rmse', unit: 'm' },
+                  { c: 3, dataset: 'Replica', metricKey: 'fps', unit: 'FPS' },
                 ],
-              }),
-            },
-          }],
-        })
-      }
+                rows: [
+                  { r: 2, methodName: 'NICE-SLAM', isProposed: false, runKind: 'main' },
+                  { r: 3, methodName: 'MotionGS', isProposed: true, runKind: 'main' },
+                ],
+              }],
+            })
+          }
+          return JSON.stringify({
+            methodName: 'MotionGS',
+            archSummaryZh: '稀疏三维高斯建图与实时位姿优化',
+            components: [{ role: 'map', name: 'Sparse 3DGS', src: 'explicit', sentenceId: 's-m1' }],
+            hyperparams: [{ key: 'lr', label: '学习率', raw: '1e-3', num: 0.001, src: 'explicit', sentenceId: 's-m1' }],
+            methodSentenceIds: ['s-m1', 'hallucinated-id'],
+            conditions: { split: '8-scene', modality: 'RGB-D', hardware: '1x RTX 4090' },
+            metricDerivations: [
+              { metricKey: 'psnr', zhSummary: '8 场景 RGB-D 均值', aggregation: 'per-scene average over 8 scenes', evalProtocol: 'official script', evidenceSentenceIds: ['s-e1'] },
+              { metricKey: 'ate_rmse', zhSummary: '伪造出处应被拒绝', evidenceSentenceIds: ['non-existent-id'] },
+            ],
+          })
+        },
+      })
 
       const res = await runExperimentV2Pipeline({
         ctx,
@@ -187,13 +178,9 @@ describe('experiment-v2-pipeline', () => {
         store,
         paperId: paper.paperId,
         parseId: 'p-v2-1',
-        fetch: mockFetch,
-        llmOptions: {
-          globalSelection: { provider: 'deepseek', model: 'deepseek-chat' },
-          globalApiKey: 'test-deepseek-key',
-          globalEndpoint: 'https://api.deepseek.com/v1',
-        },
       })
+      expect(host.calls.length).toBe(2)
+      expect(host.calls.every(call => call.model === 'deepseek-chat')).toBe(true)
 
       expect(res.extractionMode).toBe('llm')
       expect(res.degraded).toBe(false)
@@ -240,16 +227,6 @@ describe('experiment-v2-pipeline', () => {
     const { root, store } = makeEnv()
     const ctx = new Context()
     await ctx.plugin(workspace, { dataRoot: root }).await()
-    const prevEnv: Record<string, string | undefined> = {}
-    const envKeys = [
-      'WERDEN_LLM_API_KEY', 'VISION_API_KEY', 'DEEPSEEK_API_KEY', 'OPENAI_API_KEY',
-      'ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'OPENROUTER_API_KEY',
-      'DASHSCOPE_API_KEY', 'QWEN_API_KEY', 'ZHIPU_API_KEY', 'BIGMODEL_API_KEY', 'SILICONFLOW_API_KEY',
-    ]
-    for (const k of envKeys) {
-      prevEnv[k] = process.env[k]
-      delete process.env[k]
-    }
     try {
       const ws = ctx.werdenWorkspace
       ws.upsertTopic({ id: 't2', slug: 'offline', title: 'Offline', phase: 'experimenting', updatedAt: 1 })
@@ -276,10 +253,6 @@ describe('experiment-v2-pipeline', () => {
       expect(res.methods.every(m => m.profileLevel === 'name_only' && m.archSummaryZh === '')).toBe(true)
       expect(res.runs.every(r => r.runKind === 'other' && r.extractionMode === 'offline' && r.hardware === '')).toBe(true)
     } finally {
-      for (const k of envKeys) {
-        if (prevEnv[k] === undefined) delete process.env[k]
-        else process.env[k] = prevEnv[k]
-      }
       await ctx.fiber.dispose()
     }
   })
@@ -305,9 +278,7 @@ describe('experiment-v2-pipeline', () => {
         quality: 'layout',
         blocks: [{ kind: 'table', page: 4, bbox: null, text: COMPLEX_TABLE_HTML }],
       })
-      const hangingFetch = vi.fn<typeof fetch>((_input, init) => new Promise((_resolve, reject) => {
-        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason ?? new DOMException('timeout', 'TimeoutError')), { once: true })
-      }))
+      const host = installHostTestLlm(ctx, { hang: true })
       const parent = new AbortController()
       const started = Date.now()
       const res = await runExperimentV2Pipeline({
@@ -316,18 +287,12 @@ describe('experiment-v2-pipeline', () => {
         store,
         paperId: paper.paperId,
         parseId: 'p-timeout-1',
-        fetch: hangingFetch,
         llmTimeoutMs: 40,
         signal: parent.signal,
-        llmOptions: {
-          globalSelection: { provider: 'deepseek', model: 'deepseek-chat' },
-          globalApiKey: 'test-deepseek-key',
-          globalEndpoint: 'https://api.deepseek.com/v1',
-        },
       })
       expect(Date.now() - started).toBeLessThan(5_000)
       expect(parent.signal.aborted).toBe(false)
-      expect(hangingFetch).toHaveBeenCalledTimes(1)
+      expect(host.calls).toHaveLength(1)
       expect(res.extractionMode).toBe('offline')
       expect(res.degraded).toBe(true)
       expect(res.degradedReason).toBe('LLM_REQUEST_TIMEOUT')

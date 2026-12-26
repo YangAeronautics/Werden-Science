@@ -43,7 +43,7 @@ import { citationNetworkTools } from './citation-network.ts'
 import { ParseJobQueue } from './parse-job-queue.ts'
 export * from './auto-organizer.ts'
 export * from './enrichment-recovery.ts'
-export * from './llm-config.ts'
+export * from './host-llm.ts'
 export * from './paper-importer.ts'
 export { assetDirectory, boundedFile, storeBlob, linkSource, sourcePdf, paperDirectory, hash, missing, saveUploadedPdf } from './fulltext.ts'
 export { importPaper } from './catalog.ts'
@@ -82,8 +82,6 @@ export const Config: Schema<Config> = Schema.object({
   paperWhaleTimeoutMs: Schema.number().min(5000).max(1800000).default(600000).description('Maximum execution timeout in milliseconds for a single werden_paper_whale run.'),
   importDirectory: Schema.string().default('').description('Directory for user-authorized PDF imports.'),
   pythonCommand: Schema.string().default('').description('Optional Python interpreter path with PyMuPDF/PaddleOCR installed.'),
-  visionEndpoint: Schema.string().default('').description('Optional OpenAI-compatible multimodal endpoint for figure caption translation and visual explanation.'),
-  visionModel: Schema.string().default('deepseek-vl').description('Multimodal model identifier used when visionEndpoint and VISION_API_KEY are configured.'),
   autoOrganize: Schema.boolean().default(true).description('Automatically organize Figure, Text, and Experiment libraries in the background for all papers with downloaded PDFs.'),
   autoOrganizeDelayMs: Schema.number().min(0).max(60000).default(1200).description('Debounce delay in milliseconds before background auto-organization starts.'),
   autoOrganizePollMs: Schema.number().min(0).max(300000).default(15000).description('Periodic background poll interval in milliseconds for newly placed local PDFs.'),
@@ -324,7 +322,6 @@ export class WerdenLiteratureService extends Service {
     ctx.provide('werdenExperimentExtractor', {
       extractFromPaper: async (paperId, parseId, signal) => {
         signal.throwIfAborted()
-        const effectiveFetch = config.fetchImpl ?? config.fetch
         const paperMeta = workspace.paperCatalog.get(paperId)
         await runExperimentV2Pipeline({
           ctx,
@@ -333,7 +330,6 @@ export class WerdenLiteratureService extends Service {
           parseId,
           ...(paperMeta?.publishedYm ? { publishedYm: paperMeta.publishedYm } : {}),
           ...(paperMeta?.publishedPrecision ? { publishedPrecision: paperMeta.publishedPrecision } : {}),
-          ...(effectiveFetch ? { fetch: effectiveFetch } : {}),
           signal,
         })
         return extractExperimentEntries(workspace, paperId, { parseId, signal }).entries

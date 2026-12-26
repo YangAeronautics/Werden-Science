@@ -9,6 +9,7 @@ import * as workspace from '@werden-science/dsh-workspace'
 import * as agents from '@werden-science/dsh-agents'
 import { describe, expect, it, vi } from 'vitest'
 import * as literature from '../src/index.ts'
+import { installHostTestLlm } from './host-llm-test-helpers.ts'
 import { parseTools } from '../src/parse-tools.ts'
 import {
   curatePaperTextMaterials,
@@ -185,17 +186,11 @@ describe('R2 text library sentence indexing, curation, recall, and provenance pi
     const ctx = new Context()
     ctx.provide('workspaceRegistry', { create: async () => ({ id: 'ws-txt-timeout' }) } as never)
     ctx.provide('sessionController', { create: async (r: unknown) => r } as never)
-    for (const key of [
-      'WERDEN_LLM_API_KEY', 'VISION_API_KEY', 'DEEPSEEK_API_KEY', 'OPENAI_API_KEY',
-      'WERDEN_LLM_BASE_URL', 'VISION_API_BASE', 'DEEPSEEK_API_BASE', 'OPENAI_BASE_URL', 'VISION_MODEL',
-    ]) vi.stubEnv(key, undefined)
-    const hangingFetch = vi.fn<typeof fetch>((_input, init) => new Promise((_resolve, reject) => {
-      init?.signal?.addEventListener('abort', () => reject(init.signal?.reason ?? new DOMException('timeout', 'TimeoutError')), { once: true })
-    }))
+    const host = installHostTestLlm(ctx, { hang: true })
     try {
       await ctx.plugin(workspace, { dataRoot: root }).await()
       await ctx.plugin(agents).await()
-      const litFiber = ctx.plugin(literature, { autoOrganize: false, fetch: hangingFetch, fetchImpl: hangingFetch })
+      const litFiber = ctx.plugin(literature, { autoOrganize: false })
       await litFiber.await()
       const ws = ctx.werdenWorkspace
       ws.upsertTopic({ id: 't-cur', slug: 'cur', title: 'Curate', phase: 'writing', updatedAt: 1 })
@@ -217,19 +212,18 @@ describe('R2 text library sentence indexing, curation, recall, and provenance pi
       const started = Date.now()
       const res = await curatePaperTextMaterials(ws, paper.paperId, {
         parseId,
-        apiKey: 'test-key',
-        visionEndpoint: 'https://llm.invalid/v1',
-        visionModel: 'deepseek-chat',
-        fetchImpl: hangingFetch,
+        ctx,
         llmTimeoutMs: 40,
         signal: parent.signal,
       })
       expect(Date.now() - started).toBeLessThan(5_000)
       expect(parent.signal.aborted).toBe(false)
-      expect(hangingFetch).toHaveBeenCalledTimes(1)
+      expect(host.calls).toHaveLength(1)
       expect(res.degraded).toBe(true)
       expect(res.entries.length).toBeGreaterThan(0)
 
+      // Simulate a host without an available model: service falls back offline deterministically.
+      host.setCatalog({ default: undefined, routableProviders: [], groups: [] })
       // Verify service method & Cordis provider exposure + clean dispose
       const curator = ctx.get('werdenTextCurator')
       expect(curator).toBeDefined()
@@ -240,7 +234,6 @@ describe('R2 text library sentence indexing, curation, recall, and provenance pi
       await litFiber.dispose()
       expect(ctx.get('werdenTextCurator')).toBeUndefined()
     } finally {
-      vi.unstubAllEnvs()
       await ctx.fiber.dispose()
       rmSync(root, { recursive: true, force: true })
     }

@@ -2,7 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { FigureMaterialPatch, TextMaterialEntry, WerdenWorkspaceService } from '@werden-science/dsh-workspace'
 import { enrichDerivedFigures } from './figure-vision.ts'
 import { missing, readFigureImage } from './fulltext.ts'
-import { resolveGlobalResearchLlm } from './llm-config.ts'
+import { resolveHostModel } from './host-llm.ts'
 import type { ParseOptions } from './parse-tools.ts'
 import { translateFallbackText } from './text-curator.ts'
 
@@ -26,28 +26,10 @@ export async function recoverEnrichment(
   }
   const paper = ws.paperCatalog.get(paperId)
   if (!paper || !isCurrent()) return false
-  const prefs = ws.preferences?.getPreferences()
-  const preferredModel = prefs?.visionModel?.trim()
-  const preferredEndpoint = prefs?.visionEndpoint?.trim()
-  const mergedOptions = {
-    ...options,
-    ...(preferredModel ? { visionModel: preferredModel } : {}),
-    ...(preferredEndpoint ? { visionEndpoint: preferredEndpoint } : {}),
-    fetchImpl: options.fetchImpl ?? options.fetch ?? fetch,
-  }
-  const textLlm = await resolveGlobalResearchLlm(ctx, {
-    requiresVision: false,
-    visionEndpoint: mergedOptions.visionEndpoint,
-    visionModel: mergedOptions.visionModel,
-    signal,
-  })
-  const visionLlm = await resolveGlobalResearchLlm(ctx, {
-    requiresVision: true,
-    visionEndpoint: mergedOptions.visionEndpoint,
-    visionModel: mergedOptions.visionModel,
-    signal,
-  })
-  if (!textLlm.ok && !visionLlm.ok) return true
+  const mergedOptions = { ...options, ctx }
+  const textReady = (await resolveHostModel(ctx, { requiresImage: false, signal })).ok
+  const imageReady = (await resolveHostModel(ctx, { requiresImage: true, signal })).ok
+  if (!textReady && !imageReady) return true
 
   const paperSentences = ws.textLibrary.listSentences(parseId)
   const customPurposes = ws.materialGallery.listCustomPurposeTags()
@@ -72,8 +54,8 @@ export async function recoverEnrichment(
       try { images.set(figure.imageName, await readFigureImage(ws, paperId, parseId, figure.imageName, signal)) }
       catch (error) { if (!missing(error)) throw error }
     }
-    const targetLlm = images.size > 0 ? visionLlm : textLlm
-    if (!targetLlm.ok) {
+    const targetLlmReady = images.size > 0 ? imageReady : textReady
+    if (!targetLlmReady) {
       figuresPending = true
       continue
     }
@@ -125,16 +107,10 @@ export async function recoverEnrichment(
   }
   const pending = eligible(fallback.entries)
   if (!pending.length || !isCurrent()) return figuresPending
-  if (!textLlm.ok || !textLlm.apiKey || !textLlm.endpoint) return true
-  const textLlmOptions = {
-    ...mergedOptions,
-    apiKey: textLlm.apiKey,
-    visionEndpoint: textLlm.endpoint,
-    visionModel: textLlm.activeModel,
-  }
+  if (!textReady) return true
   const ids = new Set(pending.map(entry => entry.sentenceId))
   const sentences = paperSentences.filter(sentence => ids.has(sentence.sentenceId))
-  const translations = await translateFallbackText(sentences, paper.title, textLlmOptions, signal)
+  const translations = await translateFallbackText(sentences, paper.title, mergedOptions, signal)
   signal.throwIfAborted()
   return ws.transaction(() => {
     if (!isCurrent()) return false

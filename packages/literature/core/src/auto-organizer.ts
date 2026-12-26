@@ -254,7 +254,6 @@ export class IngestSupervisor {
       this.ws.textLibrary.syncActiveParseId(sourceId, parseId)
     }
     if (parseId && sentences.length > 0) {
-      const effectiveFetch = options.fetchImpl ?? options.fetch
       // Sub-step 1: Curate text_materials (LLM with per-request timeout + offline heuristic fallback)
       try {
         this.stage = 'texts'
@@ -292,7 +291,6 @@ export class IngestSupervisor {
             parseId,
             ...(paperMeta?.publishedYm ? { publishedYm: paperMeta.publishedYm } : {}),
             ...(paperMeta?.publishedPrecision ? { publishedPrecision: paperMeta.publishedPrecision } : {}),
-            ...(effectiveFetch ? { fetch: effectiveFetch } : {}),
             ...(options.llmTimeoutMs !== undefined ? { llmTimeoutMs: options.llmTimeoutMs } : {}),
             signal,
           })
@@ -318,7 +316,7 @@ export class IngestSupervisor {
             paperId: sourceId,
             materialIds: pendingFigures.map(m => m.materialId),
             onProgress: progress,
-            options: { ...options, ...(effectiveFetch ? { fetchImpl: effectiveFetch } : {}) },
+            options: { ...options },
             signal,
           })
         }
@@ -496,7 +494,7 @@ export async function upgradeLegacyPapersBatch(params: {
     for (const pid of ws.experimentV2.getLegacyMigrationSummary().legacyPendingPaperIds) targetSet.add(pid)
   }
   const targets = [...targetSet]
-  const effectiveFetch = options?.fetchImpl ?? options?.fetch
+  const effectiveFetch = options?.fetch
   const items: LegacyPaperUpgradeItem[] = []
   let upgradedCount = 0
 
@@ -532,7 +530,7 @@ export async function upgradeLegacyPapersBatch(params: {
         ctx,
         ws,
         paperId,
-        options: { ...options, ...(effectiveFetch ? { fetchImpl: effectiveFetch } : {}) },
+        options: { ...options },
         signal,
       })
       const parseId =

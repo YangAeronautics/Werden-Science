@@ -538,13 +538,9 @@ async function resumePublication(ws:WerdenWorkspaceService,paperId:string,parseI
 
 export function effectiveParseOptions(ws: WerdenWorkspaceService, options: ParseOptions): ParseOptions {
   const prefs = ws.preferences?.getPreferences()
-  const visionModel = prefs?.visionModel?.trim()
-  const visionEndpoint = prefs?.visionEndpoint?.trim()
   return {
     ...options,
     ...(prefs?.pythonCommand?.trim() ? { pythonCommand: prefs.pythonCommand.trim() } : {}),
-    ...(visionModel ? { visionModel } : {}),
-    ...(visionEndpoint ? { visionEndpoint } : {}),
   }
 }
 
@@ -582,8 +578,7 @@ function compatibleParse(a: ParseJob['identity'], b: ParseJob['identity']): bool
     (x.pythonCandidates === undefined ? y.pythonCandidates === undefined
       : y.pythonCandidates !== undefined && x.pythonCandidates.length === y.pythonCandidates.length && x.pythonCandidates.every((value, index) => value === y.pythonCandidates?.[index])) &&
     x.mineruTimeoutMs === y.mineruTimeoutMs &&
-    x.visionEndpoint === y.visionEndpoint && x.visionModel === y.visionModel &&
-    x.fetch === y.fetch && x.fetchImpl === y.fetchImpl && x.visionAnalyzer === y.visionAnalyzer &&
+    x.fetch === y.fetch && x.visionAnalyzer === y.visionAnalyzer &&
     x.importDirectory === y.importDirectory
 }
 
@@ -787,7 +782,6 @@ async function parsePaperOnce(params: {
     },
     { source: 'auto' },
   )
-  const effectiveFetch = options.fetchImpl ?? options.fetch
   const materials = ws.evidence.materialsForParse(parseId)
   if (materials.some(m => m.kind === 'image' || m.kind === 'table')) {
     onStage?.('figures')
@@ -832,7 +826,6 @@ async function parsePaperOnce(params: {
             customPurposes: ws.materialGallery.listCustomPurposeTags(),
             options: {
               ...options,
-              ...(effectiveFetch ? { fetchImpl: effectiveFetch } : {}),
             },
             signal,
           })
@@ -880,7 +873,6 @@ async function parsePaperOnce(params: {
         parseId,
         ...(formalMeta.publishedYm ? { publishedYm: formalMeta.publishedYm } : {}),
         publishedPrecision: formalMeta.publishedPrecision,
-        ...(effectiveFetch ? { fetch: effectiveFetch } : {}),
         signal,
       })
     }

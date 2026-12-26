@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
-import { credentialRef } from '@deepseek-ai/dsh-credentials'
-import { fetchWithTransientRetry, resolveLiteratureLlmConfig } from './llm-config.ts'
+import { runHostLlm } from './host-llm.ts'
 import {
   isPlaceholderTopicTag,
   isTextIntentTag,
@@ -18,18 +17,12 @@ import {
   type WerdenWorkspaceService,
 } from '@werden-science/dsh-workspace'
 
-export const TEXT_LLM_API_KEY_REF = credentialRef('VISION_API_KEY')
 export const DEFAULT_TEXT_LLM_TIMEOUT_MS = 45_000
 
 export interface TextCurationOptions {
   readonly ctx?: Context | undefined
   readonly parseId?: string | undefined
   readonly targetCount?: number | undefined
-  readonly visionEndpoint?: string | undefined
-  readonly visionModel?: string | undefined
-  readonly fetchImpl?: typeof fetch | undefined
-  readonly fetch?: typeof fetch | undefined
-  readonly apiKey?: string | undefined
   readonly llmTimeoutMs?: number | undefined
   readonly translationLookup?: ((originalText: string) => string | undefined) | undefined
   readonly signal?: AbortSignal | undefined
@@ -288,30 +281,29 @@ function buildOfflineZhAnnotation(
   sectionTag: TextSectionTag,
   intentTag: TextIntentTag,
 ): string {
-  return `（未配置翻译模型密钥，暂未生成中文译文 · ${sectionTag} / ${intentTag}）`
+  return `（DSH 未提供可用模型，暂未生成中文译文 · ${sectionTag} / ${intentTag}）`
+}
+
+function isAuthFailure(reason: string): boolean {
+  return reason === 'AUTH' || reason === 'MISSING_CREDENTIAL' || reason === 'INVALID_CREDENTIAL'
+    || reason === 'ACCOUNT_SIGN_IN_REQUIRED' || reason === 'ACCOUNT_TOKEN_INVALID' || reason === 'NO_ADAPTER'
 }
 
 async function curateWithLlm(params: {
+  readonly ctx?: Context | undefined
   readonly sentences: readonly PaperSentenceAnchor[]
   readonly paperTitle: string
   readonly targetCount: number
-  readonly endpoint: string
-  readonly model: string
-  readonly apiKey: string
-  readonly fetchImpl: typeof fetch
   readonly signal?: AbortSignal | undefined
   readonly llmTimeoutMs?: number | undefined
 }): Promise<UpsertTextMaterialInput[]> {
-  const { sentences, paperTitle, targetCount, endpoint, model, apiKey, fetchImpl, signal, llmTimeoutMs } = params
+  const { ctx, sentences, paperTitle, targetCount, signal, llmTimeoutMs } = params
   const byId = new Map(sentences.map(s => [s.sentenceId, s]))
   const pool = sentences.slice(0, 80).map(s => ({
     sentenceId: s.sentenceId,
     page: s.page,
     text: s.originalText,
   }))
-  const url = endpoint.replace(/\/+$/, '').endsWith('/chat/completions')
-    ? endpoint.replace(/\/+$/, '')
-    : `${endpoint.replace(/\/+$/, '')}/chat/completions`
 
   const prompt = [
     `请从论文《${paperTitle}》的已切分原句中精选 ${targetCount} 条高价值学术表达/核心论断，输出 JSON：`,
@@ -327,34 +319,26 @@ async function curateWithLlm(params: {
   const deadline = AbortSignal.timeout(timeoutMs)
   const requestSignal = signal ? AbortSignal.any([signal, deadline]) : deadline
 
-  let res: Response
+  let hostResult
   try {
-    res = await fetchWithTransientRetry(
-      fetchImpl,
-      url,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-        body: JSON.stringify({
-          model,
-          messages: [
-            { role: 'system', content: '你是严谨的科研论文写作语料精炼专家，只输出单个合法 JSON 对象。' },
-            { role: 'user', content: prompt },
-          ],
-          stream: false,
-        }),
-      },
-      requestSignal,
-    )
+    hostResult = await runHostLlm({
+      ctx,
+      signal: requestSignal,
+      system: '你是严谨的科研论文写作语料精炼专家，只输出单个合法 JSON 对象。',
+      prompt,
+      maxTokens: 3072,
+    })
   } catch (err) {
     signal?.throwIfAborted()
     if (deadline.aborted) throw new Error('LLM_REQUEST_TIMEOUT', { cause: err })
     throw err
   }
-  if (res.status === 401) throw new TextTranslationUnauthorized()
-  if (!res.ok) throw new Error(`HTTP_${res.status}`)
-  const body = (await res.json()) as { choices?: { message?: { content?: string } }[] }
-  const rawContent = body.choices?.[0]?.message?.content ?? ''
+  if (!hostResult.ok) {
+    if (hostResult.reason === 'MODEL_ABORTED' && deadline.aborted) throw new Error('LLM_REQUEST_TIMEOUT')
+    if (isAuthFailure(hostResult.reason)) throw new TextTranslationUnauthorized()
+    throw new Error(hostResult.reason || 'MODEL_CALL_FAILED')
+  }
+  const rawContent = hostResult.text
   const fenced = /```(?:json)?\s*([\s\S]*?)```/iu.exec(rawContent.trim())
   const jsonText = fenced ? fenced[1]!.trim() : rawContent.trim()
   const start = jsonText.indexOf('{')
@@ -399,13 +383,11 @@ export async function translateFallbackText(
   options: TextCurationOptions,
   signal: AbortSignal,
 ): Promise<ReadonlyMap<string, string>> {
-  const llm = await resolveLiteratureLlmConfig(undefined, options)
-  if (!sentences.length || !llm.apiKey || !llm.endpoint) return new Map()
+  if (!sentences.length || !options.ctx) return new Map()
   try {
     const entries = await curateWithLlm({
+      ctx: options.ctx,
       sentences, paperTitle, targetCount: sentences.length,
-      endpoint: llm.endpoint, model: llm.model, apiKey: llm.apiKey,
-      fetchImpl: options.fetchImpl ?? options.fetch ?? fetch,
       llmTimeoutMs: options.llmTimeoutMs,
       signal,
     })
@@ -468,23 +450,13 @@ export async function curatePaperTextMaterials(
   let unauthorized = false
   const offlineSentenceIds = new Set<string>()
 
-  const resolvedLlm = await resolveLiteratureLlmConfig(options.ctx, {
-    apiKey: options.apiKey,
-    visionEndpoint: options.visionEndpoint,
-    visionModel: options.visionModel,
-  })
-  const apiKey = resolvedLlm.apiKey ?? ''
-  const endpoint = resolvedLlm.endpoint
-  if (endpoint && apiKey) {
+  if (options.ctx) {
     try {
       const llmPicked = await curateWithLlm({
+        ctx: options.ctx,
         sentences,
         paperTitle: paper.title,
         targetCount: desiredCount,
-        endpoint,
-        model: resolvedLlm.model,
-        apiKey,
-        fetchImpl: options.fetchImpl ?? options.fetch ?? fetch,
         llmTimeoutMs: options.llmTimeoutMs,
         signal: options.signal,
       })
@@ -542,10 +514,6 @@ export async function curatePaperTextMaterials(
     return entries
   })
   return { paperId, parseId, entries: saved, degraded, reason }
-}
-
-export async function resolveTextApiKey(ctx: Context): Promise<string | undefined> {
-  return (await resolveLiteratureLlmConfig(ctx)).apiKey
 }
 
 export function analyzeDraftProvenance(
