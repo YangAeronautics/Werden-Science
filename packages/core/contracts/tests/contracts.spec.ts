@@ -369,3 +369,10 @@ it('supports paper-scoped citation numbers and optional local canvas placement w
   type Placement = import('../src/question-canvas.ts').CanvasObjectProjection['placement']
   expectTypeOf<Placement>().toEqualTypeOf<import('../src/objects.ts').TopicObjectPlacement | undefined>()
 })
+
+it('states the DSH-only figure model boundary in the figures persona prompt', () => {
+  const prompt = builtinPersona('werden-figures')
+  expect(prompt).toContain('本版本不提供插件内图像生成或 SVG 拆解模型能力')
+  expect(prompt).not.toContain(['werden_figure', 'generate', 'concept'].join('_'))
+  expect(prompt).not.toContain(['werden_figure', 'vectorize', 'svg'].join('_'))
+})

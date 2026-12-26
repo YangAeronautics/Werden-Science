@@ -6,12 +6,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { crc32 } from 'node:zlib'
 import { Context } from '@deepseek-ai/cordis'
+import { installHostTestLlm, type HostTestCall } from '../../../literature/core/tests/host-llm-test-helpers.ts'
 import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
 import * as agents from '@werden-science/dsh-agents'
 import * as bridge from '@werden-science/dsh-bridge'
 import * as literature from '@werden-science/dsh-literature'
 import * as workspace from '@werden-science/dsh-workspace'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 function buildStoredZip(files: Readonly<Record<string, Buffer>>): Buffer {
   const localParts: Buffer[] = []
@@ -165,7 +166,7 @@ function buildMineruZip(version: 1 | 2): Buffer {
   })
 }
 
-async function mountIntegratedHost(opts: { visionKey?: string; visionModel?: string } = {}) {
+async function mountIntegratedHost(opts: { imageKey?: string; imageModel?: string } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'werden-bundle-e2e-'))
   const ctx = new Context()
   let handler: ((req: IncomingMessage, res: ServerResponse) => Promise<void>) | undefined
@@ -173,119 +174,83 @@ async function mountIntegratedHost(opts: { visionKey?: string; visionModel?: str
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/werden/api/`
 
-  let visionKey: string | undefined = opts.visionKey
-  const effectiveVisionModel = opts.visionModel ?? 'deepseek-vl'
+  let imageEnabled = Boolean(opts.imageKey)
+  const imageModelName = opts.imageModel ?? 'deepseek-vl'
   let mineruVersion: 1 | 2 = 1
-  const visionEndpointsCalled: string[] = []
-  const visionRequests: { model?: string; hasImageUrl: boolean; userContentTypes: string[] }[] = []
+  const imageRequests: { model?: string; hasImage: boolean }[] = []
+  const imageCatalog = (enabled: boolean) => ({
+    default: { provider: 'deepseek-official', model: 'deepseek-chat' },
+    routableProviders: ['deepseek-official'],
+    groups: [{
+      id: 'deepseek-official',
+      models: enabled
+        ? [{ id: 'deepseek-chat' }, { id: imageModelName, supportsVision: true }]
+        : [{ id: 'deepseek-chat' }],
+    }],
+  })
+  let hostHandle: ReturnType<typeof installHostTestLlm> | undefined
+  const hostRespond = (call: HostTestCall): string => {
+    imageRequests.push({ model: call.model, hasImage: call.imageCount > 0 })
+    const sysText = call.system
+    const promptText = call.promptText
+    if (sysText.includes('科研术语') || promptText.includes('englishFullName')) {
+      return JSON.stringify({
+        zhShortTitle: '峰值信噪比',
+        englishFullName: 'Peak Signal-to-Noise Ratio',
+        zhExplanation: '衡量重建图像与真实图像像素级误差的对数比值，常用于画质评测。',
+        formula: '10 * log10(MAX^2 / MSE)',
+        sourceLabel: '通用图像处理定义',
+      })
+    }
+    if (promptText.includes('tableIndex') && promptText.includes('numericCoords')) {
+      return JSON.stringify({
+        tables: [{
+          tableIndex: 0,
+          conditions: { split: '8-scene', modality: 'RGB-D', hardware: '1x RTX 4090' },
+          columns: [
+            { c: 1, dataset: 'Replica', metricKey: 'psnr', unit: 'dB' },
+            { c: 2, dataset: 'Replica', metricKey: 'ate_rmse', unit: 'cm' },
+          ],
+          rows: [{ r: 1, methodName: 'MotionGS', isProposed: true, runKind: 'main' }],
+        }],
+      })
+    }
+    if (promptText.includes('metricDerivations')) {
+      return JSON.stringify({
+        methodName: 'MotionGS',
+        archSummaryZh: '运动感知协方差正则化的三维高斯建图框架',
+        components: [{ role: 'regularizer', name: 'Motion-Aware Covariance Regularizer', src: 'explicit' }],
+        hyperparams: [],
+        methodSentenceIds: [],
+        conditions: { split: '8-scene', modality: 'RGB-D', hardware: '1x RTX 4090' },
+        metricDerivations: [],
+      })
+    }
+    if (promptText.includes('提问') || promptText.includes('追问') || promptText.includes('question') || promptText.includes('关注')) {
+      return '多模态问答：该架构通过协方差正则抑制动态高斯基元异常值，并用双线程维护跟踪精度。'
+    }
+    return JSON.stringify({
+      summaryTagZh: 'MotionGS 双线程协方差正则架构',
+      captionZh: '图 1：结合协方差正则化的双线程 MotionGS 架构。',
+      notesZh: '注：R=Replica；F2M=帧到模型跟踪；CovReg=协方差正则。',
+      abbreviationZhMap: { CovReg: '协方差正则化' },
+      structuredTranslation: {
+        hasDenseText: true,
+        titleZh: 'MotionGS 系统架构分区翻译',
+        sections: [
+          { label: '前端模块', sourceText: 'Encoder', zhText: '编码器模块' },
+          { label: '后端模块', sourceText: 'Decoder', zhText: '解码器模块' },
+        ],
+      },
+      deepExplanation: {
+        summaryZh: '多模态解析确认前端优化相机位姿，后端动态修剪透明高斯基元。',
+        keyTakeaways: ['协方差正则抑制异常点', '帧到模型维持实时跟踪'],
+      },
+    })
+  }
 
   const mockFetch: typeof fetch = async (input, init) => {
     const url = String(input)
-    if (url.includes('vision.e2e.local')) {
-      visionEndpointsCalled.push(url)
-      const bodyObj = JSON.parse(String(init?.body ?? '{}')) as {
-        model?: string
-        messages?: { role: string; content: unknown }[]
-      }
-      const systemContent = bodyObj.messages?.find(m => m.role === 'system')?.content
-      const sysText = typeof systemContent === 'string' ? systemContent : ''
-      const userContent = bodyObj.messages?.find(m => m.role === 'user')?.content
-      const promptText = typeof userContent === 'string' ? userContent : JSON.stringify(userContent ?? '')
-      const userParts = Array.isArray(userContent) ? userContent as { type?: unknown }[] : []
-      visionRequests.push({
-        model: bodyObj.model,
-        hasImageUrl: userParts.some(part => part.type === 'image_url'),
-        userContentTypes: Array.isArray(userContent) ? userParts.map(part => String(part.type ?? '')) : ['string'],
-      })
-      if (sysText.includes('科研术语') || promptText.includes('englishFullName')) {
-        return Response.json({
-          choices: [{
-            message: {
-              content: JSON.stringify({
-                zhShortTitle: '峰值信噪比',
-                englishFullName: 'Peak Signal-to-Noise Ratio',
-                zhExplanation: '衡量重建图像与真实图像像素级误差的对数比值，常用于画质评测。',
-                formula: '10 * log10(MAX^2 / MSE)',
-                sourceLabel: '通用图像处理定义',
-              }),
-            },
-          }],
-        })
-      }
-      if (promptText.includes('tableIndex') && promptText.includes('numericCoords')) {
-        return Response.json({
-          choices: [{
-            message: {
-              content: JSON.stringify({
-                tables: [{
-                  tableIndex: 0,
-                  conditions: { split: '8-scene', modality: 'RGB-D', hardware: '1x RTX 4090' },
-                  columns: [
-                    { c: 1, dataset: 'Replica', metricKey: 'psnr', unit: 'dB' },
-                    { c: 2, dataset: 'Replica', metricKey: 'ate_rmse', unit: 'cm' },
-                  ],
-                  rows: [{ r: 1, methodName: 'MotionGS', isProposed: true, runKind: 'main' }],
-                }],
-              }),
-            },
-          }],
-        })
-      }
-      if (promptText.includes('metricDerivations')) {
-        return Response.json({
-          choices: [{
-            message: {
-              content: JSON.stringify({
-                methodName: 'MotionGS',
-                archSummaryZh: '运动感知协方差正则化的三维高斯建图框架',
-                components: [{ role: 'regularizer', name: 'Motion-Aware Covariance Regularizer', src: 'explicit' }],
-                hyperparams: [],
-                methodSentenceIds: [],
-                conditions: { split: '8-scene', modality: 'RGB-D', hardware: '1x RTX 4090' },
-                metricDerivations: [],
-              }),
-            },
-          }],
-        })
-      }
-      if (promptText.includes('提问') || promptText.includes('追问') || promptText.includes('question') || promptText.includes('关注')) {
-        return Response.json({
-          choices: [
-            {
-              message: {
-                content: '多模态问答：该架构通过协方差正则抑制动态高斯基元异常值，并用双线程维护跟踪精度。',
-              },
-            },
-          ],
-        })
-      }
-      return Response.json({
-        choices: [
-          {
-            message: {
-              content: JSON.stringify({
-                summaryTagZh: 'MotionGS 双线程协方差正则架构',
-                captionZh: '图 1：结合协方差正则化的双线程 MotionGS 架构。',
-                notesZh: '注：R=Replica；F2M=帧到模型跟踪；CovReg=协方差正则。',
-                abbreviationZhMap: { CovReg: '协方差正则化' },
-                structuredTranslation: {
-                  hasDenseText: true,
-                  titleZh: 'MotionGS 系统架构分区翻译',
-                  sections: [
-                    { label: '前端模块', sourceText: 'Encoder', zhText: '编码器模块' },
-                    { label: '后端模块', sourceText: 'Decoder', zhText: '解码器模块' },
-                  ],
-                },
-                deepExplanation: {
-                  summaryZh: '多模态解析确认前端优化相机位姿，后端动态修剪透明高斯基元。',
-                  keyTakeaways: ['协方差正则抑制异常点', '帧到模型维持实时跟踪'],
-                },
-              }),
-            },
-          },
-        ],
-      })
-    }
     if (init?.method === 'POST') {
       return Response.json({
         code: 0,
@@ -321,6 +286,7 @@ async function mountIntegratedHost(opts: { visionKey?: string; visionModel?: str
     cancel: async () => ({ ok: true }),
     events: async () => ({ records: [], hasMore: false }),
   } as never)
+  hostHandle = installHostTestLlm(ctx, { catalog: imageCatalog(imageEnabled), respond: hostRespond })
   ctx.provide('webServer' as never, {
     register: (r: { path: string; handler: typeof handler }) => {
       handler = r.handler
@@ -341,7 +307,6 @@ async function mountIntegratedHost(opts: { visionKey?: string; visionModel?: str
     resolve: async (ref: unknown) => {
       const serialized = JSON.stringify(ref)
       if (serialized.includes('MINERU')) return { value: 'mineru-e2e-token' }
-      if (serialized.includes('VISION') && visionKey) return { value: visionKey }
       return undefined
     },
   } as never)
@@ -357,9 +322,6 @@ async function mountIntegratedHost(opts: { visionKey?: string; visionModel?: str
     autoOrganize: false,
     allowCloudUpload: true,
     fetch: mockFetch,
-    fetchImpl: mockFetch,
-    visionEndpoint: 'https://vision.e2e.local/v1',
-    visionModel: effectiveVisionModel,
   })
   await litFiber.await()
   const bridgeFiber = ctx.plugin(bridge, { fetchImpl: mockFetch })
@@ -401,14 +363,14 @@ async function mountIntegratedHost(opts: { visionKey?: string; visionModel?: str
     runLitTool,
     get,
     sendJson,
-    setVisionKey: (k: string | undefined) => {
-      visionKey = k
+    setImageKey: (k: string | undefined) => {
+      imageEnabled = Boolean(k)
+      hostHandle?.setCatalog(imageCatalog(imageEnabled))
     },
     setMineruVersion: (v: 1 | 2) => {
       mineruVersion = v
     },
-    visionEndpointsCalled,
-    visionRequests,
+    imageRequests,
     dispose: async () => {
       await ctx.fiber.dispose()
       server.closeAllConnections()
@@ -419,14 +381,6 @@ async function mountIntegratedHost(opts: { visionKey?: string; visionModel?: str
 }
 
 describe('Science bundle end-to-end acceptance (R1 Figure, R2 Text, R3 Experiment)', () => {
-  beforeEach(() => {
-    for (const key of [
-      'WERDEN_LLM_API_KEY', 'VISION_API_KEY', 'DEEPSEEK_API_KEY', 'OPENAI_API_KEY', 'MINERU_API_KEY',
-      'WERDEN_LLM_BASE_URL', 'VISION_API_BASE', 'DEEPSEEK_API_BASE', 'OPENAI_BASE_URL', 'VISION_MODEL',
-    ]) vi.stubEnv(key, undefined)
-  })
-  afterEach(() => vi.unstubAllEnvs())
-
   it('R1: wires werdenMaterialEnrich live from dsh-literature to dsh-bridge, preserves locks/insights, validates PATCH, and integrates Python OCR with clean degradation', async () => {
     const host = await mountIntegratedHost()
     try {
@@ -467,7 +421,7 @@ describe('Science bundle end-to-end acceptance (R1 Figure, R2 Text, R3 Experimen
       expect(imgRes.status).toBe(200)
       expect(imgRes.headers.get('content-type')).toBe('image/png')
 
-      // Answer-only /qa without VISION_API_KEY: honest 503 error (never parroting section 02) + ZERO DB write
+      // Answer-only /qa without a DSH image-capable model: honest 503 error (never parroting section 02) + ZERO DB write
       const qaUnconfiguredRes = await host.sendJson('POST', `materials/${figId}/qa`, { question: '图1的正则策略是什么？' })
       expect(qaUnconfiguredRes.status).toBe(503)
       expect((await qaUnconfiguredRes.json()) as { code: string }).toMatchObject({ code: 'MATERIAL_LLM_UNAVAILABLE' })
@@ -528,8 +482,8 @@ describe('Science bundle end-to-end acceptance (R1 Figure, R2 Text, R3 Experimen
       const t2List = (await (await host.get('materials?topicId=t2')).json()) as { materials: { materialId: string }[] }
       expect(t2List.materials.some(m => m.materialId === figId)).toBe(true)
 
-      // Live /enrich with VISION_API_KEY preserves manualTags, manualTaxonomyLocked, figureTaxonomy, qaInsights and populates StructuredTranslation
-      host.setVisionKey('sk-e2e-vision')
+      // Live /enrich with a DSH image-capable model preserves manualTags, manualTaxonomyLocked, figureTaxonomy, qaInsights and populates StructuredTranslation
+      host.setImageKey('sk-e2e-vision')
       const enrichRes = await host.sendJson('POST', `materials/${figId}/enrich`, {})
       expect(enrichRes.status).toBe(200)
       const enriched = (await enrichRes.json()) as {
@@ -950,7 +904,7 @@ describe('Science bundle end-to-end acceptance (R1 Figure, R2 Text, R3 Experimen
   }, 45000)
 
   it('V3/V2+: wires werdenExperimentExtractor, V2 compare/methods/migration-status, custom purpose tags, AI glossary definition, and paper-wide figure dialogue end-to-end', async () => {
-    const host = await mountIntegratedHost({ visionKey: 'live-e2e-v3-key', visionModel: 'gpt-4o-mini' })
+    const host = await mountIntegratedHost({ imageKey: 'live-e2e-v3-key', imageModel: 'gpt-4o-mini' })
     try {
       const paper = host.ws.paperCatalog.import(
         {
@@ -1052,7 +1006,7 @@ describe('Science bundle end-to-end acceptance (R1 Figure, R2 Text, R3 Experimen
       expect(figureImageRes.headers.get('content-type')).toBe('image/png')
       expect(Buffer.from(await figureImageRes.arrayBuffer()).byteLength).toBeGreaterThan(0)
 
-      host.visionRequests.length = 0
+      host.imageRequests.length = 0
       const dlgRes = await host.sendJson('POST', `materials/papers/${paper.paperId}/dialogue`, {
         materialId: targetFigureId,
         figureLabel: 'Fig. 1',
@@ -1062,19 +1016,19 @@ describe('Science bundle end-to-end acceptance (R1 Figure, R2 Text, R3 Experimen
       const dlgPost = (await dlgRes.json()) as { answer: string; degraded: boolean }
       expect(dlgPost.degraded).toBe(false)
       expect(dlgPost.answer).toContain('协方差正则')
-      expect(host.visionRequests).toHaveLength(1)
-      expect(host.visionRequests[0]).toMatchObject({ hasImageUrl: true })
+      expect(host.imageRequests).toHaveLength(1)
+      expect(host.imageRequests[0]).toMatchObject({ hasImage: true })
 
       const dlgHistRes = await host.get(`materials/papers/${paper.paperId}/dialogue`)
       expect(dlgHistRes.status).toBe(200)
       const dlgHist = (await dlgHistRes.json()) as { turns: { role: string }[] }
       expect(dlgHist.turns.length).toBeGreaterThanOrEqual(2)
 
-      // A table has no image bytes: the same endpoint must degrade explicitly without image_url.
+      // A table has no image bytes: the same endpoint must degrade explicitly without an image block.
       const table = mats.materials.find(material =>
         material.paperId === paper.paperId && material.parseId === extracted.parseId && material.kind === 'table')
       expect(table).toBeDefined()
-      host.visionRequests.length = 0
+      host.imageRequests.length = 0
       const textOnlyRes = await host.sendJson('POST', `materials/papers/${paper.paperId}/dialogue`, {
         materialId: table!.materialId,
         figureLabel: 'Table 1',
@@ -1085,8 +1039,8 @@ describe('Science bundle end-to-end acceptance (R1 Figure, R2 Text, R3 Experimen
       expect(textOnly.degraded).toBe(true)
       expect(textOnly.reason).toBe('TEXT_ONLY_QA')
       expect(textOnly.answer.length).toBeGreaterThan(0)
-      expect(host.visionRequests).toHaveLength(1)
-      expect(host.visionRequests[0]?.hasImageUrl).toBe(false)
+      expect(host.imageRequests).toHaveLength(1)
+      expect(host.imageRequests[0]?.hasImage).toBe(false)
     } finally {
       await host.dispose()
     }

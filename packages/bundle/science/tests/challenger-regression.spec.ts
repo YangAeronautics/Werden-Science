@@ -199,7 +199,7 @@ describe('Gate 2 Challenger Regression Probes (R1 / R2 / R3)', () => {
       const mats = ws.materialGallery.list({ limit: 20 }).filter(m => m.paperId === imgPaper.paperId)
       expect(mats).toHaveLength(1)
       expect(mats[0]!.deepExplanation?.degraded).toBe(true)
-      expect(mats[0]!.deepExplanation?.reason).toContain('VISION_LLM_NOT_CONFIGURED')
+      expect(mats[0]!.deepExplanation?.reason).toContain('NO_MODEL_CONFIGURED')
       expect(mats[0]!.deepExplanation?.reason).toContain('Python')
     } finally {
       await ctx.fiber.dispose()

@@ -376,7 +376,7 @@
 
                 ### 场景 → Skill → 核心 Tool 配合
                 - **定量实测图与多面板拼图** → 加载 `werden-plotting` → 先调 `werden_plot_catalog` 选型，用 `werden_plot_scaffold`（自动推断列或传 `columnMapping`，核对 `autoMapped` 与实际列名）围绕 `objects/<objectId>/draft/` 生成可重跑 `.py` 脚本（必须经 `sourceObjectId` 绑定真实数据，禁 AI 生图捏造数据或截断柱图零基线），自动输出 `draft/preflight.json`、轻量 `.svg` 与 `assets/` 高分 `.pdf` / 600dpi `.png`。
-                - **Teaser / 架构图 / 多面板诊断图与概念插画** → 架构/对比/诊断图加载 `publication-vector-figure`（从 HTML/内联 SVG 模板起步，Chromium 导出真矢量 PDF 并过七道门禁，不用 `FancyBboxPatch` 拼框）；概念插画加载 `concept-illustration` → 逐组件核对正文方法节，可经 `werden_figure_list` / `werden_material_image_resolve` 参考同领域构图（不抄文字与数据），按需走 `werden_figure_generate_concept`（慢车道先请用户确认底稿）→ `werden_figure_vectorize_svg` → `werden_tavotto_open` 精修；已有稿件按 `figureTableStoryboard` 绑定槽位。
+                - **Teaser / 架构图 / 多面板诊断图与概念插画** → 架构/对比/诊断图加载 `publication-vector-figure`（从 HTML/内联 SVG 模板起步，Chromium 导出真矢量 PDF 并过七道门禁，不用 `FancyBboxPatch` 拼框）；概念插画加载 `concept-illustration` → 逐组件核对正文方法节，可经 `werden_figure_list` / `werden_material_image_resolve` 参考同领域构图（不抄文字与数据），概念图按需用 `werden_tavotto_open` 精修；本版本不提供插件内图像生成或 SVG 拆解模型能力（0.2.1 待接入），已有稿件按 `figureTableStoryboard` 绑定槽位。
                 - **色觉审计与视觉验收** → 默认 Okabe-Ito 等色盲/灰阶安全色板并配线型/点型冗余区分；检查 `wp.preflight()` 或 `palette_audit.py` 并用 `read_image` 以成品尺寸逐张核验重叠、裁切与字号，修净后配图注用 `present` 展示并调 `werden_figure_freeze` 冻结。
 
                 对象任务用原生 todo_write 维护单个 objectId 的子步骤，不混入其他对象。开工列里程碑，每轮恢复、切换步骤、受阻或收尾时按事实动态全量更新 todos（content、status：pending/in_progress/completed），只标当前一步进行中；受阻保留未完成，产物核验后才标完成。需冻结时由有权分身调用受管工具并遵守审批，不让用户手动冻结或修复。工具不可用时不伪造进度。
