@@ -313,7 +313,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/model-settings.tsx": {
           "sha256": "5c243cd4523405ee93b68306d336c81f570590bb4be6c8c042abe3386665835c",
-          "synced": "8bdad738a9e8368fadf0676d1e0bffe2ec560788c3b162b47b745622cea2388d",
+          "synced": "2bce864aaad21eddcb72ade5a252baa2cb553df41c43afc0adb6c5bbe98fc7fc",
           "upstreamBase": "2ebc44ae66056133f6484e12470353f4a39bdbfb",
           "upstreamCommit": "57c0fbef8f4738000bb6089cf91a8073795a63fb"
         }
@@ -615,7 +615,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-types.ts": {
           "sha256": "023a3a3b5200bd52d2109e4b868cd8d5f330a910909b51c3891d52142cc90248",
-          "synced": "0286921aeedaa75201b9e7e89b89f1d0ad7dc6ce9b46a797406cd4f00720cadf",
+          "synced": "544cb7731851fa2021ae2ccba6fad9048d7350e14af6eb3fe7f0d2175416fc80",
           "upstreamBase": "a16e5174aded7d787aeb49d485dcddb29c875a6d",
           "upstreamCommit": "2ebc44ae66056133f6484e12470353f4a39bdbfb"
         }
@@ -1059,7 +1059,7 @@
       "files": {
         "registry/ui/model-providers.ts": {
           "sha256": "575a48b1611b7ddf0f41b19d06c1b3893f039fefff9f461b649d07239f16f2a3",
-          "synced": "ed4fa81092cd5879e5f29add2de8a8fd524c5f4b98653f70fcad71518c53be59"
+          "synced": "72ebead847c9afef06404c4569f7fcf92ae916df3a648e49c5cf2a862b4144b3"
         }
       }
     },
