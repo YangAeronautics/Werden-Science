@@ -144,7 +144,7 @@ async function unmount(root: Root, host: HTMLElement) {
   document.body.replaceChildren()
 }
 
-it('lists only DSH-provider models with a search-first panel and no provider-source chrome', async () => {
+it('lists only DSH-provider models with a search-first panel and no cloud/custom source chrome', async () => {
   const view = await mount({ providers: [RELAY], modelId: 'astra-r', catalogMode: true })
   try {
     const trigger = await openPicker(view.root)
@@ -400,9 +400,66 @@ it('keyboard: search autofocus, Arrow/Home/End navigation, and Escape clears the
     expect(panel()).not.toBeNull()
     expect(rowLabels()).toHaveLength(5)
 
-    // Escape on a cleared search closes the panel.
+    // Escape on a cleared search closes the panel and returns focus to the trigger button.
     await press(document.activeElement!, 'Escape')
     expect(panel()).toBeNull()
+    expect(document.activeElement).toBe(
+      document.querySelector('button[data-slot="composer-model-trigger"]'),
+    )
+  } finally {
+    await unmount(view.root, view.host)
+  }
+})
+
+it('Escape follows React state, not the DOM value: input-event clear closes on the first Esc; a DOM-only clear does not', async () => {
+  const view = await mount({
+    providers: DSH_PROVIDERS,
+    modelId: '["deepseek-account","deepseek-v4"]',
+    catalogMode: true,
+  })
+  const press = async (target: Element, key: string) => {
+    await act(async () => {
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    })
+  }
+  try {
+    // Path A: the query is cleared through a real input event → React state is empty →
+    // a single Escape closes the panel and returns focus to the trigger.
+    await openPicker(view.root)
+    await typeSearch('astra')
+    expect(rowLabels()).toEqual(['GPT-6.2 Astra'])
+    await typeSearch('')
+    expect(panel()).not.toBeNull()
+    expect(rowLabels()).toHaveLength(5)
+    const inputA = document.querySelector<HTMLInputElement>('input[role="searchbox"]')!
+    inputA.focus()
+    await press(inputA, 'Escape')
+    expect(panel()).toBeNull()
+    expect(document.activeElement).toBe(
+      document.querySelector('button[data-slot="composer-model-trigger"]'),
+    )
+
+    // Path B: only the DOM value is emptied (no input event) → the component state still holds the query.
+    // First Escape must clear the state-based query (panel stays, all rows return), second closes & returns focus.
+    await openPicker(view.root)
+    await typeSearch('astra')
+    expect(rowLabels()).toEqual(['GPT-6.2 Astra'])
+    const inputB = document.querySelector<HTMLInputElement>('input[role="searchbox"]')!
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(inputB, '')
+    })
+    expect(inputB.value).toBe('')
+    inputB.focus()
+    await press(inputB, 'Escape')
+    expect(panel()).not.toBeNull()
+    expect(rowLabels()).toHaveLength(5)
+    expect(document.querySelector<HTMLInputElement>('input[role="searchbox"]')?.value).toBe('')
+    await press(document.activeElement!, 'Escape')
+    expect(panel()).toBeNull()
+    expect(document.activeElement).toBe(
+      document.querySelector('button[data-slot="composer-model-trigger"]'),
+    )
   } finally {
     await unmount(view.root, view.host)
   }

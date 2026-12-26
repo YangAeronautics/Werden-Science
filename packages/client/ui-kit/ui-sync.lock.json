@@ -136,10 +136,10 @@
     "block-composer-panel": {
       "files": {
         "registry/blocks/agent-ui/composer-panel.tsx": {
-          "sha256": "a74f86264f9efb3483f144c9c490c1343b9fdc19a79c81075d826e4787b4e368",
-          "synced": "ba11b2110f1714bcda814c9b8e2f238fdf2eb0cab41734f2b38b979df4670bbe",
-          "upstreamBase": "2ebc44ae66056133f6484e12470353f4a39bdbfb",
-          "upstreamCommit": "57c0fbef8f4738000bb6089cf91a8073795a63fb"
+          "sha256": "50104ac61a51267d8f3e6cf20fdbabb6696e9c92f03a16683d337b3992ed25f4",
+          "synced": "fd2bdefe34ede2cbfb821275727246fe173834e7342e64bdcedfdac7aa32f221",
+          "upstreamBase": "57c0fbef8f4738000bb6089cf91a8073795a63fb",
+          "upstreamCommit": "947ffd7f0862dfc6eb14ba5fa8abb15cb54bd3cd"
         }
       }
     },
