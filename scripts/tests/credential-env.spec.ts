@@ -6,7 +6,7 @@ import { isCredentialEnvName, stripCredentialEnv } from '../test-support/credent
 
 describe('credential env isolation for tests', () => {
   it('classifies provider credential names and leaves runtime variables alone', () => {
-    for (const name of ['ANTHROPIC_API_KEY', 'ANTHROPIC_BASE_URL', 'anthropic_auth_token', 'OPENAI_BASE_URL', 'DEEPSEEK_API_KEY', 'MINERU_API_KEY', 'VISION_MODEL', 'WERDEN_LLM_API_KEY']) {
+    for (const name of ['ANTHROPIC_API_KEY', 'ANTHROPIC_BASE_URL', 'anthropic_auth_token', 'OPENAI_BASE_URL', 'DEEPSEEK_API_KEY', 'MINERU_API_KEY', 'OPENROUTER_API_KEY', 'GEMINI_API_KEY']) {
       expect(isCredentialEnvName(name)).toBe(true)
     }
     for (const name of ['PATH', 'DSH_HOME', 'NODE_ENV', 'VITEST', 'TEMP', 'HTTPS_PROXY', 'GITHUB_TOKEN', 'WERDEN_PYTHON']) {
@@ -70,5 +70,13 @@ describe('credential env isolation for tests', () => {
       vi.unstubAllEnvs()
     }
     expect(process.env.OPENAI_API_KEY).toBeUndefined()
+  })
+})
+
+describe('credential env isolation also strips retired plugin model variable families', () => {
+  it('matches every name under the retired family prefixes', () => {
+    for (const prefix of ['WERDEN_LLM_', 'VISION_', 'IMAGE_GEN_']) {
+      expect(isCredentialEnvName(prefix + 'ANY_NAME')).toBe(true)
+    }
   })
 })

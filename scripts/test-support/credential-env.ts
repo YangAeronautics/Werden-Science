@@ -34,19 +34,15 @@ export const CREDENTIAL_ENV_NAMES: readonly string[] = [
   'MISTRAL_API_KEY',
   'GROQ_API_KEY',
   'XAI_API_KEY',
-  'WERDEN_LLM_API_KEY',
-  'WERDEN_LLM_BASE_URL',
-  'WERDEN_LLM_MODEL',
-  'VISION_API_KEY',
-  'VISION_API_BASE',
-  'VISION_BASE_URL',
-  'VISION_MODEL',
-  'IMAGE_GEN_API_KEY',
   'MINERU_API_KEY',
   'MINERU_API_TOKEN',
 ]
 
-/** Prefixes for provider families whose variables are all credential-like. */
+/**
+ * Prefixes for provider families whose variables are all credential-like. This also covers the retired
+ * plugin-owned model variables (WERDEN_LLM, VISION, IMAGE_GEN families); they are no longer read by any
+ * source, but a developer shell may still export them, so tests strip the whole family.
+ */
 const CREDENTIAL_ENV_PREFIXES: readonly string[] = ['ANTHROPIC_', 'OPENROUTER_', 'MINERU_', 'WERDEN_LLM_', 'VISION_', 'IMAGE_GEN_']
 
 export function isCredentialEnvName(name: string): boolean {
