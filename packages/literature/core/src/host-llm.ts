@@ -7,7 +7,7 @@ import { resolveHostModelCatalog } from '@werden-science/dsh-workspace'
  * Every auxiliary model call routes through the host `ctx.llm.prepareCall`
  * runtime with a model resolved from the live DSH model catalog. The plugin
  * never reads model credentials, never keeps endpoint overrides, and never
- * registers a provider adapter. Images are stored through the host
+ * registers a provider-specific runtime. Images are stored through the host
  * `ctx.attachments.saveImage` service and passed as durable image blocks.
  */
 

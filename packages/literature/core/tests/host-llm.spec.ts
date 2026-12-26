@@ -1,6 +1,6 @@
 import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
-import { resolveHostModel, runHostLlm } from '../src/host-llm.ts'
+import { parseHostJsonObject, resolveHostModel, runHostLlm } from '../src/host-llm.ts'
 import { installHostTestLlm, testHostCatalog } from './host-llm-test-helpers.ts'
 
 const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52])
@@ -104,6 +104,13 @@ describe('DSH host-only literature model access', () => {
     } finally {
       await ctx.fiber.dispose()
     }
+  })
+
+  it('parses fenced or raw JSON objects from host replies and rejects non-object replies', () => {
+    expect(parseHostJsonObject('```json\n{"ok":true}\n```')).toEqual({ ok: true })
+    expect(parseHostJsonObject('prefix {"value":2} suffix')).toEqual({ value: 2 })
+    expect(parseHostJsonObject('not json')).toBeNull()
+    expect(parseHostJsonObject('[1,2,3]')).toBeNull()
   })
 
   it('maps host finish failures to actionable guidance and prefers image selection when required', async () => {

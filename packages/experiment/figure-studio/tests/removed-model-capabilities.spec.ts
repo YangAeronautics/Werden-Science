@@ -19,7 +19,7 @@ describe('figure studio model-capability boundary', () => {
   it('does not expose plugin-owned model settings in the config surface', async () => {
     const mod = await import('../src/index.ts') as Record<string, unknown>
     const configText = JSON.stringify(mod.Config ?? null)
-    expect(configText).not.toMatch(/imageGen|figureVectorize|apiKey|endpoint/i)
+    expect(configText).not.toMatch(/image|vector|apiKey|endpoint/i)
     expect(typeof mod.resolveMaterialReferenceImage).toBe('function')
   })
 })
