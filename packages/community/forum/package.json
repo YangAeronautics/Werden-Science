@@ -1,6 +1,6 @@
 {
   "name": "@werden-science/dsh-forum",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Owner-only DSH host bridge for the Werden native forum shell: exchanges the host-held Keycloak access token for a scoped Flarum API token and serves /werden/api/forum/* without exposing tokens to the renderer.",
   "repository": {
