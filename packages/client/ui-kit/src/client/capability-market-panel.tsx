@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { AlertTriangle, Download, ExternalLink, FileUp, PackageOpen, RefreshCw, Search, Settings, ShieldCheck, Upload } from 'lucide-react'
 import { Button } from './registry/ui/button.tsx'
 import { Input } from './registry/ui/input.tsx'
@@ -157,9 +157,14 @@ function pluginSlug(id: string) {
   return id.split('/').at(-1) ?? id
 }
 
-function isCalcLike(value: string) {
+function isScienceCalcIdentity(value: string) {
   const lower = value.toLowerCase()
-  return lower === 'calc' || lower.includes('dsh-calc') || lower.includes('werden-calc')
+  return lower === 'werden-calc' || lower.endsWith(':werden-calc') || lower.endsWith('/werden-calc')
+    || lower === '@werden-science/dsh-calc' || lower.includes('@werden-science/dsh-calc')
+}
+
+function isCommunityCalc(item: CommunityItem) {
+  return item.kind === 'plugin' && pluginSlug(item.id) === 'calc'
 }
 
 function pluginStatusLabel(status: PluginMarketStatus | undefined): PluginMarketLabel {
@@ -177,19 +182,53 @@ function pluginStatusLabel(status: PluginMarketStatus | undefined): PluginMarket
 }
 
 function matchPluginStatus(item: CommunityItem, records: PluginMarketRecord[]) {
-  const slug = pluginSlug(item.id)
   return records.find(row => row.id === item.id)
-    ?? (slug === 'calc' ? records.find(row => isCalcLike(`${row.id} ${row.packageName}`)) : undefined)
-    ?? records.find(row => row.packageName === slug || row.packageName.endsWith(`/${slug}`))
+    ?? (isCommunityCalc(item)
+      ? records.find(row => row.id === 'assembled/werden-calc' || isScienceCalcIdentity(`${row.id} ${row.packageName}`))
+      : undefined)
+}
+
+function listingMatchesRecord(item: CommunityItem, record: PluginMarketRecord) {
+  if (record.assembled && (!record.version || !record.sha256)) return true
+  return record.version === item.version && record.sha256 === item.sha256
+}
+
+function pluginReadyForListing(item: CommunityItem, record: PluginMarketRecord | undefined) {
+  return !!record && record.status === 'ready' && listingMatchesRecord(item, record)
+}
+
+function hostCalcAssembled(plugins: PluginRow[]) {
+  return plugins.some(row => isScienceCalcIdentity(`${row.id} ${row.name}`) && (row.hostStatus === 'active' || row.status === 'available'))
+}
+
+function assembledCalcRecord(): PluginMarketRecord {
+  return {
+    id: 'assembled/werden-calc', version: '', sha256: '', runtime: 'dsh-bundle',
+    packageName: '@werden-science/dsh-calc', spec: '', tools: ['calc_eval', 'calc_convert', 'calc_date'],
+    permissions: { network: 'none', subprocess: false, credentials: [] },
+    status: 'ready', label: '已就绪', degraded: false, reason: null, needsRestart: false,
+    assembled: true, application: 'applied', updatedAt: 0,
+  }
+}
+
+function resolvePluginRecord(item: CommunityItem, records: PluginMarketRecord[], hostPlugins: PluginRow[]) {
+  const matched = matchPluginStatus(item, records)
+  if (matched) return matched
+  if (isCommunityCalc(item) && hostCalcAssembled(hostPlugins)) return assembledCalcRecord()
+  return undefined
 }
 
 function hostPluginCoveredByCommunity(host: PluginRow, community: CommunityItem[]) {
   return community.filter(item => item.kind === 'plugin').some(item => {
-    const slug = pluginSlug(item.id)
     if (host.id === item.id || host.name === item.name) return true
-    if (host.id === slug || host.id.endsWith(`:${slug}`) || host.id.endsWith(`/${slug}`)) return true
-    return slug === 'calc' && (isCalcLike(host.id) || isCalcLike(host.name))
+    return isCommunityCalc(item) && isScienceCalcIdentity(`${host.id} ${host.name}`)
   })
+}
+
+function hostPluginDiscovered(item: PluginRow) {
+  if (item.status === 'available') return true
+  const phase = (item.hostStatus ?? '').toLowerCase()
+  return phase === 'active' || phase === 'ready'
 }
 
 function gitPinnedSpec(spec: string | undefined) {
@@ -202,7 +241,7 @@ function permissionText(permissions: PluginPermissions | undefined) {
 }
 
 function pinnedSourceText(preview: CommunityPluginPreview | null, record: PluginMarketRecord | null) {
-  const spec = preview?.manifest.install?.spec || record?.spec
+  const spec = record?.spec || preview?.manifest.install?.spec
   const url = preview?.manifest.source.url
   if (spec && url) return `${spec} · ${url}`
   return spec || url || '未提供钉扎来源'
@@ -224,7 +263,7 @@ function allowBuildsNeedText(preview: CommunityPluginPreview | null, record: Plu
 }
 
 function isCalcPlugin(item: CommunityItem, preview: CommunityPluginPreview | null, record: PluginMarketRecord | null) {
-  return pluginSlug(item.id) === 'calc' || isCalcLike(preview?.manifest.install?.packageName ?? '') || isCalcLike(record?.packageName ?? '')
+  return isCommunityCalc(item) || isScienceCalcIdentity(preview?.manifest.install?.packageName ?? '') || isScienceCalcIdentity(record?.packageName ?? '')
 }
 
 function marketStateOf(loading: boolean, degraded: boolean, count: number): MarketState {
@@ -258,11 +297,17 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
   const [pluginPreview, setPluginPreview] = useState<PluginPreview | null>(null)
   const [pluginConfirm, setPluginConfirm] = useState<CommunityPluginPreview | null>(null)
   const [pluginChecked, setPluginChecked] = useState(false)
+  const [pluginInstalling, setPluginInstalling] = useState(false)
   const [pluginSettings, setPluginSettings] = useState<PluginSettingsPanel | null>(null)
+  const [loadError, setLoadError] = useState('')
+  const loadGeneration = useRef(0)
+  const pluginActionGeneration = useRef(0)
+  const pluginInstallLock = useRef(false)
 
   const load = async (signal?: AbortSignal) => {
+    const generation = ++loadGeneration.current
     setLoading(true)
-    setError('')
+    setLoadError('')
     try {
       const [market, skillRows, installed, pluginInventory, pluginStatus] = await Promise.allSettled([
         request<{ items: CommunityItem[] }>('community/market-search', { query: query.trim() }, signal),
@@ -271,7 +316,7 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
         request<{ items: PluginRow[] }>('catalog/plugins-and-mcps', {}, signal),
         request<PluginMarketStatusView>('plugins/status', {}, signal),
       ])
-      if (signal?.aborted) return
+      if (signal?.aborted || generation !== loadGeneration.current) return
       const degraded: string[] = []
       if (market.status === 'fulfilled') setItems(market.value.items)
       else {
@@ -301,11 +346,12 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
         setPluginRecords([])
         degraded.push('插件市场状态暂不可用')
       }
-      if (degraded.length) setError(degraded.join('；'))
+      if (degraded.length) setLoadError(degraded.join('；'))
     } catch (cause) {
-      if (!(cause instanceof Error && cause.name === 'AbortError')) setError(cause instanceof Error ? cause.message : '科研能力市场暂不可用')
+      if (generation !== loadGeneration.current) return
+      if (!(cause instanceof Error && cause.name === 'AbortError')) setLoadError(cause instanceof Error ? cause.message : '科研能力市场暂不可用')
     } finally {
-      if (!signal?.aborted) setLoading(false)
+      if (generation === loadGeneration.current && !signal?.aborted) setLoading(false)
     }
   }
 
@@ -328,7 +374,7 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
       skills: (kind === 'all' || kind === 'skill') ? skills.filter(item => match(item.name, item.description, item.tags.join(' '))) : [],
       localSkills: (kind === 'all' || kind === 'skill') ? localSkills.filter(item => match(item.id, item.description)) : [],
       plugins: (kind === 'all' || kind === 'plugin')
-        ? plugins.filter(item => match(item.name, item.id) && !hostPluginCoveredByCommunity(item, items))
+        ? plugins.filter(item => match(item.name, item.id) && !hostPluginCoveredByCommunity(item, community))
         : [],
       installed,
     }
@@ -400,6 +446,7 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
   }
 
   async function previewPluginInstall(item: CommunityItem) {
+    const generation = ++pluginActionGeneration.current
     setMessage('')
     setError('')
     setReview(null)
@@ -408,17 +455,19 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
     setPluginSettings(null)
     try {
       const data = await request<CommunityPluginPreview>('plugins/preview', { id: item.id, version: item.version, sha256: item.sha256 })
+      if (generation !== pluginActionGeneration.current) return
       setPluginConfirm(data)
       setPluginChecked(false)
     } catch (cause) {
+      if (generation !== pluginActionGeneration.current) return
       setPluginConfirm(null)
       setError(cause instanceof Error ? cause.message : '插件预览失败')
     }
   }
 
   async function usePlugin(item: CommunityItem) {
-    const record = matchPluginStatus(item, pluginRecords)
-    if (record?.status === 'ready') {
+    const record = resolvePluginRecord(item, pluginRecords, plugins)
+    if (pluginReadyForListing(item, record)) {
       await openPluginSettings(item)
       return
     }
@@ -426,11 +475,14 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
   }
 
   async function confirmPluginInstall() {
-    if (!pluginConfirm || !pluginChecked || !pluginConfirm.canInstall || !pluginConfirm.previewToken) return
+    if (!pluginConfirm || !pluginChecked || !pluginConfirm.canInstall || !pluginConfirm.previewToken || pluginInstallLock.current) return
+    const preview = pluginConfirm
+    pluginInstallLock.current = true
+    setPluginInstalling(true)
     setError('')
     try {
       const result = await request<PluginMarketRecord>('plugins/confirm-install', {
-        previewToken: pluginConfirm.previewToken, reviewed: true,
+        previewToken: preview.previewToken, reviewed: true,
       })
       setPluginConfirm(null)
       setPluginChecked(false)
@@ -439,15 +491,21 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
       } else if (result.needsRestart) {
         setMessage(`${result.label} · 需要重启后才能完成安装`)
       } else {
-        setMessage(`${pluginConfirm.manifest.name} · ${result.label}`)
+        setMessage(`${preview.manifest.name} · ${result.label}`)
       }
       await load()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '确认安装失败，请重新预览')
+      setPluginConfirm(null)
+      setPluginChecked(false)
+      setError(cause instanceof Error ? `${cause.message}。确认票据已失效，请重新预览。` : '确认安装失败，请重新预览')
+    } finally {
+      pluginInstallLock.current = false
+      setPluginInstalling(false)
     }
   }
 
   async function openPluginSettings(item: CommunityItem) {
+    const generation = ++pluginActionGeneration.current
     setMessage('')
     setError('')
     setReview(null)
@@ -458,20 +516,24 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
     try {
       previewData = await request<CommunityPluginPreview>('plugins/preview', { id: item.id, version: item.version, sha256: item.sha256 })
     } catch (cause) {
+      if (generation !== pluginActionGeneration.current) return
       setError(cause instanceof Error ? cause.message : '插件设置预览失败')
     }
+    if (generation !== pluginActionGeneration.current) return
     let settings: PluginMarketSettingsView | null = null
     try {
       settings = await request<PluginMarketSettingsView>('plugins/settings', { id: item.id })
     } catch (cause) {
       if (!(cause instanceof Error && cause.name === 'AbortError')) settings = null
     }
-    let record = matchPluginStatus(item, pluginRecords)
+    if (generation !== pluginActionGeneration.current) return
+    let record = resolvePluginRecord(item, pluginRecords, plugins)
     if (!record || !settings?.status) {
       try {
         const status = await request<PluginMarketStatusView>('plugins/status', {})
+        if (generation !== pluginActionGeneration.current) return
         setPluginRecords(status.items)
-        record = matchPluginStatus(item, status.items) ?? record
+        record = resolvePluginRecord(item, status.items, plugins) ?? record
         if (status.degraded && !settings) {
           settings = { degraded: true, reason: status.reason, notes: status.reason ? [status.reason] : [] }
         }
@@ -481,6 +543,7 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
         }
       }
     }
+    if (generation !== pluginActionGeneration.current) return
     if (settings?.status) record = { ...(record ?? settings as PluginMarketRecord), ...settings, status: settings.status, label: settings.label ?? pluginStatusLabel(settings.status) }
     setPluginSettings({ item, preview: previewData, settings, record: record ?? null })
   }
@@ -541,8 +604,8 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
   }
 
   const count = visible.community.length + visible.skills.length + visible.localSkills.length + visible.plugins.length
-  const marketState = marketStateOf(loading, !!error, count)
-  const confirmRecord = pluginConfirm ? matchPluginStatus(pluginConfirm.item, pluginRecords) ?? null : null
+  const marketState = marketStateOf(loading, !!loadError, count)
+  const confirmRecord = pluginConfirm ? resolvePluginRecord(pluginConfirm.item, pluginRecords, plugins) ?? null : null
   return (
     <section data-slot="capability-market" data-market-state={marketState} className="flex min-h-full flex-col gap-4 rounded-xl border border-border/70 bg-card/40 p-4 text-foreground">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -603,6 +666,7 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
         </div>
       </section> : null}
       {loading ? <p role="status" className="text-xs text-muted-foreground">正在读取社区索引、Skill 目录、本机 Skill、宿主插件清单和插件状态…</p> : null}
+      {loadError ? <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">{loadError}</p> : null}
       {error ? <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">{error}</p> : null}
       {message ? <p role="status" className="rounded-md border border-border bg-muted/40 p-3 text-xs">{message}</p> : null}
       {review ? <section aria-label={reviewKind === 'agent' ? '智能体导入预览' : 'Skill 预览'} className="space-y-3 rounded-xl border border-border bg-background p-4">
@@ -645,7 +709,7 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
             <p className="text-xs text-muted-foreground">{pluginConfirm.manifest.description} · {pluginConfirm.manifest.license}</p>
             <p className="break-all font-mono text-2xs text-muted-foreground">SHA-256: {pluginConfirm.sha256}</p>
           </div>
-          <Button size="sm" variant="ghost" onClick={() => { setPluginConfirm(null); setPluginChecked(false) }}>关闭确认</Button>
+          <Button size="sm" variant="ghost" onClick={() => { pluginActionGeneration.current += 1; setPluginConfirm(null); setPluginChecked(false) }}>关闭确认</Button>
         </div>
         <div className="space-y-1 rounded-md bg-muted/40 p-3 text-xs">
           <p>钉扎来源：{pinnedSourceText(pluginConfirm, confirmRecord)}</p>
@@ -656,7 +720,7 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
         {pluginConfirm.findings.map(finding => <p key={`${finding.code}-${finding.message}`} className="text-xs text-destructive"><AlertTriangle className="mr-1 inline size-3" />{finding.message}</p>)}
         {pluginConfirm.canInstall && pluginConfirm.previewToken ? <>
           <label className="block text-xs"><input type="checkbox" checked={pluginChecked} onChange={event => setPluginChecked(event.target.checked)} /> 我已核对钉扎来源、权限，以及是否需要重启或 allowBuilds</label>
-          <Button size="sm" disabled={!pluginChecked} onClick={() => void confirmPluginInstall()}>确认安装并探测</Button>
+          <Button size="sm" disabled={!pluginChecked || pluginInstalling} onClick={() => void confirmPluginInstall()}>确认安装并探测</Button>
         </> : <p role="alert" className="text-xs text-destructive">该清单不能一键安装。v1 或检查未通过的插件只能展示，不能确认安装。</p>}
       </section> : null}
       {pluginSettings ? <section aria-label="插件设置" className="space-y-3 rounded-xl border border-border bg-background p-4">
@@ -665,10 +729,10 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
             <p className="text-sm font-medium">插件设置 · {pluginSettings.preview?.manifest.name ?? pluginSettings.item.name}</p>
             <p className="text-xs text-muted-foreground">第一期不写密钥。</p>
           </div>
-          <Button size="sm" variant="ghost" onClick={() => setPluginSettings(null)}>关闭设置</Button>
+          <Button size="sm" variant="ghost" onClick={() => { pluginActionGeneration.current += 1; setPluginSettings(null) }}>关闭设置</Button>
         </div>
         <div className="space-y-1 rounded-md bg-muted/40 p-3 text-xs">
-          <p>版本：{pluginSettings.preview?.manifest.version ?? pluginSettings.record?.version ?? pluginSettings.item.version}</p>
+          <p>版本：{pluginSettings.record?.version || pluginSettings.preview?.manifest.version || pluginSettings.item.version}</p>
           <p>钉扎来源：{pinnedSourceText(pluginSettings.preview, pluginSettings.record)}</p>
           <p>权限：{permissionText(pluginSettings.preview?.manifest.permissions ?? pluginSettings.record?.permissions)}</p>
           <p>宿主状态：{pluginSettings.record?.label ?? pluginStatusLabel(pluginSettings.record?.status)}{pluginSettings.record?.assembled ? ' · 已由宿主装配' : ''}{pluginSettings.settings?.host ? ` · pluginManager ${pluginSettings.settings.host.pluginManager ? '可用' : '缺失'}` : ''}</p>
@@ -681,8 +745,9 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
       {marketState === 'empty' ? <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">没有匹配的科研能力。可以在上方上传 Skill 或插件清单，或打开智能体导入。</div> : null}
       <div className="grid gap-3 md:grid-cols-2">
         {visible.community.map(item => {
-          const record = item.kind === 'plugin' ? matchPluginStatus(item, pluginRecords) : undefined
-          const label = item.kind === 'plugin' ? (record?.label ?? pluginStatusLabel(record?.status)) : null
+          const record = item.kind === 'plugin' ? resolvePluginRecord(item, pluginRecords, plugins) : undefined
+          const listed = record && listingMatchesRecord(item, record) ? record : undefined
+          const label = item.kind === 'plugin' ? (listed?.label ?? pluginStatusLabel(listed?.status)) : null
           return <article key={`${item.kind}:${item.id}@${item.version}`} data-plugin-card={item.kind === 'plugin' ? item.id : undefined} className="flex flex-col gap-3 rounded-xl border border-border bg-background p-4">
           <div className="flex items-start justify-between gap-2">
             <div>
@@ -693,7 +758,7 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
           </div>
           <p className="line-clamp-2 text-xs text-muted-foreground">{item.description}</p>
           <p className="break-all font-mono text-2xs text-muted-foreground">SHA-256: {item.sha256}</p>
-          {record?.status === 'not-ready' ? <p role="status" className="rounded-md bg-warning/10 p-2 text-xs text-muted-foreground">未就绪 · degraded: {String(record.degraded)} · reason: {record.reason ?? '未提供'}</p> : null}
+          {listed?.status === 'not-ready' ? <p role="status" className="rounded-md bg-warning/10 p-2 text-xs text-muted-foreground">未就绪 · degraded: {String(listed.degraded)} · reason: {listed.reason ?? '未提供'}</p> : null}
           <div className="mt-auto flex flex-wrap gap-2">
             {item.kind === 'plugin' ? <>
               <Button size="sm" onClick={() => void usePlugin(item)}>使用</Button>
@@ -724,8 +789,8 @@ export function CapabilityMarketPanel({ onOpenAgents }: { onOpenAgents?: () => v
         </article>)}
         {visible.plugins.map(item => <article key={`plugin:${item.id}`} className="flex flex-col gap-3 rounded-xl border border-border bg-background p-4">
           <div className="flex items-start justify-between gap-2"><div><p className="text-sm font-medium">{item.name}</p><p className="mt-1 text-xs text-muted-foreground">插件 · 宿主插件 · {item.id}</p></div><ExternalLink className="size-4 text-warning" /></div>
-          <p className="text-xs text-muted-foreground">宿主状态：{item.hostStatus ?? '未提供'} · {item.status === 'available' ? '已发现' : '未就绪'}</p>
-          {item.status !== 'available' ? <p role="status" className="rounded-md bg-warning/10 p-2 text-xs text-muted-foreground">未就绪 · degraded: true · reason: 宿主插件未就绪</p> : null}
+          <p className="text-xs text-muted-foreground">宿主状态：{item.hostStatus ?? '未提供'} · {hostPluginDiscovered(item) ? '已发现' : '未就绪'}</p>
+          {!hostPluginDiscovered(item) ? <p role="status" className="rounded-md bg-warning/10 p-2 text-xs text-muted-foreground">未就绪 · degraded: true · reason: 宿主插件未就绪</p> : null}
           <p className="rounded-md bg-warning/10 p-2 text-xs text-muted-foreground">插件由 DSH 宿主管理。市场只展示目录和元数据，不自行解压、执行或静默安装。</p>
           <Button size="sm" variant="outline" onClick={() => setNoticeSafe('回到 DSH 宿主插件页启用或安装插件；科研工作台不会绕过宿主审批。')}>查看宿主安装说明</Button>
         </article>)}

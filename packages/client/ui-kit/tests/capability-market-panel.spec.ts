@@ -240,3 +240,202 @@ it('shows degraded and reason on a 未就绪 plugin card', async () => {
   expect(host!.textContent).toContain('degraded: true')
   expect(host!.textContent).toContain('reason: 当前没有可供市场调用的 calc 独立 bundle 钉扎 spec')
 })
+
+const readyCalc = {
+  id: calcItem.id, version: calcItem.version, sha256: calcItem.sha256, runtime: 'dsh-bundle' as const,
+  packageName: '@lab/calc', spec: '@lab/calc@1.0.0', tools: ['calc_eval', 'calc_convert', 'calc_date'],
+  permissions: calcPreview.manifest.permissions, status: 'ready' as const, label: '已就绪' as const,
+  degraded: false, reason: null, needsRestart: false, assembled: false, application: 'applied', updatedAt: 1,
+}
+
+function marketFetch(handlers: Record<string, (body: Record<string, unknown>) => Response | Promise<Response>>) {
+  return vi.fn(async (url: string, init?: RequestInit) => {
+    const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {}
+    for (const [route, handler] of Object.entries(handlers)) {
+      if (url.includes(route)) return handler(body)
+    }
+    if (url.includes('community/market-search')) return Response.json({ items: [calcItem] })
+    if (url.includes('catalog/skills')) return Response.json([])
+    if (url.includes('skills/local-list')) return Response.json({ items: [] })
+    if (url.includes('catalog/plugins-and-mcps')) return Response.json({ items: [], degraded: false, reason: null })
+    if (url.includes('plugins/status')) return Response.json({ items: [], degraded: false, reason: null })
+    throw new Error(`unexpected ${url}`)
+  })
+}
+
+it('does not treat a catalog version bump as 已就绪 for the installed release', async () => {
+  const listed = { ...calcItem, version: '2.0.0', sha256: 'e'.repeat(64) }
+  vi.stubGlobal('fetch', marketFetch({
+    'community/market-search': () => Response.json({ items: [listed] }),
+    'plugins/status': () => Response.json({ items: [readyCalc], degraded: false, reason: null }),
+    'plugins/preview': () => Response.json({ ...calcPreview, item: listed, sha256: listed.sha256, manifest: { ...calcPreview.manifest, version: listed.version } }),
+  }))
+  await mount()
+  const card = host!.querySelector('[data-plugin-card="community/lab/calc"]')
+  expect(card!.textContent).toContain('2.0.0')
+  expect(card!.textContent).toContain('未安装')
+  expect(card!.textContent).not.toContain('已就绪')
+  const use = [...card!.querySelectorAll('button')].find(button => button.textContent === '使用')
+  await act(async () => { use!.click() })
+  expect(host!.textContent).toContain('插件安装确认')
+  expect(host!.textContent).not.toContain('插件设置')
+})
+
+it('keeps a searched host plugin visible when the covering community card is filtered out', async () => {
+  vi.stubGlobal('fetch', marketFetch({
+    'catalog/plugins-and-mcps': () => Response.json({
+      items: [{ id: 'include:werden-calc', name: '@werden-science/dsh-calc', kind: 'plugin', status: 'unavailable', hostStatus: 'active' }],
+      degraded: false, reason: null,
+    }),
+  }))
+  await mount()
+  const input = host!.querySelector('input')!
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+    setter?.call(input, '@werden-science/dsh-calc')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  expect(host!.querySelector('[data-plugin-card="community/lab/calc"]')).toBeNull()
+  expect(host!.textContent).toContain('@werden-science/dsh-calc')
+  expect(host!.textContent).toContain('不自行解压、执行或静默安装')
+})
+
+it('does not inherit ready status from another publisher that shares a slug', async () => {
+  const other = { ...calcItem, id: 'community/other/calc', name: '另一计算插件', sha256: 'f'.repeat(64) }
+  vi.stubGlobal('fetch', marketFetch({
+    'community/market-search': () => Response.json({ items: [calcItem, other] }),
+    'plugins/status': () => Response.json({ items: [{ ...readyCalc, packageName: '@lab/calc' }], degraded: false, reason: null }),
+    'plugins/preview': body => Response.json({ ...calcPreview, item: other, sha256: other.sha256, previewToken: `ticket-${String(body.id)}` }),
+  }))
+  await mount()
+  const otherCard = host!.querySelector('[data-plugin-card="community/other/calc"]')
+  expect(otherCard!.textContent).toContain('未安装')
+  const use = [...otherCard!.querySelectorAll('button')].find(button => button.textContent === '使用')
+  await act(async () => { use!.click() })
+  expect(host!.textContent).toContain('插件安装确认')
+})
+
+it('shows assembled calc as 已就绪 from the host inventory when status omitted it', async () => {
+  const otherReady = { ...readyCalc, id: 'community/lab/exporter', packageName: '@lab/exporter' }
+  vi.stubGlobal('fetch', marketFetch({
+    'catalog/plugins-and-mcps': () => Response.json({
+      items: [{ id: 'include:werden-calc', name: '@werden-science/dsh-calc', kind: 'plugin', status: 'unavailable', hostStatus: 'active' }],
+      degraded: false, reason: null,
+    }),
+    'plugins/status': () => Response.json({ items: [otherReady], degraded: false, reason: null }),
+    'plugins/preview': () => Response.json(calcPreview),
+    'plugins/settings': () => Response.json({
+      ...readyCalc, assembled: true, host: { pluginManager: true, inspect: true, installBundle: true, listBundles: true, listPlugins: true, removeBundle: true, setBundleEnabled: true, setPluginEnabled: true },
+      uninstallAvailable: true, notes: ['calc 参数说明：calc_eval 计算表达式，calc_convert 换算单位，calc_date 处理日期。第一期不写密钥。'],
+    }),
+  }))
+  await mount()
+  const card = host!.querySelector('[data-plugin-card="community/lab/calc"]')
+  expect(card!.textContent).toContain('已就绪')
+  const use = [...card!.querySelectorAll('button')].find(button => button.textContent === '使用')
+  await act(async () => { use!.click() })
+  expect(host!.textContent).toContain('插件设置')
+  expect(host!.textContent).not.toContain('插件安装确认')
+})
+
+it('requires a new preview after a failed confirm and ignores a double submit', async () => {
+  const requests: string[] = []
+  let release!: (value: Response) => void
+  const hung = new Promise<Response>(resolve => { release = resolve })
+  vi.stubGlobal('fetch', marketFetch({
+    'plugins/preview': () => Response.json(calcPreview),
+    'plugins/confirm-install': () => {
+      requests.push('confirm')
+      return hung
+    },
+  }))
+  await mount()
+  await act(async () => { [...host!.querySelectorAll('button')].find(button => button.textContent === '使用')!.click() })
+  const checkbox = [...host!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find(input => input.parentElement?.textContent?.includes('钉扎来源'))
+  await act(async () => { checkbox!.click() })
+  const confirm = [...host!.querySelectorAll('button')].find(button => button.textContent?.includes('确认安装并探测')) as HTMLButtonElement
+  await act(async () => { confirm.click(); confirm.click() })
+  expect(requests).toEqual(['confirm'])
+  await act(async () => { release(new Response(JSON.stringify({ message: '安装失败', code: 'INSTALL_FAILED' }), { status: 500 })) })
+  expect(host!.textContent).toContain('请重新预览')
+  expect(host!.textContent).not.toContain('插件安装确认')
+})
+
+it('does not restore stale plugin status from an older overlapping load', async () => {
+  let release!: (value: Response) => void
+  const hung = new Promise<Response>(resolve => { release = resolve })
+  let statusCalls = 0
+  vi.stubGlobal('fetch', marketFetch({
+    'plugins/preview': () => Response.json(calcPreview),
+    'plugins/confirm-install': () => Response.json(readyCalc),
+    'plugins/status': () => {
+      statusCalls += 1
+      if (statusCalls === 2) return hung
+      if (statusCalls >= 3) return Response.json({ items: [readyCalc], degraded: false, reason: null })
+      return Response.json({ items: [], degraded: false, reason: null })
+    },
+  }))
+  await mount()
+  const refresh = [...host!.querySelectorAll('button')].find(button => button.textContent?.includes('刷新市场'))
+  await act(async () => { refresh!.click() })
+  await act(async () => { [...host!.querySelectorAll('button')].find(button => button.textContent === '使用')!.click() })
+  const checkbox = [...host!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find(input => input.parentElement?.textContent?.includes('钉扎来源'))
+  await act(async () => { checkbox!.click() })
+  await act(async () => { [...host!.querySelectorAll('button')].find(button => button.textContent?.includes('确认安装并探测'))!.click() })
+  expect(host!.querySelector('[data-plugin-card="community/lab/calc"]')!.textContent).toContain('已就绪')
+  await act(async () => { release(Response.json({ items: [], degraded: false, reason: null })) })
+  expect(host!.querySelector('[data-plugin-card="community/lab/calc"]')!.textContent).toContain('已就绪')
+})
+
+it('does not mark an active host-only plugin as degraded', async () => {
+  vi.stubGlobal('fetch', marketFetch({
+    'community/market-search': () => Response.json({ items: [] }),
+    'catalog/plugins-and-mcps': () => Response.json({
+      items: [{ id: 'include:werden-math', name: 'werden-math', kind: 'plugin', status: 'unavailable', hostStatus: 'active' }],
+      degraded: false, reason: null,
+    }),
+  }))
+  await mount()
+  expect(host!.textContent).toContain('werden-math')
+  expect(host!.textContent).toContain('已发现')
+  expect(host!.textContent).not.toContain('未就绪 · degraded: true')
+})
+
+it('keeps the market ready when a plugin preview fails', async () => {
+  vi.stubGlobal('fetch', marketFetch({
+    'plugins/preview': () => new Response(JSON.stringify({ message: '预览失败', code: 'PREVIEW_FAILED' }), { status: 500 }),
+  }))
+  await mount()
+  expect(host!.querySelector('[data-slot="capability-market"]')!.getAttribute('data-market-state')).toBe('ready')
+  await act(async () => { [...host!.querySelectorAll('button')].find(button => button.textContent === '使用')!.click() })
+  expect(host!.textContent).toContain('预览失败')
+  expect(host!.querySelector('[data-slot="capability-market"]')!.getAttribute('data-market-state')).toBe('ready')
+})
+
+it('ignores a stale plugin preview after a later plugin action', async () => {
+  const exporter = {
+    kind: 'plugin' as const, id: 'community/lab/exporter', version: '1.0.0', name: '导出插件', description: 'Export',
+    license: 'MIT', sha256: 'c'.repeat(64), bytes: 42, publisher: 'Lab', path: 'packages/lab/exporter/1.0.0/plugin.werden-plugin.json',
+  }
+  let release!: (value: Response) => void
+  const hung = new Promise<Response>(resolve => { release = resolve })
+  vi.stubGlobal('fetch', marketFetch({
+    'community/market-search': () => Response.json({ items: [calcItem, exporter] }),
+    'plugins/preview': body => {
+      if (body.id === calcItem.id) return hung
+      return Response.json({
+        ...calcPreview, item: exporter, sha256: exporter.sha256, previewToken: 'exporter-ticket',
+        manifest: { ...calcPreview.manifest, id: exporter.id, name: exporter.name, install: { packageName: '@lab/exporter', spec: '@lab/exporter@1.0.0' } },
+      })
+    },
+  }))
+  await mount()
+  const calcUse = [...host!.querySelector('[data-plugin-card="community/lab/calc"]')!.querySelectorAll('button')].find(button => button.textContent === '使用')
+  await act(async () => { calcUse!.click() })
+  const exporterUse = [...host!.querySelector('[data-plugin-card="community/lab/exporter"]')!.querySelectorAll('button')].find(button => button.textContent === '使用')
+  await act(async () => { exporterUse!.click() })
+  expect(host!.textContent).toContain('插件安装确认 · 导出插件')
+  await act(async () => { release(Response.json(calcPreview)) })
+  expect(host!.textContent).toContain('插件安装确认 · 导出插件')
+  expect(host!.textContent).not.toContain('插件安装确认 · 计算插件')
+})
