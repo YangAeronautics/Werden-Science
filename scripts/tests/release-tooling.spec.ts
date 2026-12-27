@@ -146,6 +146,15 @@ describe('release version policy', () => {
     expect(workspace.publicPackages).toHaveLength(25)
   })
 
+  it('requires the real entry bundle to depend on all 24 internal packages including forum', () => {
+    const science = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../packages/bundle/science/package.json'), 'utf8')) as {
+      dependencies?: Record<string, string>
+    }
+    const internal = Object.keys(science.dependencies ?? {}).filter(name => name.startsWith('@werden-science/'))
+    expect(internal).toHaveLength(24)
+    expect(internal).toContain('@werden-science/dsh-forum')
+  })
+
   it('rejects lower targets, legacy versions and inconsistent workspaces', () => {
     const root = makeDir('werden-release-version-bad-')
     makeWorkspace(root)

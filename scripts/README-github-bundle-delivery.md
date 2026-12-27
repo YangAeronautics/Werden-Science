@@ -67,8 +67,8 @@ node scripts/github-bundle-distribute.mjs `
 
 ## 输出内容
 
-- 根目录为入口包 `@werden-science/dsh-science` 的完整清单与文件，`dependencies` 为提升后的精确锁定版本；`bundleDependencies` 列出全部提升包（23 个内部包 + 提升的第三方包），`files` 显式加入 `node_modules` 与 `github-bundle-source.json`，让 Git 安装的打包闭包带上整棵预构建依赖树。
-- `node_modules/@werden-science/<pkg>`：23 个内部包的真实物理文件；第三方依赖按“根目录提升一个版本、冲突版本嵌套在被依赖包下”的隔离式布局写出，因此 pnpm 安装时无需任何构建脚本或 `allowBuilds`。
+- 根目录为入口包 `@werden-science/dsh-science` 的完整清单与文件，`dependencies` 为提升后的精确锁定版本；`bundleDependencies` 列出全部提升包（24 个内部包 + 提升的第三方包），`files` 显式加入 `node_modules` 与 `github-bundle-source.json`，让 Git 安装的打包闭包带上整棵预构建依赖树。
+- `node_modules/@werden-science/<pkg>`：24 个内部包的真实物理文件；第三方依赖按“根目录提升一个版本、冲突版本嵌套在被依赖包下”的隔离式布局写出，因此 pnpm 安装时无需任何构建脚本或 `allowBuilds`。
 - 通过许可 supplement 补齐的包，其 `LICENSE` 写入该包在分发树中的目录，并记录在 `github-bundle-source.json` 的 `licenseSupplements`（路径、SHA-256、来源 URL、commit、获取日期与核对方法）；原输入 tarball 字节不变。
 - `github-bundle-source.json`：源码仓库/提交、manifest 与 lock 哈希、许可 supplement 清单哈希、工具身份、兼容元数据（`compat.dshRange`/`compat.compileBaseline`）、目标平台（os/cpu/libc）、第三方依赖清单与布局，便于复核；它属于分发改动，不应复制回源码主检出。
 - 所有第三方包声明为普通 `dependencies`（非可选之外无特殊标记）；host peer 保留声明的有界范围但标记为 optional，避免安装器自动再拉一份宿主。

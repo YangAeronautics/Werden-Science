@@ -228,7 +228,7 @@ function inputs(options) {
     ['release-manifest.json', 'SHA256SUMS'].includes(name) || checksums.has(name)), 'unexpected release files or checksums')
   const deps = records.get(entry).dependencies
   check([...directories.keys()].every(name => name === entry || deps[name] === release.version) &&
-    Object.keys(deps).filter(name => name.startsWith('@werden-science/')).length === 23, 'entry must depend on all 23 internal packages')
+    Object.keys(deps).filter(name => name.startsWith('@werden-science/')).length === 24, 'entry must depend on all 24 internal packages')
   const lockFile = resolve(options.lockFile)
   plainDirectory(dirname(lockFile))
   const rows = [...records.values()].sort((a, b) => a.name < b.name ? -1 : 1)

@@ -58,16 +58,16 @@
 | 2 | 准备 Node 24 与依赖 | PASS | 便携 Node `v24.24.0`；`pnpm install --frozen-lockfile` 完成 |
 | 3 | 在当前 main 上复现 pack 失败 | FAIL（预期） | `release:check`：`dsh-science` 依赖非公开的 `dsh-forum`；同时缺 build 产物。公开包计数当时仍是 24，因为 forum 还是 private |
 | 4 | 从当前 main 重建 25 包发布接线 | PASS | forum 已公开；release / npm / 预构建计数改为 25。`werden-forum` 仍 `disabled: true`。`pnpm run build` PASS。补审 `highlight.js` BSD-3-Clause 与 `dompurify` 双许可证（本分发取 Apache-2.0），并重写 `THIRD-PARTY-NOTICES.txt` |
-| 5 | gate / release:check / pack | IN_PROGRESS | `release:check` 五版 rc.1–rc.5 PASS。`release:pack` PASS：25 tarball + manifest + SHA256SUMS，共 27 文件。`verify-dir` PASS。ui-kit tarball notices PASS。`validate-github-bundle-tool` 36/36 PASS。第一次完整 gate：pipeline FAIL，3 个测试失败（缺 matplotlib；论坛日期按本机 Pacific 显示成前一天）。已装 CI Python 依赖，并补上本机缺失的 `msvcp140.dll` 后，医学包测试 PASS；`TZ=UTC` 时论坛 12/12 PASS。第二次 gate 因试跑中改了本日志触发 `build drift` 而 FAIL，不是测试失败。提交 `a12482c` 之后将在干净工作树上重跑 gate。 |
-| 6 | Windows 预构建分发提交 D | NOT_RUN | 必须在 Windows 上做 |
+| 5 | gate / release:check / pack | PASS | 干净工作树、`TZ=UTC`、Node 24、matplotlib 可用时，`pnpm run gate` 六道门禁全部 PASS（pipeline 741793ms）。`release:check` 五版 rc.1–rc.5 PASS。0.2.0 的 25 包 pack 曾 PASS。Next 版本 `0.3.0-next.20261227` 在隔离 worktree 重打 PASS：25 tarball + manifest + SHA256SUMS，`verify-dir` 27 文件，含 `dsh-forum`。 |
+| 6 | Windows 预构建分发提交 D | IN_PROGRESS | Next pack 之后 `github-bundle-vendor` 失败：`entry must depend on all 23 internal packages`。入口包实际依赖 24 个内部包（含 forum）。已改 `github-bundle-delivery.mjs` 为 24，并补测试。尚未重跑 vendor / distribute |
 | 7 | 推临时验收引用 | NOT_RUN | 本轮不对外发布；若只做 dry-run，可停在本地 D |
-| 8 | 最高 DSH 向下真机矩阵 | IN_PROGRESS | 公开 `v0.2.0` 的 Web CLI：rc.5 与 rc.4 隔离 profile 上 `plugin add github:...#v0.2.0` 均退出 0，`--dump-config` 出现 science bundle 与 werden-* 行。rc.4 需 `--ignore-scripts`，否则 koffi 会因本机无 nmake/编译器失败。这只证明当前公开 Stable，不是新候选，也不是 Desktop。rc.3→rc.1 尚未装 |
+| 8 | 最高 DSH 向下真机矩阵 | PASS | 公开 `v0.2.0` 的 Web CLI：DSH `0.3.0-rc.5` → `rc.1` 五个隔离 profile 上 `plugin add github:...#v0.2.0` 均退出 0，`--dump-config` 出现 science bundle。rc.4–rc.1 安装 DSH 时用了 `--ignore-scripts`。这只证明当前公开 Stable 的 CLI 安装/配置合成，不是新候选，也不是 Desktop / 真机 UI |
 
 ### Next 后半段
 
 | 步 | 动作 | 状态 | 证据 / 备注 |
 | --- | --- | --- | --- |
-| N1 | Next dry-run 计划与 pack | IN_PROGRESS | 试跑提交 `a12482c`。`git tag --merged HEAD` 仍为空。workflow fallback 的 `next-base`（无 `--from`）与按源码 SHA `dda04d0` 计算都得到 `0.3.0`。`next-version` = `0.3.0-next.20261227`。bump dry-run：根 + 25 公开包。changelog 无 `--from` 时会把已发布的 `v0.2.0` / `#11` 再写进 Next 说明；用 `--from dda04d0` 则不会。尚未按 Next 版本 `--write` 并重打。GitHub `workflow_dispatch` 因本环境 `gh` 只读而 `EXTERNAL_REQUIRED` |
+| N1 | Next dry-run 计划与 pack | PASS | 隔离 worktree 从 `d58c717` 盖戳本地提交 `86f7af8`（未推送）：版本 `0.3.0-next.20261227`，changelog 用 `--from dda04d0`。`release:check` / `release:pack` / `verify-dir` PASS，25 包。GitHub `workflow_dispatch` 仍 `EXTERNAL_REQUIRED`。workflow 自身仍会因找不到 merged stable tag 而不传 `--from` |
 | N2 | 打 Next tag / 发 prerelease | NOT_RUN | 本轮不真发 |
 | N3 | 右上角更新提示 | NOT_RUN | 需要已发布的 Next Release 和已装旧版环境 |
 
@@ -123,3 +123,6 @@
 - 2026-12-27 18:01 北京时间：主人 dispatch 的 Windows Installer Publish `52091902310` 成功，仅为 `0.2.0-preflight` 的 stage-upload。
 - 2026-12-27 18:04 北京时间：Next 计划复核仍为 `0.3.0-next.20261227`。OBS latest 仍 403。
 - 2026-12-27 18:15 北京时间：第二次 gate 因改日志触发 build drift FAIL。DSH rc.4 隔离安装公开 `v0.2.0` PASS。
+- 2026-12-27 18:27 北京时间：干净树重跑 `pnpm run gate` 全部 PASS。
+- 2026-12-27 18:22 北京时间：公开 `v0.2.0` 在 DSH rc.3 / rc.2 / rc.1 隔离 profile 安装 PASS。
+- 2026-12-27 18:29 北京时间：Next dry-run pack `0.3.0-next.20261227` PASS。随后 vendor 因入口包内部依赖计数仍写 23 而 FAIL。
