@@ -174,6 +174,10 @@ describe('@werden-science/dsh-plugin-market', () => {
     expect(next).toMatchObject({ status: 'not-ready', degraded: true, version: '2.0.0' })
     expect(next.reason).toMatch(/installBundle 不是更新器/)
     expect(manager.installBundle).toHaveBeenCalledTimes(1)
+    const kept = await market.status(labTicket.id, new AbortController().signal)
+    expect(kept.items[0]).toMatchObject({ status: 'ready', version: '1.0.0', spec: '@lab/calc@1.0.0' })
+    const again = await market.confirmInstall(labTicket, new AbortController().signal)
+    expect(again).toMatchObject({ status: 'ready', version: '1.0.0' })
   })
 
   it('promotes restart-required records to ready after the plugin row is active', async () => {
@@ -282,6 +286,76 @@ describe('@werden-science/dsh-plugin-market', () => {
     expect(manager.installBundle).toHaveBeenCalledTimes(1)
     const covered = await market.status(undefined, new AbortController().signal)
     expect(covered.items.filter(item => item.assembled && item.packageName === '@werden-science/dsh-calc').map(item => item.id)).toEqual([werdenCalcTicket.id])
+  })
+
+  it('does not refuse an already installed plugin just because host source is a range', async () => {
+    const manager = host({
+      listBundles: vi.fn(async () => [{ name: '@lab/calc', installed: true, enabled: true, source: '^1.0.0' }]),
+      listPlugins: vi.fn(async () => [{ entryId: 'include:lab-calc', moduleName: '@lab/calc', enabled: true, fiberPhase: 'active' }]),
+    })
+    const { market } = await mount(manager)
+    const result = await market.confirmInstall(labTicket, new AbortController().signal)
+    expect(result).toMatchObject({ status: 'ready', version: '1.0.0' })
+    expect(manager.installBundle).not.toHaveBeenCalled()
+  })
+
+  it('promotes an already installed inactive plugin after the row becomes active', async () => {
+    const manager = host({
+      listBundles: vi.fn(async () => [{ name: '@lab/calc', installed: true, enabled: true }]),
+      listPlugins: vi.fn(async () => [{ entryId: 'include:lab-calc', moduleName: '@lab/calc', enabled: false, fiberPhase: null }]),
+    })
+    const { market } = await mount(manager)
+    const pending = await market.confirmInstall(labTicket, new AbortController().signal)
+    expect(pending).toMatchObject({ status: 'not-ready', application: null })
+    manager.listPlugins.mockResolvedValue([{ entryId: 'include:lab-calc', moduleName: '@lab/calc', enabled: true, fiberPhase: 'active' }])
+    const view = await market.status(labTicket.id, new AbortController().signal)
+    expect(view.items[0]).toMatchObject({ status: 'ready', label: '已就绪' })
+  })
+
+  it('reports assembled science calc ready even after a stored standalone calc refusal', async () => {
+    const manager = host()
+    const { market } = await mount(manager)
+    const refused = await market.confirmInstall(werdenCalcTicket, new AbortController().signal)
+    expect(refused.status).toBe('not-ready')
+    manager.listPlugins.mockResolvedValue([{ entryId: 'include:werden-calc', moduleName: '@werden-science/dsh-calc', enabled: true, fiberPhase: 'active' }])
+    const view = await market.status(undefined, new AbortController().signal)
+    expect(view.items.some(item => item.status === 'ready' && item.assembled && item.packageName === '@werden-science/dsh-calc')).toBe(true)
+  })
+
+  it('resolves the synthetic assembled calc id for status and settings', async () => {
+    const manager = host({
+      listPlugins: vi.fn(async () => [{ entryId: 'include:werden-calc', moduleName: '@werden-science/dsh-calc', enabled: true, fiberPhase: 'active' }]),
+    })
+    const { market } = await mount(manager)
+    const listed = await market.status(undefined, new AbortController().signal)
+    expect(listed.items[0]?.id).toBe('assembled/werden-calc')
+    const one = await market.status('assembled/werden-calc', new AbortController().signal)
+    expect(one.items[0]).toMatchObject({ id: 'assembled/werden-calc', status: 'ready', assembled: true })
+    const settings = await market.settings('assembled/werden-calc', new AbortController().signal)
+    expect(settings).toMatchObject({ id: 'assembled/werden-calc', status: 'ready' })
+  })
+
+  it('records the install result when abort happens during the post-install probe', async () => {
+    const abort = new AbortController()
+    const manager = host()
+    let probes = 0
+    manager.installBundle.mockImplementation(async () => {
+      manager.listBundles.mockImplementation(async () => {
+        probes += 1
+        if (probes === 1) {
+          abort.abort()
+          throw Object.assign(new Error('aborted'), { name: 'AbortError' })
+        }
+        return [{ name: '@lab/calc', installed: true, enabled: true }]
+      })
+      manager.listPlugins.mockResolvedValue([{ entryId: 'include:lab-calc', moduleName: '@lab/calc', enabled: true, fiberPhase: 'active' }])
+      return { application: 'applied', changed: true }
+    })
+    const { market, ws } = await mount(manager)
+    await expect(market.confirmInstall(labTicket, abort.signal)).rejects.toMatchObject({ name: 'AbortError' })
+    const saved = JSON.parse(readFileSync(join(ws.pathFor('pluginsRoot'), 'state.json'), 'utf8')) as { plugins: Record<string, { status: string }> }
+    expect(saved.plugins[labTicket.id]?.status).not.toBe('configuring')
+    expect(saved.plugins[labTicket.id]?.status).toBe('ready')
   })
 
   it('propagates AbortError and leaves no state writes, timers, or service after dispose', async () => {
