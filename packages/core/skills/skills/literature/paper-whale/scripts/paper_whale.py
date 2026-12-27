@@ -565,7 +565,7 @@ def search_to_files(config: dict[str, Any], output_dir: Path, client: HttpClient
     )
 
 def openalex_json(client: HttpClient, url: str, group: str) -> dict[str, Any]:
-    # OpenAlex 自 2026-02 起强制 API key 并按量计费：
+    # OpenAlex 自 2026-02 起强制 API key 并按量收费：
     # 免费 key 每天 100,000 credits；无 key 仅 100 credits/天（测试用）。
     # key 通过环境变量 OPENALEX_API_KEY 注入查询参数（官方推荐方式）。
     api_key = os.environ.get("OPENALEX_API_KEY")
@@ -1188,7 +1188,7 @@ def enrich_records(
                     if doi:
                         warnings.append("arxiv_registered_doi_not_formal")
                     # 主来源：DBLP 题名发现（免费、对 CVPR/ICCV/ECCV/NeurIPS/ICLR 收录全）。
-                    # OpenAlex 全文搜索按量计费（$0.001/次），且带 key 时对部分查询召回退化，
+                    # OpenAlex 全文搜索按量收费（$0.001/次），且带 key 时对部分查询召回退化，
                     # 因此只在 DBLP 无高置信候选时兜底，节省每日额度。
                     # 两个分支各自捕获异常：DBLP 失败不阻断 OpenAlex 兜底，反之亦然。
                     if client.is_circuit_open("dblp.org"):

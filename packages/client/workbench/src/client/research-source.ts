@@ -87,6 +87,9 @@ function mapSnapshotOidc(raw: unknown): OidcDto | undefined {
     mapped.authorizationUrl = o.authorizationUrl as string | null
   }
   if (typeof o.registrationEnabled === 'boolean') mapped.registrationEnabled = o.registrationEnabled
+  // Registration runs through the host PKCE flow (`oidc/register`); the snapshot never exposes a clickable URL.
+  // Any legacy/extra `registrationUrl` field is intentionally not in the allow-list and must be dropped here.
+  if (typeof o.phoneVerificationEnabled === 'boolean') mapped.phoneVerificationEnabled = o.phoneVerificationEnabled
   if (typeof o.accountConsoleUrl === 'string') mapped.accountConsoleUrl = o.accountConsoleUrl
   if (typeof o.issuer === 'string') mapped.issuer = o.issuer
   if (typeof o.startedAt === 'string' || o.startedAt === null) mapped.startedAt = o.startedAt as string | null
@@ -100,75 +103,19 @@ function mapSnapshotAccount(raw: unknown): AccountDto | null | undefined {
   const o = obj(raw)
   const status = o.status === 'authenticated' || o.status === 'offline_degraded' ? o.status : 'unauthenticated'
   const u = o.user !== null && typeof o.user === 'object' && !Array.isArray(o.user) ? obj(o.user) : null
-  const w = o.wallet !== null && typeof o.wallet === 'object' && !Array.isArray(o.wallet) ? obj(o.wallet) : null
-  const pc = o.paymentCapabilities !== null && typeof o.paymentCapabilities === 'object' && !Array.isArray(o.paymentCapabilities)
-    ? obj(o.paymentCapabilities)
-    : null
-  const mapOrg = (entry: Json): NonNullable<AccountDto['activeOrg']> | null => {
-    const id = text(entry.id)
-    const name = text(entry.name)
-    if (!id || !name) return null
-    const role = entry.role === 'owner' || entry.role === 'admin' ? entry.role : 'member'
-    return {
-      id,
-      name,
-      kind: entry.kind === 'lab' ? 'lab' : 'personal',
-      role,
-      ...(typeof entry.monthlyCapMicroCny === 'number' || entry.monthlyCapMicroCny === null
-        ? { monthlyCapMicroCny: entry.monthlyCapMicroCny as number | null }
-        : {}),
-      ...(typeof entry.monthSpentMicroCny === 'number' ? { monthSpentMicroCny: entry.monthSpentMicroCny } : {}),
-    }
-  }
-  const activeOrg =
-    o.activeOrg !== null && typeof o.activeOrg === 'object' && !Array.isArray(o.activeOrg)
-      ? mapOrg(obj(o.activeOrg))
-      : null
-  const orgs = Array.isArray(o.orgs)
-    ? list(o.orgs).map(mapOrg).filter((item): item is NonNullable<AccountDto['activeOrg']> => item !== null)
-    : undefined
-  const tierRaw = u ? text(u.accountTier) : ''
-  const accountTier: NonNullable<AccountDto['user']>['accountTier'] =
-    tierRaw === 'edu' || tierRaw === 'go' || tierRaw === 'plus' || tierRaw === 'pro' ? tierRaw : 'regular'
+  const providerId = text(o.providerId).trim()
   const oidc = mapSnapshotOidc(o.oidc)
   return {
     status,
     apiConfigured: Boolean(o.apiConfigured),
-    providerId: text(o.providerId) || 'werden-cloud',
+    ...(providerId ? { providerId } : {}),
     ...(u && text(u.id) && text(u.email)
       ? {
           user: {
             id: text(u.id),
             email: text(u.email),
             username: typeof u.username === 'string' ? u.username : null,
-            accountTier,
             emailVerified: Boolean(u.emailVerified),
-          },
-        }
-      : {}),
-    ...(activeOrg ? { activeOrg } : {}),
-    ...(orgs ? { orgs } : {}),
-    ...(w
-      ? {
-          wallet: {
-            promoMicroCny: Number(w.promoMicroCny ?? 0),
-            planMicroCny: Number(w.planMicroCny ?? 0),
-            cashMicroCny: Number(w.cashMicroCny ?? 0),
-            totalMicroCny: Number(w.totalMicroCny ?? 0),
-            invoiceableMicroCny: Number(w.invoiceableMicroCny ?? 0),
-          },
-        }
-      : {}),
-    ...(typeof o.usageSyncedAt === 'string' || o.usageSyncedAt === null
-      ? { usageSyncedAt: o.usageSyncedAt as string | null }
-      : {}),
-    ...(pc
-      ? {
-          paymentCapabilities: {
-            redeemCode: Boolean(pc.redeemCode),
-            offlineTransfer: Boolean(pc.offlineTransfer),
-            wechatPay: Boolean(pc.wechatPay),
-            alipay: Boolean(pc.alipay),
           },
         }
       : {}),

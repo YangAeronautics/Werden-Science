@@ -242,6 +242,7 @@ export function ResearchWorkbench({
   agentHubCount,
   catalogImport,
   workshopView,
+  forumView,
   capabilityModules,
   settingsSections,
   runningAgentIds = [],
@@ -357,6 +358,7 @@ export function ResearchWorkbench({
   researcherProfile,
   onSaveResearcherProfile,
   dossierMetrics, libraryData, modelSettings,
+  onOpenDshSettings,
   account,
   accountActions,
   avatarBaseUrl,
@@ -416,7 +418,7 @@ export function ResearchWorkbench({
     setAccountModalModeState(next)
     onAccountModalModeChange?.(next)
   }
-  /** 云账号弹窗仅在宿主提供 account 时才算“真模态”。 */
+  /** 科研账号（OIDC）弹窗仅在宿主提供 account 时才算“真模态”。 */
   const accountModalOpen = accountModalMode !== null && account !== undefined && account !== null
   // `system` defers to the host palette; everything visual reads the resolved value.
   const resolvedColorMode =
@@ -1207,10 +1209,25 @@ export function ResearchWorkbench({
             </div>
           </section>
         )
+      case "forum":
+        return (
+          <section
+            aria-label="社区论坛"
+            data-slot="research-forum-view"
+            className="h-full min-h-0 min-w-0 overflow-hidden"
+          >
+            {forumView ?? (
+              <div className="flex h-full items-center justify-center p-6 text-sm text-muted-foreground">
+                社区论坛尚未挂载
+              </div>
+            )}
+          </section>
+        )
       case "settings":
         return (
           <ResearchSettings
             {...(modelSettings !== undefined ? { modelSettings } : {})}
+            {...(onOpenDshSettings ? { onOpenDshSettings } : {})}
             settingsSections={settingsSections}
             embedded
             initialTab="workflow"
@@ -1250,6 +1267,7 @@ export function ResearchWorkbench({
         return (
           <ResearchSettings
             {...(modelSettings !== undefined ? { modelSettings } : {})}
+            {...(onOpenDshSettings ? { onOpenDshSettings } : {})}
             settingsSections={settingsSections}
             embedded
             initialTab="profile"
@@ -1299,6 +1317,7 @@ export function ResearchWorkbench({
             embedded
             initialTab="storage"
             {...(modelSettings !== undefined ? { modelSettings } : {})}
+            {...(onOpenDshSettings ? { onOpenDshSettings } : {})}
             settingsSections={settingsSections}
             skin={skin}
             colorMode={colorMode}
@@ -1346,9 +1365,11 @@ export function ResearchWorkbench({
           ? "科研能力库"
           : screen === "workshop"
             ? "创造工坊"
-            : screen === "onboarding"
-              ? "环境就绪引导"
-              : undefined
+            : screen === "forum"
+              ? "社区论坛"
+              : screen === "onboarding"
+                ? "环境就绪引导"
+                : undefined
 
   const secondaryCount =
     screen === "capabilities"
@@ -1678,6 +1699,7 @@ export function ResearchWorkbench({
   const settingsModal = (
     <ResearchSettings
       {...(modelSettings !== undefined ? { modelSettings } : {})}
+      {...(onOpenDshSettings ? { onOpenDshSettings } : {})}
       settingsSections={settingsSections}
       open={settingsOpen}
       onOpenChange={setSettingsOpen}

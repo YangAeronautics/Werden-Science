@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { collectWorkspaceContext, readRepoTextFile } from '../context-inspector/collector.mjs'
 import { createContextInspectorServer, exportStaticHtml } from '../context-inspector/server.mjs'
+import { listenFetchSafeServer } from '../test-support/fetch-safe-ports.ts'
 
 describe('context-inspector collector & server', () => {
   it('collects presets, skills, domains, pipeline layers, and diagnostics directly from source files', () => {
@@ -68,7 +69,7 @@ describe('context-inspector collector & server', () => {
 
   it('serves live HTML, /api/data, /api/file and exports static snapshot cleanly', async () => {
     const { server, close } = createContextInspectorServer({ watch: false })
-    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', () => resolve()))
+    await listenFetchSafeServer(server)
     const addr = server.address()
     const port = typeof addr === 'object' && addr ? addr.port : 0
     const base = `http://127.0.0.1:${port}`

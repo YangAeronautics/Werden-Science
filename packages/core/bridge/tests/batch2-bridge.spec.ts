@@ -1,3 +1,4 @@
+import { listenFetchSafeServer } from '../../../../scripts/test-support/fetch-safe-ports.ts'
 import { createHash } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -313,7 +314,7 @@ async function createBridgeFixture(
   await ctx.plugin(workspace, { dataRoot: root }).await()
   let handler: ((req: IncomingMessage, res: ServerResponse) => Promise<void>) | undefined
   const server = createServer((req, res) => (handler ? void handler(req, res) : res.writeHead(404).end()))
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  await listenFetchSafeServer(server)
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/werden/api/`
 
   ctx.provide('webServer', {

@@ -1,3 +1,4 @@
+import { listenFetchSafeServer } from '../../../../scripts/test-support/fetch-safe-ports.ts'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -14,7 +15,7 @@ describe('bridge experiment library routes and snapshot projection', () => {
     const ctx = new Context()
     let handler: ((req: IncomingMessage, res: ServerResponse) => Promise<void>) | undefined
     const server = createServer((req, res) => (handler ? void handler(req, res) : res.writeHead(404).end()))
-    await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
+    await listenFetchSafeServer(server)
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/werden/api/`
 
     try {
@@ -251,7 +252,7 @@ describe('bridge experiment library routes and snapshot projection', () => {
     const ctx = new Context()
     let handler: ((req: IncomingMessage, res: ServerResponse) => Promise<void>) | undefined
     const server = createServer((req, res) => (handler ? void handler(req, res) : res.writeHead(404).end()))
-    await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
+    await listenFetchSafeServer(server)
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/werden/api/`
 
     try {

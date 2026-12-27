@@ -3,9 +3,16 @@ name: Release Tooling
 on:
   pull_request:
     paths:
+      - packages/experiment/core/tests/runner-and-policy.spec.ts
+      - packages/bundle/science/tests/medical-flagship-pack.spec.ts
+      - scripts/market-template/packs/medical-aging-pack/**
       - .github/workflows/release-tooling.yml
       - .github/workflows/next-release.yml
       - .github/workflows/stable-release.yml
+      - .github/python/gate-requirements.txt
+      - scripts/tests/gate-python-deps.spec.ts
+      - scripts/npm-publish-plan.mjs
+      - scripts/tests/npm-publish.spec.ts
       - scripts/github-bundle-delivery.mjs
       - scripts/github-bundle-runtime.mjs
       - scripts/github-bundle-unpack.py
@@ -18,12 +25,23 @@ on:
       - scripts/audit-prebuilt.mjs
       - scripts/validate-github-bundle-tool.mjs
       - scripts/tests/github-bundle-delivery.spec.ts
+      - scripts/tests/release-workflow-jobs.spec.ts
+      - .github/workflows/windows-installer-release.yml
+      - scripts/hwc-oidc-sts.mjs
+      - scripts/tests/hwc-oidc-sts.spec.ts
   push:
     branches: [main]
     paths:
+      - packages/experiment/core/tests/runner-and-policy.spec.ts
+      - packages/bundle/science/tests/medical-flagship-pack.spec.ts
+      - scripts/market-template/packs/medical-aging-pack/**
       - .github/workflows/release-tooling.yml
       - .github/workflows/next-release.yml
       - .github/workflows/stable-release.yml
+      - .github/python/gate-requirements.txt
+      - scripts/tests/gate-python-deps.spec.ts
+      - scripts/npm-publish-plan.mjs
+      - scripts/tests/npm-publish.spec.ts
       - scripts/github-bundle-delivery.mjs
       - scripts/github-bundle-runtime.mjs
       - scripts/github-bundle-unpack.py
@@ -36,6 +54,10 @@ on:
       - scripts/audit-prebuilt.mjs
       - scripts/validate-github-bundle-tool.mjs
       - scripts/tests/github-bundle-delivery.spec.ts
+      - scripts/tests/release-workflow-jobs.spec.ts
+      - .github/workflows/windows-installer-release.yml
+      - scripts/hwc-oidc-sts.mjs
+      - scripts/tests/hwc-oidc-sts.spec.ts
   workflow_dispatch:
 
 permissions:
@@ -75,6 +97,7 @@ jobs:
           node --check scripts/github-bundle-vendor.mjs
           node --check scripts/github-bundle-distribute.mjs
           node --check scripts/audit-prebuilt.mjs
+          node --check scripts/npm-publish-plan.mjs
 
       - name: Validate delivery tool rules
         run: node scripts/validate-github-bundle-tool.mjs
@@ -82,4 +105,52 @@ jobs:
       - name: Run delivery tooling tests
         env:
           PYTHON: python3
-        run: pnpm exec vitest run scripts/tests/github-bundle-delivery.spec.ts --reporter=dot
+        run: pnpm exec vitest run scripts/tests/github-bundle-delivery.spec.ts scripts/tests/npm-publish.spec.ts scripts/tests/release-workflow-jobs.spec.ts scripts/tests/hwc-oidc-sts.spec.ts --reporter=dot
+
+  gate-linux-specs:
+    # Linux counterpart of the two gate cases that failed in stable dry-run 52013851378: the medical pack E2E
+    # (needs the pinned gate Python deps) and the tampered-token runner case. Repeated to catch timing races.
+    name: Gate Python deps and runner specs (Linux, x20)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: .github/python/gate-requirements.txt
+
+      - name: Install gate Python dependencies
+        run: python -m pip install --only-binary=":all:" -r .github/python/gate-requirements.txt
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Workflow dependency contract
+        run: pnpm exec vitest run scripts/tests/gate-python-deps.spec.ts --reporter=dot
+
+      - name: Run both specs 20 times
+        shell: bash
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 20); do
+            echo "::group::run $i"
+            pnpm exec vitest run packages/experiment/core/tests/runner-and-policy.spec.ts packages/bundle/science/tests/medical-flagship-pack.spec.ts --reporter=dot
+            echo "::endgroup::"
+            echo "run $i passed"
+          done

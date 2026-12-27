@@ -7,7 +7,7 @@ import { expect, it } from 'vitest'
 import { catalogTools } from '../src/catalog-tools.ts'
 import { effectiveParseOptions } from '../src/parse-tools.ts'
 
-it('ignores legacy MinerU channel preferences while applying live Python and vision settings', async () => {
+it('ignores legacy MinerU channel preferences while applying live Python settings', async () => {
   const root = mkdtempSync(join(tmpdir(), 'literature-live-prefs-'))
   const ctx = new Context()
   try {
@@ -18,8 +18,6 @@ it('ignores legacy MinerU channel preferences while applying live Python and vis
     ws.preferences.putPreferences({
       localMineruCommand: '/obsolete/mineru',
       pythonCommand: '/opt/python/bin/python3',
-      visionEndpoint: 'https://vision.example.org/v1',
-      visionModel: 'vision-pro-2',
       mineruChannel: 'local',
       allowCloudUpload: false,
     })
@@ -27,8 +25,6 @@ it('ignores legacy MinerU channel preferences while applying live Python and vis
     expect(effectiveParseOptions(ws, {})).not.toHaveProperty('localMineruCommand')
     expect(effectiveParseOptions(ws, {})).toMatchObject({
       pythonCommand: '/opt/python/bin/python3',
-      visionEndpoint: 'https://vision.example.org/v1',
-      visionModel: 'vision-pro-2',
     })
     ws.preferences.putPreferences({ mineruChannel: 'cloud', allowCloudUpload: false })
     expect(effectiveParseOptions(ws, {}).allowCloudUpload).toBeUndefined()

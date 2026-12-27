@@ -481,11 +481,16 @@ export function packRelease(rootDir, { outDir } = {}) {
   return { errors: [], releaseDir, manifest }
 }
 
-function parseArgs(argv) {
+// pnpm 10 forwards the literal `--` of `pnpm run release:check -- --dsh x` to the script, after
+// any arguments fixed in package.json (`release:pack` => `--pack -- --dsh x`). Skip exactly one
+// such separator; everything else, including a second `--`, stays an unknown argument.
+export function parseReleaseArgs(argv) {
   const options = { pack: false, json: false, dsh: undefined, out: undefined }
+  let separatorSeen = false
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
-    if (arg === '--pack') options.pack = true
+    if (arg === '--' && !separatorSeen) separatorSeen = true
+    else if (arg === '--pack') options.pack = true
     else if (arg === '--json') options.json = true
     else if (arg === '--dsh' || arg === '--out') {
       const value = argv[index + 1]
@@ -503,7 +508,7 @@ function parseArgs(argv) {
 }
 
 async function main() {
-  const options = parseArgs(process.argv.slice(2))
+  const options = parseReleaseArgs(process.argv.slice(2))
   const rootDir = resolve(import.meta.dirname, '..')
   const rootPkg = readJsonOrJsonc(join(rootDir, 'package.json'))
   const entries = listPackageEntries(rootDir).filter(entry => entry.manifest.private !== true)

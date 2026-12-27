@@ -43,6 +43,11 @@ export interface OidcAuthorizationExchange {
 /** Thin seam over `openid-client`; tests inject a deterministic fake, production uses the real library. */
 export interface OidcClientLibrary {
   startAuthorization(input: { redirectUri: string; scope: string }): Promise<OidcAuthorizationStart>
+  /**
+   * Builds a fresh registration authorization request against the IdP registrations endpoint with the same
+   * PKCE/state/nonce parameters as login. Registration is not a static page: a bare URL is rejected by Keycloak.
+   */
+  startRegistration(input: { redirectUri: string; scope: string; endpoint: string }): Promise<OidcAuthorizationStart>
   exchangeAuthorizationCode(input: OidcAuthorizationExchange): Promise<OidcTokenResponse>
   refreshAccessToken(refreshToken: string): Promise<OidcTokenResponse>
   buildEndSessionUrl(input: { idToken?: string }): Promise<string | undefined>
@@ -117,6 +122,25 @@ export class OpenIdClientLibrary implements OidcClientLibrary {
     return { url: url.href, state, nonce, codeVerifier }
   }
 
+  async startRegistration(input: { redirectUri: string; scope: string; endpoint: string }): Promise<OidcAuthorizationStart> {
+    // Reuse openid-client's PKCE/state/nonce generators; the only difference from login is the endpoint
+    // (Keycloak's /protocol/openid-connect/registrations). A bare endpoint URL returns HTTP 400 without them.
+    const codeVerifier = oidc.randomPKCECodeVerifier()
+    const codeChallenge = await oidc.calculatePKCECodeChallenge(codeVerifier)
+    const state = oidc.randomState()
+    const nonce = oidc.randomNonce()
+    const url = new URL(input.endpoint)
+    url.searchParams.set('client_id', this.options.clientId)
+    url.searchParams.set('response_type', 'code')
+    url.searchParams.set('scope', input.scope)
+    url.searchParams.set('redirect_uri', input.redirectUri)
+    url.searchParams.set('state', state)
+    url.searchParams.set('nonce', nonce)
+    url.searchParams.set('code_challenge', codeChallenge)
+    url.searchParams.set('code_challenge_method', 'S256')
+    return { url: url.href, state, nonce, codeVerifier }
+  }
+
   async exchangeAuthorizationCode(input: OidcAuthorizationExchange): Promise<OidcTokenResponse> {
     const config = await this.config()
     const tokens = await oidc.authorizationCodeGrant(config, new URL(input.callbackUrl), {
@@ -165,6 +189,8 @@ export type OidcClientConfig = Pick<
   | 'oidcScope'
   | 'oidcAccountConsoleUrl'
   | 'oidcRegistrationEnabled'
+  | 'oidcRegistrationUrl'
+  | 'oidcPhoneVerificationEnabled'
   | 'oidcBrowser'
   | 'oidcLoginTimeoutMs'
   | 'oidcRefreshSkewMs'
@@ -320,6 +346,7 @@ export class OidcAccountClient {
     const base = {
       issuer: this.config.oidcIssuer,
       registrationEnabled: this.config.oidcRegistrationEnabled,
+      phoneVerificationEnabled: this.config.oidcPhoneVerificationEnabled,
       ...(this.config.oidcAccountConsoleUrl ? { accountConsoleUrl: this.config.oidcAccountConsoleUrl } : {}),
     }
     if (this.phase === 'authenticated' && this.session) {
@@ -417,16 +444,37 @@ export class OidcAccountClient {
     })
   }
 
+  /** Internal registration endpoint (base URL; PKCE/state/nonce parameters are appended per request). */
+  private registrationEndpoint(): string {
+    const configured = this.config.oidcRegistrationUrl.trim()
+    if (configured) return configured
+    return `${this.config.oidcIssuer.replace(/\/+$/, '')}/protocol/openid-connect/registrations`
+  }
+
   /**
    * Starts a browser login. Idempotent while pending or authenticated (returns the current snapshot)
    * so a double click cannot open two callback servers or invalidate the in-flight PKCE verifier.
    */
   async beginLogin(): Promise<AccountOidcState> {
+    return this.beginFlow('login')
+  }
+
+  /**
+   * Starts a browser registration using the same PKCE/state/nonce, loopback callback, pending state, timeout,
+   * cancellation and code-exchange path as login; only the authorization endpoint differs (`/registrations`).
+   * Idempotent while pending or authenticated; a no-op when `oidcRegistrationEnabled` is false.
+   */
+  async beginRegistration(): Promise<AccountOidcState> {
+    return this.beginFlow('register')
+  }
+
+  private async beginFlow(kind: 'login' | 'register'): Promise<AccountOidcState> {
     await this.ready()
     if (this.disposed) {
       this.setError('OIDC_NOT_AVAILABLE', '科研账号登录暂不可用，请稍后重试。', false)
       return this.snapshot()
     }
+    if (kind === 'register' && !this.config.oidcRegistrationEnabled) return this.snapshot()
     if (this.phase === 'pending' && this.pending) return this.snapshot()
     if (this.phase === 'authenticated' && this.session) return this.snapshot()
 
@@ -436,7 +484,14 @@ export class OidcAccountClient {
 
     let auth: OidcAuthorizationStart
     try {
-      auth = await this.library.startAuthorization({ redirectUri: this.redirectUri, scope: this.config.oidcScope })
+      auth =
+        kind === 'register'
+          ? await this.library.startRegistration({
+              redirectUri: this.redirectUri,
+              scope: this.config.oidcScope,
+              endpoint: this.registrationEndpoint(),
+            })
+          : await this.library.startAuthorization({ redirectUri: this.redirectUri, scope: this.config.oidcScope })
     } catch (error) {
       void error
       this.setError('OIDC_DISCOVERY_FAILED', '科研账号服务暂时不可用，请稍后重试。', false)

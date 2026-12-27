@@ -109,6 +109,6 @@ L1 不依赖 L2。插件行 `werden-knowledge` 设为 `disabled: true` 时，工
 
 - 单测：`core/workspace`（存储、迁移、准入与防漂移）、`core/agents`（贡献者挂载、守卫、卸载零残留）、`global/knowledge`（模拟 `ctx.llm` 的成功、`RATE_LIMIT` 重试、`MISSING_CREDENTIAL` 降级与端到端队列）、`literature/core`（`condensing` 探针与补抽）、`core/bridge`（全部路由）、`bundle/science`（插件行停用与热启停）。
 - 离线冒烟：`scripts/scripted-knowledge-model.mjs`。
-- **EXTERNAL_REQUIRED**：真实云端模型的抽取与蒸馏质量、真实 DSH 宿主里 `ctx.llm` 的端到端调用，需要宿主凭据，不以单测或替身页替代。
+- **EXTERNAL_REQUIRED**：真实外部模型的抽取与蒸馏质量、真实 DSH 宿主里 `ctx.llm` 的端到端调用，需要宿主凭据，不以单测或替身页替代。
 - 估算 token 不是宿主分词器的计数；预算按保守估算执行。
 - 反例检索是本地关键词检索加可选 R1 向量重排，检索范围会写进 `counterEvidenceStatus.scope`，不把「未检索到」说成「不存在反例」。

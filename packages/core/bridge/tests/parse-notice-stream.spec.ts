@@ -1,3 +1,4 @@
+import { listenFetchSafeServer } from '../../../../scripts/test-support/fetch-safe-ports.ts'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -29,7 +30,7 @@ it('shows a real parse settlement on the connected owning thread and restores it
     res.once('close',()=>cancel.abort())
     void serveSessionStream({res,sessionId,signal:cancel.signal,ws,host,subscribeWorkspace,...(after===null?{}:{afterSeq:Number(after)})})
   })
-  await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve))
+  await listenFetchSafeServer(server)
   const queue=new ParseJobQueue(ctx,ws,{})
   async function connect(id:string, after?:number) {
     const ctl=new AbortController(); controls.push(ctl)

@@ -453,7 +453,7 @@ export const MODEL_PROVIDER_CATEGORY_LABEL: Record<
 > = {
   "global-lab": "国际模型厂商",
   "china-lab": "国产模型厂商",
-  "cloud-router": "云平台与网关",
+  "cloud-router": "第三方托管与网关",
   "local-oss": "开源与本地推理",
 }
 

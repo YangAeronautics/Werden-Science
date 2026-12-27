@@ -1,0 +1,1227 @@
+{
+  "generatedAt": "2026-12-25T11:32:48.184Z",
+  "shots": {
+    "v12-home-light": {
+      "page": "index",
+      "theme": "light",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "dpr": 1,
+      "themeAttr": "light",
+      "title": "Werden Science 社区 · 本地预览",
+      "viewportW": 1440,
+      "overflowX": false,
+      "card": {
+        "count": 10,
+        "width": 834,
+        "height": 174,
+        "bg": "rgb(255, 253, 249)",
+        "border": "1px rgb(231, 225, 212)",
+        "radius": "10px",
+        "contentDisplay": "grid",
+        "columns": "48px 734px",
+        "avatar": {
+          "w": 48,
+          "radius": "100%"
+        },
+        "badge": {
+          "w": 19,
+          "h": 19,
+          "x": 53.7,
+          "y": 51.5,
+          "font": "10px",
+          "weight": "400",
+          "color": "rgb(253, 252, 248)",
+          "display": "inline-flex"
+        },
+        "title": {
+          "w": 734,
+          "h": 26.8,
+          "x": 81,
+          "y": 17,
+          "font": "18.5px",
+          "weight": "600",
+          "color": "rgb(26, 35, 50)",
+          "display": "flow-root"
+        },
+        "meta": {
+          "content": "\"Werden 团队 发布于 6 天前\"",
+          "w": "734px",
+          "font": "12.5px",
+          "color": "rgb(93, 102, 120)",
+          "display": "block"
+        },
+        "excerpt": {
+          "lines": 2,
+          "clamp": "2",
+          "h": 47.3
+        },
+        "stats": {
+          "display": "flex",
+          "x": 19,
+          "y": 144.6,
+          "text": "1313 条未读，全部标记为已读。",
+          "iconDisplay": "none"
+        },
+        "tags": {
+          "x": 752,
+          "y": 142.3,
+          "text": "官方公告",
+          "position": "static"
+        },
+        "unreadAccent": "rgb(21, 84, 168) 3px 0px 0px 0px inset",
+        "terminalPostDisplay": "none"
+      }
+    },
+    "v12-home-dark": {
+      "page": "index",
+      "theme": "dark",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "dpr": 1,
+      "themeAttr": "dark",
+      "title": "Werden Science 社区 · 本地预览",
+      "viewportW": 1440,
+      "overflowX": false,
+      "card": {
+        "count": 10,
+        "width": 834,
+        "height": 174,
+        "bg": "rgb(31, 28, 24)",
+        "border": "1px rgb(50, 46, 40)",
+        "radius": "10px",
+        "contentDisplay": "grid",
+        "columns": "48px 734px",
+        "avatar": {
+          "w": 48,
+          "radius": "100%"
+        },
+        "badge": {
+          "w": 19,
+          "h": 19,
+          "x": 53.7,
+          "y": 51.5,
+          "font": "10px",
+          "weight": "400",
+          "color": "rgb(25, 23, 20)",
+          "display": "inline-flex"
+        },
+        "title": {
+          "w": 734,
+          "h": 26.8,
+          "x": 81,
+          "y": 17,
+          "font": "18.5px",
+          "weight": "600",
+          "color": "rgb(236, 230, 218)",
+          "display": "flow-root"
+        },
+        "meta": {
+          "content": "\"Werden 团队 发布于 6 天前\"",
+          "w": "734px",
+          "font": "12.5px",
+          "color": "rgb(163, 155, 140)",
+          "display": "block"
+        },
+        "excerpt": {
+          "lines": 2,
+          "clamp": "2",
+          "h": 47.3
+        },
+        "stats": {
+          "display": "flex",
+          "x": 19,
+          "y": 144.6,
+          "text": "1313 条未读，全部标记为已读。",
+          "iconDisplay": "none"
+        },
+        "tags": {
+          "x": 752,
+          "y": 142.3,
+          "text": "官方公告",
+          "position": "static"
+        },
+        "unreadAccent": "rgb(141, 184, 233) 3px 0px 0px 0px inset",
+        "terminalPostDisplay": "none"
+      }
+    },
+    "v12-home-light-hc": {
+      "page": "index",
+      "theme": "light-hc",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "dpr": 1,
+      "themeAttr": "light-hc",
+      "title": "Werden Science 社区 · 本地预览",
+      "viewportW": 1440,
+      "overflowX": false,
+      "card": {
+        "count": 10,
+        "width": 834,
+        "height": 174,
+        "bg": "rgb(255, 253, 249)",
+        "border": "1px rgb(184, 177, 159)",
+        "radius": "10px",
+        "contentDisplay": "grid",
+        "columns": "48px 734px",
+        "avatar": {
+          "w": 48,
+          "radius": "100%"
+        },
+        "badge": {
+          "w": 19,
+          "h": 19,
+          "x": 53.7,
+          "y": 51.5,
+          "font": "10px",
+          "weight": "400",
+          "color": "rgb(253, 252, 248)",
+          "display": "inline-flex"
+        },
+        "title": {
+          "w": 734,
+          "h": 26.8,
+          "x": 81,
+          "y": 17,
+          "font": "18.5px",
+          "weight": "600",
+          "color": "rgb(26, 35, 50)",
+          "display": "flow-root"
+        },
+        "meta": {
+          "content": "\"Werden 团队 发布于 6 天前\"",
+          "w": "734px",
+          "font": "12.5px",
+          "color": "rgb(58, 69, 86)",
+          "display": "block"
+        },
+        "excerpt": {
+          "lines": 2,
+          "clamp": "2",
+          "h": 47.3
+        },
+        "stats": {
+          "display": "flex",
+          "x": 19,
+          "y": 144.6,
+          "text": "1313 条未读，全部标记为已读。",
+          "iconDisplay": "none"
+        },
+        "tags": {
+          "x": 752,
+          "y": 142.3,
+          "text": "官方公告",
+          "position": "static"
+        },
+        "unreadAccent": "rgb(12, 60, 128) 3px 0px 0px 0px inset",
+        "terminalPostDisplay": "none"
+      }
+    },
+    "v12-home-dark-hc": {
+      "page": "index",
+      "theme": "dark-hc",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "dpr": 1,
+      "themeAttr": "dark-hc",
+      "title": "Werden Science 社区 · 本地预览",
+      "viewportW": 1440,
+      "overflowX": false,
+      "card": {
+        "count": 10,
+        "width": 834,
+        "height": 174,
+        "bg": "rgb(31, 28, 24)",
+        "border": "1px rgb(90, 84, 74)",
+        "radius": "10px",
+        "contentDisplay": "grid",
+        "columns": "48px 734px",
+        "avatar": {
+          "w": 48,
+          "radius": "100%"
+        },
+        "badge": {
+          "w": 19,
+          "h": 19,
+          "x": 53.7,
+          "y": 51.5,
+          "font": "10px",
+          "weight": "400",
+          "color": "rgb(25, 23, 20)",
+          "display": "inline-flex"
+        },
+        "title": {
+          "w": 734,
+          "h": 26.8,
+          "x": 81,
+          "y": 17,
+          "font": "18.5px",
+          "weight": "600",
+          "color": "rgb(236, 230, 218)",
+          "display": "flow-root"
+        },
+        "meta": {
+          "content": "\"Werden 团队 发布于 6 天前\"",
+          "w": "734px",
+          "font": "12.5px",
+          "color": "rgb(216, 209, 196)",
+          "display": "block"
+        },
+        "excerpt": {
+          "lines": 2,
+          "clamp": "2",
+          "h": 47.3
+        },
+        "stats": {
+          "display": "flex",
+          "x": 19,
+          "y": 144.6,
+          "text": "1313 条未读，全部标记为已读。",
+          "iconDisplay": "none"
+        },
+        "tags": {
+          "x": 752,
+          "y": 142.3,
+          "text": "官方公告",
+          "position": "static"
+        },
+        "unreadAccent": "rgb(180, 208, 242) 3px 0px 0px 0px inset",
+        "terminalPostDisplay": "none"
+      }
+    },
+    "v12-home-guest-light": {
+      "page": "index-guest",
+      "theme": "light",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "dpr": 1,
+      "themeAttr": "light",
+      "title": "Werden Science 社区 · 本地预览",
+      "viewportW": 1440,
+      "overflowX": false,
+      "card": {
+        "count": 10,
+        "width": 834,
+        "height": 174,
+        "bg": "rgb(255, 253, 249)",
+        "border": "1px rgb(231, 225, 212)",
+        "radius": "10px",
+        "contentDisplay": "grid",
+        "columns": "48px 734px",
+        "avatar": {
+          "w": 48,
+          "radius": "100%"
+        },
+        "badge": {
+          "w": 19,
+          "h": 19,
+          "x": 53.7,
+          "y": 51.5,
+          "font": "10px",
+          "weight": "400",
+          "color": "rgb(253, 252, 248)",
+          "display": "inline-flex"
+        },
+        "title": {
+          "w": 734,
+          "h": 26.8,
+          "x": 81,
+          "y": 17,
+          "font": "18.5px",
+          "weight": "600",
+          "color": "rgb(26, 35, 50)",
+          "display": "flow-root"
+        },
+        "meta": {
+          "content": "\"Werden 团队 发布于 6 天前\"",
+          "w": "734px",
+          "font": "12.5px",
+          "color": "rgb(93, 102, 120)",
+          "display": "block"
+        },
+        "excerpt": {
+          "lines": 2,
+          "clamp": "2",
+          "h": 47.3
+        },
+        "stats": {
+          "display": "flex",
+          "x": 19,
+          "y": 144.6,
+          "text": "1212 条回复",
+          "iconDisplay": "inline-block"
+        },
+        "tags": {
+          "x": 752,
+          "y": 142.3,
+          "text": "官方公告",
+          "position": "static"
+        },
+        "unreadAccent": null,
+        "terminalPostDisplay": "none"
+      }
+    },
+    "v12-home-full-light": {
+      "page": "index",
+      "theme": "light",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "dpr": 1,
+      "themeAttr": "light",
+      "title": "Werden Science 社区 · 本地预览",
+      "viewportW": 1440,
+      "overflowX": false,
+      "card": {
+        "count": 10,
+        "width": 834,
+        "height": 174,
+        "bg": "rgb(255, 253, 249)",
+        "border": "1px rgb(231, 225, 212)",
+        "radius": "10px",
+        "contentDisplay": "grid",
+        "columns": "48px 734px",
+        "avatar": {
+          "w": 48,
+          "radius": "100%"
+        },
+        "badge": {
+          "w": 19,
+          "h": 19,
+          "x": 53.7,
+          "y": 51.5,
+          "font": "10px",
+          "weight": "400",
+          "color": "rgb(253, 252, 248)",
+          "display": "inline-flex"
+        },
+        "title": {
+          "w": 734,
+          "h": 26.8,
+          "x": 81,
+          "y": 17,
+          "font": "18.5px",
+          "weight": "600",
+          "color": "rgb(26, 35, 50)",
+          "display": "flow-root"
+        },
+        "meta": {
+          "content": "\"Werden 团队 发布于 6 天前\"",
+          "w": "734px",
+          "font": "12.5px",
+          "color": "rgb(93, 102, 120)",
+          "display": "block"
+        },
+        "excerpt": {
+          "lines": 2,
+          "clamp": "2",
+          "h": 47.3
+        },
+        "stats": {
+          "display": "flex",
+          "x": 19,
+          "y": 144.6,
+          "text": "1313 条未读，全部标记为已读。",
+          "iconDisplay": "none"
+        },
+        "tags": {
+          "x": 752,
+          "y": 142.3,
+          "text": "官方公告",
+          "position": "static"
+        },
+        "unreadAccent": "rgb(21, 84, 168) 3px 0px 0px 0px inset",
+        "terminalPostDisplay": "none"
+      }
+    },
+    "v12-home-full-dark": {
+      "page": "index",
+      "theme": "dark",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "dpr": 1,
+      "themeAttr": "dark",
+      "title": "Werden Science 社区 · 本地预览",
+      "viewportW": 1440,
+      "overflowX": false,
+      "card": {
+        "count": 10,
+        "width": 834,
+        "height": 174,
+        "bg": "rgb(31, 28, 24)",
+        "border": "1px rgb(50, 46, 40)",
+        "radius": "10px",
+        "contentDisplay": "grid",
+        "columns": "48px 734px",
+        "avatar": {
+          "w": 48,
+          "radius": "100%"
+        },
+        "badge": {
+          "w": 19,
+          "h": 19,
+          "x": 53.7,
+          "y": 51.5,
+          "font": "10px",
+          "weight": "400",
+          "color": "rgb(25, 23, 20)",
+          "display": "inline-flex"
+        },
+        "title": {
+          "w": 734,
+          "h": 26.8,
+          "x": 81,
+          "y": 17,
+          "font": "18.5px",
+          "weight": "600",
+          "color": "rgb(236, 230, 218)",
+          "display": "flow-root"
+        },
+        "meta": {
+          "content": "\"Werden 团队 发布于 6 天前\"",
+          "w": "734px",
+          "font": "12.5px",
+          "color": "rgb(163, 155, 140)",
+          "display": "block"
+        },
+        "excerpt": {
+          "lines": 2,
+          "clamp": "2",
+          "h": 47.3
+        },
+        "stats": {
+          "display": "flex",
+          "x": 19,
+          "y": 144.6,
+          "text": "1313 条未读，全部标记为已读。",
+          "iconDisplay": "none"
+        },
+        "tags": {
+          "x": 752,
+          "y": 142.3,
+          "text": "官方公告",
+          "position": "static"
+        },
+        "unreadAccent": "rgb(141, 184, 233) 3px 0px 0px 0px inset",
+        "terminalPostDisplay": "none"
+      }
+    },
+    "v12-tag-help-light": {
+      "page": "tag-help",
+      "theme": "light",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "dpr": 1,
+      "themeAttr": "light",
+      "title": "问题求助 - Werden Science 社区 · 本地预览",
+      "viewportW": 1440,
+      "overflowX": false,
+      "card": {
+        "count": 2,
+        "width": 834,
+        "height": 119.8,
+        "bg": "rgb(255, 253, 249)",
+        "border": "1px rgb(231, 225, 212)",
+        "radius": "10px",
+        "contentDisplay": "grid",
+        "columns": "48px 734px",
+        "avatar": {
+          "w": 48,
+          "radius": "100%"
+        },
+        "badge": null,
+        "title": {
+          "w": 734,
+          "h": 26.8,
+          "x": 81,
+          "y": 17,
+          "font": "18.5px",
+          "weight": "600",
+          "color": "rgb(26, 35, 50)",
+          "display": "flow-root"
+        },
+        "meta": {
+          "content": "\"陈予安 发布于 1 天前\"",
+          "w": "734px",
+          "font": "12.5px",
+          "color": "rgb(93, 102, 120)",
+          "display": "block"
+        },
+        "excerpt": null,
+        "stats": {
+          "display": "flex",
+          "x": 19,
+          "y": 90.4,
+          "text": "33 条未读，全部标记为已读。",
+          "iconDisplay": "none"
+        },
+        "tags": {
+          "x": 691.5,
+          "y": 88,
+          "text": "问题求助已解决",
+          "position": "static"
+        },
+        "unreadAccent": "rgb(21, 84, 168) 3px 0px 0px 0px inset",
+        "terminalPostDisplay": "none"
+      }
+    },
+    "v12-tag-help-dark": {
+      "page": "tag-help",
+      "theme": "dark",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "dpr": 1,
+      "themeAttr": "dark",
+      "title": "问题求助 - Werden Science 社区 · 本地预览",
+      "viewportW": 1440,
+      "overflowX": false,
+      "card": {
+        "count": 2,
+        "width": 834,
+        "height": 119.8,
+        "bg": "rgb(31, 28, 24)",
+        "border": "1px rgb(50, 46, 40)",
+        "radius": "10px",
+        "contentDisplay": "grid",
+        "columns": "48px 734px",
+        "avatar": {
+          "w": 48,
+          "radius": "100%"
+        },
+        "badge": null,
+        "title": {
+          "w": 734,
+          "h": 26.8,
+          "x": 81,
+          "y": 17,
+          "font": "18.5px",
+          "weight": "600",
+          "color": "rgb(236, 230, 218)",
+          "display": "flow-root"
+        },
+        "meta": {
+          "content": "\"陈予安 发布于 1 天前\"",
+          "w": "734px",
+          "font": "12.5px",
+          "color": "rgb(163, 155, 140)",
+          "display": "block"
+        },
+        "excerpt": null,
+        "stats": {
+          "display": "flex",
+          "x": 19,
+          "y": 90.4,
+          "text": "33 条未读，全部标记为已读。",
+          "iconDisplay": "none"
+        },
+        "tags": {
+          "x": 691.5,
+          "y": 88,
+          "text": "问题求助已解决",
+          "position": "static"
+        },
+        "unreadAccent": "rgb(141, 184, 233) 3px 0px 0px 0px inset",
+        "terminalPostDisplay": "none"
+      }
+    },
+    "v12-detail-light": {
+      "page": "detail",
+      "theme": "light",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "dpr": 1,
+      "themeAttr": "light",
+      "title": "欢迎来到 Werden Science 社区：发帖前请先读这三件事 - Werden Science 社区 · 本地预览",
+      "viewportW": 1440,
+      "overflowX": false,
+      "hero": {
+        "bg": "rgb(253, 252, 248)",
+        "color": "rgb(26, 35, 50)",
+        "borderBottom": "3px double",
+        "titleFont": "\"Noto Serif SC\", \"Source Han Serif SC\", \"Source Han Serif CN\", \"Songti SC\", STSong, SimSun, serif",
+        "titleSize": "26px",
+        "tags": [
+          {
+            "text": "官方公告",
+            "radius": "999px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "border": "1px solid"
+          }
+        ],
+        "heroBgVar": "#fdfcf8"
+      }
+    },
+    "v12-detail-dark": {
+      "page": "detail",
+      "theme": "dark",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "dpr": 1,
+      "themeAttr": "dark",
+      "title": "欢迎来到 Werden Science 社区：发帖前请先读这三件事 - Werden Science 社区 · 本地预览",
+      "viewportW": 1440,
+      "overflowX": false,
+      "hero": {
+        "bg": "rgb(25, 23, 20)",
+        "color": "rgb(236, 230, 218)",
+        "borderBottom": "3px double",
+        "titleFont": "\"Noto Serif SC\", \"Source Han Serif SC\", \"Source Han Serif CN\", \"Songti SC\", STSong, SimSun, serif",
+        "titleSize": "26px",
+        "tags": [
+          {
+            "text": "官方公告",
+            "radius": "999px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "border": "1px solid"
+          }
+        ],
+        "heroBgVar": "#191714"
+      }
+    },
+    "v12-login-light": {
+      "page": "login",
+      "theme": "light",
+      "viewport": [
+        1280,
+        900
+      ],
+      "dpr": 2,
+      "themeAttr": "light",
+      "title": "Werden Science 社区 · 本地预览",
+      "viewportW": 1280,
+      "overflowX": false,
+      "card": {
+        "count": 10,
+        "width": 834,
+        "height": 174,
+        "bg": "rgb(255, 253, 249)",
+        "border": "1px rgb(231, 225, 212)",
+        "radius": "10px",
+        "contentDisplay": "grid",
+        "columns": "48px 734px",
+        "avatar": {
+          "w": 48,
+          "radius": "100%"
+        },
+        "badge": {
+          "w": 19,
+          "h": 19,
+          "x": 53.7,
+          "y": 51.5,
+          "font": "10px",
+          "weight": "400",
+          "color": "rgb(253, 252, 248)",
+          "display": "inline-flex"
+        },
+        "title": {
+          "w": 734,
+          "h": 26.8,
+          "x": 81,
+          "y": 17,
+          "font": "18.5px",
+          "weight": "600",
+          "color": "rgb(26, 35, 50)",
+          "display": "flow-root"
+        },
+        "meta": {
+          "content": "\"Werden 团队 发布于 6 天前\"",
+          "w": "734px",
+          "font": "12.5px",
+          "color": "rgb(93, 102, 120)",
+          "display": "block"
+        },
+        "excerpt": {
+          "lines": 2,
+          "clamp": "2",
+          "h": 47.3
+        },
+        "stats": {
+          "display": "flex",
+          "x": 19,
+          "y": 144.6,
+          "text": "1212 条回复",
+          "iconDisplay": "inline-block"
+        },
+        "tags": {
+          "x": 752,
+          "y": 142.3,
+          "text": "官方公告",
+          "position": "static"
+        },
+        "unreadAccent": null,
+        "terminalPostDisplay": "none"
+      },
+      "login": {
+        "themeAttr": "light",
+        "title": "登录",
+        "modal": {
+          "w": 375,
+          "h": 162
+        },
+        "formExists": true,
+        "formDisplay": "none",
+        "formVisible": false,
+        "visibleInputs": [],
+        "visibleText": [
+          "使用 Werden 科研账号登录"
+        ],
+        "oidc": {
+          "text": "使用 Werden 科研账号登录",
+          "visible": true,
+          "w": 315,
+          "h": 46,
+          "leftInset": 30,
+          "rightInset": 30,
+          "bg": "rgb(26, 35, 50)",
+          "color": "rgb(253, 252, 248)",
+          "justifyContent": "center"
+        },
+        "footerDisplay": "none",
+        "bodyPadding": {
+          "top": "18px",
+          "bottom": "22px"
+        },
+        "modalHeight": 162
+      }
+    },
+    "v12-login-dark": {
+      "page": "login",
+      "theme": "dark",
+      "viewport": [
+        1280,
+        900
+      ],
+      "dpr": 2,
+      "themeAttr": "dark",
+      "title": "Werden Science 社区 · 本地预览",
+      "viewportW": 1280,
+      "overflowX": false,
+      "card": {
+        "count": 10,
+        "width": 834,
+        "height": 174,
+        "bg": "rgb(31, 28, 24)",
+        "border": "1px rgb(50, 46, 40)",
+        "radius": "10px",
+        "contentDisplay": "grid",
+        "columns": "48px 734px",
+        "avatar": {
+          "w": 48,
+          "radius": "100%"
+        },
+        "badge": {
+          "w": 19,
+          "h": 19,
+          "x": 53.7,
+          "y": 51.5,
+          "font": "10px",
+          "weight": "400",
+          "color": "rgb(25, 23, 20)",
+          "display": "inline-flex"
+        },
+        "title": {
+          "w": 734,
+          "h": 26.8,
+          "x": 81,
+          "y": 17,
+          "font": "18.5px",
+          "weight": "600",
+          "color": "rgb(236, 230, 218)",
+          "display": "flow-root"
+        },
+        "meta": {
+          "content": "\"Werden 团队 发布于 6 天前\"",
+          "w": "734px",
+          "font": "12.5px",
+          "color": "rgb(163, 155, 140)",
+          "display": "block"
+        },
+        "excerpt": {
+          "lines": 2,
+          "clamp": "2",
+          "h": 47.3
+        },
+        "stats": {
+          "display": "flex",
+          "x": 19,
+          "y": 144.6,
+          "text": "1212 条回复",
+          "iconDisplay": "inline-block"
+        },
+        "tags": {
+          "x": 752,
+          "y": 142.3,
+          "text": "官方公告",
+          "position": "static"
+        },
+        "unreadAccent": null,
+        "terminalPostDisplay": "none"
+      },
+      "login": {
+        "themeAttr": "dark",
+        "title": "登录",
+        "modal": {
+          "w": 375,
+          "h": 162
+        },
+        "formExists": true,
+        "formDisplay": "none",
+        "formVisible": false,
+        "visibleInputs": [],
+        "visibleText": [
+          "使用 Werden 科研账号登录"
+        ],
+        "oidc": {
+          "text": "使用 Werden 科研账号登录",
+          "visible": true,
+          "w": 315,
+          "h": 46,
+          "leftInset": 30,
+          "rightInset": 30,
+          "bg": "rgb(141, 184, 233)",
+          "color": "rgb(25, 23, 20)",
+          "justifyContent": "center"
+        },
+        "footerDisplay": "none",
+        "bodyPadding": {
+          "top": "18px",
+          "bottom": "22px"
+        },
+        "modalHeight": 162
+      }
+    },
+    "v12-home-mobile-light": {
+      "page": "index",
+      "theme": "light",
+      "viewport": [
+        390,
+        844
+      ],
+      "dpr": 2,
+      "themeAttr": "light",
+      "title": "Werden Science 社区 · 本地预览",
+      "viewportW": 390,
+      "overflowX": false,
+      "card": {
+        "count": 10,
+        "width": 360,
+        "height": 187.1,
+        "bg": "rgb(255, 253, 249)",
+        "border": "1px rgb(231, 225, 212)",
+        "radius": "10px",
+        "contentDisplay": "grid",
+        "columns": "40px 278px",
+        "avatar": {
+          "w": 40,
+          "radius": "100%"
+        },
+        "badge": {
+          "w": 19,
+          "h": 19,
+          "x": 41.7,
+          "y": 67.3,
+          "font": "10px",
+          "weight": "400",
+          "color": "rgb(253, 252, 248)",
+          "display": "inline-flex"
+        },
+        "title": {
+          "w": 278,
+          "h": 47.8,
+          "x": 67,
+          "y": 15,
+          "font": "16.5px",
+          "weight": "600",
+          "color": "rgb(26, 35, 50)",
+          "display": "flow-root"
+        },
+        "meta": {
+          "content": "\"Werden 团队 发布于 6 天前\"",
+          "w": "278px",
+          "font": "12px",
+          "color": "rgb(93, 102, 120)",
+          "display": "block"
+        },
+        "excerpt": {
+          "lines": 2,
+          "clamp": "2",
+          "h": 45.5
+        },
+        "stats": {
+          "display": "flex",
+          "x": 15,
+          "y": 158.7,
+          "text": "1313 条未读，全部标记为已读。",
+          "iconDisplay": "none"
+        },
+        "tags": {
+          "x": 282,
+          "y": 156.3,
+          "text": "官方公告",
+          "position": "static"
+        },
+        "unreadAccent": "rgb(21, 84, 168) 3px 0px 0px 0px inset",
+        "terminalPostDisplay": "none"
+      }
+    },
+    "v12-home-mobile-dark": {
+      "page": "index",
+      "theme": "dark",
+      "viewport": [
+        390,
+        844
+      ],
+      "dpr": 2,
+      "themeAttr": "dark",
+      "title": "Werden Science 社区 · 本地预览",
+      "viewportW": 390,
+      "overflowX": false,
+      "card": {
+        "count": 10,
+        "width": 360,
+        "height": 187.1,
+        "bg": "rgb(31, 28, 24)",
+        "border": "1px rgb(50, 46, 40)",
+        "radius": "10px",
+        "contentDisplay": "grid",
+        "columns": "40px 278px",
+        "avatar": {
+          "w": 40,
+          "radius": "100%"
+        },
+        "badge": {
+          "w": 19,
+          "h": 19,
+          "x": 41.7,
+          "y": 67.3,
+          "font": "10px",
+          "weight": "400",
+          "color": "rgb(25, 23, 20)",
+          "display": "inline-flex"
+        },
+        "title": {
+          "w": 278,
+          "h": 47.8,
+          "x": 67,
+          "y": 15,
+          "font": "16.5px",
+          "weight": "600",
+          "color": "rgb(236, 230, 218)",
+          "display": "flow-root"
+        },
+        "meta": {
+          "content": "\"Werden 团队 发布于 6 天前\"",
+          "w": "278px",
+          "font": "12px",
+          "color": "rgb(163, 155, 140)",
+          "display": "block"
+        },
+        "excerpt": {
+          "lines": 2,
+          "clamp": "2",
+          "h": 45.5
+        },
+        "stats": {
+          "display": "flex",
+          "x": 15,
+          "y": 158.7,
+          "text": "1313 条未读，全部标记为已读。",
+          "iconDisplay": "none"
+        },
+        "tags": {
+          "x": 282,
+          "y": 156.3,
+          "text": "官方公告",
+          "position": "static"
+        },
+        "unreadAccent": "rgb(141, 184, 233) 3px 0px 0px 0px inset",
+        "terminalPostDisplay": "none"
+      }
+    },
+    "v12-detail-mobile-light": {
+      "page": "detail",
+      "theme": "light",
+      "viewport": [
+        390,
+        844
+      ],
+      "dpr": 2,
+      "themeAttr": "light",
+      "title": "欢迎来到 Werden Science 社区：发帖前请先读这三件事 - Werden Science 社区 · 本地预览",
+      "viewportW": 390,
+      "overflowX": false,
+      "hero": {
+        "bg": "rgb(253, 252, 248)",
+        "color": "rgb(26, 35, 50)",
+        "borderBottom": "3px double",
+        "titleFont": "\"Noto Serif SC\", \"Source Han Serif SC\", \"Source Han Serif CN\", \"Songti SC\", STSong, SimSun, serif",
+        "titleSize": "20px",
+        "tags": [
+          {
+            "text": "官方公告",
+            "radius": "999px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "border": "1px solid"
+          }
+        ],
+        "heroBgVar": "#fdfcf8"
+      }
+    },
+    "v12-detail-mobile-dark": {
+      "page": "detail",
+      "theme": "dark",
+      "viewport": [
+        390,
+        844
+      ],
+      "dpr": 2,
+      "themeAttr": "dark",
+      "title": "欢迎来到 Werden Science 社区：发帖前请先读这三件事 - Werden Science 社区 · 本地预览",
+      "viewportW": 390,
+      "overflowX": false,
+      "hero": {
+        "bg": "rgb(25, 23, 20)",
+        "color": "rgb(236, 230, 218)",
+        "borderBottom": "3px double",
+        "titleFont": "\"Noto Serif SC\", \"Source Han Serif SC\", \"Source Han Serif CN\", \"Songti SC\", STSong, SimSun, serif",
+        "titleSize": "20px",
+        "tags": [
+          {
+            "text": "官方公告",
+            "radius": "999px",
+            "bg": "rgba(0, 0, 0, 0)",
+            "border": "1px solid"
+          }
+        ],
+        "heroBgVar": "#191714"
+      }
+    },
+    "v12-login-mobile-light": {
+      "page": "login",
+      "theme": "light",
+      "viewport": [
+        390,
+        844
+      ],
+      "dpr": 2,
+      "themeAttr": "light",
+      "title": "Werden Science 社区 · 本地预览",
+      "viewportW": 390,
+      "overflowX": false,
+      "card": {
+        "count": 10,
+        "width": 360,
+        "height": 187.1,
+        "bg": "rgb(255, 253, 249)",
+        "border": "1px rgb(231, 225, 212)",
+        "radius": "10px",
+        "contentDisplay": "grid",
+        "columns": "40px 278px",
+        "avatar": {
+          "w": 40,
+          "radius": "100%"
+        },
+        "badge": {
+          "w": 19,
+          "h": 19,
+          "x": 41.7,
+          "y": 67.3,
+          "font": "10px",
+          "weight": "400",
+          "color": "rgb(253, 252, 248)",
+          "display": "inline-flex"
+        },
+        "title": {
+          "w": 278,
+          "h": 47.8,
+          "x": 67,
+          "y": 15,
+          "font": "16.5px",
+          "weight": "600",
+          "color": "rgb(26, 35, 50)",
+          "display": "flow-root"
+        },
+        "meta": {
+          "content": "\"Werden 团队 发布于 6 天前\"",
+          "w": "278px",
+          "font": "12px",
+          "color": "rgb(93, 102, 120)",
+          "display": "block"
+        },
+        "excerpt": {
+          "lines": 2,
+          "clamp": "2",
+          "h": 45.5
+        },
+        "stats": {
+          "display": "flex",
+          "x": 15,
+          "y": 158.7,
+          "text": "1212 条回复",
+          "iconDisplay": "inline-block"
+        },
+        "tags": {
+          "x": 282,
+          "y": 156.3,
+          "text": "官方公告",
+          "position": "static"
+        },
+        "unreadAccent": null,
+        "terminalPostDisplay": "none"
+      },
+      "login": {
+        "themeAttr": "light",
+        "title": "登录",
+        "modal": {
+          "w": 390,
+          "h": 844
+        },
+        "formExists": true,
+        "formDisplay": "none",
+        "formVisible": false,
+        "visibleInputs": [],
+        "visibleText": [
+          "使用 Werden 科研账号登录"
+        ],
+        "oidc": {
+          "text": "使用 Werden 科研账号登录",
+          "visible": true,
+          "w": 330,
+          "h": 46,
+          "leftInset": 30,
+          "rightInset": 30,
+          "bg": "rgb(26, 35, 50)",
+          "color": "rgb(253, 252, 248)",
+          "justifyContent": "center"
+        },
+        "footerDisplay": "none",
+        "bodyPadding": {
+          "top": "18px",
+          "bottom": "22px"
+        },
+        "modalHeight": 844
+      }
+    }
+  }
+}

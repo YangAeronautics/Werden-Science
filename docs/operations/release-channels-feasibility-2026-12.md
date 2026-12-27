@@ -415,6 +415,7 @@
 2. **tag/Release 不可变未启用**：仓库 rulesets=`[]`，现有 r3–r5 Release `immutable=false`；tag 自动更新在供应链上要求 tag 不移动，且启用 immutable Release 需要把现有“先发布后上传资产”的流程改为“draft 上传完再发布”。
 3. **版本与 tag 体系未对齐**：24 包版本仍是 `0.1.0`，tags 为 `v0.1.0-rN`；不先解决，任何 DS Bot 式自动更新都无法正确判定“下一版”。
 4. **npm 身份与 scope 缺失**：npm registry 404、发布身份/授权未就绪；npm dist-tag 渠道与 npm 安装方式无法启用。
+   > **2026-12-26 更正**：本条已过时。`@werden-science` scope 归团队账号 `werdenai`，24 个包 `0.2.0` 已发布；后续 CI 发布见 [release-automation.md §3.4](release-automation.md)。
 5. **无官方预置/签名/镜像**：官方 installer 无预置 hook；包装器需自备代码签名、许可证/notice、国内下载镜像/合规与真实 Windows 验收，本轮均未执行。
 6. **原地升级文件系统窗口**：15.1s 重新链接窗口要求生产更新器具有快照/锁/修复；`installBundle` 在 git spec 变化时不能当安全事务；该路径需在真实分发上继续验收（包括崩溃恢复与重启后加载）。
 7. **自动化基础设施缺失**：无 `.github/workflows`、无 `CHANGELOG.md`、无已实现的版本/P0/Release 自动化脚本；GitHub Actions 可用性与权限需确认。

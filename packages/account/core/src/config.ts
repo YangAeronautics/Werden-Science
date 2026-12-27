@@ -1,25 +1,8 @@
 import Schema from '@deepseek-ai/schemastery'
 
-export const DEFAULT_CLOUD_PROVIDER_ID = 'werden-cloud'
-export const DEFAULT_CLOUD_PROVIDER_NAME = 'Werden 云模型'
-
 export interface AccountConfig {
-  /** Enable registering the `werden-cloud` provider on `ctx.llm`. */
+  /** Enable the optional research account service. */
   enabled: boolean
-  /** Control-plane base URL (e.g. `https://api.example.com`). Empty string keeps cloud login honestly unconfigured. */
-  apiBaseUrl: string
-  /** Optional inference gateway base URL; defaults to `apiBaseUrl` when empty. */
-  gatewayBaseUrl: string
-  /** DSH provider route id exposed in `ctx.llm` and model pickers. */
-  providerId: string
-  /** Human-readable provider display name. */
-  providerName: string
-  /** Renew the 30-minute short-lived gateway token when remaining lifetime drops below this threshold (ms). */
-  renewBeforeMs: number
-  /** In-memory TTL for `/api/v1/models` catalog responses (ms). */
-  catalogTtlMs: number
-  /** Timeout for control-plane HTTP requests (ms). */
-  requestTimeoutMs: number
   /** Enable the standard OIDC Authorization Code + PKCE account client. */
   oidcEnabled: boolean
   /** Keycloak realm issuer URL (discovery `/.well-known/openid-configuration` is resolved from it). */
@@ -34,8 +17,20 @@ export interface AccountConfig {
   oidcScope: string
   /** Keycloak account console URL opened by 「管理科研账号（账户控制台）↗」. */
   oidcAccountConsoleUrl: string
-  /** Whether public self-registration is actually enabled in the IdP; defaults to false so the UI never promises it. */
+  /**
+   * Whether public self-registration is actually enabled in the IdP. Controls both the login/register copy and the
+   * 「注册科研账号」 entry (which starts the host `oidc/register` PKCE flow). The production realm has
+   * `registrationAllowed=true` with email verification, so this defaults to true; set false to hide the entry.
+   */
   oidcRegistrationEnabled: boolean
+  /**
+   * Internal registration endpoint base (Keycloak `/protocol/openid-connect/registrations`). It is NOT a clickable
+   * URL: the host appends fresh PKCE/state/nonce/redirect_uri parameters on every `beginRegistration()` call.
+   * An empty string derives the endpoint from `oidcIssuer`. Entry visibility is controlled by `oidcRegistrationEnabled`.
+   */
+  oidcRegistrationUrl: string
+  /** Reserved switch for phone-code registration/login; false keeps the UI entry hidden. */
+  oidcPhoneVerificationEnabled: boolean
   /** How long a started browser login stays pending before it fails with OIDC_TIMEOUT (ms). */
   oidcLoginTimeoutMs: number
   /** `system` opens the authorization URL in the OS browser; `none` leaves it pending (tests / manual fallback via authorizationUrl). */
@@ -46,13 +41,6 @@ export interface AccountConfig {
 
 export const DEFAULT_ACCOUNT_CONFIG: Readonly<AccountConfig> = Object.freeze({
   enabled: true,
-  apiBaseUrl: '',
-  gatewayBaseUrl: '',
-  providerId: DEFAULT_CLOUD_PROVIDER_ID,
-  providerName: DEFAULT_CLOUD_PROVIDER_NAME,
-  renewBeforeMs: 5 * 60 * 1_000,
-  catalogTtlMs: 5 * 60 * 1_000,
-  requestTimeoutMs: 15_000,
   oidcEnabled: true,
   oidcIssuer: 'https://accounts.werdenai.com/realms/werden',
   oidcClientId: 'dsh-web',
@@ -60,7 +48,12 @@ export const DEFAULT_ACCOUNT_CONFIG: Readonly<AccountConfig> = Object.freeze({
   oidcCallbackPath: '/oidc/callback',
   oidcScope: 'openid profile email',
   oidcAccountConsoleUrl: 'https://accounts.werdenai.com/realms/werden/account/',
-  oidcRegistrationEnabled: false,
+  // The production realm has registrationAllowed=true (email + verification link), so registration is live.
+  oidcRegistrationEnabled: true,
+  // Keycloak's standard registrations endpoint (endpoint base only; PKCE parameters are appended per request).
+  // Empty string derives it from oidcIssuer.
+  oidcRegistrationUrl: 'https://accounts.werdenai.com/realms/werden/protocol/openid-connect/registrations',
+  oidcPhoneVerificationEnabled: false,
   oidcLoginTimeoutMs: 5 * 60 * 1_000,
   oidcBrowser: 'system',
   oidcRefreshSkewMs: 60_000,
@@ -69,34 +62,7 @@ export const DEFAULT_ACCOUNT_CONFIG: Readonly<AccountConfig> = Object.freeze({
 export const Config: Schema<AccountConfig> = Schema.object({
   enabled: Schema.boolean()
     .default(DEFAULT_ACCOUNT_CONFIG.enabled)
-    .description('Enable the optional account service and model provider registration.'),
-  apiBaseUrl: Schema.string()
-    .default(DEFAULT_ACCOUNT_CONFIG.apiBaseUrl)
-    .description('Optional control-plane HTTPS origin (for example https://api.example.com). Empty disables remote calls.'),
-  gatewayBaseUrl: Schema.string()
-    .default(DEFAULT_ACCOUNT_CONFIG.gatewayBaseUrl)
-    .description('Optional inference gateway HTTPS origin; defaults to apiBaseUrl when omitted.'),
-  providerId: Schema.string()
-    .default(DEFAULT_ACCOUNT_CONFIG.providerId)
-    .description('Registered DSH LLM provider route key (default: werden-cloud).'),
-  providerName: Schema.string()
-    .default(DEFAULT_ACCOUNT_CONFIG.providerName)
-    .description('Human-readable provider label displayed in model selectors.'),
-  renewBeforeMs: Schema.number()
-    .min(30_000)
-    .max(15 * 60 * 1_000)
-    .default(DEFAULT_ACCOUNT_CONFIG.renewBeforeMs)
-    .description('Renew short-lived gateway tokens this many milliseconds before expiry.'),
-  catalogTtlMs: Schema.number()
-    .min(5_000)
-    .max(60 * 60 * 1_000)
-    .default(DEFAULT_ACCOUNT_CONFIG.catalogTtlMs)
-    .description('Cache TTL for remote model catalog metadata in milliseconds.'),
-  requestTimeoutMs: Schema.number()
-    .min(1_000)
-    .max(120_000)
-    .default(DEFAULT_ACCOUNT_CONFIG.requestTimeoutMs)
-    .description('Timeout for account control-plane HTTP requests in milliseconds.'),
+    .description('Enable the optional research account service.'),
   oidcEnabled: Schema.boolean()
     .default(DEFAULT_ACCOUNT_CONFIG.oidcEnabled)
     .description('Enable the standard OIDC Authorization Code + PKCE account client.'),
@@ -122,7 +88,13 @@ export const Config: Schema<AccountConfig> = Schema.object({
     .description('Keycloak account console URL for 「管理科研账号（账户控制台）↗」.'),
   oidcRegistrationEnabled: Schema.boolean()
     .default(DEFAULT_ACCOUNT_CONFIG.oidcRegistrationEnabled)
-    .description('Whether public self-registration is enabled in Keycloak (registrationAllowed + SMTP). Defaults to false; only flip to true when registration is actually live.'),
+    .description('Whether public self-registration is live in the IdP (registrationAllowed + email verification). Controls the login/register copy and the 「注册科研账号」 entry; defaults to true for the production realm.'),
+  oidcRegistrationUrl: Schema.string()
+    .default(DEFAULT_ACCOUNT_CONFIG.oidcRegistrationUrl)
+    .description('Internal registration endpoint base (Keycloak /protocol/openid-connect/registrations); the host appends fresh PKCE/state/nonce parameters per request. Never exposed as a clickable URL; empty string derives it from oidcIssuer.'),
+  oidcPhoneVerificationEnabled: Schema.boolean()
+    .default(DEFAULT_ACCOUNT_CONFIG.oidcPhoneVerificationEnabled)
+    .description('Reserved switch for phone-code registration/login; false hides the entry, true renders it disabled until implemented.'),
   oidcLoginTimeoutMs: Schema.number()
     .min(10_000)
     .max(30 * 60 * 1_000)
@@ -164,13 +136,6 @@ export function resolveAccountConfig(input?: Partial<AccountConfig>): AccountCon
   }
   const merged: AccountConfig = {
     enabled: input?.enabled ?? DEFAULT_ACCOUNT_CONFIG.enabled,
-    apiBaseUrl: normalizeBaseUrl(input?.apiBaseUrl ?? DEFAULT_ACCOUNT_CONFIG.apiBaseUrl),
-    gatewayBaseUrl: normalizeBaseUrl(input?.gatewayBaseUrl ?? DEFAULT_ACCOUNT_CONFIG.gatewayBaseUrl),
-    providerId: (input?.providerId ?? DEFAULT_ACCOUNT_CONFIG.providerId).trim() || DEFAULT_CLOUD_PROVIDER_ID,
-    providerName: (input?.providerName ?? DEFAULT_ACCOUNT_CONFIG.providerName).trim() || DEFAULT_CLOUD_PROVIDER_NAME,
-    renewBeforeMs: input?.renewBeforeMs ?? DEFAULT_ACCOUNT_CONFIG.renewBeforeMs,
-    catalogTtlMs: input?.catalogTtlMs ?? DEFAULT_ACCOUNT_CONFIG.catalogTtlMs,
-    requestTimeoutMs: input?.requestTimeoutMs ?? DEFAULT_ACCOUNT_CONFIG.requestTimeoutMs,
     oidcEnabled: input?.oidcEnabled ?? DEFAULT_ACCOUNT_CONFIG.oidcEnabled,
     oidcIssuer: normalizeBaseUrl(input?.oidcIssuer ?? DEFAULT_ACCOUNT_CONFIG.oidcIssuer),
     oidcClientId: (input?.oidcClientId ?? DEFAULT_ACCOUNT_CONFIG.oidcClientId).trim() || DEFAULT_ACCOUNT_CONFIG.oidcClientId,
@@ -179,6 +144,8 @@ export function resolveAccountConfig(input?: Partial<AccountConfig>): AccountCon
     oidcScope: (input?.oidcScope ?? DEFAULT_ACCOUNT_CONFIG.oidcScope).trim() || DEFAULT_ACCOUNT_CONFIG.oidcScope,
     oidcAccountConsoleUrl: normalizeBaseUrl(input?.oidcAccountConsoleUrl ?? DEFAULT_ACCOUNT_CONFIG.oidcAccountConsoleUrl),
     oidcRegistrationEnabled: input?.oidcRegistrationEnabled ?? DEFAULT_ACCOUNT_CONFIG.oidcRegistrationEnabled,
+    oidcRegistrationUrl: normalizeBaseUrl(input?.oidcRegistrationUrl ?? DEFAULT_ACCOUNT_CONFIG.oidcRegistrationUrl),
+    oidcPhoneVerificationEnabled: input?.oidcPhoneVerificationEnabled ?? DEFAULT_ACCOUNT_CONFIG.oidcPhoneVerificationEnabled,
     oidcLoginTimeoutMs: input?.oidcLoginTimeoutMs ?? DEFAULT_ACCOUNT_CONFIG.oidcLoginTimeoutMs,
     oidcBrowser: input?.oidcBrowser === 'none' ? 'none' : 'system',
     oidcRefreshSkewMs: input?.oidcRefreshSkewMs ?? DEFAULT_ACCOUNT_CONFIG.oidcRefreshSkewMs,
