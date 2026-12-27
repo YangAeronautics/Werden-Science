@@ -95,6 +95,8 @@ jobs:
           grep '^::add-mask::' "$RUNNER_TEMP/sts-meta.txt" || true
           rm -f "$RUNNER_TEMP/sts-meta.txt"
           cfg="$RUNNER_TEMP/obsutil.config"
+          # obsutil config -config=<path> exits 5 when the file does not exist yet; create it empty and private first.
+          ( umask 077; : > "$cfg" )
           node -e "const c=require(process.argv[1]); const {spawnSync}=require('child_process'); const r=spawnSync(process.argv[2],['config','-i='+c.access_key_id,'-k='+c.secret_access_key,'-t='+c.security_token,'-e=https://obs.'+process.env.HWC_REGION+'.myhuaweicloud.com','-config='+process.argv[3]],{stdio:['ignore','ignore','inherit']}); process.exit(r.status ?? 1)" \
             "$RUNNER_TEMP/hwc-sts.json" "$OBSUTIL" "$cfg"
           chmod 600 "$cfg"

@@ -196,6 +196,13 @@ describe('windows-installer-release.yml OIDC contract', () => {
     expect(runs).toContain('grep -q "obsutil version:$OBSUTIL_VERSION,"')
   })
 
+  it('creates the obsutil config file (0600) before `obsutil config -config=` writes to it', () => {
+    const run = Object.values(wf.jobs).flatMap(j => j.steps).find(s => (s.run ?? '').includes('node scripts/hwc-oidc-sts.mjs'))?.run ?? ''
+    const createAt = run.indexOf('( umask 077; : > "$cfg" )')
+    expect(createAt).toBeGreaterThan(-1)
+    expect(createAt).toBeLessThan(run.indexOf("'config','-i='"))
+  })
+
   it('removes the raw STS credentials file on every exit path of the exchange step', () => {
     const step = Object.values(wf.jobs).flatMap(j => j.steps).find(s => (s.run ?? '').includes('node scripts/hwc-oidc-sts.mjs'))
     const run = step?.run ?? ''
