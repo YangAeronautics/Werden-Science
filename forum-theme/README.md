@@ -99,6 +99,16 @@ Flarum 打包主题时用 LESS 编译 `forum.css`（`forum-tokens.css` 被 `@imp
 - **空态**：「还没有讨论」，下面一句写明第一帖从哪里发。手机端和桌面端各用各的指引。
 - **深色、高对比**：各有一套独立取值。深色模式下主按钮改为亮钴蓝配深字。
 
+## v1.2.8（2026-12-27，构建完成、待部署）：只走科研账号 + 仅 OIDC 建号闸门 + 邮箱冲突守卫
+
+- 视觉与交互 = **线上 v1.2.6**（只走科研账号；登录/回复/发起讨论直跳 Keycloak；注册入口隐藏）。v1.2.7（本地注册/本地登录）已按用户 2026-12-26 23:37 决定撤回，PR #20 关闭，**不进入 v1.2.8**。
+- v1.2.8 只动 PHP 与版本号：`extend.php` + `src/Oidc/{GuardedResponseFactory,GuardServiceProvider,OidcRegistrationGate}.php` + 两个独立测试；`composer.json` version → 1.2.8；`assets/forum.css`、`js/forum.js` 与 v1.2.6 逐字节相同（部署后线上 `forum.css?v=d942156e`、`forum.js?v=ffe8f764` 应不变）。
+- **邮箱冲突守卫**（W514/W533）：OIDC 首次登录/注册时，若 IdP 声明邮箱已属于某个未绑定当前 sub 的 Flarum 账号 → HTTP 409 提示页（「该邮箱已注册论坛账号…使用原先登录该论坛账号的方式登录…联系管理员 hello@werdenai.com」+「返回论坛」）；不自动关联、不建重复号、不写 `login_providers`。v1.2.8 按「论坛只走科研账号」把旧文案里的「本地账号（邮箱+密码）」删掉。
+- **仅 OIDC 建号闸门（方案 B）**：`allow_sign_up=0` 下保留游客 `POST /api/users`、`/register` 被拒（403；`GET /register` 405）；仅当请求 body `data.attributes.token` 是 `RegistrationToken::validOrFail` 通过（存在、<24h、未消费）且 provider 以 `oidc-` 开头的令牌时，`UserResource` Create 端点才对游客可见（`OidcRegistrationGate::allows`）。令牌由 Flarum 在 floxum-oidc 验签（签名/iss/aud/nonce/PKCE）后签发（40 位随机、入库、24h、建号成功即删），不可伪造；管理员不受影响。带 OIDC token 建号走 Flarum 原生 `applyToken/fulfillToken`：`is_email_confirmed=true`（trusted email `activate()`）、`login_providers(provider=oidc-werden, identifier=sub)`；同 sub 再登由 `LoginProvider::logIn` 直接命中、不建新号。
+- **本地密码登录 `/login`**：按 Chief 决定不额外禁用。OIDC 新建账号无本地密码（Flarum 随机占位哈希），`POST /login` 对其无效；管理员 id 15 的本地密码保留作 Keycloak 故障应急（强度与暴力破解限流由 Server 复核）。
+- 独立测试（无需 Flarum/DB）：`php tests/verify-oidc-email-guard.php`（守卫 9 组 + 文案）、`php tests/verify-oidc-registration-gate.php`（闸门：allow_sign_up/admin/空与畸形 body/未知·过期·已消费·非 oidc token/令牌位置/存储异常 fail-closed）；另需线上 A–E + 回归验收（账号与身份）。
+- 回滚：重装 `werden-science-theme-1.2.6.zip`（SHA-256 `05143ca6…`）+ 清缓存/发布资源；无 DB 迁移、无设置变更。
+
 ## 直接登录脚本（theme/direct-login.js，v1.2.6）
 
 **行为**

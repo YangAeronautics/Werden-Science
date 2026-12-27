@@ -9,17 +9,20 @@
 - 发布与生产部署由发布与运维、Server 执行；本仓库只保有源码、预览与工具，不直接改生产配置。
 - 上线记录、验收报告与截图证据保存在本机 `deliverables/forum-account-20261225/`。`deliverables/` 按仓库 `.gitignore` 约定不入库，因此本仓库内的文档只引用不依赖它。
 
-## 2. 线上现状（截至 2026-12-26）
+## 2. 线上现状（截至 2026-12-27）
 
 - 站点：`https://community.werdenai.com/`，Flarum 2.1.0（`/opt/flarum`，服务器 `zhunxing-prod-01`）。
-- 主题扩展 `werden-science/theme` **v1.2.6**（2026-12-26 01:45 上线；`forum.js?v=ffe8f764`）：
+- 主题扩展 `werden-science/theme` **v1.2.6**（2026-12-26 01:45 上线；`forum.js?v=ffe8f764`、`forum.css?v=d942156e`；2026-12-26 23:37 用户决定「论坛只保留科研账号」后由 v1.2.7 回退而来，v1.2.7 本地注册已弃用）。**v1.2.8（2026-12-27 构建完成，待 Server 部署）** = 与 v1.2.6 逐字节相同的 CSS/JS + PHP（OIDC 邮箱冲突守卫 + 方案 B 仅 OIDC 建号闸门）：
   - 暖纸底、宋体标题、钴蓝点缀的「期刊目次」主题；讨论列表纸面卡片、详情纸底刊头。
   - 登录入口与游客动作触发的 `.LogInModal` 直接跳 `/auth/oidc?provider=werden&returnTo=…` → Keycloak `accounts.werdenai.com`，不再停在只有一个按钮的登录弹窗。
   - **W333 修复**：游客点「发起讨论」→ Keycloak → 浏览器「后退」从 bfcache 返回时，旧的 `html.ws-oidc-redirecting` + `redirecting=true` 曾残留导致登录入口点了没反应；现 `pagehide/pageshow(persisted)` 还原跳转态、`go()` 带 8 秒看门狗；游客点「发起讨论」在捕获阶段直接跳转并记下意图，登录成功回原页后自动打开编辑器。线上验收见 `deliverables/forum-account-20261225/forum-guest-click-bug-20261226/`。
   - **v1.2.5/v1.2.6 补修（W348）**：回复等由 Flarum 打开 `.LogInModal` 的入口跳 Keycloak 后，bfcache 恢复时残留弹窗会被再次当触发器（后退被弹回 Keycloak）；现 `pageshow(persisted)` 先关残留弹窗（`app.modal.close()` 为 Mithril 异步重绘，250ms 补关）并以 `startObserver(false)` 只监听之后新增的弹窗。回复补测 9/9 通过。
-  - 本地管理员表单已隐藏、本地管理员账号已删除；前台注册入口用 CSS 隐藏。
-  - 6 个主标签（官方公告、问题求助、使用经验、科研经验、成果展示、产品建议）+「已解决」副标签（线上 id=7）；`fof/synopsis` 2.0.1 提供列表摘要；16 张墨线默认头像。
-  - 线上数据：0 讨论、0 帖（公告区当前为空态）。
+  - 本地管理员表单已隐藏、前台注册入口用 CSS 隐藏；`allow_sign_up=0`、欢迎文案「登录科研账号即可参与。」、`users.is_email_confirmed` 列默认值 `false`（OIDC 新用户由 trusted email 在 `applyToken()` 里 `activate()`）。管理员 id 15 保留本地密码哈希作 Keycloak 故障应急；OIDC 新建账号没有本地密码，`POST /login` 对其无效（Chief 决定不额外禁用 `/login`）。
+  - **v1.2.8 邮箱冲突守卫**：OIDC 首次登录/注册时，若 IdP 声明邮箱已属于某个未绑定当前 provider+sub 的 Flarum 账号 → HTTP 409 提示页（不自动关联、不建重复号、不写 `login_providers`；文案含「该邮箱已注册论坛账号」「使用原先登录该论坛账号的方式登录」「hello@werdenai.com」，不再提本地账号）。
+  - **v1.2.8 仅 OIDC 建号闸门（方案 B）**：`allow_sign_up=0` 下游客 `POST /api/users`（含 `/register` 内部转发）带无/假/过期/已消费/非 `oidc-*` token 一律 403、`GET /register` 405；管理员原逻辑不变；仅当请求 body 的 `data.attributes.token` 是 `RegistrationToken::validOrFail` 通过且 provider 以 `oidc-` 开头的令牌时，`UserResource` Create 端点才可见（`extend.php` 的 `ApiResource(UserResource::class)->endpoint(Create::class, …)` → `src/Oidc/OidcRegistrationGate.php`）。令牌由 Flarum 在 floxum-oidc 完成 ID Token 验签后签发（40 位随机、入库、24h、建号成功即删），不是可伪造的请求头。
+  - 独立测试（无需 Flarum/DB）：`php forum-theme/extension/tests/verify-oidc-email-guard.php`、`php forum-theme/extension/tests/verify-oidc-registration-gate.php`、`php forum-theme/extension/tests/verify-default-avatars.php`。
+  - 11 个标签：7 个主标签（官方公告、问题求助、使用经验、科研经验、成果展示、产品建议、学习文档）+ 4 个副标签（已解决、开始使用、问题与证据、协作与接入）；`fof/synopsis` 2.0.1 提供列表摘要（API `synopsisExcerpt`/`firstPostExcerpt`）；16 张墨线默认头像（API `avatarUrl` 为绝对地址，`usesDefaultAvatar=true`）。
+  - 线上数据（2026-12-27 00:46）：8 个讨论（id 17–24，24 为置顶官方公告）、10 帖。
 - 论坛扩展 `werden/forum-auth` v0.1.0 **当前不在线上**（P1 验证结束后已从生产清理并恢复原状；仅保留 `dsh-web` / `dsh-desktop` 的 `werden-forum` audience mapper）。
 
 ## 3. 仓库内容
@@ -52,11 +55,12 @@
 - **Flarum 用 LESS 编译 `forum.css`**：`grid-column: 1 / -1` 会被算成 `grid-column:-1`，`rgb(26 35 50 / 0.55)` 会被算成实色。跨列写 `grid-column-start: 1; grid-column-end: -1;`，半透明写逗号 `rgba(...)`；改动后需检查编译产物。
 - **直接登录脚本**依赖 floxum-oidc 的 `/auth/oidc?provider=werden&returnTo=`，改路径/参数需同步 `LOGIN_PATH`；脚本未加载时回退到 v1.2.1 单按钮登录弹窗。
 - **Flarum 2.1 扩展 JS 模块导出**：`Extend\Frontend('forum')->js(...)` 会把文件包进 `module.exports` 包装；脚本末尾必须保留 `module.exports = { extend: [] }`（v1.2.2 曾因缺失导致 `bootExtensions` 报错并回滚）。
-- **不要关闭「允许注册」**：科研账号首次 OIDC 登录时 floxum-oidc 会打开 Flarum 注册确认框；前台注册入口已用 CSS 隐藏。
+- **`allow_sign_up=0` 必须配合方案 B 闸门**：不要再靠打开 `allow_sign_up` 让 OIDC 新账号建号（`UserResource` Create 端点的 `visible` 已被 `OidcRegistrationGate::allows` 替换；`allow_sign_up=0` 时只有管理员与持有效 `oidc-*` registration token 的请求可见）。Flarum 升级若改动 `UserResource::endpoints()`、`Extend\ApiResource::endpoint()` 或 `RegistrationToken`，须重跑两个独立测试与线上 A–E；`PROVIDER_PREFIX` 必须保持与 floxum 的 `oidc-<key>` 命名一致。
+- **`POST /login` 不禁用**（Chief 决定）：OIDC 新建账号无本地密码（Flarum 随机占位哈希），本地密码仅管理员 id 15 保留作应急；后台不要给 OIDC 账号设置本地密码。管理员密码强度与暴力破解限流由 Server 复核。
 
 ## 6. 已知缺口与后续
 
-- **学习文档分区尚未建立**：线上目前只有 6 个通用标签，没有学习文档的版块/标签/展示方案。
+- **学习文档分区**：线上已有「学习文档」标签（id 8，`docs`，7 帖）+「开始使用/问题与证据/协作与接入」副标签（共 11 标签）；原生论坛壳的标签导航/筛选需按这 11 个标签展示（含置顶与官方公告）。
 - **原生论坛壳 P2/P3**：bundle 注册与发布清单、阅读/写入 UI、`contentHtml` 消毒与外链策略、分页元数据、主动续期、DSH Desktop 真机验收。
 - **公告与进展呈现**：数据口径已定（取 Flarum「官方公告」标签下公开帖），待有内容后验证。
 - **仓库治理**：线上部署记录与验收证据仍在 `deliverables/forum-account-20261225/`（本机）；如需长期留档，应把摘要或记录另行放入受版本控制的文档。
