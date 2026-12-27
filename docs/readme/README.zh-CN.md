@@ -172,7 +172,7 @@
 
 ## 在 DeepSeek Harness 中安装
 
-> **发布状态（2026-12-26）：** `@werden-science/*` 尚未发布到 npm。当前公开分发修订为 **v0.2.0**（包内版本 `0.2.0`，分发提交 `3287e7f00efeb41d9737ce38077d80c87752146d`，源码提交 `dda04d0d0a8b7f4c1da8dfaa87b5344f544eec08`，tag / Release `v0.2.0`），已在 Windows x64 上对 `@deepseek-ai/dsh@0.3.0-rc.1`–`0.3.0-rc.5` 验证（编译基线 `0.3.0-rc.4`）。24 个公开包声明 `engines.dsh: ">=0.3.0-rc.1 <0.4.0-0"`；`0.3.0` 正式版及后续 0.3.x 属声明范围内未验证（显示不阻断警告）。旧 `v0.1.0-r5`（rc.1–rc.4，仅验证 rc.1–rc.4）、`v0.1.0-r4`（rc.2–rc.4）与 `v0.1.0-r3`（rc.4）仍可访问且不追溯改范围。真实外部模型、npm/post-npm 安装、原地升级、`0.4.0-alpha.1`、0.2 线、低于 rc.1 的 `0.3.0-alpha.*`、TUI/headless 与其他操作系统/架构均未验证或支持。
+> **发布状态（2026-12-26）：** 24 个公开包的 `0.2.0` 已发布到 npm（npm 渠道真实安装验收待完成）。当前公开分发修订为 **v0.2.0**（包内版本 `0.2.0`，分发提交 `3287e7f00efeb41d9737ce38077d80c87752146d`，源码提交 `dda04d0d0a8b7f4c1da8dfaa87b5344f544eec08`，tag / Release `v0.2.0`），已在 Windows x64 上对 `@deepseek-ai/dsh@0.3.0-rc.1`–`0.3.0-rc.5` 验证（编译基线 `0.3.0-rc.4`）。24 个公开包声明 `engines.dsh: ">=0.3.0-rc.1 <0.4.0-0"`；`0.3.0` 正式版及后续 0.3.x 属声明范围内未验证（显示不阻断警告）。旧 `v0.1.0-r5`（rc.1–rc.4，仅验证 rc.1–rc.4）、`v0.1.0-r4`（rc.2–rc.4）与 `v0.1.0-r3`（rc.4）仍可访问且不追溯改范围。真实外部模型、npm 渠道安装、原地升级、`0.4.0-alpha.1`、0.2 线、低于 rc.1 的 `0.3.0-alpha.*`、TUI/headless 与其他操作系统/架构均未验证或支持。
 
 **前置环境：** [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.3.0-rc.1`–`0.3.0-rc.5`（v0.2.0 的已验证宿主范围）的 Windows x64、Node.js `^24.22.3 || >=26.13.1`、以及 `pnpm >= 10.0.0`（DSH `0.3.0-rc.4` 自带 pnpm 11.x；编译基线仍为 `0.3.0-rc.4`）。
 
@@ -192,7 +192,7 @@ dsh plugin --profile <scratch-profile> add ./packages/bundle/science
 ```
 
 <details>
-<summary>当前发布安装（单仓发布分支）与计划中的 npm 安装</summary>
+<summary>当前发布安装：固定 tag 与 npm</summary>
 
 当前公开的 **v0.2.0**（包内版本 `0.2.0`）由本仓版本 tag 分发为预构建、自包含的 DSH bundle：附注 tag `v0.2.0` 指向经审计的预构建分发提交 `3287e7f00efeb41d9737ce38077d80c87752146d`（打包源码提交 `dda04d0d0a8b7f4c1da8dfaa87b5344f544eec08`；合并后的 main `c327f0790a46c01b4acfd54b66d71d27020a9738` 与之 tree 相同）。上一修订 `v0.1.0-r5` 仍可访问、仅验证到 rc.1–rc.4、不自动升级；`v0.1.0-r4`（rc.2–rc.4）与 `v0.1.0-r3`（rc.4）仍可访问、不自动升级；旧 `v0.1.0` / `v0.1.0-r2` 不再在本仓提供。仓库根目录是 24 包 monorepo，**不能**直接作为 DSH 插件安装：
 
@@ -202,13 +202,13 @@ dsh plugin --profile <实际-profile> add github:YangAeronautics/Werden-Science#
 
 DSH Desktop 请在 **插件** 页或通过宿主 `plugin_manager` 安装同一固定提交。Release 附件或单个入口 tarball 不是单文件离线安装包。
 
-待 24 个包发布到 npm 后，入口包 **`@werden-science/dsh-science@<version>`** 会自动拉取其余 23 个配套包：
+**npm 安装：** 24 个公开包的 `0.2.0` 已于 2026-12-26 发布到 npm（`latest=0.2.0`）。入口包 **`@werden-science/dsh-science`** 会自动拉取其余 23 个配套包：
 
 ```bash
-dsh plugin --profile <实际-profile> add @werden-science/dsh-science@<version>
+dsh plugin --profile <实际-profile> add @werden-science/dsh-science@0.2.0
 ```
 
-在发布完成前，请勿假设 npm 上已有 `@werden-science/dsh-science`；详见 [docs/operations/publishing.md](../operations/publishing.md)。
+npm 渠道的真实安装验收尚未完成，`0.2.0` 也不带 npm provenance；如需与已验收结果完全一致的安装，请继续使用上面的固定 tag。从 `0.2.1` 起，npm 与 GitHub Release 同步发布并带 provenance。详见 [docs/operations/publishing.md](../operations/publishing.md)。
 
 </details>
 
@@ -251,7 +251,7 @@ dsh plugin --profile <实际-profile> add @werden-science/dsh-science@<version>
 | `werden-compute-ssh` | `@werden-science/dsh-compute-ssh` | 远程 Linux SSH GPU 实验运行器（`tmux`） |
 | `werden-figure-studio` | `@werden-science/dsh-figure-studio` | 矢量科研绘图库与 Tavotto 编辑器联动 |
 | `werden-retrieval-digup` | `@werden-science/dsh-retrieval-digup` | 本地多模态语义检索（DigUp） |
-| `werden-account` | `@werden-science/dsh-account` | 可选账号与多协议模型中继 |
+| `werden-account` | `@werden-science/dsh-account` | 可选科研账号（标准 OIDC 登录） |
 | `werden-calc` | `@werden-science/dsh-calc` | 独立精确有理数计算与单位换算插件 |
 | `werden-resume-session` | `@werden-science/dsh-resume-session` | 导入 Claude Code / Codex 历史会话到 DSH |
 | `werden-insights` / `werden-insights-view` | `@werden-science/dsh-insights*` | 本地科研轨迹洞察与工作台面板 |
@@ -277,7 +277,6 @@ dsh plugin --profile <实际-profile> add @werden-science/dsh-science@<version>
 - **插件分层架构：** 基于 `@deepseek-ai/cordis` 的可组合套件（`packages/bundle/science/cordis.patch.yml`），按 `L0–L3` 四层单向依赖组织 24 个子包，提供 110 个标准 `defineTool` 科研工具与 34 项哈希锁 OpenScience 技能，严格限定在 Werden 会话内。
 - **单一本地存储根：** 全部结构化事实（SQLite WAL 驱动的 `.werden/werden.db`）、跨课题去重文献与解析块（`library/`）、正式版本化 Object（`objects/`）与过程笔记/日志（`working/`）统一存放在 `<UserScienceRoot>` 下；过程文件落盘前经过线性时间密钥防泄漏扫描。
 - **UI 与样式沙箱：** 客户端产物运行在独立 React 19 渲染根内，采用 `[data-werden-ui]` 作用域隔离的 OKLCH 主题令牌（`studio` / `caffeine` / `mono`），不触碰宿主二进制与 `Resources/app`。
-- **可选多协议模型中继：** `@werden-science/dsh-account` 支持在原生 DSH 之外兼容 Anthropic Messages、OpenAI Responses 与 OpenAI Chat 协议。
 
 </details>
 

@@ -1,3 +1,4 @@
+import { listenFetchSafeServer } from '../../../../scripts/test-support/fetch-safe-ports.ts'
 import { awaitParsedPaper } from '../../../literature/core/tests/parse-fixtures.ts'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
@@ -77,7 +78,7 @@ async function setupBridge() {
   const ctx = new Context()
   let handler: ((req: IncomingMessage, res: ServerResponse) => Promise<void>) | undefined
   const server = createServer((req, res) => (handler ? void handler(req, res) : res.writeHead(404).end()))
-  await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
+  await listenFetchSafeServer(server)
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/werden/api/`
 
   await ctx.plugin(workspace, { dataRoot: root }).await()
@@ -199,7 +200,7 @@ describe('Gate 2 Challenger Regression Probes (R1 / R2 / R3)', () => {
       const mats = ws.materialGallery.list({ limit: 20 }).filter(m => m.paperId === imgPaper.paperId)
       expect(mats).toHaveLength(1)
       expect(mats[0]!.deepExplanation?.degraded).toBe(true)
-      expect(mats[0]!.deepExplanation?.reason).toContain('VISION_LLM_NOT_CONFIGURED')
+      expect(mats[0]!.deepExplanation?.reason).toContain('NO_MODEL_CONFIGURED')
       expect(mats[0]!.deepExplanation?.reason).toContain('Python')
     } finally {
       await ctx.fiber.dispose()

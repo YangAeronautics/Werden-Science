@@ -109,14 +109,6 @@ function sampleMineruZip(): Buffer {
 }
 
 describe('LibraryAutoOrganizer background three-library organization', () => {
-  beforeEach(() => {
-    for (const key of [
-      'WERDEN_LLM_API_KEY', 'VISION_API_KEY', 'DEEPSEEK_API_KEY', 'OPENAI_API_KEY', 'MINERU_API_KEY',
-      'WERDEN_LLM_BASE_URL', 'VISION_API_BASE', 'DEEPSEEK_API_BASE', 'OPENAI_BASE_URL', 'VISION_MODEL',
-    ]) vi.stubEnv(key, undefined)
-  })
-  afterEach(() => vi.unstubAllEnvs())
-
   it('automatically scans existing downloaded PDFs and newly fetched PDFs to populate Figure, Text, and Experiment libraries idempotently', async () => {
     const root = mkdtempSync(join(tmpdir(), 'werden-auto-org-'))
     const ctx = new Context()

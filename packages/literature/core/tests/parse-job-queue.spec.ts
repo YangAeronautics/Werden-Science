@@ -53,7 +53,7 @@ describe('durable parse worker',()=>{
       ctx.provide('workspaceRegistry', { create: async () => ({id:'science-root'}) })
       ctx.provide('sessionController', {create: async (request:unknown) => request} as never)
       await ctx.plugin(agents).await()
-      const fiber=ctx.plugin(literature,{autoOrganize:false,visionModel:'model'})
+      const fiber=ctx.plugin(literature,{autoOrganize:false,pythonCommand:'/custom/python3'})
       await fiber.await()
       const tools=ctx.werdenAgents.listDomains().find(d=>d.presetId==='werden-literature')!.tools
       const exec={agent:{id:'session'},signal:new AbortController().signal} as Parameters<typeof tools[number]['execute']>[1]
@@ -63,21 +63,21 @@ describe('durable parse worker',()=>{
       expect(receipt).toMatchObject({queued:true,alreadyActive:false,stage:'queued'})
       expect(receipt).not.toHaveProperty('parseId')
       const request=ws.parseRequests.get(receipt.jobId)!
-      expect(request.optionsSnapshot).toMatchObject({visionModel:'model'})
+      expect(request.optionsSnapshot).toMatchObject({pythonCommand:'/custom/python3'})
       expect(request.optionsSnapshot).not.toHaveProperty('pythonCandidates')
       await vi.waitFor(async()=>expect(await status.execute({jobId:receipt.jobId},exec)).toMatchObject({status:'degraded',extractor:'pdfjs-basic',reason:'MINERU_NOT_CONFIGURED',parseId:expect.any(String)}),{timeout:30000})
       expect(ws.parseRequests.get(receipt.jobId)?.sourceSha256).toBe(hash(bytes))
       await fiber.dispose()
       expect(ctx.werdenAgents.listDomains().some(d=>d.presetId==='werden-literature')).toBe(false)
-      const follow=ws.parseRequests.create({sourceId:paper.paperId,sourceSha256:'',sourceStamp:await parseSourceStamp(dir),sessionId:'session',topicId:'topic',optionsSnapshot:{visionModel:'captured'}}).request
+      const follow=ws.parseRequests.create({sourceId:paper.paperId,sourceSha256:'',sourceStamp:await parseSourceStamp(dir),sessionId:'session',topicId:'topic',optionsSnapshot:{pythonCommand:'/captured/python3'}}).request
       expect(follow.status).toBe('queued')
       const livePreferences=vi.spyOn(ws.preferences,'getPreferences')
-      const restored=ctx.plugin(literature,{autoOrganize:false,visionModel:'changed'})
+      const restored=ctx.plugin(literature,{autoOrganize:false,pythonCommand:'/changed/python3'})
       await restored.await()
       const restoredStatus=ctx.werdenAgents.listDomains().find(d=>d.presetId==='werden-literature')!.tools.find(t=>t.name==='werden_paper_parse_status')!
       await expect(restoredStatus.execute({jobId:receipt.jobId},exec)).resolves.toMatchObject({status:'degraded',parseId:expect.any(String)})
       await vi.waitFor(async()=>expect(await restoredStatus.execute({jobId:follow.jobId},exec)).toMatchObject({status:'degraded',parseId:expect.any(String)}),{timeout:30000})
-      expect(ws.parseRequests.get(follow.jobId)?.optionsSnapshot).toEqual({visionModel:'captured'})
+      expect(ws.parseRequests.get(follow.jobId)?.optionsSnapshot).toEqual({pythonCommand:'/captured/python3'})
       expect(livePreferences).not.toHaveBeenCalled()
       ws.bindSession({sessionId:'other-session',topicId:'topic',presetId:'werden-literature',title:'other'})
       const foreign={...exec,agent:{id:'other-session'}} as typeof exec

@@ -1,3 +1,4 @@
+import { listenFetchSafeServer } from '../../../../scripts/test-support/fetch-safe-ports.ts'
 import { Context } from '@deepseek-ai/cordis'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -30,7 +31,7 @@ it('admits only owner uploads to active managed sessions, passes their receipts 
   const fiber = ctx.plugin(bridge)
   try {
     await fiber.await()
-    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+    await listenFetchSafeServer(server)
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/werden/api/`
     expect((await fetch(base + 'models')).status).toBe(401)
     expect(modelCatalog).not.toHaveBeenCalled()

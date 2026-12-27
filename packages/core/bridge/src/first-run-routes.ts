@@ -133,10 +133,10 @@ async function runSingleTurnText(
     if (chunk.type === 'finish' && (chunk.reason?.kind === 'error' || chunk.reason?.kind === 'aborted')) {
       const failureCode = (chunk.reason as { failure?: { code?: unknown } }).failure?.code
       if (failureCode === 'ACCOUNT_SIGN_IN_REQUIRED') {
-        throw new HarnessError('所选云模型需要先登录 Werden 云账号，请登录或切换已配置密钥的 DSH 模型。', 'ACCOUNT_SIGN_IN_REQUIRED')
+        throw new HarnessError('所选模型需要先完成账号登录，请在 DSH 设置中完成登录或切换已配置凭据的模型后重试。', 'ACCOUNT_SIGN_IN_REQUIRED')
       }
       if (failureCode === 'MISSING_CREDENTIAL' || failureCode === 'INVALID_CREDENTIAL' || failureCode === 'AUTH') {
-        throw new HarnessError('所选模型尚未配置有效 API 密钥，请在 DSH 或设置中配置后重试。', 'MISSING_CREDENTIAL')
+        throw new HarnessError('所选模型尚未配置有效凭据，请在 DSH 设置中配置后重试。', 'MISSING_CREDENTIAL')
       }
       throw new HarnessError('模型生成中断，请稍后重试', 'LLM_ASSIST_FAILED')
     }

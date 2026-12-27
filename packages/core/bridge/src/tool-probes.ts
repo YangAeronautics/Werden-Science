@@ -3,19 +3,10 @@ import { existsSync } from 'node:fs'
 import { promisify } from 'node:util'
 import type { Context } from '@deepseek-ai/cordis'
 import type { BridgeToolProbeResult } from '@werden-science/dsh-contracts'
-import { resolveHostModelCatalog, type WerdenWorkspaceService } from '@werden-science/dsh-workspace'
-import { findHostNativeVisionModel, type HostModelCatalog, type ModelHost } from './models.ts'
+import type { WerdenWorkspaceService } from '@werden-science/dsh-workspace'
 import { discoverExecutable } from './runtime-bootstrap-scanners.ts'
 
 const execFileAsync = promisify(execFile)
-
-/** Minimal valid 1x1 transparent PNG for live multimodal vision endpoint verification. */
-const ONE_BY_ONE_PNG_DATA_URL =
-  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
-
-interface CredentialServiceLike {
-  resolve?: (ref: { name: string }) => Promise<{ value?: string } | string | null | undefined>
-}
 
 interface LiteratureServiceLike {
   checkPythonOcrHealth?: (signal?: AbortSignal) => Promise<{
@@ -28,186 +19,8 @@ interface LiteratureServiceLike {
   }>
 }
 
-function unwrapCredential(resolved: unknown): string {
-  if (typeof resolved === 'string') return resolved.trim()
-  if (resolved && typeof resolved === 'object' && 'value' in resolved) {
-    const v = (resolved as { value?: unknown }).value
-    return typeof v === 'string' ? v.trim() : ''
-  }
-  return ''
-}
-
-async function resolveOptionalCredential(creds: CredentialServiceLike, name: string): Promise<string> {
-  if (!creds.resolve) return ''
-  try {
-    return unwrapCredential(await creds.resolve({ name }))
-  } catch (error) {
-    // Missing optional vendor credentials are expected; caller falls back to next candidate or global model.
-    return error instanceof Error ? '' : ''
-  }
-}
-
 export function isToolProbeRoute(route: string): boolean {
-  return (
-    route === 'settings/vision/test' ||
-    route === 'settings/python/probe' ||
-    route === 'settings/math/probe'
-  )
-}
-
-export async function probeVisionEndpoint(
-  ctx: Context,
-  ws: WerdenWorkspaceService,
-  input: Record<string, unknown>,
-  signal: AbortSignal,
-  host?: ModelHost,
-): Promise<BridgeToolProbeResult> {
-  const started = Date.now()
-  const prefs = ws.preferences.getPreferences()
-  const endpointRaw =
-    (typeof input.endpoint === 'string' && input.endpoint.trim()) ||
-    prefs.visionEndpoint?.trim() ||
-    process.env.VISION_BASE_URL?.trim() ||
-    process.env.WERDEN_LLM_BASE_URL?.trim() ||
-    ''
-  const model =
-    (typeof input.model === 'string' && input.model.trim()) ||
-    prefs.visionModel?.trim() ||
-    process.env.VISION_MODEL?.trim() ||
-    'deepseek-vl'
-
-  let apiKey = typeof input.apiKey === 'string' ? input.apiKey.trim() : ''
-  if (!apiKey) {
-    const creds = ctx.get('credentials' as never) as CredentialServiceLike | undefined
-    if (creds?.resolve) {
-      for (const name of ['VISION_API_KEY', 'WERDEN_LLM_API_KEY', 'OPENAI_API_KEY', 'DEEPSEEK_API_KEY']) {
-        const val = await resolveOptionalCredential(creds, name)
-        if (val) {
-          apiKey = val
-          break
-        }
-      }
-    }
-  }
-
-  if (!endpointRaw) {
-    const catalogSource = resolveHostModelCatalog<HostModelCatalog>(ctx, host)
-    if (catalogSource) {
-      try {
-        const catalog = await catalogSource.read()
-        const account = ctx.get('werdenAccount' as never) as {
-          providerId?: string
-          getSnapshotSummary?: (sig?: AbortSignal) => Promise<{ status?: string }>
-        } | undefined
-        const excludeProviders = new Set<string>()
-        if (account?.getSnapshotSummary) {
-          try {
-            const snap = await account.getSnapshotSummary(signal)
-            if (snap?.status !== 'authenticated') {
-              excludeProviders.add(account.providerId || 'werden-cloud')
-            }
-          } catch (error) {
-            void error
-            excludeProviders.add(account.providerId || 'werden-cloud')
-          }
-        }
-        const nativeVision = findHostNativeVisionModel(catalog, { excludeProviders })
-        if (nativeVision) {
-          return {
-            ready: true,
-            degraded: false,
-            code: 'HOST_NATIVE_VISION',
-            detail: `已就绪 · 复用 DSH 原生多模态模型（${nativeVision.name} 支持图像输入，无需另填外部 VLM Key）`,
-            latencyMs: Date.now() - started,
-            metadata: {
-              provider: nativeVision.provider,
-              model: nativeVision.id,
-              inputModalities: nativeVision.inputModalities ?? ['text', 'image'],
-            },
-          }
-        }
-      } catch (error) {
-        // Catalog unavailable; fall back to credential check below.
-        void error
-      }
-    }
-    return {
-      ready: Boolean(apiKey),
-      degraded: !apiKey,
-      code: apiKey ? 'VISION_GLOBAL_FALLBACK' : 'VISION_ENDPOINT_UNCONFIGURED',
-      detail: apiKey
-        ? '未指定独立视觉地址，将沿用全局对话模型配置。'
-        : '尚未配置视觉服务地址或密钥，可留空沿用全局多模态模型。',
-      latencyMs: Date.now() - started,
-    }
-  }
-
-  if (!/^https?:\/\//i.test(endpointRaw)) {
-    return {
-      ready: false,
-      degraded: true,
-      code: 'VISION_INVALID_URL',
-      detail: '视觉服务地址必须以 http:// 或 https:// 开头。',
-      latencyMs: Date.now() - started,
-    }
-  }
-
-  const base = endpointRaw.replace(/\/+$/, '')
-  const url = base.endsWith('/chat/completions') ? base : `${base}/chat/completions`
-  const active = AbortSignal.any([signal, AbortSignal.timeout(15_000)])
-  try {
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-    if (apiKey) headers.Authorization = `Bearer ${apiKey}`
-    const res = await fetch(url, {
-      method: 'POST',
-      headers,
-      signal: active,
-      body: JSON.stringify({
-        model,
-        max_tokens: 16,
-        messages: [
-          {
-            role: 'user',
-            content: [
-              { type: 'text', text: 'Reply OK.' },
-              { type: 'image_url', image_url: { url: ONE_BY_ONE_PNG_DATA_URL } },
-            ],
-          },
-        ],
-      }),
-    })
-    const latencyMs = Date.now() - started
-    if (res.ok) {
-      return {
-        ready: true,
-        degraded: false,
-        code: 'VISION_OK',
-        detail: `视觉服务连通正常（${model} · ${latencyMs}ms）`,
-        latencyMs,
-        metadata: { endpoint: base, model },
-      }
-    }
-    const code = res.status === 401 || res.status === 403 ? 'VISION_AUTH_FAILED' : 'VISION_HTTP_ERROR'
-    return {
-      ready: false,
-      degraded: true,
-      code,
-      detail:
-        code === 'VISION_AUTH_FAILED'
-          ? `视觉服务鉴权失败（HTTP ${res.status}），请检查 API Key。`
-          : `视觉服务返回 HTTP ${res.status}，请检查服务地址与模型名。`,
-      latencyMs,
-    }
-  } catch (err) {
-    signal.throwIfAborted()
-    return {
-      ready: false,
-      degraded: true,
-      code: 'VISION_UNREACHABLE',
-      detail: `无法连接视觉服务：${err instanceof Error ? err.message : String(err)}`,
-      latencyMs: Date.now() - started,
-    }
-  }
+  return route === 'settings/python/probe' || route === 'settings/math/probe'
 }
 
 export async function probePythonOcr(
@@ -380,14 +193,12 @@ export async function handleToolProbeRoute(
   method: string,
   readBody: () => Promise<Record<string, unknown>>,
   signal: AbortSignal,
-  host?: ModelHost,
 ): Promise<BridgeToolProbeResult> {
   if (method !== 'POST') {
     return { ready: false, degraded: true, code: 'METHOD_NOT_ALLOWED', detail: '仅支持 POST 探测' }
   }
   const data = await readBody()
   signal.throwIfAborted()
-  if (route === 'settings/vision/test') return probeVisionEndpoint(ctx, ws, data, signal, host)
   if (route === 'settings/python/probe') return probePythonOcr(ctx, ws, data, signal)
   return probeMathLean(ws, data, signal)
 }

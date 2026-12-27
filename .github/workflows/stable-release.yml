@@ -3,7 +3,17 @@ name: Stable Release
 # Manual one-click stable release:
 #   P0/release-blocker gate -> bump root + 24 packages -> CHANGELOG -> full gate/pack
 #   -> release PR -> merge -> annotated tag vX.Y.Z -> draft GitHub Release ->
-#   upload + verify every asset -> publish (not Latest) -> mark Latest after success.
+#   upload + verify every asset -> publish (not Latest) -> mark Latest after success
+#   -> npm: publish the same 24 Release tarballs with OIDC + provenance, read back.
+#
+# Jobs (least privilege; only npm-publish gets id-token: write):
+#   stable-release        ubuntu   bump, gate, release:check, pack (read-only, nothing pushed)
+#   prebuilt-distribution windows  audited prebuilt distribution commit D for win32/x64, the
+#                                  same target as v0.2.0; D is a local orphan commit handed on
+#                                  as a git bundle artifact (kept 7 days for QA)
+#   stable-publish        ubuntu   release PR, merge, tag -> D, draft/verify/publish/Latest
+#   npm-publish           ubuntu   npm publish --dry-run / OIDC publish + read-back
+# The distribution tool plans for the platform it runs on, so D must be built on Windows.
 #
 # Repository settings assumed (see docs/operations/release-automation.md):
 #   - ruleset protects refs/tags/v* from update/deletion
@@ -13,8 +23,16 @@ name: Stable Release
 # Safe defaults: manual dispatch defaults dry_run=true. For a full automated
 # one-click release pass dry_run=false and auto_publish=true. auto_publish=true
 # requires secrets.RELEASE_BOT_TOKEN so the release PR can trigger checks and be
-# merged in the same run; it never uses a token in logs. npm publishing is NOT
-# part of this workflow yet (open decision).
+# merged in the same run; it never uses a token in logs.
+#
+# npm (job `npm-publish`, environment `npm-publish`, OIDC trusted publishing):
+#   dry_run=true                      -> `npm publish --dry-run` on the 24 packed tgz
+#   dry_run=false, auto_publish=true  -> download the published Release assets,
+#     verify SHA256SUMS + manifest, `npm publish <tgz> --provenance --access public`
+#     in dependency order, then read back version + integrity for all 24.
+#   No NPM_TOKEN is used. The private dsh-forum package is never packed or published.
+#   npm trusted publisher per package: YangAeronautics / Werden-Science /
+#   stable-release.yml / environment npm-publish / allowed action: npm publish.
 
 on:
   workflow_dispatch:
@@ -37,7 +55,7 @@ on:
         type: boolean
         default: true
       auto_publish:
-        description: Merge the release PR, tag, publish Release and set Latest after all assets verify
+        description: Merge the release PR, tag, publish Release, set Latest, then publish the same tarballs to npm
         type: boolean
         default: false
 
@@ -53,12 +71,17 @@ jobs:
     name: Cut, validate and publish stable release
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    # Read-only: this job validates and packs; nothing is pushed from here.
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
       issues: read
+    outputs:
+      branch: ${{ steps.meta.outputs.branch }}
+      source_sha: ${{ steps.meta.outputs.source_sha }}
+      head_sha: ${{ steps.stamp.outputs.head_sha }}
+      verified_tree: ${{ steps.stamp.outputs.verified_tree }}
     env:
-      GH_TOKEN: ${{ secrets.RELEASE_BOT_TOKEN || github.token }}
+      GH_TOKEN: ${{ github.token }}
       HAS_RELEASE_BOT_TOKEN: ${{ secrets.RELEASE_BOT_TOKEN != '' }}
       DSH_TARGET: ${{ inputs.dsh_version }}
       DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
@@ -71,7 +94,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-          token: ${{ secrets.RELEASE_BOT_TOKEN || github.token }}
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -88,6 +111,13 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: .github/python/gate-requirements.txt
+
+      # The gate's vitest pipeline runs the market pack Python scripts for real
+      # (cohort_plots.py needs matplotlib). Pinned, wheels only; never skip.
+      - name: Install gate Python dependencies
+        run: python -m pip install --only-binary=":all:" -r .github/python/gate-requirements.txt
 
       # Release scripts (release-version.mjs -> dsh-gate.mjs) import js-yaml and
       # other workspace deps at module load, so install before any of them run.
@@ -188,18 +218,146 @@ jobs:
           GITHUB_SHA="$HEAD_SHA" pnpm run release:pack -- --dsh "$DSH_TARGET"
           node scripts/release-artifacts.mjs verify-dir --dir "dist/release/$VERSION" --version "$VERSION" --json
 
+      - name: Hand packed tarballs to the npm dry-run job
+        if: inputs.dry_run == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-dry-run-release-${{ inputs.version }}
+          path: |
+            dist/release/${{ inputs.version }}/*.tgz
+            dist/release/${{ inputs.version }}/release-manifest.json
+            dist/release/${{ inputs.version }}/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 3
+
+      # The release commit is local only. Hand it (plus the notes) to the
+      # Windows prebuilt job and the publish job as a git bundle on top of
+      # source_sha, which both jobs check out.
+      - name: Hand release commit and notes to downstream jobs
+        shell: bash
+        env:
+          BRANCH: ${{ steps.meta.outputs.branch }}
+          SOURCE_SHA: ${{ steps.meta.outputs.source_sha }}
+          HEAD_SHA: ${{ steps.stamp.outputs.head_sha }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/release-source"
+          mkdir -p "$out"
+          test "$(git rev-parse "refs/heads/$BRANCH")" = "$HEAD_SHA"
+          git bundle create "$out/release-source.bundle" "refs/heads/$BRANCH" "^$SOURCE_SHA"
+          git bundle verify "$out/release-source.bundle"
+          cp "$RUNNER_TEMP/release-notes.md" "$out/release-notes.md"
+
+      - name: Upload release commit and notes
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-source-${{ inputs.version }}
+          path: ${{ runner.temp }}/release-source
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload release pack for the prebuilt and publish jobs
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-pack-${{ inputs.version }}
+          path: |
+            dist/release/${{ inputs.version }}/*.tgz
+            dist/release/${{ inputs.version }}/release-manifest.json
+            dist/release/${{ inputs.version }}/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+
+  prebuilt-distribution:
+    name: Build audited prebuilt distribution (win32/x64)
+    needs: stable-release
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      distribution_commit: ${{ steps.distribution.outputs.distribution_commit }}
+      distribution_tree: ${{ steps.distribution.outputs.distribution_tree }}
+      audit_file_sha256: ${{ steps.distribution.outputs.audit_file_sha256 }}
+    env:
+      VERSION: ${{ inputs.version }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Byte-exact LF sources (the lock and manifest hashes are pinned) and
+      # long node_modules paths in the distribution tree.
+      - name: Configure git for byte-exact checkout
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+
+      - name: Checkout the release base (source_sha) with tags
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.stable-release.outputs.source_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Fetch release commit and notes
+        uses: actions/download-artifact@v4
+        with:
+          name: release-source-${{ inputs.version }}
+          path: ${{ runner.temp }}/release-source
+
+      - name: Fetch release pack
+        uses: actions/download-artifact@v4
+        with:
+          name: release-pack-${{ inputs.version }}
+          path: dist/release/${{ inputs.version }}
+
+      - name: Restore and verify the release commit and pack
+        env:
+          BRANCH: ${{ needs.stable-release.outputs.branch }}
+          HEAD_SHA: ${{ needs.stable-release.outputs.head_sha }}
+          VERIFIED_TREE: ${{ needs.stable-release.outputs.verified_tree }}
+        run: |
+          set -euo pipefail
+          bundle="$(cygpath -m "$RUNNER_TEMP")/release-source/release-source.bundle"
+          git bundle verify "$bundle"
+          git fetch "$bundle" "refs/heads/$BRANCH:refs/heads/$BRANCH"
+          test "$(git rev-parse "refs/heads/$BRANCH")" = "$HEAD_SHA"
+          test "$(git rev-parse "$HEAD_SHA^{tree}")" = "$VERIFIED_TREE"
+          node scripts/release-artifacts.mjs verify-dir --dir "dist/release/$VERSION" --version "$VERSION" --json
+          node -e "if (process.platform !== 'win32' || process.arch !== 'x64') { console.error('prebuilt target must be win32/x64, got ' + process.platform + '/' + process.arch); process.exit(1) }"
+
       - name: Build audited prebuilt distribution commit
         id: distribution
         shell: bash
         env:
           VERSION: ${{ inputs.version }}
-          SOURCE_COMMIT: ${{ steps.stamp.outputs.head_sha }}
+          SOURCE_COMMIT: ${{ needs.stable-release.outputs.head_sha }}
         run: |
           set -euo pipefail
+          tmp="$(cygpath -m "$RUNNER_TEMP")"
+          workspace="$(cygpath -m "$GITHUB_WORKSPACE")"
           release_dir="dist/release/$VERSION"
-          source_dir="$RUNNER_TEMP/werden-release-source"
-          vendor_dir="$RUNNER_TEMP/werden-bundle-vendor"
-          work_dir="$RUNNER_TEMP/werden-dist-$VERSION"
+          source_dir="$tmp/werden-release-source"
+          vendor_dir="$tmp/werden-bundle-vendor"
+          work_dir="$tmp/werden-dist-$VERSION"
           rm -rf "$source_dir" "$vendor_dir" "$work_dir"
           git worktree add --detach "$source_dir" "$SOURCE_COMMIT"
           test -z "$(git -C "$source_dir" status --porcelain)"
@@ -213,7 +371,7 @@ jobs:
             --lock-file "$source_dir/pnpm-lock.yaml" --lock-sha256 "$lock_sha" \
             --dsh-range "$dsh_range" --compile-baseline "$baseline" \
             --source-git-dir "$source_dir" --vendor-dir "$vendor_dir" \
-            --out "$RUNNER_TEMP/werden-vendor.json" > "$RUNNER_TEMP/werden-vendor.stdout.json"
+            --out "$tmp/werden-vendor.json" > "$tmp/werden-vendor.stdout.json"
           node scripts/github-bundle-distribute.mjs \
             --release-dir "$release_dir" --source-commit "$SOURCE_COMMIT" --manifest-sha256 "$manifest_sha" \
             --lock-file "$source_dir/pnpm-lock.yaml" --lock-sha256 "$lock_sha" \
@@ -221,9 +379,9 @@ jobs:
             --source-git-dir "$source_dir" --vendor-dir "$vendor_dir" \
             --python python --license-supplements scripts/github-bundle-license-supplements.json \
             --license-supplements-sha256 "$supplements_sha" \
-            --work-dir "$work_dir" --repo-dir "$GITHUB_WORKSPACE" \
-            --out-json "$RUNNER_TEMP/werden-distribution.json" > "$RUNNER_TEMP/werden-distribution.stdout.json"
-          node - "$RUNNER_TEMP/werden-distribution.json" >> "$GITHUB_OUTPUT" <<'NODE'
+            --work-dir "$work_dir" --repo-dir "$workspace" \
+            --out-json "$tmp/werden-distribution.json" > "$tmp/werden-distribution.stdout.json"
+          node - "$tmp/werden-distribution.json" >> "$GITHUB_OUTPUT" <<'NODE'
           import { readFileSync } from 'node:fs'
           const r = JSON.parse(readFileSync(process.argv[2], 'utf8'))
           for (const key of ['distributionCommit', 'distributionTree', 'files', 'totalBytes', 'auditFileSha256', 'sourceCommit', 'version']) {
@@ -231,7 +389,7 @@ jobs:
             console.log(`${outKey}=${r[key]}`)
           }
           NODE
-          node - "$RUNNER_TEMP/werden-distribution.json" >> "$GITHUB_STEP_SUMMARY" <<'NODE'
+          node - "$tmp/werden-distribution.json" >> "$GITHUB_STEP_SUMMARY" <<'NODE'
           import { readFileSync } from 'node:fs'
           const r = JSON.parse(readFileSync(process.argv[2], 'utf8'))
           console.log('### Audited prebuilt distribution')
@@ -242,12 +400,67 @@ jobs:
           console.log(`- Audit SHA-256: \`${r.auditFileSha256}\``)
           NODE
 
+      - name: Compare distribution layout with v0.2.0
+        env:
+          DIST_COMMIT: ${{ steps.distribution.outputs.distribution_commit }}
+        run: |
+          set -euo pipefail
+          target="$(git show "$DIST_COMMIT:github-bundle-source.json" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const t=JSON.parse(s).target;process.stdout.write(t.os+'/'+t.cpu+(t.libc?'/'+t.libc:''))})")"
+          if [ "$target" != "win32/x64" ]; then echo "::error::distribution target $target != win32/x64"; exit 1; fi
+          git ls-tree --name-only "$DIST_COMMIT" | sort > "$RUNNER_TEMP/top-new.txt"
+          {
+            echo "### Prebuilt layout vs v0.2.0"
+            echo "- Target: \`$target\`"
+            echo "- Top level (this build): $(tr '\n' ' ' < "$RUNNER_TEMP/top-new.txt")"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if git rev-parse -q --verify "refs/tags/v0.2.0^{commit}" >/dev/null; then
+            base="$(git rev-parse "refs/tags/v0.2.0^{commit}")"
+            base_target="$(git show "$base:github-bundle-source.json" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const t=JSON.parse(s).target;process.stdout.write(t.os+'/'+t.cpu+(t.libc?'/'+t.libc:''))})")"
+            git ls-tree --name-only "$base" | sort > "$RUNNER_TEMP/top-base.txt"
+            if [ "$base_target" != "$target" ]; then echo "::error::target $target differs from v0.2.0 ($base_target)"; exit 1; fi
+            {
+              echo "- v0.2.0 target: \`$base_target\`; top level: $(tr '\n' ' ' < "$RUNNER_TEMP/top-base.txt")"
+              echo "- Top-level diff (v0.2.0 -> this build):"
+              echo '```'
+              diff "$RUNNER_TEMP/top-base.txt" "$RUNNER_TEMP/top-new.txt" || true
+              echo '```'
+              echo "- Files: v0.2.0 $(git ls-tree -r --name-only "$base" | wc -l), this build $(git ls-tree -r --name-only "$DIST_COMMIT" | wc -l)"
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- v0.2.0 tag not available; layout comparison skipped" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # D is an orphan commit in this runner's object store only. A git bundle
+      # carries it byte-exactly to the publish job and to QA (git fetch <bundle>).
+      - name: Package the distribution commit for QA and the publish job
+        env:
+          DIST_COMMIT: ${{ steps.distribution.outputs.distribution_commit }}
+        run: |
+          set -euo pipefail
+          tmp="$(cygpath -m "$RUNNER_TEMP")"
+          out="$tmp/prebuilt-distribution"
+          mkdir -p "$out"
+          git update-ref refs/werden/distribution "$DIST_COMMIT"
+          git bundle create "$out/prebuilt-distribution.bundle" refs/werden/distribution
+          git bundle verify "$out/prebuilt-distribution.bundle"
+          work_dir="$tmp/werden-dist-$VERSION"
+          cp "$tmp/werden-distribution.json" "$tmp/werden-vendor.json" "$out/"
+          cp "$work_dir/build.json" "$work_dir/audit.json" "$work_dir/tree.sha256sums" "$out/"
+          (cd "$out" && sha256sum prebuilt-distribution.bundle > prebuilt-distribution.bundle.sha256)
+
+      - name: Upload prebuilt distribution (git bundle + audit)
+        uses: actions/upload-artifact@v4
+        with:
+          name: prebuilt-distribution-${{ inputs.version }}
+          path: ${{ runner.temp }}/prebuilt-distribution
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Dry-run summary
         if: inputs.dry_run == true
-        shell: bash
         env:
           VERSION: ${{ inputs.version }}
-          HEAD_SHA: ${{ steps.stamp.outputs.head_sha }}
+          HEAD_SHA: ${{ needs.stable-release.outputs.head_sha }}
           DIST_COMMIT: ${{ steps.distribution.outputs.distribution_commit }}
           DIST_TREE: ${{ steps.distribution.outputs.distribution_tree }}
           DIST_AUDIT: ${{ steps.distribution.outputs.audit_file_sha256 }}
@@ -255,24 +468,94 @@ jobs:
           {
             echo "### Stable release dry-run"
             echo "- Version: \`$VERSION\`"
-            echo "- Release branch (local only): \`${{ steps.meta.outputs.branch }}\`"
+            echo "- Release branch (local only): \`${{ needs.stable-release.outputs.branch }}\`"
             echo "- Commit (local only): \`$HEAD_SHA\`"
             echo "- Prebuilt distribution commit (local only): \`$DIST_COMMIT\`"
             echo "- Prebuilt distribution tree: \`$DIST_TREE\`"
             echo "- Prebuilt audit SHA-256: \`$DIST_AUDIT\`"
+            echo "- Prebuilt target: win32/x64 (built on windows-latest; artifact \`prebuilt-distribution-$VERSION\`, 7 days)"
             echo "- Artifacts verified at \`dist/release/$VERSION\`"
             echo "- No branch was pushed, no PR was opened, no tag or Release was created."
           } >> "$GITHUB_STEP_SUMMARY"
           echo "[PASS] stable dry-run complete for $VERSION; no external writes performed."
 
-      - name: Push release branch and open release PR
-        id: pr
-        if: inputs.dry_run != true
+  stable-publish:
+    name: Open release PR, merge, tag and publish the GitHub Release
+    needs: [stable-release, prebuilt-distribution]
+    if: inputs.dry_run != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ secrets.RELEASE_BOT_TOKEN || github.token }}
+      DSH_TARGET: ${{ inputs.dsh_version }}
+    steps:
+      - name: Checkout the release base (source_sha) with tags
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.stable-release.outputs.source_sha }}
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_BOT_TOKEN || github.token }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Fetch release commit and notes
+        uses: actions/download-artifact@v4
+        with:
+          name: release-source-${{ inputs.version }}
+          path: ${{ runner.temp }}/release-source
+
+      - name: Fetch release pack
+        uses: actions/download-artifact@v4
+        with:
+          name: release-pack-${{ inputs.version }}
+          path: dist/release/${{ inputs.version }}
+
+      - name: Fetch prebuilt distribution
+        uses: actions/download-artifact@v4
+        with:
+          name: prebuilt-distribution-${{ inputs.version }}
+          path: ${{ runner.temp }}/prebuilt-distribution
+
+      - name: Restore release commit and distribution commit
         shell: bash
         env:
           VERSION: ${{ inputs.version }}
-          BRANCH: ${{ steps.meta.outputs.branch }}
-          HEAD_SHA: ${{ steps.stamp.outputs.head_sha }}
+          BRANCH: ${{ needs.stable-release.outputs.branch }}
+          HEAD_SHA: ${{ needs.stable-release.outputs.head_sha }}
+          VERIFIED_TREE: ${{ needs.stable-release.outputs.verified_tree }}
+          DIST_COMMIT: ${{ needs.prebuilt-distribution.outputs.distribution_commit }}
+          DIST_TREE: ${{ needs.prebuilt-distribution.outputs.distribution_tree }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          src="$RUNNER_TEMP/release-source/release-source.bundle"
+          git bundle verify "$src"
+          git fetch "$src" "refs/heads/$BRANCH:refs/heads/$BRANCH"
+          test "$(git rev-parse "refs/heads/$BRANCH")" = "$HEAD_SHA"
+          test "$(git rev-parse "$HEAD_SHA^{tree}")" = "$VERIFIED_TREE"
+          cp "$RUNNER_TEMP/release-source/release-notes.md" "$RUNNER_TEMP/release-notes.md"
+          dist="$RUNNER_TEMP/prebuilt-distribution"
+          (cd "$dist" && sha256sum --check --strict prebuilt-distribution.bundle.sha256)
+          git bundle verify "$dist/prebuilt-distribution.bundle"
+          git fetch "$dist/prebuilt-distribution.bundle" "refs/werden/distribution:refs/werden/distribution"
+          test "$(git rev-parse refs/werden/distribution)" = "$DIST_COMMIT"
+          test "$(git rev-parse "$DIST_COMMIT^{tree}")" = "$DIST_TREE"
+          node scripts/release-artifacts.mjs verify-dir --dir "dist/release/$VERSION" --version "$VERSION" --json
+
+      - name: Push release branch and open release PR
+        id: pr
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          BRANCH: ${{ needs.stable-release.outputs.branch }}
+          HEAD_SHA: ${{ needs.stable-release.outputs.head_sha }}
         run: |
           set -euo pipefail
           git push origin "refs/heads/$BRANCH"
@@ -310,12 +593,12 @@ jobs:
 
       - name: Merge release PR (auto_publish only)
         id: merge
-        if: inputs.dry_run != true && inputs.auto_publish == true
+        if: inputs.auto_publish == true
         shell: bash
         env:
           PR_NUM: ${{ steps.pr.outputs.pr_num }}
           PR_HEAD_SHA: ${{ steps.pr.outputs.pr_head_sha }}
-          VERIFIED_TREE: ${{ steps.stamp.outputs.verified_tree }}
+          VERIFIED_TREE: ${{ needs.stable-release.outputs.verified_tree }}
         run: |
           set -euo pipefail
           checks_count=0
@@ -341,13 +624,13 @@ jobs:
           echo "Merged PR #$PR_NUM at $merge_sha (tree $merged_tree)."
 
       - name: Push stable release tag
-        if: inputs.dry_run != true && inputs.auto_publish == true
+        if: inputs.auto_publish == true
         shell: bash
         env:
           VERSION: ${{ inputs.version }}
           MERGE_SHA: ${{ steps.merge.outputs.merge_sha }}
-          DIST_COMMIT: ${{ steps.distribution.outputs.distribution_commit }}
-          DIST_TREE: ${{ steps.distribution.outputs.distribution_tree }}
+          DIST_COMMIT: ${{ needs.prebuilt-distribution.outputs.distribution_commit }}
+          DIST_TREE: ${{ needs.prebuilt-distribution.outputs.distribution_tree }}
         run: |
           set -euo pipefail
           git fetch origin main --tags --force
@@ -367,7 +650,7 @@ jobs:
           fi
 
       - name: Create draft stable Release and upload all assets
-        if: inputs.dry_run != true && inputs.auto_publish == true
+        if: inputs.auto_publish == true
         shell: bash
         env:
           VERSION: ${{ inputs.version }}
@@ -379,7 +662,7 @@ jobs:
           gh release upload "$tag" "dist/release/$VERSION"/*
 
       - name: Verify draft assets before publishing
-        if: inputs.dry_run != true && inputs.auto_publish == true
+        if: inputs.auto_publish == true
         shell: bash
         env:
           VERSION: ${{ inputs.version }}
@@ -392,7 +675,7 @@ jobs:
             < "$RUNNER_TEMP/releases.json"
 
       - name: Publish stable Release (not Latest yet), verify immutability, then mark Latest
-        if: inputs.dry_run != true && inputs.auto_publish == true
+        if: inputs.auto_publish == true
         shell: bash
         env:
           VERSION: ${{ inputs.version }}
@@ -434,3 +717,138 @@ jobs:
             echo "- Latest verified: \`$latest_tag\`"
           } >> "$GITHUB_STEP_SUMMARY"
           echo "[PASS] stable release $tag published and marked Latest after asset verification."
+
+  npm-publish:
+    name: Publish the Release tarballs to npm (OIDC trusted publishing)
+    needs: [stable-release, prebuilt-distribution, stable-publish]
+    # stable-publish is skipped in dry-run; !cancelled() lets this job still
+    # evaluate, and every upstream result is checked explicitly.
+    if: >-
+      !cancelled() && needs.stable-release.result == 'success' && needs.prebuilt-distribution.result == 'success' &&
+      (inputs.dry_run == true || (inputs.auto_publish == true && needs.stable-publish.result == 'success'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+      DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
+    steps:
+      - name: Checkout main (scripts only)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Setup Node.js 24 (npm >= 11.5.1 for OIDC trusted publishing)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Refuse long-lived npm tokens; check npm CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          # setup-node with registry-url exports this fixed placeholder (not a
+          # credential); OIDC trusted publishing replaces it. Anything else is refused.
+          if [ -n "${NPM_TOKEN:-}" ] || { [ -n "${NODE_AUTH_TOKEN:-}" ] && [ "${NODE_AUTH_TOKEN}" != "XXXXX-XXXXX-XXXXX-XXXXX" ]; }; then
+            echo "::error::refusing to run with a long-lived npm token; OIDC trusted publishing must be the only npm credential"
+            exit 1
+          fi
+          npm_version="$(npm --version)"
+          node -e "const [a,b,c]=process.argv[1].split('.').map(Number); if (a<11||(a===11&&(b<5||(b===5&&c<1)))) { console.error('npm '+process.argv[1]+' < 11.5.1'); process.exit(1) }" "$npm_version"
+          echo "npm $npm_version"
+
+      - name: Fetch packed tarballs (dry-run)
+        if: inputs.dry_run == true
+        uses: actions/download-artifact@v4
+        with:
+          name: npm-dry-run-release-${{ inputs.version }}
+          path: ${{ runner.temp }}/release-assets
+
+      - name: Fetch published Release assets (publish)
+        if: inputs.dry_run != true
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > "$RUNNER_TEMP/release.json"
+          node -e "const r=require(process.argv[1]); if (r.draft||r.prerelease||r.immutable!==true) { console.error('::error::Release '+r.tag_name+' must be published, stable and immutable'); process.exit(1) }" "$RUNNER_TEMP/release.json"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/release-assets" \
+            --pattern '*.tgz' --pattern 'release-manifest.json' --pattern 'SHA256SUMS'
+
+      - name: Verify assets and build publish order
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/release-assets"
+          (cd "$dir" && sha256sum --check --strict SHA256SUMS)
+          if ls "$dir" | grep -q 'dsh-forum'; then echo "::error::private dsh-forum must never be published"; exit 1; fi
+          node scripts/npm-publish-plan.mjs --dir "$dir" --version "$VERSION" > "$RUNNER_TEMP/publish-order.txt"
+          test "$(wc -l < "$RUNNER_TEMP/publish-order.txt")" -eq 24
+          echo "[PASS] 24 tarballs match SHA256SUMS and release-manifest.json"
+
+      - name: npm publish (dry-run or OIDC with provenance) in dependency order
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/release-assets"
+          published=0; skipped=0
+          while IFS= read -r tarball; do
+            [ -z "$tarball" ] && continue
+            name="$(node -e "const m=require(process.argv[1]); process.stdout.write(m.packages.find(p=>p.tarball===process.argv[2]).name)" "$dir/release-manifest.json" "$tarball")"
+            if [ "$DRY_RUN" = "true" ]; then
+              npm publish "$dir/$tarball" --dry-run --provenance --access public --tag latest
+              published=$((published + 1))
+              continue
+            fi
+            if npm view "$name@$VERSION" version >/dev/null 2>&1; then
+              echo "[SKIP] $name@$VERSION already on npm (immutable); integrity is checked in read-back"
+              skipped=$((skipped + 1))
+              continue
+            fi
+            npm publish "$dir/$tarball" --provenance --access public --tag latest
+            published=$((published + 1))
+          done < "$RUNNER_TEMP/publish-order.txt"
+          {
+            echo "### npm (dry_run=$DRY_RUN)"
+            echo "- Processed: $published, already on npm: $skipped (of 24); private dsh-forum excluded"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Read back npm version, integrity and provenance
+        if: inputs.dry_run != true
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/release-assets"
+          for attempt in 1 2 3 4 5 6; do
+            if node scripts/npm-publish-plan.mjs --dir "$dir" --version "$VERSION" --verify-registry > "$RUNNER_TEMP/npm-readback.json"; then
+              cat "$RUNNER_TEMP/npm-readback.json"
+              echo "[PASS] 24 packages @$VERSION on npm match the Release assets and carry provenance" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "read-back attempt $attempt not yet consistent; retrying in 20s"
+            sleep 20
+          done
+          cat "$RUNNER_TEMP/npm-readback.json" || true
+          echo "::error::npm read-back did not match the Release assets (existing npm versions are never overwritten)"
+          exit 1
+
+      - name: Mark npm NOT in sync with the GitHub Release (on failure)
+        if: failure() && inputs.dry_run != true
+        shell: bash
+        run: |
+          {
+            echo "### ⚠ npm NOT in sync with GitHub Release v$VERSION"
+            echo "- The GitHub Release v$VERSION is already published and immutable; it is NOT rolled back or modified."
+            echo "- npm versions that already exist are never overwritten; a version whose bytes differ from the Release asset is reported, not replaced."
+            echo "- Republish: fix the cause (e.g. a missing Trusted Publisher), then use **Re-run failed jobs** on this run."
+            echo "  Only this npm job runs again; the release job is not repeated. Packages already on npm are skipped, the rest are"
+            echo "  published from the same Release assets, and the read-back runs again. See docs/operations/release-runbook.md §1.4 step 5."
+            echo "- Record the npm out-of-sync window in the release REPORT."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::npm is NOT in sync with GitHub Release v$VERSION; see the step summary for the republish procedure"

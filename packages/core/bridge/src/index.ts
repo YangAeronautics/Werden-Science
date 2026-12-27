@@ -316,7 +316,6 @@ function reply(res: ServerResponse, status: number, data: unknown) {
 }
 
 interface AccountSnapshotProvider {
-  readonly providerId?: string
   readonly getSnapshotSummary?: (signal?: AbortSignal) => Promise<AccountSnapshotSummary>
 }
 
@@ -335,7 +334,6 @@ async function readOptionalAccountSnapshot(
     return {
       status: 'offline_degraded',
       apiConfigured: true,
-      providerId: typeof provider.providerId === 'string' && provider.providerId ? provider.providerId : 'werden-cloud',
       degradedReason: err instanceof Error ? err.message : String(err),
     }
   }
@@ -521,7 +519,7 @@ export function apply(ctx: Context, options: BridgeOptions = {}) {
           signal,
         )
       } else if (isToolProbeRoute(route)) {
-        value = await handleToolProbeRoute(ctx, ws, route, req.method ?? '', () => body(req), signal, host as unknown as ModelHost)
+        value = await handleToolProbeRoute(ctx, ws, route, req.method ?? '', () => body(req), signal)
       } else if (isIngestAndEnginesRoute(route)) {
         const source = catalogSource()
         value = await handleIngestAndEngines(ctx, ws, route, req.method ?? '', () => body(req), signal, source ? () => source.read() : undefined)

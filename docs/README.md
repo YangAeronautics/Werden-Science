@@ -18,6 +18,7 @@ For the open-source overview, installation, and feature tour, see the root [READ
 | [`docs/architecture/research-workbench-contract.md`](architecture/research-workbench-contract.md) | Research workbench screen & component contracts (`block-research-workbench`) |
 | [`docs/architecture/dsh-host-contract.md`](architecture/dsh-host-contract.md) | **DSH host contract cheat sheet** (evidence-backed source of truth for all DSH host extension points) |
 | [`docs/architecture/ecosystem-roadmap.md`](architecture/ecosystem-roadmap.md) | 4-tier plugin ecosystem (L0–L3), external open-source adoption matrix, and 8-step vertical plugin SOP |
+| [`docs/architecture/forum-and-community.md`](architecture/forum-and-community.md) | Flarum 论坛与社区基线：主题源码与预览、统一 OIDC 直接登录、`forum-auth` 适配器、原生论坛壳状态与本地验证 |
 | [`docs/architecture/workspace-spec.md`](architecture/workspace-spec.md) | Two-level monorepo topology (`packages/<group>/<pkg>`) and Host/Client dual-target build pipeline |
 | [`docs/architecture/science-storage-layout.md`](architecture/science-storage-layout.md) | Physical storage layout and SQLite WAL fact database conventions |
 | [`docs/architecture/experiment-runner-and-asset-registry.md`](architecture/experiment-runner-and-asset-registry.md) | Managed experiment runner, protocol locking, and asset registry |
@@ -52,7 +53,7 @@ Every package follows the strict two-level layout `packages/<group>/<pkg>` and i
 | **L2 Global** | [`packages/global/calc`](../packages/global/calc/) | `@werden-science/dsh-calc` | Standalone exact rational arithmetic, unit conversion, and date plugin for any DSH session |
 | **L2 Global** | [`packages/global/insights`](../packages/global/insights/) | `@werden-science/dsh-insights` | Local research session telemetry and trajectory insights |
 | **L2 Global** | [`packages/global/knowledge`](../packages/global/knowledge/) | `@werden-science/dsh-knowledge` | Local cross-paper domain knowledge, contribution cards, and living research threads |
-| **L2 Account** | [`packages/account/core`](../packages/account/core/) | `@werden-science/dsh-account` | Optional account service and multi-protocol LLM provider adapter |
+| **L2 Account** | [`packages/account/core`](../packages/account/core/) | `@werden-science/dsh-account` | Optional research account service (standard OIDC sign-in) |
 | **L3 Domain** | [`packages/literature/core`](../packages/literature/core/) | `@werden-science/dsh-literature` | Literature search, citation verification, evidence audit, and shared library catalog |
 | **L3 Domain** | [`packages/literature/scansci`](../packages/literature/scansci/) | `@werden-science/dsh-scansci` | Authorized institutional ScanSci PDF acquisition and library ingestion |
 | **L3 Domain** | [`packages/ideation/core`](../packages/ideation/core/) | `@werden-science/dsh-ideation` | Role-isolated idea generation, FINER blind review, adversarial attack, and hypothesis contracts |

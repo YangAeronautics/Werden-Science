@@ -585,7 +585,7 @@ export async function handleMaterialsAndGlossary(
           .answerMaterialQuestion(fallbackMatId, contextualQ, signal, historyTurns)
           .catch(rethrowMaterialServiceError)
       }
-      const persistableDegradedReasons = new Set(['TEXT_ONLY_QA', 'NON_VISION_MODEL_FALLBACK'])
+      const persistableDegradedReasons = new Set(['TEXT_ONLY_QA', 'NON_MULTIMODAL_MODEL_FALLBACK'])
       const isPersistableAnswer =
         Boolean(res.answer.trim()) && (!res.degraded || (typeof res.reason === 'string' && persistableDegradedReasons.has(res.reason)))
       if (!isPersistableAnswer) {
@@ -737,7 +737,7 @@ export async function handleMaterialsAndGlossary(
       cached: false,
       degraded: true,
       reason: 'NO_MODEL_CONFIGURED',
-      message: '未找到可靠公开术语来源且全局 AI 释义模型未配置，请在模型设置中配置后重试。',
+      message: '未找到可靠公开术语来源且 DSH 当前没有可用对话模型，请在 DSH 设置中配置模型后重试。',
     }
   }
 
@@ -901,7 +901,7 @@ export async function handleMaterialsAndGlossary(
         throw new MaterialRouteError(
           503,
           'MATERIAL_LLM_UNAVAILABLE',
-          '看图问答大模型服务未挂载，请先在模型设置中配置可用网关后再提问。',
+          '看图问答需要可用的多模态模型；当前无法调用 DSH 模型，请先在 DSH 设置中配置可用模型后重试。',
         )
       }
       const history = parseQaHistory(data.history)

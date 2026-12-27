@@ -53,7 +53,6 @@ it('injects MinerU official API key application link and DigUp auto-download ban
           data: {
             credentials: {
               mineruApiKey: { configured: false },
-              visionApiKey: { configured: false },
             },
           },
         }),

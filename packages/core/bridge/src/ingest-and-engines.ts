@@ -42,18 +42,14 @@ function invalid(): never { throw new EngineRouteError(400, 'INVALID_ARGS', '无
 function keys(data: Body, allowed: string[]) { if (Object.keys(data).some(k => !allowed.includes(k))) invalid() }
 const keyRefs = {
   mineruApiKey: credentialRef('MINERU_API_KEY'),
-  visionApiKey: credentialRef('VISION_API_KEY'),
-  imageGenApiKey: credentialRef('IMAGE_GEN_API_KEY'),
 }
 const activeDigupProbes = new WeakSet<WerdenWorkspaceService>()
 const noDigup = { tier: 'R0', mode: 'keyword', degraded: true, reason: 'DigUp 不可用，使用关键词检索' } as const
-const prefsKeys = ['mineruChannel', 'autoIngest', 'allowCloudUpload', 'digupDownloadSource', 'defaultModel', 'visionModel',
-  'visionEndpoint', 'imageGenModel', 'imageGenEndpoint', 'figureVectorizeModel', 'figureVectorizeEffort',
+const prefsKeys = ['mineruChannel', 'autoIngest', 'allowCloudUpload', 'digupDownloadSource', 'defaultModel',
   'localMineruCommand', 'pythonCommand', 'scholarMailto', 'maxSearchResults',
   'leanCommand', 'lakeProjectDir', 'tavottoCommand', 'claudeExecutable', 'codexExecutable', 'digupCommand']
 const prefValues: Record<string, readonly unknown[]> = {
   mineruChannel: ['auto', 'local', 'cloud', 'text-only'], digupDownloadSource: ['huggingface', 'hf-mirror', 'local'],
-  figureVectorizeEffort: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'],
   autoIngest: [true, false], allowCloudUpload: [true, false],
   domainKnowledgeAutoExtract: [true, false], domainKnowledgeDefaultInChat: [true, false],
 }
@@ -122,12 +118,7 @@ async function engineSettings(ctx: Context, ws: WerdenWorkspaceService, data: Bo
       if (Object.keys(data).length !== 1 || (secret !== null && (typeof secret !== 'string' || !secret.trim() || secret.length > 8192))) invalid()
       if (!credentials) throw new EngineRouteError(503, 'CREDENTIALS_UNAVAILABLE', '宿主凭据服务不可用')
       if (key === 'mineruApiKey') writtenMineru = await writeMineru(credentials, secret, signal)
-      else {
-        try {
-          if (secret === null) await credentials.unset(keyRefs[key])
-          else await credentials.set(keyRefs[key], secret)
-        } catch (cause) { throw new EngineRouteError(503, 'CREDENTIAL_WRITE_FAILED', '宿主未能保存凭据', cause) }
-      }
+      else invalid()
     } else {
       const patch: Body = {}
       for (const [k, v] of Object.entries(data)) {
@@ -153,27 +144,19 @@ async function engineSettings(ctx: Context, ws: WerdenWorkspaceService, data: Bo
   }
   signal.throwIfAborted()
   let degraded = !credentials
-  async function presence(key: keyof typeof keyRefs) {
+  const mineruApiKey = writtenMineru ?? await (async () => {
     try {
-      const info = await credentials?.describe(keyRefs[key])
+      const info = await credentials?.describe(keyRefs.mineruApiKey)
       if (typeof info?.configured !== 'boolean') { degraded = true; return { configured: false } }
-      if (key === 'mineruApiKey') return mineruPresence(info)
-      return info.configured ? { configured: true, maskedHint: '••••••••' } : { configured: false }
+      return mineruPresence(info)
     } catch { degraded = true; return { configured: false } }
-  }
-  const [mineruApiKey, visionApiKey, imageGenApiKey] = await Promise.all([
-    writtenMineru ?? presence('mineruApiKey'),
-    presence('visionApiKey'),
-    presence('imageGenApiKey'),
-  ])
+  })()
   signal.throwIfAborted()
   const p = ws.preferences.getPreferences()
   const digup = modelStatus(ctx, ws)
-  return { mineruApiKey, visionApiKey, imageGenApiKey, autoIngest: p.autoIngest ?? true, allowCloudUpload: p.allowCloudUpload ?? false,
+  return { mineruApiKey, autoIngest: p.autoIngest ?? true, allowCloudUpload: p.allowCloudUpload ?? false,
     digupDownloadSource: p.digupDownloadSource ?? 'hf-mirror', mineruChannel: p.mineruChannel ?? 'auto',
-    defaultModel: p.defaultModel ?? '', visionModel: p.visionModel ?? '', visionEndpoint: p.visionEndpoint ?? '',
-    imageGenModel: p.imageGenModel ?? '', imageGenEndpoint: p.imageGenEndpoint ?? '',
-    figureVectorizeModel: p.figureVectorizeModel ?? '', figureVectorizeEffort: p.figureVectorizeEffort ?? 'high',
+    defaultModel: p.defaultModel ?? '',
     localMineruCommand: p.localMineruCommand ?? '', pythonCommand: p.pythonCommand ?? '',
     scholarMailto: p.scholarMailto ?? '', maxSearchResults: p.maxSearchResults ?? 20,
     leanCommand: p.leanCommand ?? '', lakeProjectDir: p.lakeProjectDir ?? '', tavottoCommand: p.tavottoCommand ?? '',

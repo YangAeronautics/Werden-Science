@@ -209,7 +209,7 @@ describe('@werden-science/dsh-figure-studio', () => {
     await fiber.await()
 
     expect(registeredDomains.map(d => ({ presetId: d.presetId, extendsPreset: d.extendsPreset, nodeKind: d.nodeKind, toolCount: d.toolCount }))).toEqual([
-      { presetId: 'werden-figures', extendsPreset: undefined, nodeKind: 'figure', toolCount: 10 },
+      { presetId: 'werden-figures', extendsPreset: undefined, nodeKind: 'figure', toolCount: 8 },
       { presetId: 'werden-experiment-figures', extendsPreset: 'werden-experiment', nodeKind: 'experiment', toolCount: 6 },
     ])
     for (const domain of registeredDomains) {
@@ -558,8 +558,6 @@ setInterval(() => {}, 1000)
         'werden_figure_record_audit',
         'werden_figure_freeze',
         'werden_material_image_resolve',
-        'werden_figure_generate_concept',
-        'werden_figure_vectorize_svg',
         'werden_figure_setup_panels',
       ])
       expect(expDomain.tools.map(t => t.name)).toEqual([

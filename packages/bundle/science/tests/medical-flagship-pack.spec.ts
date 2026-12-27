@@ -210,16 +210,16 @@ describe('Wave 5: Creation-Mode-authored Medical Flagship Pack + TCM Sample E2E 
 
       // (a) Read-only bind & dictionary search & immutable holdout lock (SHARE:7)
       const bindRes = await runPy(cohortCli, ['bind', '--cohort', 'ELSA', '--raw-dir', rawDir, '--registry', join(workTmp, 'registry.json')], workTmp)
-      expect(bindRes.status).toBe(0)
+      expect(bindRes.status, `python exited ${bindRes.status}; stderr:\n${bindRes.stderr}`).toBe(0)
       expect(JSON.parse(bindRes.stdout).read_only).toBe(true)
 
       const searchRes = await runPy(cohortCli, ['search', '--concept', 'adl'], workTmp)
-      expect(searchRes.status).toBe(0)
+      expect(searchRes.status, `python exited ${searchRes.status}; stderr:\n${searchRes.stderr}`).toBe(0)
       expect(JSON.parse(searchRes.stdout).counts.codebook).toBeGreaterThan(0)
 
       const lockFile = join(workTmp, 'holdout_lock.json')
       const lockRes = await runPy(cohortCli, ['lock-holdout', '--lock-file', lockFile, '--holdout', 'SHARE:7'], workTmp)
-      expect(lockRes.status).toBe(0)
+      expect(lockRes.status, `python exited ${lockRes.status}; stderr:\n${lockRes.stderr}`).toBe(0)
 
       // (b) Extract disease-free analytic cohort for ELSA discovery
       const elsaExtractedCsv = join(workTmp, 'elsa_extracted.csv')
@@ -245,7 +245,7 @@ describe('Wave 5: Creation-Mode-authored Medical Flagship Pack + TCM Sample E2E 
         ],
         workTmp,
       )
-      expect(extractRes.status).toBe(0)
+      expect(extractRes.status, `python exited ${extractRes.status}; stderr:\n${extractRes.stderr}`).toBe(0)
       buildWideAnalyticFromExtractedIds(elsaRawCsv, elsaExtractedCsv, elsaAnalyticCsv)
 
       // (c) MVP Stratified Pilot (T0 -> T3 + BH-FDR q-value + 100% negative/eliminated retention)
@@ -309,7 +309,7 @@ describe('Wave 5: Creation-Mode-authored Medical Flagship Pack + TCM Sample E2E 
         ],
         workTmp,
       )
-      expect(pilotRes.status).toBe(0)
+      expect(pilotRes.status, `python exited ${pilotRes.status}; stderr:\n${pilotRes.stderr}`).toBe(0)
       const ledger = JSON.parse(readFileSync(pilotLedgerJson, 'utf8')) as {
         negative_retained: boolean
         records: Array<{ id: string; status: string; reason?: string; effect_hr?: number; q_value?: number; rd_per_100?: number }>
@@ -348,7 +348,7 @@ describe('Wave 5: Creation-Mode-authored Medical Flagship Pack + TCM Sample E2E 
         ],
         workTmp,
       )
-      expect(shareExtract.status).toBe(0)
+      expect(shareExtract.status, `python exited ${shareExtract.status}; stderr:\n${shareExtract.stderr}`).toBe(0)
       buildWideAnalyticFromExtractedIds(shareRawCsv, shareExtractedCsv, shareAnalyticCsv)
 
       const sapJson = join(workTmp, 'sap_frozen.json')
@@ -382,7 +382,7 @@ describe('Wave 5: Creation-Mode-authored Medical Flagship Pack + TCM Sample E2E 
         ],
         workTmp,
       )
-      expect(formalRes.status).toBe(0)
+      expect(formalRes.status, `python exited ${formalRes.status}; stderr:\n${formalRes.stderr}`).toBe(0)
       const formalSummary = JSON.parse(formalRes.stdout) as {
         runtime: string
         n_total: number
@@ -413,7 +413,7 @@ describe('Wave 5: Creation-Mode-authored Medical Flagship Pack + TCM Sample E2E 
         ],
         workTmp,
       )
-      expect(plotsRes.status).toBe(0)
+      expect(plotsRes.status, `python exited ${plotsRes.status}; stderr:\n${plotsRes.stderr}`).toBe(0)
       const plotsSummary = JSON.parse(plotsRes.stdout) as {
         table1_md: string
         figures: { strobe_flow: { svg: string; count_identity_ok: boolean }; timeline: { svg: string }; forest_rd: { svg: string } }
@@ -440,7 +440,7 @@ describe('Wave 5: Creation-Mode-authored Medical Flagship Pack + TCM Sample E2E 
         ],
         workTmp,
       )
-      expect(cleanAuditRes.status).toBe(0)
+      expect(cleanAuditRes.status, `python exited ${cleanAuditRes.status}; stderr:\n${cleanAuditRes.stderr}`).toBe(0)
       const cleanAuditDoc = JSON.parse(readFileSync(cleanAuditOut, 'utf8')) as {
         overallStatus: string
         error_codes: string[]

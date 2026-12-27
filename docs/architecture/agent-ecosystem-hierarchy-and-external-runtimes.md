@@ -38,7 +38,7 @@ Orca 的核心贡献是将多终端外部 CLI Agent（Claude Code、Codex、Open
 
 | Orca 核心设计 | 本方案策略 | 在 Werden-Science 中的具体落法 |
 | --- | --- | --- |
-| **BYOS（Bring Your Own Subscription）** | **全面吸收** | 不代理计费、不强绑私有网关；复用用户本机已认证的 `claude` / `codex` CLI 及后续外部 Harness，按语义版本与能力探针动态适配，缺失时显式 `degraded` 降级。 |
+| **BYOS（Bring Your Own Subscription）** | **全面吸收** | 不代理用量结算、不强绑私有网关；复用用户本机已认证的 `claude` / `codex` CLI 及后续外部 Harness，按语义版本与能力探针动态适配，缺失时显式 `degraded` 降级。 |
 | **结构化编排控制面（`Run / Task / Dispatch / Mailbox / Decision Gate` + SQLite `OrchestrationDb`）** | **全面吸收** | 落入 `<UserScienceRoot>/.werden/werden.db`（Schema v7，沿用现有 WAL + `.writer` 单写者锁），承载跨底座任务 DAG、派发记录、父子邮箱与人工决策门禁。 |
 | **双向交互与保活（`keep-open`、`send`、`ask/reply`、`worker_done`）** | **全面吸收** | 持久化外部 `externalSessionId` / `threadId`，支持多轮 `--resume` 追发指令与中途取消；通过运行时注入轻量 **Werden 协作桥（MCP / stdio）** 让外部 Worker 主动 `ask` 阻塞反问或 `worker_done` 结构化回执。 |
 | **结构化协议优先于 PTY 抓取** | **重点增强** | 相比 Orca 强依赖 Electron `node-pty` 终端窗格，DSH 插件运行在 Web/Desktop 共享宿主中，优先采用 **Claude Code `stream-json` 双向协议** 与 **Codex `app-server` JSON-RPC 2.0（`exec --json` 兜底）**，直接同构投影到工作台 `AgentChatThread` 与 `ApprovalTakeoverBar`，零 ANSI 屏幕抓取脆弱性。 |

@@ -52,6 +52,7 @@
     "@werden-science/dsh-compute-ssh": "workspace:*",
     "@werden-science/dsh-experiment": "workspace:*",
     "@werden-science/dsh-figure-studio": "workspace:*",
+    "@werden-science/dsh-forum": "workspace:*",
     "@werden-science/dsh-insights": "workspace:*",
     "@werden-science/dsh-insights-view": "workspace:*",
     "@werden-science/dsh-ideation": "workspace:*",

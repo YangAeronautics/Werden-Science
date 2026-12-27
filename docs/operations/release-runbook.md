@@ -113,7 +113,7 @@
 
 **公告栏 release 条目字段与规则**：`id=release-<tag>`、`type=release`、`channel=stable|next`、`version`、`title`、`summary`、`body`（纯文本）、`publishedAt`（UTC，发布后回填）、`url`（Release URL，https）、`pinned`（仅最新 Stable 置顶）。公告帖条目：`id=announcement-<discussionId>`、`type=announcement`、`pinned=false`，无 `channel/version`。
 
-**不得出现清单（内容/包装/发布均须检查）**：价格/试用/订阅/购买/在线支付；“公开注册已开放”；“npm 已发布”；“自动升级已可用”；“真实外部模型已验证”；“其他 OS/架构已支持”；内部候选/gate/令牌/密钥/私有路径；未验证能力写成“已支持”。所有 URL 必须 `https://`。
+**不得出现清单（内容/包装/发布均须检查）**：价格/试用/订阅/购买/在线支付；“公开注册已开放”；“npm 已发布”（只有 npm 回读确认本版本后才能写）；“自动升级已可用”；“真实外部模型已验证”；“其他 OS/架构已支持”；内部候选/gate/令牌/密钥/私有路径；未验证能力写成“已支持”。所有 URL 必须 `https://`。
 
 ### 1.4 发布后守卫（T-0，发布与运维执行）
 
@@ -121,6 +121,7 @@
 2. `git ls-remote --tags origin "refs/tags/<tag>^{}"` 的 peeled commit = 分发提交 D；`git cat-file -p D` 为无父提交；与证据一致。
 3. 回填占位符后，仅允许替换后置事实；核对最终 payload 与原批准稿的 diff 仅包含占位符/后置事实行（用脚本 diff 或逐字段比对）。
 4. 论坛/官网/公告栏发布前再次确认“已发布”守卫，禁止提前写完成态。
+5. **npm（每次 Stable 发布的固定步骤，全自动）**：`stable-release.yml` 在 Release 发布并标记 Latest 后，由同一 run 的 `npm-publish` job 用 OIDC 发布 24 个 Release 附件（`--provenance --access public`），无需人工批准。发布与运维确认该 job 成功，并独立回读：24 个包的 `npm view @werden-science/<pkg>@<version> dist.integrity dist.shasum` 与 Release 附件的 sha512/sha1 一致，`dist.attestations.provenance` 存在，`latest` 指向本版本；私有 `dsh-forum` 未出现在 npm。**npm job 失败时**：Release 已不可变，不回滚、不改写；job 会在 summary 写明“npm NOT in sync”。补发步骤：修复原因（例如某包 Trusted Publisher 未配置）→ 在该 run 上点 **Re-run failed jobs**（只重跑 npm job，release job 不重复）→ 已在 npm 的版本跳过、其余从同一批 Release 附件发布 → 回读再次执行。已存在的 npm 版本永不覆盖；如回读发现已存在版本与 Release 附件字节不一致，job 报错，按事故处理（不能覆盖，只能发新补丁版本）。在发布记录中写明 T+0 未同步的时长。
 
 ---
 
@@ -165,6 +166,7 @@
 
 | 项 | 目标时限 | 负责 | 输入/预审 | 完成定义（验证） |
 | --- | --- | --- | --- | --- |
+| npm 24 包 | **T+0（与 Release 同步，同一 run 自动发布）** | 发布与运维 | `stable-release.yml` dry-run（含 npm `--dry-run`）通过；24 包 Trusted Publisher 已配置 | `npm-publish` job 成功；24 包 `npm view` 可见；`dist.integrity`/`dist.shasum` 与 Release 附件一致；provenance 存在；`latest` 指向本版本；`dsh-forum` 未发布 |
 | Release 与 Release Notes | **T+0（发布时）** | 发布与运维 | 预审 Release Notes + 事实表 | Release live、`draft=false`、`published_at` 存在、`immutable=true`、附件 26/清单一致；body = 预审稿（仅回填后置事实） |
 | README / 兼容 / 安装文档 | **≤30 分钟** | 发布与运维 | 预审状态行 + 事实表 | PR 合入 main；回读 main 的 README/README.zh-CN 中版本、verified 区间、安装 tag/commit 与 Release 一致（v0.2.0 实际约 8 分钟） |
 | 官网切换（下载/兼容矩阵/FAQ/changelog） | **≤30 分钟** | 网站设计（内容与物料给文案、发布与运维给事实） | 官网事实卡/预审文案 | 线上页面 HTTP 200，版本、verified 区间、安装命令、下载链接与 Release/事实表一致；记录 URL + 检查时间 + 截图/哈希（v0.2.0 参考 ~25 分钟） |
@@ -223,9 +225,11 @@
 - [ ] 内容与物料文案源已定稿；发布与运维已完成 JSON/Release Notes/feed/论坛/官网 payload 包装
 - [ ] 负责人已预审签收；payload 哈希与批准记录已归档；未提前写“已发布”
 - [ ] 已确认重任务窗口（无并行 gate/重型验收）；长回合已拆分/安排 checkpoint
+- [ ] npm：24 包 Trusted Publisher（`YangAeronautics` / `Werden-Science` / `stable-release.yml` / `npm-publish` / 允许 `npm publish`）已配置；GitHub Environment `npm-publish` 存在；`stable-release.yml` dry-run 的 npm job 24/24 `--dry-run` 通过
 
 **发布时（T-0）**
 - [ ] Release：draft → 上传全部附件 → 校验 → publish → immutable → Latest，回读一致
+- [ ] npm：同一 run 的 `npm-publish` job 成功 → 独立回读 24 包 version / integrity / shasum / provenance / `latest`，与 Release 附件逐一比对；`dsh-forum` 不在 npm
 - [ ] 回填后置事实；核对最终 payload 与批准稿仅差占位符
 - [ ] 发 checkpoint（tag / publish）
 
