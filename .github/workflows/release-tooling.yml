@@ -29,6 +29,9 @@ on:
       - .github/workflows/windows-installer-release.yml
       - scripts/hwc-oidc-sts.mjs
       - scripts/tests/hwc-oidc-sts.spec.ts
+      - .github/workflows/windows-installer-publish.yml
+      - scripts/obs-presign.mjs
+      - scripts/tests/obs-presign.spec.ts
   push:
     branches: [main]
     paths:
@@ -58,6 +61,9 @@ on:
       - .github/workflows/windows-installer-release.yml
       - scripts/hwc-oidc-sts.mjs
       - scripts/tests/hwc-oidc-sts.spec.ts
+      - .github/workflows/windows-installer-publish.yml
+      - scripts/obs-presign.mjs
+      - scripts/tests/obs-presign.spec.ts
   workflow_dispatch:
 
 permissions:
@@ -105,7 +111,7 @@ jobs:
       - name: Run delivery tooling tests
         env:
           PYTHON: python3
-        run: pnpm exec vitest run scripts/tests/github-bundle-delivery.spec.ts scripts/tests/npm-publish.spec.ts scripts/tests/release-workflow-jobs.spec.ts scripts/tests/hwc-oidc-sts.spec.ts --reporter=dot
+        run: pnpm exec vitest run scripts/tests/github-bundle-delivery.spec.ts scripts/tests/npm-publish.spec.ts scripts/tests/release-workflow-jobs.spec.ts scripts/tests/hwc-oidc-sts.spec.ts scripts/tests/obs-presign.spec.ts --reporter=dot
 
   gate-linux-specs:
     # Linux counterpart of the two gate cases that failed in stable dry-run 52013851378: the medical pack E2E

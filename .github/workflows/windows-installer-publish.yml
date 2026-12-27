@@ -1,0 +1,411 @@
+name: Windows Installer Publish
+
+# Publishes a Windows installer to Huawei Cloud OBS behind a fixed "latest" URL
+# (deliverables/windows-installer-20261227/02-obs-pipeline-signing.md §1.2-1.4):
+#
+#   werden-science/installer/versions/<ver>/WerdenScience-Setup-<ver>.exe   immutable, never overwritten
+#   werden-science/installer/versions/<ver>/SHA256SUMS                       immutable
+#   werden-science/installer/versions/<ver>/installer-manifest.json          immutable
+#   werden-science/installer/latest/WerdenScience-Setup.exe                  server-side copy, no-cache
+#   werden-science/installer/latest.json                                     pointer, written last, no-cache
+#
+# Two manual actions, both in environment windows-installer (main only), OIDC -> STS, no AK/SK:
+#   stage-upload  CI checks the versioned key is free, then signs ONE presigned PUT for it
+#                 (<= 55 min, session policy limited to versions/<ver>/) and seals the URL with the
+#                 maintainer's RSA public key. The maintainer opens it locally and PUTs the exe
+#                 (scripts/obs-presign.mjs open ... && curl -K <cfg>). Large local builds never pass
+#                 through Actions artifacts and nobody holds cloud credentials.
+#   publish       Reads the versioned exe back anonymously and checks bytes/SHA-256 against the
+#                 inputs, then (dry_run=false) writes SHA256SUMS + manifest, copies to latest/,
+#                 reads latest/ back, writes latest.json and reads it back. dry_run=true (default)
+#                 only verifies and prints the planned manifest; it requests no cloud credentials.
+#
+# Nothing outside werden-science/installer/ is written. No delete is ever issued.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: stage-upload (presign the versioned PUT) or publish (verify, manifest, latest, latest.json)
+        type: choice
+        options: [stage-upload, publish]
+        default: publish
+      version:
+        description: Installer version, e.g. 0.3.0, 0.3.0-r2 or 0.2.0-preflight
+        type: string
+        required: true
+      upload_pubkey_b64:
+        description: stage-upload only. Base64 of the maintainer's RSA SPKI PEM public key (not a secret)
+        type: string
+        default: ''
+      sha256:
+        description: publish only. Expected SHA-256 of the exe (hex)
+        type: string
+        default: ''
+      bytes:
+        description: publish only. Expected size of the exe in bytes
+        type: string
+        default: ''
+      dsh_version:
+        description: publish only. Bundled DSH Desktop version
+        type: string
+        default: ''
+      plugin_version:
+        description: publish only. Bundled Werden Science plugin version
+        type: string
+        default: ''
+      source:
+        description: publish only. Build provenance (commit, build log path, notes)
+        type: string
+        default: ''
+      dry_run:
+        description: publish only. Verify and print the plan without writing anything
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-installer-publish
+  cancel-in-progress: false
+
+env:
+  HWC_BUCKET: werden-download
+  OBS_PUBLIC_BASE: https://werden-download.obs.cn-east-3.myhuaweicloud.com
+  HWC_OIDC_AUDIENCE: werden-installer-ci
+  INSTALLER_PREFIX: werden-science/installer
+  # Same obsutil pin as windows-installer-release.yml (see the comment there).
+  OBSUTIL_URL: https://obs-community.obs.cn-north-1.myhuaweicloud.com/obsutil/current/obsutil_linux_amd64.tar.gz
+  OBSUTIL_VERSION: 5.8.9
+  OBSUTIL_SHA256: 1f9111dde3fd9e894978b3281159d385f13bfd24beaad34a9bfb959f10013905
+
+jobs:
+  stage-upload:
+    name: Presign the versioned installer PUT (sealed for the maintainer)
+    if: inputs.action == 'stage-upload'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: windows-installer
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      HWC_OIDC_PROVIDER_URN: ${{ vars.HWC_OIDC_PROVIDER_URN }}
+      HWC_AGENCY_URN: ${{ vars.HWC_AGENCY_URN }}
+      HWC_REGION: ${{ vars.HWC_REGION }}
+      VERSION: ${{ inputs.version }}
+      PUBKEY_B64: ${{ inputs.upload_pubkey_b64 }}
+    steps:
+      # This job can obtain cloud credentials, so every action is pinned to a commit SHA.
+      - name: Checkout (scripts only)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+
+      - name: Validate inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+)?(-r[0-9]+)?$ ]] || { echo "::error::invalid version $VERSION"; exit 1; }
+          [ -n "$PUBKEY_B64" ] || { echo "::error::upload_pubkey_b64 is required for stage-upload"; exit 1; }
+          echo "$PUBKEY_B64" | base64 -d | grep -q 'BEGIN PUBLIC KEY' || { echo "::error::upload_pubkey_b64 is not a base64 PEM public key"; exit 1; }
+          echo "VERSIONED_DIR=$INSTALLER_PREFIX/versions/$VERSION/" >> "$GITHUB_ENV"
+          echo "EXE_KEY=$INSTALLER_PREFIX/versions/$VERSION/WerdenScience-Setup-$VERSION.exe" >> "$GITHUB_ENV"
+
+      - name: Fetch obsutil (hash-pinned)
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/obsutil"; mkdir -p "$d"
+          curl -q --fail --silent --show-error --location --proto '=https' -o "$d/obsutil.tgz" "$OBSUTIL_URL"
+          echo "$OBSUTIL_SHA256  $d/obsutil.tgz" | sha256sum --check --strict
+          tar -xzf "$d/obsutil.tgz" -C "$d"
+          bin="$(find "$d" -type f -name obsutil | head -n1)"
+          chmod 755 "$bin"
+          "$bin" version | tee "$d/version.txt"
+          grep -q "obsutil version:$OBSUTIL_VERSION," "$d/version.txt" || { echo "::error::obsutil is not $OBSUTIL_VERSION"; exit 1; }
+          echo "OBSUTIL=$bin" >> "$GITHUB_ENV"
+
+      - name: Exchange GitHub OIDC for credentials limited to versions/<version>/
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'rm -f "$RUNNER_TEMP/hwc-sts-cfg.json"' EXIT
+          node scripts/hwc-oidc-sts.mjs --audience "$HWC_OIDC_AUDIENCE" --out "$RUNNER_TEMP/hwc-sts.json" \
+            --session-policy-prefix "$VERSIONED_DIR" --duration 3600 > "$RUNNER_TEMP/sts-meta.txt"
+          grep -v '^::add-mask::' "$RUNNER_TEMP/sts-meta.txt" | tee "$RUNNER_TEMP/sts-meta.json"
+          grep '^::add-mask::' "$RUNNER_TEMP/sts-meta.txt" || true
+          rm -f "$RUNNER_TEMP/sts-meta.txt"
+          cfg="$RUNNER_TEMP/obsutil.config"
+          ( umask 077; : > "$cfg" )
+          node -e "const c=require(process.argv[1]); const {spawnSync}=require('child_process'); const r=spawnSync(process.argv[2],['config','-i='+c.access_key_id,'-k='+c.secret_access_key,'-t='+c.security_token,'-e=https://obs.'+process.env.HWC_REGION+'.myhuaweicloud.com','-config='+process.argv[3]],{stdio:['ignore','ignore','inherit']}); process.exit(r.status ?? 1)" \
+            "$RUNNER_TEMP/hwc-sts.json" "$OBSUTIL" "$cfg"
+          echo "OBS_CFG=$cfg" >> "$GITHUB_ENV"
+
+      - name: Refuse if the versioned installer already exists
+        shell: bash
+        run: |
+          set -euo pipefail
+          if "$OBSUTIL" stat "obs://$HWC_BUCKET/$EXE_KEY" -config="$OBS_CFG" > "$RUNNER_TEMP/stat.log" 2>&1; then
+            echo "::error::$EXE_KEY already exists; versioned installers are never overwritten (use a new version or -rN)"; exit 1
+          fi
+          if ! grep -q '404' "$RUNNER_TEMP/stat.log"; then
+            echo "::error::could not confirm $EXE_KEY is absent:"; cat "$RUNNER_TEMP/stat.log"; exit 1
+          fi
+          echo "[PASS] $EXE_KEY is free"
+
+      - name: Sign and seal one PUT for the versioned installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          headers="$(node -e "console.log(JSON.stringify({'Cache-Control':'public, max-age=31536000, immutable','Content-Disposition':'attachment; filename=\"WerdenScience-Setup-'+process.argv[1]+'.exe\"'}))" "$VERSION")"
+          mkdir -p "$RUNNER_TEMP/sealed"
+          node scripts/obs-presign.mjs seal --creds "$RUNNER_TEMP/hwc-sts.json" --bucket "$HWC_BUCKET" --region "$HWC_REGION" \
+            --key "$EXE_KEY" --content-type application/octet-stream --expires-in 3300 --pubkey-b64 "$PUBKEY_B64" \
+            --headers-json "$headers" --out "$RUNNER_TEMP/sealed/sealed-put.json" | tee "$RUNNER_TEMP/seal-meta.txt"
+          rm -f "$RUNNER_TEMP/hwc-sts.json"
+
+      - name: Upload the sealed PUT
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sealed-installer-put-${{ inputs.version }}
+          path: ${{ runner.temp }}/sealed/sealed-put.json
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/hwc-sts.json" "${OBS_CFG:-/nonexistent}"
+          {
+            echo "### Installer stage-upload"
+            echo "- Object: \`${EXE_KEY:-<not reached>}\` (presigned PUT, valid ~55 min, sealed for the given public key)"
+            echo "- Next: download artifact \`sealed-installer-put-$VERSION\`, then locally:"
+            echo '  `node scripts/obs-presign.mjs open --sealed sealed-put.json --private-key <key.pem> --file <exe> --curl-config put.cfg && curl -K put.cfg`'
+            echo "- Then dispatch this workflow with action=publish (dry_run=true first)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    name: Verify the versioned installer, then manifest -> latest/ -> latest.json
+    if: inputs.action == 'publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: windows-installer
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      HWC_OIDC_PROVIDER_URN: ${{ vars.HWC_OIDC_PROVIDER_URN }}
+      HWC_AGENCY_URN: ${{ vars.HWC_AGENCY_URN }}
+      HWC_REGION: ${{ vars.HWC_REGION }}
+      VERSION: ${{ inputs.version }}
+      EXPECT_SHA256: ${{ inputs.sha256 }}
+      EXPECT_BYTES: ${{ inputs.bytes }}
+      DSH_VERSION: ${{ inputs.dsh_version }}
+      PLUGIN_VERSION: ${{ inputs.plugin_version }}
+      BUILD_SOURCE: ${{ inputs.source }}
+      DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
+    steps:
+      # This job can obtain cloud credentials, so every action is pinned to a commit SHA.
+      - name: Checkout (scripts only)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+
+      - name: Validate inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+)?(-r[0-9]+)?$ ]] || { echo "::error::invalid version $VERSION"; exit 1; }
+          [[ "$EXPECT_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::sha256 must be 64 lowercase hex"; exit 1; }
+          [[ "$EXPECT_BYTES" =~ ^[1-9][0-9]*$ ]] || { echo "::error::bytes must be a positive integer"; exit 1; }
+          [[ "$DSH_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::invalid dsh_version"; exit 1; }
+          [[ "$PLUGIN_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::invalid plugin_version"; exit 1; }
+          file="WerdenScience-Setup-$VERSION.exe"
+          {
+            echo "EXE_FILE=$file"
+            echo "VERSIONED_DIR=$INSTALLER_PREFIX/versions/$VERSION"
+            echo "EXE_KEY=$INSTALLER_PREFIX/versions/$VERSION/$file"
+            echo "LATEST_KEY=$INSTALLER_PREFIX/latest/WerdenScience-Setup.exe"
+            echo "POINTER_KEY=$INSTALLER_PREFIX/latest.json"
+          } >> "$GITHUB_ENV"
+
+      - name: Read the versioned installer back anonymously and check bytes + SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="$OBS_PUBLIC_BASE/$EXE_KEY"
+          start="$(date +%s)"
+          curl -q --fail --silent --show-error --proto '=https' --retry 3 -o "$RUNNER_TEMP/versioned.exe" "$url"
+          secs=$(( $(date +%s) - start ))
+          bytes="$(stat -c %s "$RUNNER_TEMP/versioned.exe")"
+          sha256="$(sha256sum "$RUNNER_TEMP/versioned.exe" | awk '{print $1}')"
+          sha512="$(sha512sum "$RUNNER_TEMP/versioned.exe" | awk '{print $1}')"
+          [ "$bytes" = "$EXPECT_BYTES" ] || { echo "::error::bytes $bytes != expected $EXPECT_BYTES"; exit 1; }
+          [ "$sha256" = "$EXPECT_SHA256" ] || { echo "::error::sha256 differs from the expected value"; exit 1; }
+          curl -q --silent --proto '=https' -I "$url" > "$RUNNER_TEMP/versioned.head"
+          grep -qi '^cache-control: .*immutable' "$RUNNER_TEMP/versioned.head" || { echo "::error::versioned object lacks the immutable Cache-Control"; cat "$RUNNER_TEMP/versioned.head"; exit 1; }
+          echo "SHA512=$sha512" >> "$GITHUB_ENV"
+          echo "[PASS] $EXE_KEY: $bytes bytes, sha256 matches, immutable cache header (${secs}s)"
+          echo "- Versioned read-back: $bytes bytes in ${secs}s" >> "$RUNNER_TEMP/summary.md"
+
+      - name: Build SHA256SUMS, installer-manifest.json and latest.json
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/meta"; mkdir -p "$out"
+          printf '%s  %s\n' "$EXPECT_SHA256" "$EXE_FILE" > "$out/SHA256SUMS"
+          node - "$out" <<'NODE'
+          const { writeFileSync } = require('node:fs')
+          const out = process.argv[2]
+          const e = process.env
+          const now = new Date().toISOString()
+          const versionedUrl = `${e.OBS_PUBLIC_BASE}/${e.EXE_KEY}`
+          const manifest = {
+            schema: 'werden-science-installer-manifest/v1',
+            version: e.VERSION,
+            file: e.EXE_FILE,
+            bytes: Number(e.EXPECT_BYTES),
+            sha256: e.EXPECT_SHA256,
+            sha512: e.SHA512,
+            dsh: { version: e.DSH_VERSION },
+            plugins: { '@werden-science/dsh-science': e.PLUGIN_VERSION },
+            source: e.BUILD_SOURCE,
+            signature: 'unsigned',
+            objectKey: e.EXE_KEY,
+            url: versionedUrl,
+            publishedAt: now,
+            publishRun: `${e.GITHUB_SERVER_URL}/${e.GITHUB_REPOSITORY}/actions/runs/${e.GITHUB_RUN_ID}`,
+          }
+          const pointer = {
+            schema: 'werden-science-installer-latest/v1',
+            version: e.VERSION,
+            file: e.EXE_FILE,
+            bytes: Number(e.EXPECT_BYTES),
+            sha256: e.EXPECT_SHA256,
+            sha512: e.SHA512,
+            dshVersion: e.DSH_VERSION,
+            pluginVersion: e.PLUGIN_VERSION,
+            signature: 'unsigned',
+            publishedAt: now,
+            path: e.EXE_KEY,
+            url: versionedUrl,
+            latestPath: e.LATEST_KEY,
+            latestUrl: `${e.OBS_PUBLIC_BASE}/${e.LATEST_KEY}`,
+            manifestUrl: `${e.OBS_PUBLIC_BASE}/${e.VERSIONED_DIR}/installer-manifest.json`,
+          }
+          writeFileSync(`${out}/installer-manifest.json`, JSON.stringify(manifest, null, 2) + '\n')
+          writeFileSync(`${out}/latest.json`, JSON.stringify(pointer, null, 2) + '\n')
+          NODE
+          cat "$out/installer-manifest.json"
+          cat "$out/latest.json"
+
+      - name: Fetch obsutil (hash-pinned)
+        if: env.DRY_RUN != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/obsutil"; mkdir -p "$d"
+          curl -q --fail --silent --show-error --location --proto '=https' -o "$d/obsutil.tgz" "$OBSUTIL_URL"
+          echo "$OBSUTIL_SHA256  $d/obsutil.tgz" | sha256sum --check --strict
+          tar -xzf "$d/obsutil.tgz" -C "$d"
+          bin="$(find "$d" -type f -name obsutil | head -n1)"
+          chmod 755 "$bin"
+          "$bin" version | tee "$d/version.txt"
+          grep -q "obsutil version:$OBSUTIL_VERSION," "$d/version.txt" || { echo "::error::obsutil is not $OBSUTIL_VERSION"; exit 1; }
+          echo "OBSUTIL=$bin" >> "$GITHUB_ENV"
+
+      - name: Exchange GitHub OIDC for credentials limited to werden-science/installer/
+        if: env.DRY_RUN != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'rm -f "$RUNNER_TEMP/hwc-sts.json"' EXIT
+          node scripts/hwc-oidc-sts.mjs --audience "$HWC_OIDC_AUDIENCE" --out "$RUNNER_TEMP/hwc-sts.json" \
+            --session-policy-prefix "$INSTALLER_PREFIX/" --duration 3600 > "$RUNNER_TEMP/sts-meta.txt"
+          grep -v '^::add-mask::' "$RUNNER_TEMP/sts-meta.txt" | tee "$RUNNER_TEMP/sts-meta.json"
+          grep '^::add-mask::' "$RUNNER_TEMP/sts-meta.txt" || true
+          rm -f "$RUNNER_TEMP/sts-meta.txt"
+          cfg="$RUNNER_TEMP/obsutil.config"
+          ( umask 077; : > "$cfg" )
+          node -e "const c=require(process.argv[1]); const {spawnSync}=require('child_process'); const r=spawnSync(process.argv[2],['config','-i='+c.access_key_id,'-k='+c.secret_access_key,'-t='+c.security_token,'-e=https://obs.'+process.env.HWC_REGION+'.myhuaweicloud.com','-config='+process.argv[3]],{stdio:['ignore','ignore','inherit']}); process.exit(r.status ?? 1)" \
+            "$RUNNER_TEMP/hwc-sts.json" "$OBSUTIL" "$cfg"
+          echo "OBS_CFG=$cfg" >> "$GITHUB_ENV"
+
+      - name: Write SHA256SUMS and installer-manifest.json next to the versioned installer (never overwrite)
+        if: env.DRY_RUN != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in SHA256SUMS installer-manifest.json; do
+            key="$VERSIONED_DIR/$f"
+            if "$OBSUTIL" stat "obs://$HWC_BUCKET/$key" -config="$OBS_CFG" > "$RUNNER_TEMP/stat-$f.log" 2>&1; then
+              echo "$key already exists; keeping it (versioned objects are immutable)"
+              continue
+            fi
+            grep -q '404' "$RUNNER_TEMP/stat-$f.log" || { echo "::error::could not confirm $key is absent"; cat "$RUNNER_TEMP/stat-$f.log"; exit 1; }
+            case "$f" in *.json) ct=application/json;; *) ct=text/plain;; esac
+            "$OBSUTIL" cp "$RUNNER_TEMP/meta/$f" "obs://$HWC_BUCKET/$key" -config="$OBS_CFG" \
+              -meta="Content-Type:$ct#Cache-Control:public, max-age=31536000, immutable" -f > "$RUNNER_TEMP/cp-$f.log" 2>&1 \
+              || { cat "$RUNNER_TEMP/cp-$f.log"; exit 1; }
+            curl -q --fail --silent --show-error --proto '=https' -o "$RUNNER_TEMP/rb-$f" "$OBS_PUBLIC_BASE/$key"
+            cmp "$RUNNER_TEMP/rb-$f" "$RUNNER_TEMP/meta/$f"
+            echo "[PASS] $key written and read back"
+          done
+
+      - name: Copy the versioned installer to latest/ (server side) and read it back
+        if: env.DRY_RUN != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$OBSUTIL" cp "obs://$HWC_BUCKET/$EXE_KEY" "obs://$HWC_BUCKET/$LATEST_KEY" -config="$OBS_CFG" \
+            -meta='Content-Type:application/octet-stream#Cache-Control:no-cache#Content-Disposition:attachment; filename="WerdenScience-Setup.exe"' \
+            -f > "$RUNNER_TEMP/cp-latest.log" 2>&1 || { cat "$RUNNER_TEMP/cp-latest.log"; exit 1; }
+          url="$OBS_PUBLIC_BASE/$LATEST_KEY"
+          start="$(date +%s)"
+          curl -q --fail --silent --show-error --proto '=https' --retry 3 -o "$RUNNER_TEMP/latest.exe" "$url"
+          secs=$(( $(date +%s) - start ))
+          [ "$(stat -c %s "$RUNNER_TEMP/latest.exe")" = "$EXPECT_BYTES" ] || { echo "::error::latest/ bytes differ"; exit 1; }
+          [ "$(sha256sum "$RUNNER_TEMP/latest.exe" | awk '{print $1}')" = "$EXPECT_SHA256" ] || { echo "::error::latest/ sha256 differs"; exit 1; }
+          [ "$(sha512sum "$RUNNER_TEMP/latest.exe" | awk '{print $1}')" = "$SHA512" ] || { echo "::error::latest/ sha512 differs"; exit 1; }
+          curl -q --silent --proto '=https' -I "$url" > "$RUNNER_TEMP/latest.head"
+          grep -qi '^cache-control: no-cache' "$RUNNER_TEMP/latest.head" || { echo "::error::latest/ lacks Cache-Control: no-cache"; cat "$RUNNER_TEMP/latest.head"; exit 1; }
+          echo "[PASS] $LATEST_KEY matches the versioned installer (bytes, sha256, sha512), no-cache (${secs}s)"
+          echo "- latest/ read-back: ${secs}s" >> "$RUNNER_TEMP/summary.md"
+
+      - name: Write latest.json last and read it back
+        if: env.DRY_RUN != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$OBSUTIL" cp "$RUNNER_TEMP/meta/latest.json" "obs://$HWC_BUCKET/$POINTER_KEY" -config="$OBS_CFG" \
+            -meta='Content-Type:application/json#Cache-Control:no-cache' -f > "$RUNNER_TEMP/cp-pointer.log" 2>&1 \
+            || { cat "$RUNNER_TEMP/cp-pointer.log"; exit 1; }
+          curl -q --fail --silent --show-error --proto '=https' -o "$RUNNER_TEMP/rb-latest.json" "$OBS_PUBLIC_BASE/$POINTER_KEY"
+          cmp "$RUNNER_TEMP/rb-latest.json" "$RUNNER_TEMP/meta/latest.json"
+          echo "[PASS] $POINTER_KEY written last and read back"
+
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/hwc-sts.json" "${OBS_CFG:-/nonexistent}"
+          {
+            echo "### Installer publish (dry_run=$DRY_RUN)"
+            echo "- Version \`$VERSION\`, versioned \`${EXE_KEY:-<not reached>}\`"
+            echo "- latest: \`$OBS_PUBLIC_BASE/${LATEST_KEY:-}\`; pointer: \`$OBS_PUBLIC_BASE/${POINTER_KEY:-}\`"
+            [ -f "$RUNNER_TEMP/summary.md" ] && cat "$RUNNER_TEMP/summary.md"
+            [ "$DRY_RUN" = "true" ] && echo "- Dry run: nothing was written; no cloud credentials were requested."
+          } >> "$GITHUB_STEP_SUMMARY"
