@@ -34,9 +34,12 @@ env:
   HWC_BUCKET: werden-download
   OBS_PUBLIC_BASE: https://werden-download.obs.cn-east-3.myhuaweicloud.com
   HWC_OIDC_AUDIENCE: werden-installer-ci
-  # obsutil 5.8.9 linux amd64; SHA-256 published at
-  # https://support.huaweicloud.com/utiltg-obs/obs_11_0003.html (fails closed if "current" moves).
+  # obsutil 5.8.9 linux amd64. Huawei publishes only the "current/" URL (versioned paths such as
+  # obsutil/5.8.9/... return 403, checked 2026-12-27), so the version is pinned by the SHA-256 published at
+  # https://support.huaweicloud.com/utiltg-obs/obs_11_0003.html plus an exact `obsutil version` check.
+  # When Huawei moves "current/", this fails closed until both pins are updated together.
   OBSUTIL_URL: https://obs-community.obs.cn-north-1.myhuaweicloud.com/obsutil/current/obsutil_linux_amd64.tar.gz
+  OBSUTIL_VERSION: 5.8.9
   OBSUTIL_SHA256: 1f9111dde3fd9e894978b3281159d385f13bfd24beaad34a9bfb959f10013905
 
 jobs:
@@ -53,13 +56,14 @@ jobs:
       HWC_AGENCY_URN: ${{ vars.HWC_AGENCY_URN }}
       HWC_REGION: ${{ vars.HWC_REGION }}
     steps:
+      # This job can obtain cloud credentials, so every action is pinned to a commit SHA.
       - name: Checkout (scripts only)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
 
@@ -73,13 +77,16 @@ jobs:
           tar -xzf "$d/obsutil.tgz" -C "$d"
           bin="$(find "$d" -type f -name obsutil | head -n1)"
           chmod 755 "$bin"
-          "$bin" version
+          "$bin" version | tee "$d/version.txt"
+          grep -q "obsutil version:$OBSUTIL_VERSION," "$d/version.txt" || { echo "::error::obsutil is not $OBSUTIL_VERSION"; exit 1; }
           echo "OBSUTIL=$bin" >> "$GITHUB_ENV"
 
       - name: Exchange GitHub OIDC for Huawei Cloud temporary credentials
         shell: bash
         run: |
           set -euo pipefail
+          # Remove the raw credentials file on every exit path (success, failure or cancellation).
+          trap 'rm -f "$RUNNER_TEMP/hwc-sts.json"' EXIT
           prefix="werden-science/_dry-run/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/"
           echo "PROBE_PREFIX=$prefix" >> "$GITHUB_ENV"
           node scripts/hwc-oidc-sts.mjs --audience "$HWC_OIDC_AUDIENCE" --out "$RUNNER_TEMP/hwc-sts.json" \

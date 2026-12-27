@@ -183,6 +183,27 @@ describe('windows-installer-release.yml OIDC contract', () => {
     for (const m of runs.matchAll(/obs:\/\/\$HWC_BUCKET\/(\S+)/g)) expect(m[1]!.startsWith('$PROBE_PREFIX')).toBe(true)
   })
 
+  it('pins every action in the credentialed job to a commit SHA and pins obsutil by hash and version', () => {
+    for (const [name, job] of Object.entries(wf.jobs)) {
+      if (job.permissions?.['id-token'] !== 'write') continue
+      for (const step of job.steps as Array<{ uses?: string }>) {
+        if (step.uses) expect(step.uses, name).toMatch(/^[\w.-]+\/[\w.-]+@[0-9a-f]{40}$/)
+      }
+    }
+    expect(wf.env.OBSUTIL_SHA256).toMatch(/^[0-9a-f]{64}$/)
+    expect(wf.env.OBSUTIL_VERSION).toMatch(/^\d+\.\d+\.\d+$/)
+    const runs = Object.values(wf.jobs).flatMap(j => j.steps.map(s => s.run ?? '')).join('\n')
+    expect(runs).toContain('grep -q "obsutil version:$OBSUTIL_VERSION,"')
+  })
+
+  it('removes the raw STS credentials file on every exit path of the exchange step', () => {
+    const step = Object.values(wf.jobs).flatMap(j => j.steps).find(s => (s.run ?? '').includes('node scripts/hwc-oidc-sts.mjs'))
+    const run = step?.run ?? ''
+    const trapAt = run.indexOf(`trap 'rm -f "$RUNNER_TEMP/hwc-sts.json"' EXIT`)
+    expect(trapAt).toBeGreaterThan(-1)
+    expect(trapAt).toBeLessThan(run.indexOf('node scripts/hwc-oidc-sts.mjs'))
+  })
+
   it('cleans up every planned probe object, including failed uploads', () => {
     const runs = Object.values(wf.jobs).flatMap(j => j.steps.map(s => s.run ?? '')).join('\n')
     const plannedAt = runs.indexOf('> "$RUNNER_TEMP/probe-planned.txt"')
