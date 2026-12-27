@@ -6,7 +6,8 @@
 
 核对起点：试跑开始时 `origin/main` = `60539bfc75fcbaf396097d0da81bbfe134c16c8d`（`ci(release): remove the Next Release schedule trigger (#45)`）。
 2026-12-27 17:49 北京时间之后，`origin/main` 前进到 `108fed12e0923767b93008b102eb23d6737b28b1`（`#10`）。
-2026-12-27 18:00 北京时间前后，`origin/main` 再前进到 `1d3e2cc5d8e82e3bc4f3bda85343c07709db1551`：`#10`、`#29`、`#46` 已合入。`#46` 带来 `windows-installer-publish.yml` 与 `scripts/obs-presign.mjs`。本分支发布接线文件与这三次合入无重叠，但 `release-tooling.yml` 被 `#46` 改过，rebase 时应无冲突。
+2026-12-27 18:00 北京时间前后，`origin/main` 再前进到 `1d3e2cc5d8e82e3bc4f3bda85343c07709db1551`：`#10`、`#29`、`#46` 已合入。`#46` 带来 `windows-installer-publish.yml` 与 `scripts/obs-presign.mjs`。
+2026-12-27 18:21 北京时间，`origin/main` 再前进到 `099188031e19a810a7d77a85662160debe1d38f4`（`#48`：安装包 publish 的 Summary 步不再把成功发布标成失败）。本分支发布接线文件与这些合入无重叠。
 试跑分支：`cursor/release-process-trial-0cc9`。
 
 ## 已拍板的流程口径
@@ -30,11 +31,12 @@
 - 本机没有 `dsh`、没有 `makensis`、没有 `node_modules`。Python `3.12.10` 可用。
 - 开放 P0 / `release-blocker` issue：0。开放 issue 只有 `#3` 画布衍生连线。
 
-## 开放 PR（2026-12-27 17:43 北京时间实时查询；18:00 复核）
+## 开放 PR（2026-12-27 17:43 北京时间实时查询；18:00 复核；18:42 再核 main）
 
 | PR | 状态 | 对本轮试跑的意义 |
 | --- | --- | --- |
 | [#46](https://github.com/YangAeronautics/Werden-Science/pull/46) | 已合入 `main`（`1d3e2cc`） | OBS 上传 workflow 现已在 `main`。本环境仍不能 `workflow_dispatch`。 |
+| [#48](https://github.com/YangAeronautics/Werden-Science/pull/48) | 已合入 `main`（`0991880`） | 修正 publish Summary 步在 `dry_run=false` 时误失败。 |
 | [#39](https://github.com/YangAeronautics/Werden-Science/pull/39) | 草稿，base 仍是旧分支 `feat/forum-shell-f2`，dirty | 把 dsh-forum 接成第 25 个公开包。不能直接合，需从当前 `main` 重建。本轮不关闭。 |
 | [#31](https://github.com/YangAeronautics/Werden-Science/pull/31) | 草稿 | Windows 离线安装包。真机 D1 FAIL。 |
 | [#24](https://github.com/YangAeronautics/Werden-Science/pull/24) / [#27](https://github.com/YangAeronautics/Werden-Science/pull/27) / [#30](https://github.com/YangAeronautics/Werden-Science/pull/30) | 开放 | 插件市场功能链，不阻塞本轮发布试跑。 |
@@ -54,12 +56,12 @@
 | 步 | 动作 | 状态 | 证据 / 备注 |
 | --- | --- | --- | --- |
 | 0 | 建立本日志 | PASS | 本文件 |
-| 1 | 取最新 main、查 P0 | PASS | 起点 main `60539bf`；复核时已到 `1d3e2cc`。P0 = 0 |
+| 1 | 取最新 main、查 P0 | PASS | 起点 main `60539bf`；复核时已到 `0991880`。P0 = 0 |
 | 2 | 准备 Node 24 与依赖 | PASS | 便携 Node `v24.24.0`；`pnpm install --frozen-lockfile` 完成 |
 | 3 | 在当前 main 上复现 pack 失败 | FAIL（预期） | `release:check`：`dsh-science` 依赖非公开的 `dsh-forum`；同时缺 build 产物。公开包计数当时仍是 24，因为 forum 还是 private |
 | 4 | 从当前 main 重建 25 包发布接线 | PASS | forum 已公开；release / npm / 预构建计数改为 25。`werden-forum` 仍 `disabled: true`。`pnpm run build` PASS。补审 `highlight.js` BSD-3-Clause 与 `dompurify` 双许可证（本分发取 Apache-2.0），并重写 `THIRD-PARTY-NOTICES.txt` |
-| 5 | gate / release:check / pack | PASS | 干净工作树、`TZ=UTC`、Node 24、matplotlib 可用时，`pnpm run gate` 六道门禁全部 PASS（pipeline 741793ms）。`release:check` 五版 rc.1–rc.5 PASS。0.2.0 的 25 包 pack 曾 PASS。Next 版本 `0.3.0-next.20261227` 在隔离 worktree 重打 PASS：25 tarball + manifest + SHA256SUMS，`verify-dir` 27 文件，含 `dsh-forum`。 |
-| 6 | Windows 预构建分发提交 D | IN_PROGRESS | Next pack 之后 `github-bundle-vendor` 失败：`entry must depend on all 23 internal packages`。入口包实际依赖 24 个内部包（含 forum）。已改 `github-bundle-delivery.mjs` 为 24，并补测试。尚未重跑 vendor / distribute |
+| 5 | gate / release:check / pack | PASS | 干净工作树、`TZ=UTC`、Node 24、matplotlib 可用时，`pnpm run gate` 六道门禁全部 PASS（pipeline 741793ms）。`release:check` 五版 rc.1–rc.5 PASS。Next `0.3.0-next.20261227` 与 Stable `0.3.0` 均在隔离 worktree pack PASS：25 tarball + manifest + SHA256SUMS，`verify-dir` 27 文件，含 `dsh-forum`。 |
+| 6 | Windows 预构建分发提交 D | PASS | 先因入口依赖计数仍写 23 而 FAIL。改为 24 后：Next 本地 D `232448c499e0d3028969352afb8d5f6d5c514b43`（源 `83dc411`，12752 文件）；Stable 本地 D `9cfea2945e993f74c26cb2567ef1c5a930131c49`（源 `312a730`）。均未推送。D 树含 24 个 `@werden-science` 内部包，含 `dsh-forum` |
 | 7 | 推临时验收引用 | NOT_RUN | 本轮不对外发布；若只做 dry-run，可停在本地 D |
 | 8 | 最高 DSH 向下真机矩阵 | PASS | 公开 `v0.2.0` 的 Web CLI：DSH `0.3.0-rc.5` → `rc.1` 五个隔离 profile 上 `plugin add github:...#v0.2.0` 均退出 0，`--dump-config` 出现 science bundle。rc.4–rc.1 安装 DSH 时用了 `--ignore-scripts`。这只证明当前公开 Stable 的 CLI 安装/配置合成，不是新候选，也不是 Desktop / 真机 UI |
 
@@ -67,7 +69,7 @@
 
 | 步 | 动作 | 状态 | 证据 / 备注 |
 | --- | --- | --- | --- |
-| N1 | Next dry-run 计划与 pack | PASS | 隔离 worktree 从 `d58c717` 盖戳本地提交 `86f7af8`（未推送）：版本 `0.3.0-next.20261227`，changelog 用 `--from dda04d0`。`release:check` / `release:pack` / `verify-dir` PASS，25 包。GitHub `workflow_dispatch` 仍 `EXTERNAL_REQUIRED`。workflow 自身仍会因找不到 merged stable tag 而不传 `--from` |
+| N1 | Next dry-run 计划与 pack | PASS | 隔离 worktree 从 `152361e` 盖戳本地提交 `83dc411`（未推送）：版本 `0.3.0-next.20261227`，changelog 用 `--from dda04d0`。`release:check` / `release:pack` / `verify-dir` PASS，25 包。本地 D 树在 rc.5 隔离 profile `plugin add` 退出 0，安装版本 `0.3.0-next.20261227`，`werden-forum` 仍 `disabled: true`。GitHub `workflow_dispatch` 仍 `EXTERNAL_REQUIRED`。workflow 自身仍会因找不到 merged stable tag 而不传 `--from` |
 | N2 | 打 Next tag / 发 prerelease | NOT_RUN | 本轮不真发 |
 | N3 | 右上角更新提示 | NOT_RUN | 需要已发布的 Next Release 和已装旧版环境 |
 
@@ -75,13 +77,13 @@
 
 | 步 | 动作 | 状态 | 证据 / 备注 |
 | --- | --- | --- | --- |
-| S1 | Web / Desktop 命令行与提示词安装 | IN_PROGRESS | 当前公开 `v0.2.0`：GitHub tag 在 rc.5 与 rc.4 隔离 profile 安装退出 0；npm `@werden-science/dsh-science@0.2.0` 在 rc.5 退出 0。`--dump-config` 出现 science bundle。npm 安装有 host peer 警告，属预期。`@werden-science/dsh-forum` 在 npm 上 404。Desktop 本机未安装。提示词安装 NOT_RUN。新候选尚未发布 |
+| S1 | Web / Desktop 命令行与提示词安装 | IN_PROGRESS | 当前公开 `v0.2.0`：GitHub tag 在 rc.5→rc.1 隔离 profile 安装退出 0；npm `@werden-science/dsh-science@0.2.0` 在 rc.5 退出 0。新 Stable 候选本地 D `0.3.0` 在 rc.5 `plugin add` 退出 0，`werden-forum` 仍禁用。`@werden-science/dsh-forum@0.3.0` 的 `npm publish --dry-run` 退出 0（提示未登录）。Desktop 本机未安装。提示词安装 NOT_RUN。新候选未公开发布 |
 | S2 | 打 Windows 安装包 | NOT_RUN | #31 未合入；本机无 makensis |
 | S3 | 安装包真机 | NOT_RUN | 上次预检 D1 FAIL |
-| S4 | 上传 OBS versions/ | EXTERNAL_REQUIRED | 本 Agent 不能 dispatch，本轮也不真传。仓库主人已在 `main` `1d3e2cc` 上手动跑通 [Windows Installer Publish #52091902310](https://github.com/YangAeronautics/Werden-Science/actions/runs/52091902310)：`action=stage-upload`，版本 `0.2.0-preflight`，OIDC→STS 成功，版本化对象当时不存在，密封 PUT 产物已上传；`publish` job 按设计跳过。本试跑未下载、未打开该密封产物。2026-12-27 18:04 北京时间匿名 HEAD latest exe 与 latest.json 仍是 403 AccessDenied |
+| S4 | 上传 OBS versions/ | EXTERNAL_REQUIRED | 本 Agent 未 dispatch、未上传。主人先跑通 [stage-upload #52091902310](https://github.com/YangAeronautics/Werden-Science/actions/runs/52091902310)（`0.2.0-preflight`）。随后 [publish #52092724892](https://github.com/YangAeronautics/Werden-Science/actions/runs/52092724892) 已写入 versions/、latest/、latest.json，但 Summary 步失败；`#48` 修了该步。2026-12-27 18:42 北京时间匿名 HEAD latest exe / latest.json / 版本化 exe 均为 200。`latest.json` 版本是 `0.2.0-preflight`，sha256 `76650e67...`，对应此前真机预检失败的那份安装包。本试跑未下载 614303616 字节安装包，也未做安装验收 |
 | S5 | 文案打磨 | NOT_RUN | 需用户一起改 |
 | S6 | Stable tag / Release / npm | NOT_RUN | 本轮不真发 |
-| S7 | 切 OBS latest 并用固定地址复验 | NOT_RUN | |
+| S7 | 切 OBS latest 并用固定地址复验 | NOT_RUN | 主人已把 latest 指到 `0.2.0-preflight`。本试跑只做了匿名 HEAD/GET 元数据，没有下载安装包复验 |
 | S8 | 右上角更新提示 | NOT_RUN | 可从 v0.2.0 更到新 Stable，但需先有新 Release |
 | S9 | 官网 / GitHub / 论坛 / 公告栏 | NOT_RUN | 仅 Stable，且需用户确认文案 |
 
@@ -102,7 +104,7 @@
 2. 本机默认 Node 22；试跑命令改用便携 Node `v24.24.0`。`pnpm` 仍可能报 Node 22 警告，发布脚本直接用 Node 24 执行。
 3. DSH CLI 已能装。Desktop 与干净 QA 账户仍没有。本机无 Visual Studio nmake，DSH 的 koffi 源码重编会失败，需 `--ignore-scripts`。
 4. 安装包脚本在 #31，未进 main；上次真机 D1 FAIL。本机没有 `makensis`。
-5. OBS 上传 workflow 已随 `#46` 进入 `main`。主人已跑通 `0.2.0-preflight` 的 stage-upload。本 Agent 不能 dispatch；本轮也不切 latest。公开 latest 仍 403。
+5. OBS 上传 workflow 已随 `#46` 进入 `main`。主人已把 `0.2.0-preflight` 写到 versions/ 与 latest。本 Agent 不能 dispatch。该 preflight 安装包此前真机 D1 FAIL，不能当成 Stable 安装包验收通过。
 6. 本 Agent 不能用 `gh` 写操作触发 workflow；本地能跑的步骤本地跑，GitHub 手动发布记 `EXTERNAL_REQUIRED` 或 `NOT_RUN`。
 7. ui-kit 第三方声明原先未覆盖论坛引入的 `highlight.js` / `dompurify`。本分支已补审并重写 notices；这不是完整权利清算。
 8. 本机缺 `vcruntime`/`msvcp140` 系统运行库时，matplotlib 的 kiwisolver 无法加载。gate 跑的过程中不要改工作树，否则会报 build drift。
@@ -126,3 +128,8 @@
 - 2026-12-27 18:27 北京时间：干净树重跑 `pnpm run gate` 全部 PASS。
 - 2026-12-27 18:22 北京时间：公开 `v0.2.0` 在 DSH rc.3 / rc.2 / rc.1 隔离 profile 安装 PASS。
 - 2026-12-27 18:29 北京时间：Next dry-run pack `0.3.0-next.20261227` PASS。随后 vendor 因入口包内部依赖计数仍写 23 而 FAIL。
+- 2026-12-27 18:12 北京时间：主人 publish run `52092724892` 已把 `0.2.0-preflight` 写到 OBS latest；workflow 因 Summary 步失败。`#48` 随后合入。
+- 2026-12-27 18:36 北京时间：修好 24 内部包计数后，Next 本地 D `232448c` PASS；本地 D 树在 rc.5 安装 PASS。
+- 2026-12-27 18:41 北京时间：Stable dry-run `0.3.0` pack PASS；`dsh-forum` npm dry-run PASS；Stable 本地 D `9cfea29` PASS；本地 D 树在 rc.5 安装 PASS。
+- 2026-12-27 18:42 北京时间：OBS latest / latest.json / 版本化 preflight exe 匿名访问均为 200。`origin/main` = `0991880`。
+- 2026-12-27 18:43 北京时间：试跑分支 rebase 到 `0991880`，无冲突。本地 dry-run 盖戳提交仍是 rebase 前 worktree 里的对象，未推送。
