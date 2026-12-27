@@ -50,6 +50,7 @@ describe('hwc-oidc-sts helpers', () => {
     const p = JSON.parse(prefixSessionPolicy('werden-download', 'werden-science/_dry-run/123/'))
     expect(p.Statement[0].Resource).toEqual(['obs:*:*:object:werden-download/werden-science/_dry-run/123/*'])
     expect(p.Statement[0].Action).not.toContain('obs:object:DeleteObject')
+    expect(p.Statement[0].Action).toContain('obs:object:ListMultipartUploadParts')
     const d = JSON.parse(prefixSessionPolicy('werden-download', 'werden-science/_dry-run/123/', { allowDelete: true }))
     expect(d.Statement[0].Action).toContain('obs:object:DeleteObject')
     for (const bad of ['werden-science', '/abs/', 'a/../b/', 'a//b/', '']) {
@@ -180,5 +181,13 @@ describe('windows-installer-release.yml OIDC contract', () => {
     const runs = Object.values(wf.jobs).flatMap(j => j.steps.map(s => s.run ?? '')).join('\n')
     expect(runs).toContain('prefix="werden-science/_dry-run/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/"')
     for (const m of runs.matchAll(/obs:\/\/\$HWC_BUCKET\/(\S+)/g)) expect(m[1]!.startsWith('$PROBE_PREFIX')).toBe(true)
+  })
+
+  it('cleans up every planned probe object, including failed uploads', () => {
+    const runs = Object.values(wf.jobs).flatMap(j => j.steps.map(s => s.run ?? '')).join('\n')
+    const plannedAt = runs.indexOf('> "$RUNNER_TEMP/probe-planned.txt"')
+    expect(plannedAt).toBeGreaterThan(-1)
+    expect(plannedAt).toBeLessThan(runs.indexOf('"$OBSUTIL" cp'))
+    expect(runs).toContain('done < "$RUNNER_TEMP/probe-planned.txt"')
   })
 })

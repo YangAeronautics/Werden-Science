@@ -104,6 +104,8 @@ jobs:
           head -c 1048576 /dev/urandom > "$p/small.bin"
           files=(small.bin)
           if [ "$MULTIPART" = "true" ]; then head -c 62914560 /dev/urandom > "$p/multipart.bin"; files+=(multipart.bin); fi
+          # Register every planned object before uploading so cleanup also covers a failed or partial upload.
+          printf '%s\n' "${files[@]}" > "$RUNNER_TEMP/probe-planned.txt"
           : > "$RUNNER_TEMP/probe-results.tsv"
           for f in "${files[@]}"; do
             sha="$(sha256sum "$p/$f" | awk '{print $1}')"; bytes="$(stat -c %s "$p/$f")"
@@ -111,7 +113,7 @@ jobs:
             ok=false
             for attempt in 1 2 3; do
               if "$OBSUTIL" cp "$p/$f" "obs://$HWC_BUCKET/$PROBE_PREFIX$f" -config="$OBS_CFG" \
-                -threshold=50MB -ps=16MB -p=8 -vlength -cpd="$RUNNER_TEMP/obsutil_checkpoint" \
+                -threshold=50MB -ps=16MB -p=8 -cpd="$RUNNER_TEMP/obsutil_checkpoint" \
                 -meta="Cache-Control:no-cache" -f > "$RUNNER_TEMP/cp-$f.log" 2>&1; then ok=true; break; fi
               echo "upload attempt $attempt for $f failed:"; tail -n 20 "$RUNNER_TEMP/cp-$f.log"
               sleep 5
@@ -119,7 +121,7 @@ jobs:
             secs=$(( $(date +%s) - start ))
             if [ "$ok" != "true" ]; then
               if grep -qi 'ListMultipartUploadParts\|ListParts' "$RUNNER_TEMP/cp-$f.log"; then
-                echo "::error::multipart upload needs obs:object:ListMultipartUploadParts on werden-science/* (W548 §1.5)"
+                echo "::error::multipart upload needs obs:object:ListMultipartUploadParts on werden-science/* in agency policy WerdenInstallerOBSAccess (W548 §1.5); the session policy already allows it"
               fi
               exit 1
             fi
@@ -152,12 +154,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -f "$RUNNER_TEMP/probe-results.tsv" || exit 0
-          while IFS=$'\t' read -r f _; do
-            "$OBSUTIL" rm "obs://$HWC_BUCKET/$PROBE_PREFIX$f" -config="$OBS_CFG" -f
+          test -f "$RUNNER_TEMP/probe-planned.txt" || exit 0
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            "$OBSUTIL" rm "obs://$HWC_BUCKET/$PROBE_PREFIX$f" -config="$OBS_CFG" -f || echo "rm $f returned non-zero (object may not exist)"
             code="$(curl -q --silent --proto '=https' -o /dev/null -w '%{http_code}' "$OBS_PUBLIC_BASE/$PROBE_PREFIX$f")"
             case "$code" in 403|404) echo "[PASS] $f removed (public GET -> $code)";; *) echo "::error::$f still readable (HTTP $code)"; exit 1;; esac
-          done < "$RUNNER_TEMP/probe-results.tsv"
+          done < "$RUNNER_TEMP/probe-planned.txt"
 
       - name: Summary
         if: always()

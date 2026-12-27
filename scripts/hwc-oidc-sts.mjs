@@ -32,13 +32,17 @@ export function validateUrn(urn, kind) {
   return urn
 }
 
-/** Session policy narrowing the agency to one object prefix (effective = intersection with the agency policy). */
+/**
+ * Session policy narrowing the agency to one object prefix (effective = intersection with the agency policy).
+ * ListMultipartUploadParts is listed up front so that, once the agency grants it (W548 §1.5), the session
+ * does not deny it again; until then the intersection simply leaves it out.
+ */
 export function prefixSessionPolicy(bucket, prefix, { allowDelete = false } = {}) {
   if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket ?? '')) throw new Error('invalid bucket')
   if (!/^[A-Za-z0-9_.\-/]+\/$/.test(prefix ?? '') || prefix.includes('..') || prefix.startsWith('/') || prefix.includes('//')) {
     throw new Error('invalid session policy prefix (must be relative and end with "/")')
   }
-  const actions = ['obs:object:PutObject', 'obs:object:GetObject', 'obs:object:AbortMultipartUpload']
+  const actions = ['obs:object:PutObject', 'obs:object:GetObject', 'obs:object:AbortMultipartUpload', 'obs:object:ListMultipartUploadParts']
   if (allowDelete) actions.push('obs:object:DeleteObject')
   return JSON.stringify({
     Version: '5.0',
