@@ -27,9 +27,9 @@ function sha256(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex')
 }
 
-/** 25 fake packages: a chain contracts <- workspace <- p01..p22 <- dsh-science (depends on all). */
+/** 26 fake packages: a chain contracts <- workspace <- p01..p23 <- dsh-science (depends on all). */
 function fixture(version = '0.2.1') {
-  const names = ['dsh-contracts', 'dsh-workspace', ...Array.from({ length: 22 }, (_, i) => `dsh-p${String(i + 1).padStart(2, '0')}`), 'dsh-science']
+  const names = ['dsh-contracts', 'dsh-workspace', ...Array.from({ length: 23 }, (_, i) => `dsh-p${String(i + 1).padStart(2, '0')}`), 'dsh-science']
   const files = new Map<string, Buffer>()
   const packages: Pkg[] = names.map(short => {
     const name = `@werden-science/${short}`
@@ -50,12 +50,12 @@ function fixture(version = '0.2.1') {
 }
 
 describe('npm publish plan', () => {
-  it('orders the 25 packages dependencies-first with the entry bundle last', () => {
+  it('orders the 26 packages dependencies-first with the entry bundle last', () => {
     const fx = fixture()
     const plan = buildPublishPlan(fx)
     expect(plan.errors).toEqual([])
     const order = plan.packages.map(pkg => pkg.name)
-    expect(order).toHaveLength(25)
+    expect(order).toHaveLength(26)
     expect(order[0]).toBe('@werden-science/dsh-contracts')
     expect(order[1]).toBe('@werden-science/dsh-workspace')
     expect(order.at(-1)).toBe(ENTRY_PACKAGE)
@@ -81,7 +81,7 @@ describe('npm publish plan', () => {
 
     const short = fixture()
     short.manifest.packages.pop()
-    expect(buildPublishPlan(short).errors.join('\n')).toContain('expected 25 public packages')
+    expect(buildPublishPlan(short).errors.join('\n')).toContain('expected 26 public packages')
   })
 
   it('detects dependency cycles', () => {
@@ -106,7 +106,7 @@ describe('npm publish plan', () => {
     const ok = spawnSync(process.execPath, [join(root, 'scripts', 'npm-publish-plan.mjs'), '--dir', dir, '--version', '0.2.1'], { encoding: 'utf8' })
     expect(ok.status).toBe(0)
     const lines = ok.stdout.trim().split(/\r?\n/)
-    expect(lines).toHaveLength(25)
+    expect(lines).toHaveLength(26)
     expect(lines.at(-1)).toBe('werden-science-dsh-science-0.2.1.tgz')
 
     writeFileSync(join(dir, fx.manifest.packages[5].tarball), 'tampered')
@@ -143,7 +143,7 @@ describe('npm registry read-back', () => {
       fetchMeta: async (name: string) => packument(fx, byName.get(name) as Pkg),
     })
     expect(result.errors).toEqual([])
-    expect(result.packages).toHaveLength(25)
+    expect(result.packages).toHaveLength(26)
     expect(result.packages.every(row => row.integrityMatch && row.shasumMatch && row.provenance)).toBe(true)
   })
 
@@ -247,7 +247,8 @@ describe('stable-release.yml npm-publish job contract', () => {
     expect(runs).toContain('sha256sum --check --strict SHA256SUMS')
     expect(runs).toContain('node scripts/npm-publish-plan.mjs --dir "$dir" --version "$VERSION" > "$RUNNER_TEMP/publish-order.txt"')
     expect(runs).not.toContain('private dsh-forum must never be published')
-    expect(runs).toContain('test "$(wc -l < "$RUNNER_TEMP/publish-order.txt")" -eq 25')
+    expect(runs).toContain('test "$(wc -l < "$RUNNER_TEMP/publish-order.txt")" -eq 26')
+    expect(runs).toContain('dsh-plugin-market tarball is missing')
     const readBack = job.steps.find(step => step.name === 'Read back npm version, integrity and provenance')
     expect(readBack?.if).toBe('inputs.dry_run != true')
     expect(readBack?.run).toContain('--verify-registry')

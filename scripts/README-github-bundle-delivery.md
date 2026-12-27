@@ -1,6 +1,6 @@
 # Git 预构建分发工具（github-bundle-delivery）
 
-把 `pnpm run release:pack` 产生的 **25 个已打包 tarball**（`release-manifest.json`、`SHA256SUMS` 与实际 `.tgz`）转成一个独立的、可放入 Git 仓库固定提交或版本 tag 的预构建分发树。用于 `github:<owner>/<repo>#<ref>` 安装路径；工具本身不发布 npm、不创建远程仓库、不打 tag、不执行任何包内代码或构建脚本，也不修改输入目录。
+把 `pnpm run release:pack` 产生的 **26 个已打包 tarball**（`release-manifest.json`、`SHA256SUMS` 与实际 `.tgz`）转成一个独立的、可放入 Git 仓库固定提交或版本 tag 的预构建分发树。用于 `github:<owner>/<repo>#<ref>` 安装路径；工具本身不发布 npm、不创建远程仓库、不打 tag、不执行任何包内代码或构建脚本，也不修改输入目录。
 
 ## 文件
 
@@ -17,7 +17,7 @@
 
 ## 输入与固定来源
 
-`release-manifest.json` 必须声明规范 SemVer `version`（稳定版 `X.Y.Z` 或 Next `X.Y.Z-next.YYYYMMDD[.N]`，不接受 build metadata）、`commit` 等于传入的 `--source-commit`（40 位小写 SHA-1，不能全 0）、`dsh` 等于 `--dsh-range` 且为显式上下界并覆盖 `--compile-baseline`（当前声明的可加载范围为 `>=0.3.0-rc.1 <0.4.0-0`，编译基线为 `0.3.0-rc.4`）、`node: ^24.22.3 || >=26.13.1`、仓库为 `git+https://github.com/YangAeronautics/Werden-Science.git`，并恰好列出 25 个 `@werden-science/dsh-*` 包，目录与 `packages/*` 对应表一致。`SHA256SUMS` 与 manifest 中的 SHA-256 必须与实际 `.tgz` 一致（tarball 名按 manifest 版本校验）；额外文件或缺失文件都会被拒绝。
+`release-manifest.json` 必须声明规范 SemVer `version`（稳定版 `X.Y.Z` 或 Next `X.Y.Z-next.YYYYMMDD[.N]`，不接受 build metadata）、`commit` 等于传入的 `--source-commit`（40 位小写 SHA-1，不能全 0）、`dsh` 等于 `--dsh-range` 且为显式上下界并覆盖 `--compile-baseline`（当前声明的可加载范围为 `>=0.3.0-rc.1 <0.4.0-0`，编译基线为 `0.3.0-rc.4`）、`node: ^24.22.3 || >=26.13.1`、仓库为 `git+https://github.com/YangAeronautics/Werden-Science.git`，并恰好列出 26 个 `@werden-science/dsh-*` 包，目录与 `packages/*` 对应表一致。`SHA256SUMS` 与 manifest 中的 SHA-256 必须与实际 `.tgz` 一致（tarball 名按 manifest 版本校验）；额外文件或缺失文件都会被拒绝。
 
 兼容策略 B 的 host 声明规则：所有 `@werden-science/*` 的 `engines.dsh` 与 `@deepseek-ai/dsh*` 的 `peerDependencies` 必须等于声明的可加载范围（有界且覆盖编译基线）；`@deepseek-ai/dsh*` 的 `devDependencies` 必须全部是精确编译基线（包括同时声明 peer 的包，不再要求 dev 镜像 peer 范围）；`@deepseek-ai/cordis` 仍保持 peer/dev 同范围；host 包不得进入运行时 `dependencies`。`--source-git-dir` 必须是干净的源提交检出（HEAD 等于 `--source-commit` 且 status 干净）。
 

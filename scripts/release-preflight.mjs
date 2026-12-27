@@ -114,8 +114,8 @@ export function checkReleaseReadiness(rootDir) {
   const licensePath = join(rootDir, 'LICENSE')
   const projectLicense = existsSync(licensePath) ? readFileSync(licensePath) : null
   if (!projectLicense?.length) errors.push('LICENSE: missing or empty at the repository root')
-  if (rootPkg.name === 'werden-science' && (rootPkg.license !== 'MIT' || publicEntries.length !== 25)) {
-    errors.push('Werden Science requires the MIT license and exactly 25 public packages')
+  if (rootPkg.name === 'werden-science' && (rootPkg.license !== 'MIT' || publicEntries.length !== 26)) {
+    errors.push('Werden Science requires the MIT license and exactly 26 public packages')
   }
   if (publicEntries.length === 0) errors.push('no public packages found under packages/*/*')
 

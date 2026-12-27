@@ -171,7 +171,7 @@ describe('release preflight', () => {
     }
   })
 
-  it('requires the 25-package release size and exact project MIT copies beside third-party licenses', () => {
+  it('requires the 26-package release size and exact project MIT copies beside third-party licenses', () => {
     const repo = join(import.meta.dirname, '../..')
     const license = readFileSync(join(repo, 'LICENSE'))
     expect(license.toString()).toContain('Copyright (c) 2026 Werden Science Contributors')
@@ -181,7 +181,7 @@ describe('release preflight', () => {
     const root = makeReleaseWorkspace()
     const meta = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
     writeJson(join(root, 'package.json'), { ...meta, name: 'werden-science' })
-    expect(checkReleaseReadiness(root)).toContainEqual(expect.stringContaining('exactly 25 public packages'))
+    expect(checkReleaseReadiness(root)).toContainEqual(expect.stringContaining('exactly 26 public packages'))
   })
 
   it('reads actual tar members: nested licenses cannot replace project MIT; reject wrong text, caches and lost attribution', () => {
