@@ -792,4 +792,13 @@ describe('account UI source invariants (synced Agent-UI files)', () => {
     expect(authCard).toContain('Flarum 标准登出流程处理，不承诺所有端即时退出')
     expect(authCard).toContain('data-phase="cancelled"')
   })
+
+  it('keeps the synced auth-card free of retired account wording (W459 cleanup)', () => {
+    const authCard = read('auth-card.tsx')
+    // Agent-UI 7491185 neutralized the onRefresh JSDoc; the W459 scanner must see no retired account wording here.
+    expect(authCard).toContain('Re-reads the host OIDC account snapshot without changing credentials.')
+    // Built dynamically so this guard itself is not a W459 hit.
+    const retired = [['bil', 'ling'], ['wal', 'let']].map(parts => new RegExp(parts.join(''), 'i'))
+    for (const pattern of retired) expect(authCard).not.toMatch(pattern)
+  })
 })

@@ -373,7 +373,7 @@ export interface OidcAccountCardActions {
   onOidcRegister?: () => Promise<void>
   onOidcCancel?: () => Promise<void>
   onLogout?: () => Promise<void>
-  /** Re-reads the host OIDC account snapshot without changing credentials or billing state. */
+  /** Re-reads the host OIDC account snapshot without changing credentials. */
   onRefresh?: () => Promise<void>
 }
 

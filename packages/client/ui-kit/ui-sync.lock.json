@@ -128,10 +128,10 @@
     "block-auth-card": {
       "files": {
         "registry/blocks/agent-ui/auth-card.tsx": {
-          "sha256": "3cde4c4684dba48113e3e2aa212925dd8950fbbc4db073c7e71abe2e844474f3",
-          "synced": "82e8431b3f45794dfa9fd31bf798451c5dac1ef1d7ba040865330b0cea286d5f",
-          "upstreamBase": "cc58f70c4cfb9716539d5adf1a37e6281492c0e8",
-          "upstreamCommit": "64d5229cfdb42b26a092813ccad8f7719a04b185"
+          "sha256": "f65df8ca0e3f37bb49dc4f7b3b4aa5a1de3b7235cf0721d14d6f5fbbf44c522c",
+          "synced": "12c18a4bf52566c2dc55c35bee8f537389c2621c285916cb5856bed82ea5a287",
+          "upstreamBase": "64d5229cfdb42b26a092813ccad8f7719a04b185",
+          "upstreamCommit": "749118590536565921a9295341a70a62d435730f"
         }
       }
     },
