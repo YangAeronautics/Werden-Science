@@ -128,8 +128,10 @@
     "block-auth-card": {
       "files": {
         "registry/blocks/agent-ui/auth-card.tsx": {
-          "sha256": "723a5015ec6b21f99a7709d2d91b6a12f3dd63b987019b4202afc15e801a0d0e",
-          "synced": "0b472e146fa4cd01f1fb37655d52d4b0af6d8fcc5cec350cdd2b01c4f8797870"
+          "sha256": "3cde4c4684dba48113e3e2aa212925dd8950fbbc4db073c7e71abe2e844474f3",
+          "synced": "82e8431b3f45794dfa9fd31bf798451c5dac1ef1d7ba040865330b0cea286d5f",
+          "upstreamBase": "cc58f70c4cfb9716539d5adf1a37e6281492c0e8",
+          "upstreamCommit": "64d5229cfdb42b26a092813ccad8f7719a04b185"
         }
       }
     },
@@ -348,10 +350,10 @@
     "block-research-account-dialog": {
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-account-dialog.tsx": {
-          "sha256": "9eefb81fabf9bb51ed5d21785be542965e65aa48eca7ebc4bd33f36581a25098",
-          "synced": "26ea5bbd9a257578be1618cc42dc03cea9d2908b187a3cf0c36f9fa39ba926a3",
-          "upstreamBase": "a16e5174aded7d787aeb49d485dcddb29c875a6d",
-          "upstreamCommit": "2ebc44ae66056133f6484e12470353f4a39bdbfb"
+          "sha256": "a620638010e844519c8b6f8891369e7f31d366d839101d5fb4d17e22e2f0a787",
+          "synced": "3e2170c41acee88bce41cd6454fef303be5014c37c07548339f55066b572de4c",
+          "upstreamBase": "cc58f70c4cfb9716539d5adf1a37e6281492c0e8",
+          "upstreamCommit": "64d5229cfdb42b26a092813ccad8f7719a04b185"
         }
       }
     },
@@ -434,10 +436,10 @@
     "block-research-first-run-flow": {
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-first-run-flow.tsx": {
-          "sha256": "b3aa387f2c1d4d94091748898d1613d6f63fdd9b4ac835a50cc052b87b525689",
-          "synced": "c56427087bcf541ec243bfb1aeba5eeac7a6d6873935190cdb04a94e20118786",
-          "upstreamBase": "a16e5174aded7d787aeb49d485dcddb29c875a6d",
-          "upstreamCommit": "2ebc44ae66056133f6484e12470353f4a39bdbfb"
+          "sha256": "b2d9bc069f8a067cca0689c9ac18562cae1d2d7037fd26bbdbcff78161a41215",
+          "synced": "b205c1fb9c4d656e3fdff765580f675019f5f36ea196f1fc679d54b1fdde33f1",
+          "upstreamBase": "cc58f70c4cfb9716539d5adf1a37e6281492c0e8",
+          "upstreamCommit": "64d5229cfdb42b26a092813ccad8f7719a04b185"
         }
       }
     },
@@ -550,10 +552,10 @@
     "block-research-settings": {
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-settings.tsx": {
-          "sha256": "0462b16df32100dee1c209389a8b26bdc5b920af39da80324499365a417aa371",
-          "synced": "8273d4f72bb669f92ac286f8148593601600466ef12ecd82d0fa1df8e155d2ca",
-          "upstreamBase": "a16e5174aded7d787aeb49d485dcddb29c875a6d",
-          "upstreamCommit": "2ebc44ae66056133f6484e12470353f4a39bdbfb"
+          "sha256": "beeff208e893f4b2c6486e0ade0e0daed787e5968fd1c23bedc4a655bd9059b9",
+          "synced": "2478c65573734cfcb848b3cfdc842436adee58e6363da75b64f277a59e173c2b",
+          "upstreamBase": "cc58f70c4cfb9716539d5adf1a37e6281492c0e8",
+          "upstreamCommit": "64d5229cfdb42b26a092813ccad8f7719a04b185"
         }
       }
     },
@@ -614,10 +616,10 @@
     "block-research-types": {
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-types.ts": {
-          "sha256": "289581ccd4b786a2f24fcbcc0edb56eef4f91a2301e83bc6d7bbaddaccc18ee1",
-          "synced": "79712441aff5fe91f4d99fdb93b749540c8c1875a9abdbec476b14021178e3da",
-          "upstreamBase": "2ebc44ae66056133f6484e12470353f4a39bdbfb",
-          "upstreamCommit": "16ad2cbaca1a4c3243110c2249869494a188db81"
+          "sha256": "92d35890dbdd7ffab7e2bb82145261bf841c36fd18c518d92bd233def4fbf420",
+          "synced": "94626d8b5d77d78415b36795c2a4dab0a33497b7462303841c22530b5e21d3ba",
+          "upstreamBase": "cc58f70c4cfb9716539d5adf1a37e6281492c0e8",
+          "upstreamCommit": "64d5229cfdb42b26a092813ccad8f7719a04b185"
         }
       }
     },

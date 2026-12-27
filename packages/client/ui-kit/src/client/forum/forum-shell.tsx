@@ -49,6 +49,12 @@ export interface ForumShellProps {
   readonly onLogin?: (() => void) | undefined
   /** Optional hook around logout (defaults to the bridge logout). */
   readonly onLogout?: (() => Promise<void> | void) | undefined
+  /** Host capability: public self-registration is live; shows the guest guide register entry. */
+  readonly registrationEnabled?: boolean | undefined
+  /** Starts the host PKCE registration flow through the account module (never a static URL). */
+  readonly onRegister?: (() => void) | undefined
+  /** Reserved host switch for phone-code registration/login; false or absent hides the entry. */
+  readonly phoneVerificationEnabled?: boolean | undefined
   /** F3 slots (social & notifications). */
   readonly social?: ForumSocialSlots | undefined
   readonly initialScreen?: ForumScreen | undefined
@@ -128,7 +134,7 @@ function fixtureList(fixture: ForumFixture, screen: ForumScreen, limit: number):
  * it owns its scrolling and screens; all data comes from the owner-only bridge
  * (`forumHttp`) or a frozen fixture. No token ever reaches this component.
  */
-export function ForumShell({ now, fixture, onLogin, onLogout, social, initialScreen }: ForumShellProps) {
+export function ForumShell({ now, fixture, onLogin, onLogout, registrationEnabled, onRegister, phoneVerificationEnabled, social, initialScreen }: ForumShellProps) {
   const live = fixture === undefined || fixture === null
   const [screen, setScreen] = useState<ForumScreen>(initialScreen ?? { name: 'list' })
   const [boot, setBoot] = useState<BootstrapState>(live ? { status: 'loading', data: null } : { status: 'ready', data: fixture.bootstrap })
@@ -178,6 +184,26 @@ export function ForumShell({ now, fixture, onLogin, onLogout, social, initialScr
       alive = false
     }
   }, [live, bootTick])
+
+  // Returning from the system-browser OIDC login (or any external auth change) must refresh the forum session
+  // so the guest guide flips to the signed-in shell without remounting the workbench.
+  useEffect(() => {
+    if (!live) return
+    const refresh = () => {
+      if (document.visibilityState === 'hidden') return
+      setBootTick(tick => tick + 1)
+    }
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [live])
+  // The login guide is for guests only: close it as soon as the refreshed bootstrap is authenticated.
+  useEffect(() => {
+    if (authenticated && loginGuideOpen) setLoginGuideOpen(false)
+  }, [authenticated, loginGuideOpen])
 
   const listQuery: ForumListQuery = useMemo(() => ({
     ...(screen.name === 'list'
@@ -702,7 +728,13 @@ export function ForumShell({ now, fixture, onLogin, onLogout, social, initialScr
           </div>
         )}
         {boot.status === 'ready' && loginGuideOpen && (
-          <ForumLoginGuide onClose={() => setLoginGuideOpen(false)} onLogin={onLogin} />
+          <ForumLoginGuide
+            onClose={() => setLoginGuideOpen(false)}
+            onLogin={onLogin}
+            registrationEnabled={registrationEnabled}
+            onRegister={onRegister}
+            phoneVerificationEnabled={phoneVerificationEnabled}
+          />
         )}
         {boot.status === 'ready' && !loginGuideOpen && screen.name === 'list' && (
           <>

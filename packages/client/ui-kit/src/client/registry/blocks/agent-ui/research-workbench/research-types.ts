@@ -88,8 +88,10 @@ export interface ResearchOidcState {
   error?: ResearchOidcError
   /** Present while pending so 「重新打开浏览器」 can reopen the same authorization request. */
   authorizationUrl?: string | null
-  /** Host capability: public registration is only promised when this is explicitly true. Defaults to false. */
+  /** Host capability: controls the login/register copy and the 「注册科研账号」 entry. Defaults to false. */
   registrationEnabled?: boolean
+  /** Host capability for the reserved phone verification entry; hidden unless explicitly true. */
+  phoneVerificationEnabled?: boolean
   accountConsoleUrl?: string
   issuer?: string
   startedAt?: string | null
@@ -111,6 +113,8 @@ export interface ResearchAccountState {
 export interface ResearchAccountActions {
   /** Starts (or joins) the host-side OIDC login (Authorization Code + PKCE through the system browser). */
   onOidcLogin?: () => Promise<void>
+  /** Starts the host-side OIDC registration (Authorization Code + PKCE through the system browser). */
+  onOidcRegister?: () => Promise<void>
   /** Cancels a pending browser login; the snapshot moves to the failed/cancelled state. */
   onOidcCancel?: () => Promise<void>
   /** Logs out of the research account (clears host credentials and ends the browser login where possible). */

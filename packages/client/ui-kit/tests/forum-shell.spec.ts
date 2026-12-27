@@ -28,6 +28,7 @@ afterEach(() => {
   })
   container.remove()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 async function mount(element: React.ReactElement): Promise<void> {
@@ -183,6 +184,68 @@ describe('ForumShell (fixture replay) — F1 read-only shell', () => {
     expect(onLogin).toHaveBeenCalledTimes(2)
   })
 
+  it('shows the host registration entry in the guest guide only when registration is enabled', async () => {
+    const onLogin = vi.fn()
+    const onRegister = vi.fn()
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+
+    await mountFixture(makeGuestFixture(), { onLogin, onRegister, registrationEnabled: true })
+    await click(q('[data-slot="forum-new-discussion"]'))
+    const register = q('[data-slot="forum-login-guide-register"]')
+    expect(register).not.toBeNull()
+    expect(register!.textContent).toContain('注册科研账号')
+    // The guide stays honest: email registration + verification, no future-promise copy.
+    expect(container.textContent).toContain('邮箱注册与验证')
+    expect(container.textContent).not.toContain('即将上线')
+    expect(q('[data-slot="forum-login-guide-phone"]')).toBeNull()
+    await click(register)
+    // Registration is a host PKCE flow: the guide calls the host handler and opens no static URL itself.
+    expect(onRegister).toHaveBeenCalledTimes(1)
+    expect(open).not.toHaveBeenCalled()
+
+    // Disabled capability: no entry and no registration promise, even if a handler is passed.
+    await act(async () => { root.unmount() })
+    root = createRoot(container)
+    await mountFixture(makeGuestFixture(), { onLogin, onRegister })
+    await click(q('[data-slot="forum-new-discussion"]'))
+    expect(q('[data-slot="forum-login-guide-register"]')).toBeNull()
+    expect(container.textContent).not.toContain('注册科研账号')
+    await act(async () => { root.unmount() })
+    root = createRoot(container)
+    await mountFixture(makeGuestFixture(), { onLogin, onRegister, registrationEnabled: false })
+    await click(q('[data-slot="forum-new-discussion"]'))
+    expect(q('[data-slot="forum-login-guide-register"]')).toBeNull()
+
+    // Enabled capability without a host handler: no dead button, only a guidance sentence.
+    await act(async () => { root.unmount() })
+    root = createRoot(container)
+    await mountFixture(makeGuestFixture(), { onLogin, registrationEnabled: true })
+    await click(q('[data-slot="forum-new-discussion"]'))
+    expect(q('[data-slot="forum-login-guide-register"]')).toBeNull()
+    expect(container.textContent).toContain('请在科研智能体主界面注册科研账号')
+  })
+
+  it('keeps the phone-code entry hidden unless enabled, then renders it disabled without promising copy', async () => {
+    const onLogin = vi.fn()
+    await mountFixture(makeGuestFixture(), { onLogin })
+    await click(q('[data-slot="forum-new-discussion"]'))
+    expect(q('[data-slot="forum-login-guide-phone-slot"]')).toBeNull()
+    expect(q('[data-slot="forum-login-guide-phone"]')).toBeNull()
+
+    await act(async () => { root.unmount() })
+    root = createRoot(container)
+    await mountFixture(makeGuestFixture(), { onLogin, phoneVerificationEnabled: true })
+    await click(q('[data-slot="forum-new-discussion"]'))
+    const phone = q('[data-slot="forum-login-guide-phone"]') as HTMLButtonElement | null
+    expect(phone).not.toBeNull()
+    expect(phone!.disabled).toBe(true)
+    expect(phone!.getAttribute('aria-disabled')).toBe('true')
+    expect(phone!.textContent).toContain('手机验证码注册/登录')
+    const slot = q('[data-slot="forum-login-guide-phone-slot"]')
+    expect(slot!.textContent).toContain('当前仅支持邮箱注册与验证')
+    expect(container.textContent).not.toContain('即将上线')
+  })
+
   it('supports tag filtering, the tags page, sorting and search over the fixture', async () => {
     await mountFixture(makeForumFixture())
 
@@ -316,6 +379,41 @@ describe('ForumEntry — workbench forumView adapter', () => {
     expect(q('[data-slot="forum-shell"]')?.getAttribute('data-forum-state')).toBe('empty')
     expect(q('[data-slot="forum-header-login"]')).not.toBeNull()
     expect(fetchStub.mock.calls.filter(call => String(call[0]).endsWith('/forum/bootstrap'))).toHaveLength(2)
+  })
+
+  it('refreshes the forum session on window focus after the system-browser login and closes the guest guide', async () => {
+    const baseBoot = makeForumFixture().bootstrap
+    const guestBoot = { ...baseBoot, authenticated: false, user: null }
+    let authenticated = false
+    const fetchStub = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      const body = (value: unknown): Response => new Response(JSON.stringify(value), { status: 200, headers: { 'content-type': 'application/json' } })
+      if (url.endsWith('/forum/bootstrap')) return body(authenticated ? baseBoot : guestBoot)
+      if (url.endsWith('/forum/tags')) return body({ items: [] })
+      if (url.includes('/forum/discussions?')) return body({ items: [], page: { offset: 0, limit: 20, next: null, prev: null, total: 0 } })
+      return new Response(JSON.stringify({ code: 'FORUM_ROUTE_NOT_FOUND' }), { status: 404, headers: { 'content-type': 'application/json' } })
+    })
+    vi.stubGlobal('fetch', fetchStub)
+    const onLogin = vi.fn()
+    await mount(React.createElement(ForumShell, { now: () => FIXED_NOW, onLogin }))
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 30))
+    })
+    // A guest write action opens the login guide instead of the composer.
+    await click(q('[data-slot="forum-new-discussion"]'))
+    expect(q('[data-slot="forum-screen"]')!.getAttribute('data-screen')).toBe('login-guide')
+    const before = fetchStub.mock.calls.filter(call => String(call[0]).endsWith('/forum/bootstrap')).length
+
+    // The OIDC login completes in the system browser; returning to the window re-bootstraps the forum session.
+    authenticated = true
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+      await new Promise(resolve => setTimeout(resolve, 30))
+    })
+    expect(fetchStub.mock.calls.filter(call => String(call[0]).endsWith('/forum/bootstrap')).length).toBeGreaterThan(before)
+    expect(q('[data-slot="forum-login-guide"]')).toBeNull()
+    expect(q('[data-slot="forum-screen"]')!.getAttribute('data-screen')).toBe('list')
+    expect(q('[data-slot="forum-header-user"]')).not.toBeNull()
   })
 
   it('renders the quiet unavailable card with retry when the bridge probe fails', async () => {

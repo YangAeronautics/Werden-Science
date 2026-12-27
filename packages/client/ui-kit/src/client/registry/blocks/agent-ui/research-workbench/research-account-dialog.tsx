@@ -61,6 +61,7 @@ function ResearchAccountDialog({
 
   const oidcActions: OidcAccountCardActions = {
     ...(actions?.onOidcLogin ? { onOidcLogin: actions.onOidcLogin } : {}),
+    ...(actions?.onOidcRegister ? { onOidcRegister: actions.onOidcRegister } : {}),
     ...(actions?.onOidcCancel ? { onOidcCancel: actions.onOidcCancel } : {}),
     ...(actions?.onLogout
       ? {
@@ -70,6 +71,7 @@ function ResearchAccountDialog({
           },
         }
       : {}),
+    ...(actions?.onRefresh ? { onRefresh: actions.onRefresh } : {}),
   }
 
   return (

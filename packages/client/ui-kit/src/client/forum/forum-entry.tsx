@@ -9,6 +9,12 @@ export interface ForumEntryProps {
   /** Opens the unified scientific-account login (system browser / OIDC) through the host account module. */
   readonly onLogin?: (() => void) | undefined
   readonly onLogout?: (() => Promise<void> | void) | undefined
+  /** Host capability: public self-registration is live; shows the guest guide register entry. */
+  readonly registrationEnabled?: boolean | undefined
+  /** Starts the host PKCE registration flow through the account module (never a static URL). */
+  readonly onRegister?: (() => void) | undefined
+  /** Reserved host switch for phone-code registration/login; false or absent hides the entry. */
+  readonly phoneVerificationEnabled?: boolean | undefined
   readonly now?: (() => number) | undefined
   /** Replay data for screenshots/tests; absent means live bridge data. */
   readonly fixture?: ForumFixture | null | undefined
@@ -21,7 +27,7 @@ export interface ForumEntryProps {
  * A missing/disabled `werden-forum` plugin therefore never logs an error or
  * loops requests; the user can retry from the card.
  */
-export function ForumEntry({ onLogin, onLogout, now, fixture, initialScreen }: ForumEntryProps) {
+export function ForumEntry({ onLogin, onLogout, registrationEnabled, onRegister, phoneVerificationEnabled, now, fixture, initialScreen }: ForumEntryProps) {
   const replay = fixture !== undefined && fixture !== null
   const [probe, setProbe] = useState<'loading' | 'ready' | 'unavailable'>(replay ? 'ready' : 'loading')
   const [tick, setTick] = useState(0)
@@ -59,6 +65,9 @@ export function ForumEntry({ onLogin, onLogout, now, fixture, initialScreen }: F
       fixture={fixture}
       onLogin={onLogin}
       onLogout={onLogout}
+      registrationEnabled={registrationEnabled}
+      onRegister={onRegister}
+      phoneVerificationEnabled={phoneVerificationEnabled}
       social={createForumSocialSlots()}
       initialScreen={initialScreen}
     />

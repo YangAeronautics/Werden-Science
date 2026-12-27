@@ -2582,6 +2582,14 @@ function HostSurface({
         setError('')
         void loadModelCatalog()
       },
+      onOidcRegister: async () => {
+        // Registration is a host PKCE flow (no static URL): POST account/oidc/register returns the pending
+        // snapshot whose authorizationUrl is the dynamic registrations URL; cancel/reopen work like login.
+        const next = await request<ResearchAccountState>('account/oidc/register', {}, undefined, 'POST')
+        setLiveAccount(next)
+        setError('')
+        void loadModelCatalog()
+      },
       onOidcCancel: async () => {
         const next = await request<ResearchAccountState>('account/oidc/cancel', {}, undefined, 'POST')
         setLiveAccount(next)
@@ -3486,6 +3494,9 @@ function HostSurface({
         forumView: (
           <ForumEntry
             onLogin={() => { void accountActions.onOidcLogin?.() }}
+            onRegister={() => { void accountActions.onOidcRegister?.() }}
+            registrationEnabled={liveAccount?.oidc?.registrationEnabled}
+            phoneVerificationEnabled={liveAccount?.oidc?.phoneVerificationEnabled}
           />
         ),
       } : {})}

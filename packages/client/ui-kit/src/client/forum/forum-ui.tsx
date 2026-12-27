@@ -88,7 +88,19 @@ export function ForumUnavailable({ onRetry }: { onRetry?: (() => void) | undefin
   )
 }
 
-export function ForumLoginGuide({ onClose, onLogin }: { onClose: () => void; onLogin?: (() => void) | undefined }) {
+export interface ForumLoginGuideProps {
+  readonly onClose: () => void
+  readonly onLogin?: (() => void) | undefined
+  /** Host capability: public self-registration is live; renders the 「注册科研账号」 entry (never a static URL). */
+  readonly registrationEnabled?: boolean | undefined
+  /** Starts the host PKCE registration flow (system browser, same as login). */
+  readonly onRegister?: (() => void) | undefined
+  /** Reserved host switch for phone-code registration/login; false or absent hides the entry. */
+  readonly phoneVerificationEnabled?: boolean | undefined
+}
+
+export function ForumLoginGuide({ onClose, onLogin, registrationEnabled, onRegister, phoneVerificationEnabled }: ForumLoginGuideProps) {
+  const canRegister = registrationEnabled === true
   return (
     <div className="forum-login-guide" data-slot="forum-login-guide">
       <div className="forum-login-guide-card">
@@ -97,14 +109,44 @@ export function ForumLoginGuide({ onClose, onLogin }: { onClose: () => void; onL
         <p className="forum-unavailable-text">
           论坛只使用科研账号（Keycloak）登录：点击后会通过系统浏览器打开统一登录页。登录完成后回到这里即可发帖、回复和互动。
         </p>
+        {canRegister && (
+          <p className="forum-empty-text">首次使用可先注册科研账号（邮箱注册与验证），再回到这里登录。</p>
+        )}
         <div className="forum-login-guide-actions">
           {onLogin !== undefined && (
             <button type="button" className="forum-button-primary" data-slot="forum-login-guide-confirm" onClick={onLogin}>登录科研账号</button>
           )}
+          {canRegister && onRegister !== undefined && (
+            <button
+              type="button"
+              className="forum-button-ghost"
+              data-slot="forum-login-guide-register"
+              onClick={onRegister}
+            >
+              注册科研账号
+            </button>
+          )}
           <button type="button" className="forum-button-ghost" onClick={onClose}>关闭</button>
         </div>
+        {phoneVerificationEnabled === true && (
+          <div data-slot="forum-login-guide-phone-slot">
+            <button
+              type="button"
+              className="forum-button-ghost"
+              data-slot="forum-login-guide-phone"
+              disabled
+              aria-disabled="true"
+            >
+              手机验证码注册/登录
+            </button>
+            <p className="forum-empty-text">当前仅支持邮箱注册与验证。</p>
+          </div>
+        )}
         {onLogin === undefined && (
           <p className="forum-empty-text">请在科研智能体主界面右上角登录科研账号，然后返回论坛。</p>
+        )}
+        {canRegister && onRegister === undefined && (
+          <p className="forum-empty-text">请在科研智能体主界面注册科研账号，然后返回论坛。</p>
         )}
       </div>
     </div>
