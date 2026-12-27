@@ -1,7 +1,15 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { ForumError } from './errors.ts'
-import { parseCreateDiscussionBody, parsePositiveId, parsePositiveIntegerParam, parseReplyBody } from './dto.ts'
+import {
+  parseCreateDiscussionBody,
+  parseMarkAllReadBody,
+  parsePositiveId,
+  parsePositiveIntegerParam,
+  parseReadBody,
+  parseReplyBody,
+  parseUpdateDiscussionBody,
+} from './dto.ts'
 import type { ForumService } from './service.ts'
 
 export const FORUM_ROUTE_PREFIX = '/werden/api/forum'
@@ -131,10 +139,24 @@ export function registerForumRoutes(ctx: Context, service: ForumService, apiBase
         return
       }
 
+      if (method === 'GET' && route === '/tags') {
+        sendJson(res, 200, await service.listTags())
+        return
+      }
+
+      if (method === 'POST' && route === '/read') {
+        const body = await readJsonBody(req)
+        const input = parseMarkAllReadBody(body)
+        sendJson(res, 200, await service.markAllRead(input))
+        return
+      }
+
       if (method === 'GET' && route === '/discussions') {
+        const subscriptionParam = url.searchParams.get('subscription')
         const result = await service.listDiscussions({
           q: url.searchParams.get('q') ?? undefined,
           tag: url.searchParams.get('tag') ?? undefined,
+          ...(subscriptionParam === 'following' ? { subscription: 'following' as const } : {}),
           offset: parsePositiveIntegerParam(url.searchParams.get('offset'), 0, 0, 1_000_000),
           limit: parsePositiveIntegerParam(url.searchParams.get('limit'), 20, 1, 50),
           sort: url.searchParams.get('sort') ?? undefined,
@@ -163,6 +185,13 @@ export function registerForumRoutes(ctx: Context, service: ForumService, apiBase
         sendJson(res, 200, { ok: true })
         return
       }
+      if (discussionMatch !== null && method === 'PATCH') {
+        const id = parsePositiveId(discussionMatch[1] ?? '')
+        const body = await readJsonBody(req)
+        const input = parseUpdateDiscussionBody(body)
+        sendJson(res, 200, { discussion: await service.updateDiscussion(id, input) })
+        return
+      }
 
       const postsMatch = /^\/discussions\/([^/]+)\/posts$/.exec(route)
       if (postsMatch !== null && method === 'POST') {
@@ -170,6 +199,15 @@ export function registerForumRoutes(ctx: Context, service: ForumService, apiBase
         const body = await readJsonBody(req)
         const input = parseReplyBody(body)
         sendJson(res, 201, { post: await service.reply(id, input) })
+        return
+      }
+
+      const readMatch = /^\/discussions\/([^/]+)\/read$/.exec(route)
+      if (readMatch !== null && method === 'POST') {
+        const id = parsePositiveId(readMatch[1] ?? '')
+        const body = await readJsonBody(req)
+        const input = parseReadBody(body)
+        sendJson(res, 200, await service.markRead(id, input.lastReadPostNumber))
         return
       }
 

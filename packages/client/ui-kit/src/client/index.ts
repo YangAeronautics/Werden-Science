@@ -99,6 +99,27 @@ export async function apply(ctx: Context): Promise<void> {
 }
 
 export { buildHostFrameTokenOverrides, mountResearchSurface } from './research-surface.tsx'
+export { ForumEntry } from './forum/forum-entry.tsx'
+export type { ForumEntryProps } from './forum/forum-entry.tsx'
+export { ForumShell, ForumUnavailable } from './forum/forum-shell.tsx'
+export type { ForumShellProps } from './forum/forum-shell.tsx'
+export { forumHttp, forumErrorMessage, isForumClientError } from './forum/forum-http.ts'
+export type { ForumClientError } from './forum/forum-http.ts'
+export { sanitizeForumHtml, isAllowedForumImageUrl } from './forum/forum-sanitize.ts'
+export type { ForumSanitizeResult } from './forum/forum-sanitize.ts'
+export type {
+  ForumBootstrapDto,
+  ForumDiscussionDetailDto,
+  ForumDiscussionDto,
+  ForumDiscussionListDto,
+  ForumFixture,
+  ForumNotificationDto,
+  ForumPostDto,
+  ForumRulesDto,
+  ForumScreen,
+  ForumTagDto,
+  ForumUserDto,
+} from './forum/forum-types.ts'
 export { createInsightsContributions } from './insights-contributions.tsx'
 export type { WerdenUiContribution, WerdenUiInputs, WerdenUiRegistry, WerdenUiSeat } from './werden-ui.ts'
 export type { ComposerTakeover } from './dsh-dialogue-mapper.ts'

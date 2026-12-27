@@ -149,6 +149,7 @@ import { EnvRuntimeSettingsSection } from './env-settings-section.tsx'
 import { UpdaterSettingsSection } from './updater-settings-section.tsx'
 import { InstitutionalSettingsSection } from './institutional-settings-section.tsx'
 import { MarketHubPanel } from './market-hub-panel.tsx'
+import { ForumEntry } from './forum/forum-entry.tsx'
 import { EngineSettingsAutoEnhancer } from './mineru-key-helper.tsx'
 import { PaperLibrarySchoolAccessEnhancer } from './paper-school-access-helper.tsx'
 import { useDigupSetup } from './use-digup-setup.ts'
@@ -3478,6 +3479,13 @@ function HostSurface({
                 await openResource(`werden:dataset/${res.objectId}`, res.title)
               })()
             }}
+          />
+        ),
+        // Native forum shell (sixth sidebar entry). ForumEntry probes the owner-only
+        // forum bridge once and falls back to a quiet "not enabled" card.
+        forumView: (
+          <ForumEntry
+            onLogin={() => { void accountActions.onOidcLogin?.() }}
           />
         ),
       } : {})}

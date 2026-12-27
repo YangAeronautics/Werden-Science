@@ -20,7 +20,7 @@
 | `registry/ui/masonry.tsx` | 原语 | `Masonry`（按列分配、`ResizeObserver` 量宽） |
 | `registry/ui/graph-canvas.tsx` | 原语 | `GraphCanvas` |
 | `registry/blocks/agent-ui/research-workbench/research-types.ts` | 类型 | 本文引用的全部类型与块属性 |
-| `.../research-sidebar.tsx` | 外壳 | `ResearchSidebar`（4 入口 + user-menu） |
+| `.../research-sidebar.tsx` | 外壳 | `ResearchSidebar`（6 入口 + user-menu；第 6 项「论坛」`screen: "forum"`，图标 `MessageCircleMoreIcon`） |
 | `.../research-topbar.tsx` | 外壳 | `ResearchTopbar`（外框条） |
 | `.../research-agent-row.tsx` | 外壳 | `ResearchAgentRow`、`AgentMark`（药丸 + Preset 条） |
 | `.../research-home.tsx` | 外壳 | `ResearchHome` |
@@ -47,7 +47,7 @@
 
 | 类型 | 说明 |
 | --- | --- |
-| `ResearchScreen` | `home` / `stream` / `canvas` / `library` / `capabilities` / `skills` / `settings` / `profile` / `dossier` / `onboarding`。左栏 4 入口是前五屏里的 `home|stream|canvas`（对话）、`capabilities`、`library`、`skills`。 |
+| `ResearchScreen` | `home` / `stream` / `canvas` / `library` / `capabilities` / `skills` / `workshop` / `forum` / `settings` / `profile` / `dossier` / `onboarding`。左栏 6 入口依次是 `home|stream|canvas`（对话）、`capabilities`（智能体）、`library`（素材库）、`skills`（科研能力库）、`workshop`（工坊，`workshopView`）、`forum`（论坛，`forumView`）。`forumView?: ReactNode` 与 `workshopView` 并列，只在真实工作台传入；缺省展示降级占位。 |
 | `ResearchAgent` | `id`、`name`、`role`、`kind: auto|specialist|custom`、`description`、可选 `tone: 1..5`（星芒色阶，映射 `chart-1..5`）。 |
 | `ResearchTopic` / `ResearchNode` / `ResearchSession` | 课题分别包含 `nodes` 和 `sessions`；节点是对象的课题投影，会话归课题。节点带 `id`、`topicId`、`title`、`kind`、`state`。 |
 | `ResearchEdge` / `ResearchGraphNode` | 跨课题与课题内两种有向关系；图节点带布局坐标。 |
@@ -68,7 +68,7 @@
 
 ### 3.1 `ResearchSidebar`
 
-- 展开态：顶部 48px（`h-12`）品牌「Werden Science」与折叠键行（与外框顶栏同基线、零底边分割）+ 4 个线性图标入口（`对话`、`智能体`、`素材库`、`科研能力库`）。间距对齐 `block-agent-workspace` 的导航行：`h-8`、`gap-2`、`rounded-md`，图标是 16px SVG，没有色块底座。`对话` 与 `home` / `stream` / `canvas` 共用选中态。
+- 展开态：顶部 48px（`h-12`）品牌「Werden Science」与折叠键行（与外框顶栏同基线、零底边分割）+ **6 个线性图标入口**，顺序固定：`对话`、`智能体`、`素材库`、`科研能力库`、`工坊`（`workshop`）、`论坛`（`forum`，`MessageCircleMoreIcon`；主舞台 `research-forum-view` 渲染 `forumView`）。间距对齐 `block-agent-workspace` 的导航行：`h-7`、`gap-1`，图标是 16px SVG，没有色块底座。`对话` 与 `home` / `stream` / `canvas` 共用选中态。折叠态图标轨的 `<ul>` 可纵向滚动兜底。
 - 底部 `user-menu` 胶囊：常驻快捷返回按钮 + 圆角个人状态胶囊（头像、姓名、状态点、角色微标）；浮层里有 AI 贡献档案（落点 `profile`）、设置（落点 `workflow`）、环境就绪检查（落点 `storage`，存在未就绪项时亮状态点）、明暗切换、返回 DSH。设置与档案走 `onOpenSettings(tab)`（回落到 `profile` / `settings` 屏）。不再有独立的全屏「环境就绪引导」入口。
 - 折叠态：顶部 48px 居中保留「展开左栏」按钮，底部保留「返回 DSH 对话」出口；其余图标隐藏。
 - `data-slot="research-sidebar"`；折叠根带 `data-collapsed`。
@@ -207,7 +207,7 @@ export interface MountedResearchSurface {
 
 ## 从课题开始、补挂与核对
 
-左栏四个一级入口上方放「当前课题」下拉框（折叠为图标），支持搜索、同名辨识、新建和返回全部课题。它只选择工作范围，不是第五个一级入口。输入框旁不提供切换动作。画布默认当前课题，另可打开跨课题总览。
+左栏六个一级入口上方放「当前课题」下拉框（折叠为图标），支持搜索、同名辨识、新建和返回全部课题。它只选择工作范围，不是一级入口。输入框旁不提供切换动作。画布默认当前课题，另可打开跨课题总览。
 
 真实入口的 `initialView: 'topics'` 不恢复到猜测的第一条聊天。整页课题和会话页的顶栏只保留「返回 DSH 会话」；环境引导与 DSH 模型选择（只列 DSH 当前可用模型；未配置时引导至 DSH 设置页）从全部课题的空态和首次使用提示进入，存储位置在工作台设置中查看。点课题卡片直接进入该课题科研主界面，不经过管理页，不隐式创建或打开会话。重新进入同一课题时保留已打开的对话和输入草稿；换课题则清除旧会话状态，回到所选课题的科研首页。卡片右侧「管理」独立打开课题会话列表、问题卡与来源管理；左栏智能体下方的会话库默认只显示当前课题只读关联。跨客户端选择器不调用旧的续接接口。仅挂钩时不发模型请求；只有明确「整理」才授权本次不可变范围、默认模型与受限任务。关闭窗口可稍后继续，明确停止及撤权会终止读取。确认卡片前不创建正式问题、不自动派活。资料与模型条件缺失时仍能建空课题或手工填写。
 
