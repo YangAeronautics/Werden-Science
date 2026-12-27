@@ -46,7 +46,7 @@ const checks = {
   distCommitMatches: typeof depSpec === 'string' && depSpec.endsWith('#' + cfg.distCommit) && cfg.distCommit === cfg.spec.split('#')[1],
   bundlesContainsScience: bundles.includes('@werden-science/dsh-science'),
   entryName: entryPkg?.name === '@werden-science/dsh-science',
-  entryVersion: entryPkg?.version === '0.1.0',
+  entryVersion: entryPkg?.version === '0.2.1',
   entryNotSymlink: entryPresent && !entryIsLink,
   sourcePresent: Boolean(src?.source?.commit),
   sourceRepositorySingle: typeof src?.source?.repository === 'string' && src.source.repository.includes('Werden-Science') && !src.source.repository.includes('Werden-Science-Distribution'),
