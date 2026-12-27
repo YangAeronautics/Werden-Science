@@ -32,7 +32,7 @@
 - **workbench:** map OIDC account state from surface snapshots (W264 F1) (`5e40e5f`)
 - **experiment:** fall back to native Windows termination when taskkill hangs (`a263592`)
 - **ui-kit:** sync W239 account UI revisions (neutral cancel, logout confirm, login-only default) (`5736fbd`)
-- **account:** user-facing OIDC copy, registration capability and subject-gated wallet (`9307681`)
+- **account:** user-facing OIDC copy, registration capability and subject-gated account fields (`9307681`)
 - **literature:** keep table dialogue text-only when a table crop exists (`08a1252`)
 
 ### Other Changes

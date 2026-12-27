@@ -7,7 +7,7 @@ import { INTAKE_PRESET, type IntakeDraft, type IntakeValues, type SourceRecord, 
 import * as workspace from '@werden-science/dsh-workspace'
 import { expect, it, vi } from 'vitest'
 import * as bridge from '../src/index.ts'
-import { listenFetchSafe } from './fetch-safe-server.ts'
+import { listenFetchSafe } from '../../../../scripts/test-support/fetch-safe-ports.ts'
 import type { HostModelCatalog } from '../src/models.ts'
 
 const sessionId = 'session-selection-0123456789'

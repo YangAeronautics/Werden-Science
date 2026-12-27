@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   applyVersionBump,
@@ -55,9 +55,9 @@ function makeWorkspace(root: string, version = '0.1.0'): void {
     version,
     private: false,
   })
-  writeJson(join(root, 'packages/core/private-demo/package.json'), {
-    name: '@fixture/private-demo',
-    version: '9.9.9',
+  writeJson(join(root, 'packages/community/forum/package.json'), {
+    name: '@werden-science/dsh-forum',
+    version,
     private: true,
   })
 }
@@ -107,20 +107,42 @@ describe('release version policy', () => {
     expect(() => nextVersionForDate('0.2.0-next.20261225', { date: '20261225' })).toThrow(/stable/)
   })
 
-  it('bumps root and public packages in lockstep without touching private packages', () => {
+  it('bumps root, public and private packages (including @werden-science/dsh-forum) in lockstep', () => {
     const root = makeDir('werden-release-version-')
     makeWorkspace(root)
     const workspace = readWorkspaceVersions(root)
     expect(workspace.consistent).toBe(true)
-    expect(workspace.packages).toHaveLength(2)
+    expect(workspace.packages).toHaveLength(3)
+    expect(workspace.publicPackages).toHaveLength(2)
+    expect(workspace.privatePackages.map(pkg => pkg.name)).toEqual(['@werden-science/dsh-forum'])
     const plan = planVersionBump(root, '0.2.0')
-    expect(plan.files).toHaveLength(3)
+    expect(plan.files).toHaveLength(4)
+    expect(plan.packages.filter(pkg => pkg.private).map(pkg => pkg.name)).toEqual(['@werden-science/dsh-forum'])
     applyVersionBump(plan)
     expect(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version).toBe('0.2.0')
     expect(JSON.parse(readFileSync(join(root, 'packages/core/alpha/package.json'), 'utf8')).version).toBe('0.2.0')
     expect(JSON.parse(readFileSync(join(root, 'packages/bundle/beta/package.json'), 'utf8')).version).toBe('0.2.0')
-    expect(JSON.parse(readFileSync(join(root, 'packages/core/private-demo/package.json'), 'utf8')).version).toBe('9.9.9')
+    expect(JSON.parse(readFileSync(join(root, 'packages/community/forum/package.json'), 'utf8')).version).toBe('0.2.0')
     expect(readWorkspaceVersions(root).consistent).toBe(true)
+  })
+
+  it('rejects a private package that drifted from the root version instead of silently skipping it', () => {
+    const root = makeDir('werden-release-version-private-drift-')
+    makeWorkspace(root)
+    const forumPath = join(root, 'packages/community/forum/package.json')
+    writeJson(forumPath, { ...JSON.parse(readFileSync(forumPath, 'utf8')), version: '0.0.9' })
+    const workspace = readWorkspaceVersions(root)
+    expect(workspace.consistent).toBe(false)
+    expect(workspace.privatePackages.map(pkg => `${pkg.name}@${pkg.version}`)).toEqual(['@werden-science/dsh-forum@0.0.9'])
+    expect(() => planVersionBump(root, '0.2.0')).toThrow(/not lockstep.*@werden-science\/dsh-forum@0\.0\.9/)
+  })
+
+  it('includes the real repository private @werden-science/dsh-forum in lockstep version reads', () => {
+    const workspace = readWorkspaceVersions(resolve(import.meta.dirname, '../..'))
+    expect(workspace.consistent).toBe(true)
+    const forum = workspace.packages.find(pkg => pkg.name === '@werden-science/dsh-forum')
+    expect(forum).toMatchObject({ dir: 'packages/community/forum', private: true, version: workspace.rootVersion })
+    expect(workspace.privatePackages.some(pkg => pkg.name === '@werden-science/dsh-forum')).toBe(true)
   })
 
   it('rejects lower targets, legacy versions and inconsistent workspaces', () => {

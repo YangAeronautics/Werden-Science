@@ -37,7 +37,6 @@ describe('engine settings after the MinerU cloud-only merge', () => {
         data: {
           credentials: {
             mineruApiKey: { configured: false },
-            visionApiKey: { configured: true, maskedHint: 'sk-…9f2' },
           },
         },
       })

@@ -124,12 +124,15 @@ export function readWorkspaceVersions(rootDir) {
   const rootAbs = resolve(rootDir)
   const rootManifestPath = join(rootAbs, 'package.json')
   const rootManifest = readJsonOrJsonc(rootManifestPath)
+  // Include BOTH public and private workspace packages (for example the private
+  // @werden-science/dsh-forum community package): the manifests gate requires every
+  // package version to match root, so release bumps must keep them in lockstep too.
   const entries = listPackageEntries(rootAbs)
-    .filter(entry => entry.manifest.private !== true)
     .map(entry => ({
       dir: entry.dir,
       name: entry.manifest.name,
       version: entry.manifest.version,
+      private: entry.manifest.private === true,
       manifestPath: join(rootAbs, entry.dir, 'package.json'),
     }))
   const versions = new Set([rootManifest.version, ...entries.map(entry => entry.version)])
@@ -138,6 +141,8 @@ export function readWorkspaceVersions(rootDir) {
     rootManifestPath,
     rootVersion: rootManifest.version,
     packages: entries,
+    publicPackages: entries.filter(entry => !entry.private),
+    privatePackages: entries.filter(entry => entry.private),
     versions: [...versions],
     consistent: versions.size === 1,
   }
@@ -152,7 +157,7 @@ export function planVersionBump(rootDir, targetVersion) {
       workspace.packages.map(entry => `${entry.name}@${entry.version}`).join(', '),
     )
   }
-  if (workspace.packages.length === 0) throw new Error('No public packages found under packages/*/*')
+  if (workspace.packages.length === 0) throw new Error('No workspace packages found under packages/*/*')
   if (!isGreaterReleaseVersion(targetVersion, workspace.rootVersion)) {
     throw new Error(
       `Target version ${targetVersion} must be strictly greater than current workspace version ${workspace.rootVersion}`,
@@ -166,6 +171,7 @@ export function planVersionBump(rootDir, targetVersion) {
     packages: workspace.packages.map(entry => ({
       name: entry.name,
       dir: entry.dir,
+      private: entry.private,
       manifestPath: entry.manifestPath,
       previous: entry.version,
       version: targetVersion,
@@ -309,8 +315,12 @@ async function main(argv) {
       console.log(JSON.stringify(workspace, null, 2))
     } else {
       console.log(`root ${workspace.rootVersion}`)
-      for (const pkg of workspace.packages) console.log(`${pkg.name}@${pkg.version} (${pkg.dir})`)
-      console.log(workspace.consistent ? `[PASS] ${workspace.packages.length + 1} manifests are lockstep at ${workspace.rootVersion}` : `[FAIL] versions are not lockstep: ${workspace.versions.join(', ')}`)
+      for (const pkg of workspace.packages) console.log(`${pkg.name}@${pkg.version} (${pkg.dir})${pkg.private ? ' [private]' : ''}`)
+      console.log(
+        workspace.consistent
+          ? `[PASS] ${workspace.packages.length + 1} manifests are lockstep at ${workspace.rootVersion} (${workspace.publicPackages.length} public, ${workspace.privatePackages.length} private)`
+          : `[FAIL] versions are not lockstep: ${workspace.versions.join(', ')}`,
+      )
     }
     if (!workspace.consistent) process.exitCode = 1
     return
@@ -327,7 +337,9 @@ async function main(argv) {
     if (options.json) {
       console.log(JSON.stringify({ ...plan, written }, null, 2))
     } else {
-      console.log(`${written ? '[written]' : '[dry-run]'} bump ${plan.previous} -> ${plan.version}: root + ${plan.packages.length} public package manifests`)
+      const publicCount = plan.packages.filter(pkg => !pkg.private).length
+      const privateCount = plan.packages.length - publicCount
+      console.log(`${written ? '[written]' : '[dry-run]'} bump ${plan.previous} -> ${plan.version}: root + ${plan.packages.length} package manifests (${publicCount} public, ${privateCount} private)`)
       for (const file of plan.files) console.log(`  ${file.kind}: ${file.name}`)
       if (!written) console.log('  re-run with --write to apply')
     }

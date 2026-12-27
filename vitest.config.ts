@@ -42,6 +42,9 @@ export default defineConfig({
     // Serialize test files to avoid timing out independent subprocess fixtures under load.
     ...(process.platform === 'win32' ? { maxWorkers: 1 } : {}),
     environment: 'node',
+    // Strip host model / service credentials (ANTHROPIC_*, OPENAI_*, MINERU_*, ...) so
+    // "not configured" paths never pick up the developer's or agent session's provider.
+    setupFiles: ['./scripts/test-support/vitest-setup-credential-env.ts'],
     coverage: {
       provider: 'v8',
       include: ['packages/*/*/src/**/*.ts'],

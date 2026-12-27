@@ -30,9 +30,12 @@ export async function request<T>(
   })
   if (!response.ok) {
     const detail = (await response.json().catch(() => null)) as { message?: string; code?: string } | null
+    const retryAfterHeader = response.headers.get('retry-after')
+    const retryAfter = retryAfterHeader === null ? Number.NaN : Number(retryAfterHeader)
     throw Object.assign(new Error(`${detail?.message ?? '科研服务不可用'}（${detail?.code ?? response.status}）`), {
       code: detail?.code,
       status: response.status,
+      ...(Number.isFinite(retryAfter) && retryAfter > 0 ? { retryAfterSeconds: Math.ceil(retryAfter) } : {}),
     })
   }
   return (await response.json()) as T

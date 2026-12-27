@@ -36,7 +36,7 @@ import {
   type FigureContextSnippet,
   type PageTextSpan,
 } from './figure-extractor.ts'
-import { fetchWithTransientRetry, resolveGlobalResearchLlm } from './llm-config.ts'
+import { runHostLlm } from './host-llm.ts'
 
 const pdfAssets = dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'))
 
@@ -83,9 +83,6 @@ export type VisionAnalyzerFn = (request: {
 }) => Promise<VisionAnalysisResult | null>
 
 export interface FigureVisionOptions {
-  visionEndpoint?: string
-  visionModel?: string
-  fetchImpl?: typeof fetch
   visionAnalyzer?: VisionAnalyzerFn
   ctx?: Context | undefined
 }
@@ -404,69 +401,6 @@ export function buildVisionPrompt(
   ].filter(Boolean).join('\n')
 }
 
-export async function callOpenAiCompatibleVision(params: {
-  readonly endpoint: string
-  readonly model: string
-  readonly apiKey: string
-  readonly figure: UpsertParsedFigureInput
-  readonly paperTitle: string
-  readonly imageBytes?: Buffer | undefined
-  readonly promptContext?: FigurePromptContext | undefined
-  readonly fetchImpl: typeof fetch
-  readonly signal: AbortSignal
-}): Promise<{ parsed: VisionAnalysisResult | null; degraded: boolean; reason: string }> {
-  const { endpoint, model, apiKey, figure, paperTitle, imageBytes, promptContext, fetchImpl, signal } = params
-  const url = endpoint.replace(/\/+$/, '').endsWith('/chat/completions')
-    ? endpoint.replace(/\/+$/, '')
-    : `${endpoint.replace(/\/+$/, '')}/chat/completions`
-  const prompt = buildVisionPrompt(figure, paperTitle, promptContext)
-  const systemMsg = { role: 'system', content: '你是严谨的科研图表多模态解析专家，只输出单个合法 JSON 对象，严禁编造数字或推测文中未说明的原因。' }
-
-  const send = async (withImage: boolean) => {
-    const userContent =
-      withImage && imageBytes && imageBytes.length > 0
-        ? [
-            { type: 'text', text: prompt },
-            { type: 'image_url', image_url: { url: `data:image/png;base64,${imageBytes.toString('base64')}` } },
-          ]
-        : prompt
-    const res = await fetchWithTransientRetry(
-      fetchImpl,
-      url,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-        body: JSON.stringify({ model, messages: [systemMsg, { role: 'user', content: userContent }], stream: false }),
-      },
-      signal,
-    )
-    if (!res.ok) throw new Error(`HTTP_${res.status}`)
-    const data = (await res.json()) as { choices?: { message?: { content?: string } }[] }
-    return data.choices?.[0]?.message?.content ?? ''
-  }
-
-  try {
-    const raw = await send(Boolean(imageBytes))
-    return { parsed: parseVisionJson(raw), degraded: !imageBytes, reason: imageBytes ? '' : 'TEXT_ONLY_ENRICHMENT' }
-  } catch (err) {
-    signal.throwIfAborted()
-    if (imageBytes) {
-      try {
-        const fallbackRaw = await send(false)
-        return { parsed: parseVisionJson(fallbackRaw), degraded: true, reason: 'NON_VISION_MODEL_FALLBACK' }
-      } catch (fallbackErr) {
-        signal.throwIfAborted()
-        return {
-          parsed: null,
-          degraded: true,
-          reason: fallbackErr instanceof Error ? fallbackErr.message : 'VISION_CALL_FAILED',
-        }
-      }
-    }
-    return { parsed: null, degraded: true, reason: err instanceof Error ? err.message : 'VISION_CALL_FAILED' }
-  }
-}
-
 export interface EnrichedFigureOutput extends UpsertParsedFigureInput {
   readonly activeModel?: string | undefined
   readonly fallbackUsed?: boolean | undefined
@@ -483,16 +417,11 @@ export async function enrichDerivedFigures(params: {
   readonly paperSentences?: readonly Pick<PaperSentenceAnchor, 'sentenceId' | 'page' | 'originalText'>[] | undefined
   readonly contextByMaterialId?: ReadonlyMap<string, FigurePromptContext> | undefined
   readonly customPurposes?: readonly { readonly l1: FigurePurposeL1; readonly l2: string }[] | undefined
-  readonly apiKey?: string | undefined
   readonly options?: FigureVisionOptions | undefined
   readonly signal: AbortSignal
 }): Promise<EnrichedFigureOutput[]> {
-  const { figures, paperTitle, images, paperSentences, contextByMaterialId, customPurposes, apiKey, options, signal } = params
+  const { figures, paperTitle, images, paperSentences, contextByMaterialId, customPurposes, options, signal } = params
   const ctx = params.ctx ?? options?.ctx
-  const fetchImpl = options?.fetchImpl ?? fetch
-  const explicitEndpoint = options?.visionEndpoint?.trim() || undefined
-  const effectiveVisionModel =
-    options?.visionModel?.trim() || (explicitEndpoint ? 'deepseek-vl' : undefined)
   const out: EnrichedFigureOutput[] = []
 
   for (const fig of figures) {
@@ -512,7 +441,7 @@ export async function enrichDerivedFigures(params: {
 
     let result: VisionAnalysisResult | null = null
     let degraded = true
-    let reason = 'VISION_LLM_NOT_CONFIGURED'
+    let reason = 'NO_MODEL_CONFIGURED'
     let activeModel = ''
     let fallbackUsed = false
     let capabilityReason = ''
@@ -524,35 +453,32 @@ export async function enrichDerivedFigures(params: {
       reason = result === null ? 'VISION_PARSE_EMPTY' : ''
       analysisState = result === null ? 'failed' : 'done'
     } else {
-      const resolvedLlm = await resolveGlobalResearchLlm(ctx, {
-        requiresVision: Boolean(imageBytes),
-        apiKey,
-        visionEndpoint: explicitEndpoint,
-        visionModel: effectiveVisionModel,
+      const hasImage = Boolean(imageBytes && imageBytes.length > 0)
+      const hostResult = await runHostLlm({
+        ctx,
         signal,
+        system: '你是严谨的科研图表多模态解析专家，只输出单个合法 JSON 对象，严禁编造数字或推测文中未说明的原因。',
+        prompt: buildVisionPrompt(fig, paperTitle, promptContext),
+        images: hasImage && imageBytes ? [{ data: imageBytes, name: fig.imageName ?? 'figure.png' }] : [],
+        maxTokens: 2048,
       })
-      if (resolvedLlm.ok && resolvedLlm.apiKey && resolvedLlm.endpoint) {
-        activeModel = `${resolvedLlm.provider}/${resolvedLlm.activeModel}`
-        fallbackUsed = resolvedLlm.fallbackUsed
-        capabilityReason = resolvedLlm.capabilityReason
-        const r = await callOpenAiCompatibleVision({
-          endpoint: resolvedLlm.endpoint,
-          model: resolvedLlm.activeModel,
-          apiKey: resolvedLlm.apiKey,
-          figure: fig,
-          paperTitle,
-          imageBytes,
-          promptContext,
-          fetchImpl,
-          signal,
-        })
-        result = r.parsed
-        degraded = r.degraded || result === null
-        reason = result === null ? r.reason || 'VISION_PARSE_EMPTY' : r.reason
-        analysisState = result === null ? 'failed' : 'done'
+      if (hostResult.ok) {
+        activeModel = hostResult.activeModel
+        fallbackUsed = hostResult.fallbackUsed
+        capabilityReason = hostResult.capabilityReason
+        const parsed = parseVisionJson(hostResult.text)
+        result = parsed
+        degraded = !hasImage || parsed === null
+        reason = parsed === null ? 'VISION_PARSE_EMPTY' : hasImage ? '' : 'TEXT_ONLY_ENRICHMENT'
+        analysisState = parsed === null ? 'failed' : 'done'
       } else {
-        capabilityReason = resolvedLlm.capabilityReason
-        analysisState = 'unconfigured'
+        capabilityReason = hostResult.capabilityReason || hostResult.reason
+        degraded = true
+        reason = hostResult.reason
+        analysisState =
+          hostResult.reason === 'HOST_IMAGE_MODEL_UNAVAILABLE' || hostResult.reason === 'NO_MODEL_CONFIGURED'
+            ? 'unconfigured'
+            : 'failed'
       }
     }
 
@@ -662,31 +588,12 @@ export async function answerPaperFigureQuestion(params: {
   readonly history?: readonly PaperFigureDialogueTurn[] | undefined
   readonly bodySnippets?: readonly FigureContextSnippet[] | undefined
   readonly imageBytes?: Buffer | undefined
-  readonly apiKey?: string | undefined
   readonly options?: FigureVisionOptions | undefined
   readonly signal: AbortSignal
 }): Promise<PaperFigureDialogueAnswer> {
-  const { material, question, history, bodySnippets, imageBytes, apiKey, options, signal } = params
+  const { material, question, history, bodySnippets, imageBytes, options, signal } = params
   const ctx = params.ctx ?? options?.ctx
   signal.throwIfAborted()
-  const explicitEndpoint = options?.visionEndpoint?.trim() || undefined
-  const resolved = await resolveGlobalResearchLlm(ctx, {
-    requiresVision: Boolean(imageBytes),
-    apiKey,
-    visionEndpoint: explicitEndpoint,
-    visionModel: options?.visionModel?.trim() || (explicitEndpoint ? 'deepseek-vl' : undefined),
-    signal,
-  })
-  if (!resolved.ok || !resolved.apiKey || !resolved.endpoint) {
-    throw new HarnessError(
-      resolved.guidanceZh ?? '未配置可用的科研大模型，请先在 DSH 全局模型设置或视觉模型设置中配置后再提问。',
-      'NO_MODEL_CONFIGURED',
-    )
-  }
-  const fetchImpl = options?.fetchImpl ?? fetch
-  const url = resolved.endpoint.replace(/\/+$/, '').endsWith('/chat/completions')
-    ? resolved.endpoint.replace(/\/+$/, '')
-    : `${resolved.endpoint.replace(/\/+$/, '')}/chat/completions`
 
   const figureLabel =
     extractFigureLabel(material.caption, material.kind)?.label ??
@@ -737,69 +644,39 @@ export async function answerPaperFigureQuestion(params: {
     '4. 首次出现的英文专业术语/缩写用「中文译名（英文原词，简明含义）」说明，后续统一用中文译名。',
   ].join('\n')
 
-  const send = async (withImage: boolean): Promise<string> => {
-    const userContent =
-      withImage && imageBytes && imageBytes.length > 0
-        ? [
-            { type: 'text', text: contextPrompt },
-            { type: 'image_url', image_url: { url: `data:image/png;base64,${imageBytes.toString('base64')}` } },
-          ]
-        : contextPrompt
-    const res = await fetchWithTransientRetry(
-      fetchImpl,
-      url,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${resolved.apiKey}` },
-        body: JSON.stringify({
-          model: resolved.activeModel,
-          messages: [
-            { role: 'system', content: systemContent },
-            ...formattedPrior,
-            { role: 'user', content: userContent },
-          ],
-          stream: false,
-        }),
-      },
-      signal,
-    )
-    if (!res.ok) throw new Error(`HTTP_${res.status}`)
-    const data = (await res.json()) as { choices?: { message?: { content?: string } }[] }
-    return data.choices?.[0]?.message?.content?.trim() ?? ''
-  }
-
-  let lastReason = 'EMPTY_LLM_RESPONSE'
-  const buildAnswer = (answer: string, degraded: boolean, reason: string): PaperFigureDialogueAnswer => ({
-    answer,
-    degraded,
-    reason,
-    activeModel: resolved.activeModel,
-    provider: resolved.provider,
-    fallbackUsed: resolved.fallbackUsed,
-    capabilityReason: resolved.capabilityReason,
-    speculative: /假设\s*[\/／]\s*待验证|待验证/.test(answer),
-    figureLabel,
+  const hasImage = Boolean(imageBytes && imageBytes.length > 0)
+  const hostResult = await runHostLlm({
+    ctx,
+    signal,
+    system: systemContent,
+    messages: [
+      ...formattedPrior.map(turn => ({ role: turn.role as 'user' | 'assistant', content: turn.content })),
+      { role: 'user' as const, content: contextPrompt },
+    ],
+    images: hasImage && imageBytes ? [{ data: imageBytes, name: `figure-${material.materialId}.png` }] : [],
+    maxTokens: 2048,
   })
-  try {
-    const answer = await send(Boolean(imageBytes))
-    if (answer) return buildAnswer(answer, !imageBytes, imageBytes ? '' : 'TEXT_ONLY_QA')
-  } catch (visionErr) {
-    signal.throwIfAborted()
-    lastReason = visionErr instanceof Error ? visionErr.message : String(visionErr)
-    if (imageBytes) {
-      try {
-        const fallbackAnswer = await send(false)
-        if (fallbackAnswer) return buildAnswer(fallbackAnswer, true, 'NON_VISION_MODEL_FALLBACK')
-      } catch (textFallbackErr) {
-        signal.throwIfAborted()
-        lastReason = textFallbackErr instanceof Error ? textFallbackErr.message : String(textFallbackErr)
-      }
-    }
+  if (!hostResult.ok) {
+    const code =
+      hostResult.reason === 'NO_MODEL_CONFIGURED' || hostResult.reason === 'HOST_IMAGE_MODEL_UNAVAILABLE'
+        ? 'NO_MODEL_CONFIGURED'
+        : 'MATERIAL_LLM_UNAVAILABLE'
+    throw new HarnessError(
+      hostResult.guidanceZh || 'DSH 当前没有可用模型，请在 DSH 设置中配置模型后重试。',
+      code,
+    )
   }
-  throw new HarnessError(
-    `看图问答大模型调用失败（${lastReason}），请检查模型服务连通性或网关凭据后重试。`,
-    'MATERIAL_LLM_UNAVAILABLE',
-  )
+  return {
+    answer: hostResult.text,
+    degraded: !hasImage,
+    reason: hasImage ? '' : 'TEXT_ONLY_QA',
+    activeModel: hostResult.activeModel,
+    provider: hostResult.provider,
+    fallbackUsed: false,
+    capabilityReason: hostResult.capabilityReason,
+    speculative: /假设\s*[\/／]\s*待验证|待验证/.test(hostResult.text),
+    figureLabel,
+  }
 }
 
 export async function answerMaterialQuestionWithVision(params: {
@@ -809,7 +686,6 @@ export async function answerMaterialQuestionWithVision(params: {
   readonly history?: readonly MaterialQaHistoryTurn[] | undefined
   readonly bodySnippets?: readonly FigureContextSnippet[] | undefined
   readonly imageBytes?: Buffer | undefined
-  readonly apiKey?: string | undefined
   readonly options?: FigureVisionOptions | undefined
   readonly signal: AbortSignal
 }): Promise<MaterialQaAnswer> {
@@ -843,66 +719,36 @@ export interface GlobalGlossaryTermDefinition extends MaterialTermExplanation {
 export async function defineGlossaryTermWithGlobalLlm(params: {
   readonly ctx?: Context | undefined
   readonly term: string
-  readonly apiKey?: string | undefined
   readonly options?: FigureVisionOptions | undefined
   readonly signal: AbortSignal
 }): Promise<GlobalGlossaryTermDefinition> {
-  const { term, apiKey, options, signal } = params
+  const { term, options, signal } = params
   const ctx = params.ctx ?? options?.ctx
   signal.throwIfAborted()
   const cleanTerm = term.trim()
   if (!cleanTerm) {
     throw new HarnessError('术语内容不能为空', 'INVALID_ARGS')
   }
-  const explicitEndpoint = options?.visionEndpoint?.trim() || undefined
-  const resolved = await resolveGlobalResearchLlm(ctx, {
-    requiresVision: false,
-    apiKey,
-    visionEndpoint: explicitEndpoint,
-    visionModel: options?.visionModel?.trim() || (explicitEndpoint ? 'deepseek-vl' : undefined),
-    signal,
-  })
-  if (!resolved.ok || !resolved.apiKey || !resolved.endpoint) {
-    throw new HarnessError(
-      resolved.guidanceZh ?? '未配置可用的术语解析大模型服务，请先配置 DSH 全局模型后重试。',
-      'NO_MODEL_CONFIGURED',
-    )
-  }
-  const fetchImpl = options?.fetchImpl ?? fetch
-  const url = resolved.endpoint.replace(/\/+$/, '').endsWith('/chat/completions')
-    ? resolved.endpoint.replace(/\/+$/, '')
-    : `${resolved.endpoint.replace(/\/+$/, '')}/chat/completions`
   const prompt = [
     `请为科研术语「${cleanTerm}」生成面向学术界通用的标准中文术语小卡片（不附带任何特定图表或单篇论文的局部语境），只输出单个合法 JSON 对象：`,
     '输出 JSON 格式要求：{"zhShortTitle":"简明准确中文名（若为 OCR 连写如 PoseEstimation 请自动还原规范空格）","englishFullName":"标准英文全称（若本身是英文全称则规范大小写）","zhExplanation":"一句通俗白话解释该术语的通用科研含义（40-100字，不提及本图/本文，严禁空泛套话）","formula":"核心定义公式（纯文本或 LaTeX，无明确公式则留空串）","sourceLabel":"可信公开参考来源名称（如 Wikipedia / IEEE / 教材，无则留空串）","sourceUrl":"确定有效的公开参考 URL（不确定则留空串）"}',
   ].join('\n')
 
-  const res = await fetchWithTransientRetry(
-    fetchImpl,
-    url,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${resolved.apiKey}` },
-      body: JSON.stringify({
-        model: resolved.activeModel,
-        messages: [
-          {
-            role: 'system',
-            content:
-              '你是严谨且通俗易懂的科研论文术语解释助手，只输出单个合法 JSON 对象。请提供通用科研定义，不附带局部图表语境，严禁编造链接或使用泛化套话。',
-          },
-          { role: 'user', content: prompt },
-        ],
-        stream: false,
-      }),
-    },
+  const hostResult = await runHostLlm({
+    ctx,
     signal,
-  )
-  if (!res.ok) {
-    throw new HarnessError(`术语 AI 解释调用失败（HTTP_${res.status}）`, 'MATERIAL_LLM_UNAVAILABLE')
+    system:
+      '你是严谨且通俗易懂的科研论文术语解释助手，只输出单个合法 JSON 对象。请提供通用科研定义，不附带局部图表语境，严禁编造链接或使用泛化套话。',
+    prompt,
+    maxTokens: 1024,
+  })
+  if (!hostResult.ok) {
+    throw new HarnessError(
+      hostResult.guidanceZh || 'DSH 当前没有可用模型，请在 DSH 设置中配置模型后重试。',
+      hostResult.reason === 'NO_MODEL_CONFIGURED' ? 'NO_MODEL_CONFIGURED' : 'MATERIAL_LLM_UNAVAILABLE',
+    )
   }
-  const data = (await res.json()) as { choices?: { message?: { content?: string } }[] }
-  const raw = data.choices?.[0]?.message?.content?.trim() ?? ''
+  const raw = hostResult.text
   const fenced = /```(?:json)?\s*([\s\S]*?)```/iu.exec(raw)
   const candidate = fenced?.[1]?.trim() ?? raw
   const start = candidate.indexOf('{')
@@ -930,9 +776,9 @@ export async function defineGlossaryTermWithGlobalLlm(params: {
         ...(formula ? { formula } : {}),
         ...(sourceLabel ? { sourceLabel } : {}),
         ...(sourceUrl ? { sourceUrl } : {}),
-        activeModel: resolved.activeModel,
-        provider: resolved.provider,
-        fallbackUsed: resolved.fallbackUsed,
+        activeModel: hostResult.activeModel,
+        provider: hostResult.provider,
+        fallbackUsed: false,
         sourceType: sourceLabel || sourceUrl ? 'public_reference' : 'ai_global',
       }
     }
@@ -944,7 +790,6 @@ export async function explainMaterialTermWithVision(params: {
   readonly ctx?: Context | undefined
   readonly term: string
   readonly material?: FigureMaterialRecord | undefined
-  readonly apiKey?: string | undefined
   readonly options?: FigureVisionOptions | undefined
   readonly signal: AbortSignal
 }): Promise<MaterialTermExplanation> {
@@ -952,7 +797,6 @@ export async function explainMaterialTermWithVision(params: {
     const def = await defineGlossaryTermWithGlobalLlm({
       ctx: params.ctx,
       term: params.term,
-      apiKey: params.apiKey,
       options: params.options,
       signal: params.signal,
     })

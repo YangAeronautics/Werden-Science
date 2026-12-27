@@ -53,7 +53,7 @@ async function main() {
   const literatureMod = await loadWorkspaceModule('packages/literature/core')
 
   const {
-    resolveGlobalResearchLlm,
+    resolveHostModel,
     retrieveFigureContextSnippets,
     enrichDerivedFigures,
     defineGlossaryTermWithGlobalLlm,
@@ -62,16 +62,16 @@ async function main() {
   } = literatureMod
 
   const ctx = new Context()
-  const probeText = await resolveGlobalResearchLlm(ctx, { requiresVision: false })
-  const probeVision = await resolveGlobalResearchLlm(ctx, { requiresVision: true })
+  const probeText = await resolveHostModel(ctx, { requiresImage: false })
+  const probeImage = await resolveHostModel(ctx, { requiresImage: true })
 
-  if (!probeText.ok && !probeVision.ok) {
+  if (!probeText.ok && !probeImage.ok) {
     const report = {
       status: 'EXTERNAL_REQUIRED',
-      reason: probeText.code || 'NO_MODEL_CONFIGURED',
-      guidanceZh: probeText.guidanceZh || '未检测到真实全局大模型配置或 API 凭据，请先配置后复跑。',
-      textProbe: { ok: probeText.ok, code: probeText.code, capabilityReason: probeText.capabilityReason },
-      visionProbe: { ok: probeVision.ok, code: probeVision.code, capabilityReason: probeVision.capabilityReason },
+      reason: probeText.reason || 'NO_MODEL_CONFIGURED',
+      guidanceZh: probeText.guidanceZh || '未检测到 DSH 宿主可用模型，请在 DSH 设置中配置模型后复跑。',
+      textProbe: { ok: probeText.ok, reason: probeText.reason, guidanceZh: probeText.guidanceZh },
+      imageProbe: { ok: probeImage.ok, reason: probeImage.reason, guidanceZh: probeImage.guidanceZh },
       chains: [],
     }
     console.log(JSON.stringify(report, null, 2))

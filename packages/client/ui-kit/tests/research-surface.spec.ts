@@ -266,7 +266,7 @@ describe('research surface mount', () => {
       await click(stage,'管理来源')
       expect(stage.querySelector('[aria-label=本课题会话库]')).not.toBeNull()
       const actions = [...sidebar.querySelectorAll('[data-slot=research-sidebar-item],[data-slot=research-sidebar-topic-session-library]')]
-      expect(actions.map(el=>el.textContent?.trim())).toEqual(['对话','智能体','会话库','素材库','科研能力库','工坊'])
+      expect(actions.map(el=>el.textContent?.trim())).toEqual(['对话','智能体','会话库','素材库','科研能力库','工坊','论坛'])
       expect(stage.querySelector('[data-slot=research-stage-surface]')?.hasAttribute('inert')).toBe(true)
       await act(async()=>surface.setCollapsed(true))
       expect(sidebar.querySelector('[data-slot=research-sidebar-topic-session-library]')).toBeNull()
@@ -403,7 +403,7 @@ describe('research surface mount', () => {
     const labels = [...sidebar.querySelectorAll('[data-slot="research-sidebar-item"]')].map(
       item => item.textContent?.trim() ?? '',
     )
-    expect(labels).toEqual(['对话', '智能体', '素材库', '科研能力库', '工坊'])
+    expect(labels).toEqual(['对话', '智能体', '素材库', '科研能力库', '工坊', '论坛'])
     expect(sidebar.querySelector('[data-slot="sidebar-topic-trigger"]')).not.toBeNull()
 
     // The in-surface settings modal must not lock the host page scroll.
@@ -1507,15 +1507,15 @@ describe('research surface mount', () => {
       expect(stage.querySelector('[data-slot="composer-model-effort-caption"]')).toBeNull()
       expect(stage.textContent).not.toContain('Default')
 
-      // Open model picker popover and verify provider rail order: DeepSeek 账号, DeepSeek, beichen, Relay
+      // Open model picker popover and verify provider group order (DSH host catalog): DeepSeek 账号, DeepSeek, beichen, Relay
       await act(async () => {
         modelTrigger?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
         modelTrigger?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
       })
-      const providerTabs = [...document.querySelectorAll<HTMLButtonElement>('[aria-label="模型服务商"] [role="tab"]')].map(
-        tab => tab.getAttribute('aria-label'),
+      const providerGroups = [...document.querySelectorAll<HTMLElement>('[data-slot="composer-model-provider-group"]')].map(
+        group => group.getAttribute('aria-label'),
       )
-      expect(providerTabs).toEqual(['DeepSeek 账号', 'DeepSeek', 'beichen', 'Relay'])
+      expect(providerGroups).toEqual(['DeepSeek 账号', 'DeepSeek', 'beichen', 'Relay'])
 
       // Change reasoning effort on Home screen before any session exists -> saves global default via PUT /models/default
       const effortTrigger = document.querySelector<HTMLButtonElement>('button[aria-label^="推理等级："]')
@@ -1594,8 +1594,8 @@ describe('research surface mount', () => {
         groups: [{ id: 'deepseek-official', name: 'DeepSeek', models: [{ id: defaultModel.model, name: 'DeepSeek Chat' }, { id: nextModel.model, name: 'DeepSeek Pro' }] }],
       })
       if (route === 'settings/engines') return Response.json({
-        mineruApiKey: { configured: false }, visionApiKey: { configured: false }, autoIngest: true,
-        digupDownloadSource: 'huggingface', defaultModel: '', visionModel: '', degraded: false,
+        mineruApiKey: { configured: false }, autoIngest: true,
+        digupDownloadSource: 'huggingface', defaultModel: '', degraded: false,
       })
       if (route === 'models/default') return Response.json({ selected: JSON.parse(String(init?.body)) })
       if (route === 'sessions' && init?.method === 'POST') return Response.json(binding)

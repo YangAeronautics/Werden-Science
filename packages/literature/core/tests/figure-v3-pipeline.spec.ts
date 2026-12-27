@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import * as workspace from '@werden-science/dsh-workspace'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { installHostTestLlm } from './host-llm-test-helpers.ts'
 import {
   extractPaperFormalMetadata,
   inferFigureTaxonomy,
@@ -18,17 +19,7 @@ import {
 import { ParseError } from '../src/fulltext.ts'
 import { askPaperFigureAndPersist, enrichMaterialRecord, enrichPaperFiguresBatch } from '../src/figure-tools.ts'
 
-const ENV_KEYS = [
-  'WERDEN_LLM_API_KEY', 'VISION_API_KEY', 'DEEPSEEK_API_KEY', 'OPENAI_API_KEY',
-  'WERDEN_LLM_BASE_URL', 'VISION_API_BASE', 'DEEPSEEK_API_BASE', 'OPENAI_BASE_URL', 'VISION_MODEL',
-] as const
-
 describe('Material Library V3 figure extraction, analysis, glossary, and cross-figure dialogue', () => {
-  beforeEach(() => {
-    for (const key of ENV_KEYS) vi.stubEnv(key, undefined)
-  })
-  afterEach(() => vi.unstubAllEnvs())
-
   it('fixes coarse paperType/table taxonomy misclassifications, retrieves body context, and extracts honest formal metadata', () => {
     expect(inferPaperCategory('Adaptive Sparse Gaussian SLAM', 'We evaluate our method on the Replica dataset and TUM benchmark.')).toBe('method')
     expect(inferPaperCategory('A Comprehensive Survey on Neural Radiance Fields')).toBe('survey')
@@ -75,62 +66,44 @@ describe('Material Library V3 figure extraction, analysis, glossary, and cross-f
     const ctx = new Context()
     const capturedPrompts: string[] = []
     let figCallCount = 0
-    const mockFetch: typeof fetch = async (_input, init) => {
-      const body = JSON.parse(String(init?.body ?? '{}')) as { messages?: { role: string; content: unknown }[] }
-      const userText = String(body.messages?.find(m => m.role === 'user')?.content ?? '')
-      capturedPrompts.push(userText)
-      if (userText.includes('Table 2')) {
-        return Response.json({
-          choices: [{
-            message: {
-              content: JSON.stringify({
-                summaryTitleZh: '训练超参数配置表',
-                purposePrimary: { l1: 'data_setup', l2: '参数配置' },
-                purposeStatus: 'confirmed',
-                hasNewInsights: false,
-                captionZh: '表 2：模型训练超参数配置。',
-                deepExplanation: { summaryZh: '' },
-              }),
-            },
-          }],
-        })
-      }
-      figCallCount += 1
-      return Response.json({
-        choices: [{
-          message: {
-            content: JSON.stringify({
-              summaryTitleZh: figCallCount === 1 ? '方法架构与噪声消融组合图' : '新版候选：架构流程与鲁棒性对比',
-              purposePrimary: { l1: 'method_system', l2: '整体架构' },
-              purposeSecondary: [{ l1: 'validation_analysis', l2: '消融实验' }],
-              purposeStatus: 'confirmed',
-              hasNewInsights: true,
-              captionZh: '图 2：整体流程与消融结果。',
-              analysisSources: [{ kind: 'sentence', page: 4, sentenceId: 's-1', label: '正文 p.4', quote: 'As shown in Fig. 2(a)...' }],
-              deepExplanation: {
-                summaryZh: figCallCount === 1
-                  ? '该组合图展示架构流程与消融结果。\n\n(a) 输入图像经编码器进入优化；(b) 去掉滤波后误差上升，所查段落未解释具体收敛步数。'
-                  : '新版候选解读：补充了子图 (b) 的消融边界说明。',
-                keyTakeaways: ['组合图覆盖架构与消融', '文中未说明收敛步数'],
-              },
-            }),
+    const host = installHostTestLlm(ctx, {
+      catalog: {
+        default: { provider: 'deepseek-official', model: 'deepseek-chat' },
+        routableProviders: ['deepseek-official'],
+        groups: [{ id: 'deepseek-official', models: [{ id: 'deepseek-chat' }, { id: 'deepseek-vl', supportsVision: true }] }],
+      },
+      respond: (call) => {
+        capturedPrompts.push(call.promptText)
+        if (call.promptText.includes('Table 2')) {
+          return JSON.stringify({
+            summaryTitleZh: '训练超参数配置表',
+            purposePrimary: { l1: 'data_setup', l2: '参数配置' },
+            purposeStatus: 'confirmed',
+            hasNewInsights: false,
+            captionZh: '表 2：模型训练超参数配置。',
+            deepExplanation: { summaryZh: '' },
+          })
+        }
+        figCallCount += 1
+        return JSON.stringify({
+          summaryTitleZh: figCallCount === 1 ? '方法架构与噪声消融组合图' : '新版候选：架构流程与鲁棒性对比',
+          purposePrimary: { l1: 'method_system', l2: '整体架构' },
+          purposeSecondary: [{ l1: 'validation_analysis', l2: '消融实验' }],
+          purposeStatus: 'confirmed',
+          hasNewInsights: true,
+          captionZh: '图 2：整体流程与消融结果。',
+          analysisSources: [{ kind: 'sentence', page: 4, sentenceId: 's-1', label: '正文 p.4', quote: 'As shown in Fig. 2(a)...' }],
+          deepExplanation: {
+            summaryZh: figCallCount === 1
+              ? '该组合图展示架构流程与消融结果。\n\n(a) 输入图像经编码器进入优化；(b) 去掉滤波后误差上升，所查段落未解释具体收敛步数。'
+              : '新版候选解读：补充了子图 (b) 的消融边界说明。',
+            keyTakeaways: ['组合图覆盖架构与消融', '文中未说明收敛步数'],
           },
-        }],
-      })
-    }
+        })
+      },
+    })
 
     try {
-      ctx.provide('credentials', {
-        describe: async () => ({ configured: true }),
-        resolve: async (ref: unknown) => (JSON.stringify(ref).includes('DEEPSEEK_API_KEY') ? { value: 'ds-key' } : undefined),
-      } as never)
-      ctx.provide('sessionController' as never, {
-        modelCatalog: async () => ({
-          default: { provider: 'deepseek-official', model: 'deepseek-chat' },
-          routableProviders: ['deepseek-official'],
-          groups: [{ id: 'deepseek-official', models: [{ id: 'deepseek-chat' }] }],
-        }),
-      } as never)
       await ctx.plugin(workspace, { dataRoot: root }).await()
       const ws = ctx.werdenWorkspace
       ws.upsertTopic({ id: 't-v3', slug: 't-v3', title: 'V3 Topic', phase: 'surveying', updatedAt: 1 })
@@ -175,7 +148,7 @@ describe('Material Library V3 figure extraction, analysis, glossary, and cross-f
       let progress = 0
       const batch = await enrichPaperFiguresBatch({
         onProgress: () => { progress += 1 },
-        ctx, ws, paperId: paper.paperId, options: { fetchImpl: mockFetch }, signal: new AbortController().signal,
+        ctx, ws, paperId: paper.paperId, options: {}, signal: new AbortController().signal,
       })
       expect(progress).toBe(2)
       expect(batch).toMatchObject({ total: 2, done: 1, doneNoAddition: 1, failed: 0, unconfigured: 0 })
@@ -200,7 +173,7 @@ describe('Material Library V3 figure extraction, analysis, glossary, and cross-f
         deepExplanation: { summaryZh: '人工精修解读正文' },
       })
       const afterReEnrich = await enrichMaterialRecord({
-        ctx, ws, materialId: fig1.materialId, options: { fetchImpl: mockFetch }, signal: new AbortController().signal,
+        ctx, ws, materialId: fig1.materialId, options: {}, signal: new AbortController().signal,
       })
       expect(afterReEnrich.summaryTitleZh).toBe('人工精修标题')
       expect(afterReEnrich.purposePrimary).toEqual({ l1: 'validation_analysis', l2: '消融实验' })
@@ -220,34 +193,31 @@ describe('Material Library V3 figure extraction, analysis, glossary, and cross-f
   it('defines generic glossary terms without boilerplate and supports same-paper cross-figure dialogue + NO_MODEL_CONFIGURED', async () => {
     const root = mkdtempSync(join(tmpdir(), 'werden-chat-v3-'))
     const ctx = new Context()
-    const seenBodies: Array<{ messages: { role: string; content: unknown }[] }> = []
     let returnBoilerplate = false
-    const mockFetch: typeof fetch = async (_input, init) => {
-      const body = JSON.parse(String(init?.body ?? '{}')) as { messages: { role: string; content: unknown }[] }
-      seenBodies.push(body)
-      const sys = String(body.messages.find(m => m.role === 'system')?.content ?? '')
-      if (sys.includes('科研论文术语解释助手')) {
-        return Response.json({
-          choices: [{
-            message: {
-              content: JSON.stringify(returnBoilerplate
-                ? { zhShortTitle: 'PSNR', zhExplanation: '该术语用于指代文中对应的核心模块、数据集或评测指标。' }
-                : {
-                    zhShortTitle: '峰值信噪比',
-                    englishFullName: 'Peak Signal-to-Noise Ratio',
-                    zhExplanation: '衡量重建图像与参考图像像素级保真度的客观指标，数值越高失真越小。',
-                    formula: 'PSNR = 10 log10(MAX^2 / MSE)',
-                    sourceLabel: 'IEEE Signal Processing',
-                    sourceUrl: 'https://en.wikipedia.org/wiki/Peak_signal-to-noise_ratio',
-                  }),
-            },
-          }],
-        })
-      }
-      return Response.json({
-        choices: [{ message: { content: '所查段落未解释具体耗时来源。\n\n假设 / 待验证：可能由高分辨率光栅化开销引起。' } }],
-      })
-    }
+    let glossaryCalls = 0
+    const host = installHostTestLlm(ctx, {
+      catalog: {
+        default: { provider: 'deepseek-official', model: 'deepseek-chat' },
+        routableProviders: ['deepseek-official'],
+        groups: [{ id: 'deepseek-official', models: [{ id: 'deepseek-chat' }, { id: 'deepseek-vl', supportsVision: true }] }],
+      },
+      respond: (call) => {
+        if (call.system.includes('科研论文术语解释助手')) {
+          glossaryCalls += 1
+          return JSON.stringify(returnBoilerplate
+            ? { zhShortTitle: 'PSNR', zhExplanation: '该术语用于指代文中对应的核心模块、数据集或评测指标。' }
+            : {
+                zhShortTitle: '峰值信噪比',
+                englishFullName: 'Peak Signal-to-Noise Ratio',
+                zhExplanation: '衡量重建图像与参考图像像素级保真度的客观指标，数值越高失真越小。',
+                formula: 'PSNR = 10 log10(MAX^2 / MSE)',
+                sourceLabel: 'IEEE Signal Processing',
+                sourceUrl: 'https://en.wikipedia.org/wiki/Peak_signal-to-noise_ratio',
+              })
+        }
+        return '所查段落未解释具体耗时来源。\n\n假设 / 待验证：可能由高分辨率光栅化开销引起。'
+      },
+    })
 
     try {
       const emptyCtx = new Context()
@@ -255,30 +225,19 @@ describe('Material Library V3 figure extraction, analysis, glossary, and cross-f
         .rejects.toMatchObject({ code: 'NO_MODEL_CONFIGURED' })
       await emptyCtx.fiber.dispose()
 
-      ctx.provide('credentials', {
-        describe: async () => ({ configured: true }),
-        resolve: async (ref: unknown) => (JSON.stringify(ref).includes('DEEPSEEK_API_KEY') ? { value: 'ds-key' } : undefined),
-      } as never)
-      ctx.provide('sessionController' as never, {
-        modelCatalog: async () => ({
-          default: { provider: 'deepseek-official', model: 'deepseek-chat' },
-          routableProviders: ['deepseek-official'],
-        }),
-      } as never)
-
       const def = await defineGlossaryTermWithGlobalLlm({
-        ctx, term: 'PSNR', options: { fetchImpl: mockFetch }, signal: new AbortController().signal,
+        ctx, term: 'PSNR', options: {}, signal: new AbortController().signal,
       })
       expect(def).toMatchObject({
         zhShortTitle: '峰值信噪比',
         englishFullName: 'Peak Signal-to-Noise Ratio',
         formula: 'PSNR = 10 log10(MAX^2 / MSE)',
         sourceType: 'public_reference',
-        activeModel: 'deepseek-chat',
+        activeModel: 'deepseek-official/deepseek-chat',
       })
       returnBoilerplate = true
       await expect(defineGlossaryTermWithGlobalLlm({
-        ctx, term: 'PSNR', options: { fetchImpl: mockFetch }, signal: new AbortController().signal,
+        ctx, term: 'PSNR', options: {}, signal: new AbortController().signal,
       })).rejects.toMatchObject({ code: 'MATERIAL_LLM_UNAVAILABLE' })
 
       await ctx.plugin(workspace, { dataRoot: root }).await()
@@ -313,19 +272,19 @@ describe('Material Library V3 figure extraction, analysis, glossary, and cross-f
 
       const turn1 = await askPaperFigureAndPersist({
         ctx, ws, materialId: mats[0]!.materialId, question: '图 1 编码器怎么连的？',
-        options: { fetchImpl: mockFetch }, signal: new AbortController().signal,
+        options: {}, signal: new AbortController().signal,
       })
       expect(turn1.dialogue.turns).toHaveLength(2)
       const turn2 = await askPaperFigureAndPersist({
         ctx, ws, materialId: mats[1]!.materialId, question: '为什么表 1 速度变慢了？',
-        options: { fetchImpl: mockFetch }, signal: new AbortController().signal,
+        options: {}, signal: new AbortController().signal,
       })
       expect(turn2.answer.speculative).toBe(true)
       expect(turn2.dialogue.turns).toHaveLength(4)
       expect(turn2.dialogue.turns[3]?.speculative).toBe(true)
-      const lastReq = seenBodies.at(-1)!
-      expect(JSON.stringify(lastReq.messages)).toContain('已切换至同篇论文的另一张图表：Table 1')
-      expect(JSON.stringify(lastReq.messages)).toContain('[当前聚焦图表：Fig. 1]')
+      const lastCall = host.calls.at(-1)!
+      expect(lastCall.conversationText).toContain('已切换至同篇论文的另一张图表：Table 1')
+      expect(lastCall.conversationText).toContain('[当前聚焦图表：Fig. 1]')
     } finally {
       await ctx.fiber.dispose()
       rmSync(root, { recursive: true, force: true })

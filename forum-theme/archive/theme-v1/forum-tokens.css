@@ -1,0 +1,81 @@
+/*
+ * Werden Science 社区 · 设计 Token 快照（端砚纸墨 / Ink & Paper）
+ * 来源：Werden-Website/apps/research/src/app/globals.css + flarum-design.md §3.2
+ * 这是唯一放色值/字体/尺寸基础变量的地方；forum.css 里请只引用 var(--ws-*).
+ * 版本：2026-12-25（与线上 research 站「端砚纸墨」保持一致）
+ */
+
+:root {
+  /* —— 纸面（浅色） —— */
+  --ws-paper: #fdfcf8;            /* 页面底 */
+  --ws-paper-card: #faf8f2;       /* 卡片 */
+  --ws-paper-secondary: #f7f4ec;  /* 次级表面 / 侧栏 */
+  --ws-popover: #ffffff;
+  --ws-ink: #1a2332;              /* 主文字 / 主按钮底（对纸底 15.38:1） */
+  --ws-ink-soft: #3a4556;         /* 次级正文（9.45:1） */
+  --ws-muted: #646d80;            /* 元信息 / 占位（5.06:1） */
+  --ws-accent: #1554a8;           /* 链接 / 焦点 / 当前项（7.14:1） */
+  --ws-accent-hover: #0c3c80;     /* 强调悬停（白字 10.64:1） */
+  --ws-accent-light: #dde7f4;     /* 浅强调底 / 选中底 */
+  --ws-accent-subtle: #f4f7fb;
+  --ws-border: #e8e4d9;           /* 细线 */
+  --ws-line-soft: #efece2;
+  --ws-dot: #e6e0d2;              /* 点阵纹理 */
+  --ws-input: #a9b0bd;
+  --ws-destructive: #c03030;      /* 错误（5.52:1） */
+  --ws-success: #6b7a3a;          /* 成功 / 已解决（墨橄榄） */
+  --ws-indigo-paper: #1e3657;     /* 蓝染纸公告卡 */
+  --ws-indigo-paper-text: #eef3f8;
+  --ws-indigo-paper-muted: #c9d7e8;
+
+  /* —— 流程色（只作圆点 / 图标 / 浅底，不整块高饱和） —— */
+  --ws-amber: #cba87b;
+  --ws-amber-bg: #f8f1e3;
+  --ws-cyan: #40b5bf;
+  --ws-cyan-bg: #e7f2f1;
+  --ws-violet: #be9bd5;
+  --ws-violet-bg: #efe8f2;
+  --ws-mint: #259675;
+  --ws-mint-bg: #e6f1ec;
+  --ws-moss: #4d5826;
+  --ws-moss-bg: #f1f3e8;
+  --ws-coral: #d0703c;
+
+  /* —— 字体栈（零新增 webfont，走系统回退） —— */
+  --ws-font-serif: var(--font-serif-sc), "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", serif;
+  --ws-font-sans: "Inter", -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --ws-font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+
+  /* —— 形状与布局 —— */
+  --ws-radius-sm: 6px;            /* 按钮 / 输入 / 标签 */
+  --ws-radius-md: 10px;           /* 卡片 / 蓝染纸公告卡 */
+  --ws-container: 1080px;         /* 独立站正文宽 */
+  --ws-reading: 760px;            /* 阅读正文最大宽 */
+  --container-hd: 1080px;         /* Flarum 2.x 容器变量（与设计规范一致） */
+  --container-xl: 1080px;
+  --discussion-content-max-width: 760px;
+}
+
+/* —— 深色暖墨（工作台壳 & 可选论坛深色主题） —— */
+[data-theme^="dark"] {
+  --ws-paper: #1a1815;
+  --ws-paper-card: #1f1d1a;
+  --ws-paper-secondary: #252320;
+  --ws-popover: #252320;
+  --ws-ink: #ebe6dc;
+  --ws-ink-soft: #b8b1a3;
+  --ws-muted: #9a9486;
+  --ws-accent: #8db8e9;
+  --ws-accent-hover: #aacaf0;
+  --ws-accent-light: #243347;
+  --ws-accent-subtle: #1d2633;
+  --ws-border: #3a3631;
+  --ws-line-soft: #2d2a26;
+  --ws-dot: #3a3631;
+  --ws-input: #5a554c;
+  --ws-destructive: #e08080;
+  --ws-success: #b8c58a;
+  --ws-indigo-paper: #243b5a;
+  --ws-indigo-paper-text: #f1f5fa;
+  --ws-indigo-paper-muted: #c9d7e8;
+}

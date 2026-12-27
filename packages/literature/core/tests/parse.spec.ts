@@ -347,8 +347,6 @@ describe('immutable PDF evidence', () => {
       describe: async () => ({ configured: true }),
       resolve: async (ref: unknown) => JSON.stringify(ref).includes('MINERU_API_KEY') ? { value: 'live-mineru-token' } : undefined,
     } as never)
-    vi.stubEnv('WERDEN_LLM_API_KEY', 'test-llm-key')
-    vi.stubEnv('WERDEN_LLM_BASE_URL', 'https://llm.invalid/v1')
     try {
       await ctx.plugin(workspace, { dataRoot: root }).await()
       await ctx.plugin(agents).await()

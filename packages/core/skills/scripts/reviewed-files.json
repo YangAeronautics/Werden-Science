@@ -155,7 +155,7 @@
     },
     {
       "path": "skills/figures/concept-illustration/SKILL.md",
-      "sha256": "10b9a6d4cd4e165d1ba768797065df264c8b60e6b83a944415736b22420893ec"
+      "sha256": "4260ed104c4b01fc6a19cc42bc98e6c19618d2612f28883171c20cd26090311c"
     },
     {
       "path": "skills/figures/concept-illustration/references/generate-image/guide.md",
@@ -175,7 +175,7 @@
     },
     {
       "path": "skills/figures/publication-vector-figure/SKILL.md",
-      "sha256": "99f19556cf1fa4d3f79cc8e50814e54cc96d2f6d78b4429e79fb9c359da78a30"
+      "sha256": "a4732b83fd1e8efb6f4fbf43ee21b0180346129098ac24eae6fea78796559564"
     },
     {
       "path": "skills/figures/publication-vector-figure/references/archetype-contrast-teaser.html",
@@ -287,7 +287,7 @@
     },
     {
       "path": "skills/figures/werden-plotting/references/plotting-core/guide.md",
-      "sha256": "be14998d5fa2095d5751b01e7b40b824586761e63498fe511d95e76e7f0dbe0c"
+      "sha256": "b5675d94fc59b6b07f1af27e123d884aa468b1f6072c2fe9da546618fb1f2cab"
     },
     {
       "path": "skills/figures/werden-plotting/references/plotting-core/references/atomic-archetypes.md",
@@ -311,7 +311,7 @@
     },
     {
       "path": "skills/figures/werden-plotting/references/plotting-core/references/rhetorical-routing.md",
-      "sha256": "625c35f947c2968ecc18c597b7df671f6e703ebafff6b382d06802e0df61c2da"
+      "sha256": "6a9dd07f6315bf7eb6ec29fb2a97263558b1824fc4cd977c56073596c77c7e95"
     },
     {
       "path": "skills/figures/werden-plotting/references/schematics/guide.md",
@@ -518,11 +518,11 @@
     },
     {
       "path": "skills/literature/paper-whale/references/metadata-schema.md",
-      "sha256": "ed8f6c92c71933ea7c58ed7663fd24df7370e9b0a497fa873a03be47711060d4"
+      "sha256": "d85c08c5634e7a36cf1ef367316f510f3bcb2dd3ac9149dbd86d632ccd294265"
     },
     {
       "path": "skills/literature/paper-whale/scripts/paper_whale.py",
-      "sha256": "b9d874d187b725fe708809cf42370f3a7f28343126c3d74b7805c2dcf39cb118"
+      "sha256": "d98c98d7a134d5dacd34b123c63a9ca203c66816ac563e3996eee73c64134269"
     },
     {
       "path": "skills/literature/research-lookup/SKILL.md",

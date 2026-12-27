@@ -338,8 +338,8 @@ describe('V3/V2+ Bridge HTTP client & ResearchWorkbench wiring', () => {
         }
         if (url.includes('/werden/api/settings/engines')) {
           return Response.json({
-            autoIngest: true, digupDownloadSource: 'huggingface', defaultModel: '', visionModel: '',
-            mineruApiKey: { configured: false }, visionApiKey: { configured: false }, degraded: false,
+            autoIngest: true, digupDownloadSource: 'huggingface', defaultModel: '',
+            mineruApiKey: { configured: false }, degraded: false,
           })
         }
         if (url.includes('/werden/api/ingest/queue')) {

@@ -534,7 +534,7 @@ describe('课题整理', () => {
     })
     await render('topics'); await click('继续整理')
     await act(async () => vi.advanceTimersByTimeAsync(6000))
-    expect(host.textContent).toContain('无法确认投递，为避免重复计费未自动重发')
+    expect(host.textContent).toContain('无法确认投递，为避免重复调用产生额外消耗未自动重发')
     expect(calls.some(call => call.method !== 'GET')).toBe(false)
   })
   it('recovers a running draft, stops explicitly, and does not start or cancel on disposal', async () => {
