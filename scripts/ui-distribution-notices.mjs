@@ -70,7 +70,7 @@ export function mapOwners(inputs, sources) {
   return [...owners.values()]
 }
 
-const reviewed = new Set(['MIT', 'ISC', 'Apache-2.0', '0BSD'])
+const reviewed = new Set(['MIT', 'ISC', 'Apache-2.0', '0BSD', 'BSD-3-Clause', '(MPL-2.0 OR Apache-2.0)'])
 const licenseName = /^(?:licen[sc]e|copying)(?:$|[._-])/i
 const legalName = /^(?:licen[sc]e|copying|notice|copyright(?:notice)?|third[._-]?party(?:[._-]?notices)?)(?:$|[._-])/i
 export function collectPackage(folder, name, lock, importer = UI) {

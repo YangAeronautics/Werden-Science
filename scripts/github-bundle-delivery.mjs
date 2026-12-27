@@ -2,7 +2,7 @@
 /**
  * Build a fresh, self-contained, prebuilt Git source tree from a release:pack directory.
  *
- * Input: release-manifest.json, SHA256SUMS, the 24 packed tarballs, a pinned pnpm lockfile
+ * Input: release-manifest.json, SHA256SUMS, the 25 packed tarballs, a pinned pnpm lockfile
  * and an offline directory of the lockfile's registry archives. Nothing from the input
  * is executed or modified. Output must be a new directory outside the inputs.
  */
@@ -36,7 +36,7 @@ const inside = (parent, file) => {
 const sourcePackages = {
   science: 'bundle/science', account: 'account/core', agents: 'core/agents', bridge: 'core/bridge',
   calc: 'global/calc', 'compute-ssh': 'experiment/compute-ssh', contracts: 'core/contracts',
-  experiment: 'experiment/core', 'figure-studio': 'experiment/figure-studio', ideation: 'ideation/core',
+  experiment: 'experiment/core', 'figure-studio': 'experiment/figure-studio', forum: 'community/forum', ideation: 'ideation/core',
   insights: 'global/insights', 'insights-view': 'client/insights-view', knowledge: 'global/knowledge',
   literature: 'literature/core', manuscript: 'manuscript/core', math: 'math/core',
   'resume-session': 'core/resume-session', 'retrieval-digup': 'retrieval/digup', scansci: 'literature/scansci',
@@ -206,7 +206,7 @@ function inputs(options) {
     release.commit === sourceCommit, 'wrong release identity')
   validateReleaseVersion(release.version)
   check(release.dsh === options.dshRange && release.node === '^24.22.3 || >=26.13.1', 'wrong candidate engines')
-  check(Array.isArray(release.packages) && release.packages.length === directories.size, 'expected 24 packages')
+  check(Array.isArray(release.packages) && release.packages.length === directories.size, 'expected 25 packages')
   const escapedVersion = release.version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const checksumPattern = new RegExp(`^([0-9a-f]{64})  (werden-science-dsh-[a-z0-9-]+-${escapedVersion}\\.tgz)$`)
   const checksums = new Map()

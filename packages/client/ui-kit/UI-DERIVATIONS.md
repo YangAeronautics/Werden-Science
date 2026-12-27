@@ -12,6 +12,7 @@ The following references document attributions in the locked client sources. Whe
 - Radix menu/tooltip polygon tests cite substack/point-in-polygon. The [point-in-polygon 1.1.0 npm archive](https://registry.npmjs.org/point-in-polygon/-/point-in-polygon-1.1.0.tgz) contains the MIT license, Copyright (c) 2016 James Halliday.
 - `motion-utils/src/array.ts` credits [array-move](https://github.com/sindresorhus/array-move/blob/eb93aa311a97bb9b40e96440e05c9121021c9130/license), MIT, Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com).
 - KaTeX identifies hyphenate and escape as adapted from Facebook's React under Apache License 2.0. The Apache terms in the accompanying notices apply to that attribution; this is separate from the current bundled React MIT license. KaTeX font-face declarations are removed; this client does not package KaTeX font files.
+- `highlight.js@11.13.0` is bundled for local forum code highlighting and is distributed under BSD-3-Clause. `dompurify@3.5.2` declares `(MPL-2.0 OR Apache-2.0)`; this distribution takes the Apache-2.0 option. Both packages and their license texts are listed in `THIRD-PARTY-NOTICES.txt`.
 
 The MIT permission notice for the above MIT attributions is reproduced here:
 

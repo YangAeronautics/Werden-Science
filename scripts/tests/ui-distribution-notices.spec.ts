@@ -50,6 +50,13 @@ describe('ui-kit actual distribution notices', () => {
     drift.importers['packages/client/ui-kit'].dependencies.fixture.version = '1.1.0'
     expect(() => collectPackage(dir, 'fixture', drift)).toThrow(/importer mismatch/)
     expect(() => collectPackage(fixture('UNLICENSED'), 'fixture', lock)).toThrow(/unreviewed/)
+    const bsd = fixture('BSD-3-Clause')
+    writeFileSync(join(bsd, 'LICENSE'), 'BSD-3-Clause license text')
+    expect(collectPackage(bsd, 'fixture', lock).license).toBe('BSD-3-Clause')
+    const dual = fixture('(MPL-2.0 OR Apache-2.0)')
+    writeFileSync(join(dual, 'LICENSE'), 'Apache-2.0 license text')
+    writeFileSync(join(dual, 'LICENSE-MPL'), 'MPL-2.0 license text')
+    expect(collectPackage(dual, 'fixture', lock).license).toBe('(MPL-2.0 OR Apache-2.0)')
   })
   it('retains original notices and copyright supplements; rejects altered or dropped text', () => {
     const dir = fixture()
@@ -78,7 +85,7 @@ describe('ui-kit actual distribution notices', () => {
     expect(pkg.scripts.prepack).toContain('ui-distribution-notices.mjs --check')
     for (const file of ['THIRD-PARTY-NOTICES.txt', 'UI-DERIVATIONS.md', 'ASSET-LICENSES.md']) expect(pkg.files).toContain(file)
     const notices = read('THIRD-PARTY-NOTICES.txt')
-    for (const token of ['pdfjs-dist@4.10.38', 'Copyright 2024 Mozilla Foundation', 'CopyrightNotice.txt', 'react-dom@19.3.1', 'Apache License', 'Credit', 'Lucide Contributors', 'tw-animate-css@', 'tailwindcss@', 'katex@']) {
+    for (const token of ['pdfjs-dist@4.10.38', 'Copyright 2024 Mozilla Foundation', 'CopyrightNotice.txt', 'react-dom@19.3.1', 'Apache License', 'Credit', 'Lucide Contributors', 'tw-animate-css@', 'tailwindcss@', 'katex@', 'highlight.js@11.13.0', 'BSD-3-Clause', 'dompurify@3.5.2', '(MPL-2.0 OR Apache-2.0)']) {
       if (token !== 'Credit') expect(notices).toContain(token)
     }
     expect(notices).not.toContain('pdfjs-dist@5.4.624')
