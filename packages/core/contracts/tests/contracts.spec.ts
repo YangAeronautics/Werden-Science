@@ -174,7 +174,7 @@ it('exposes the extended research control-panel preferences and the aggregated d
   expectTypeOf<BridgePreferences['canvasCreatePolicy']>().toEqualTypeOf<'propose' | 'draft-only' | undefined>()
   expectTypeOf<BridgePreferences['citationStyle']>().toEqualTypeOf<'apa' | 'ieee' | 'gbt7714' | 'bibtex' | undefined>()
   expectTypeOf<BridgePreferences['maxSearchResults']>().toEqualTypeOf<number | undefined>()
-  expectTypeOf<BridgePreferences['visionEndpoint']>().toEqualTypeOf<string | undefined>()
+  expectTypeOf<BridgePreferences['mineruChannel']>().toEqualTypeOf<'auto' | 'local' | 'cloud' | 'text-only' | undefined>()
   expectTypeOf<BridgeProfile['institution']>().toEqualTypeOf<string | undefined>()
   expectTypeOf<BridgeDiagnosticCheck['status']>().toEqualTypeOf<'ready' | 'missing' | 'failed'>()
   expectTypeOf<BridgeDiagnosticCheck['action']>().toEqualTypeOf<
@@ -368,4 +368,11 @@ it('supports paper-scoped citation numbers and optional local canvas placement w
   expectTypeOf<BridgeCitation['paperId']>().toEqualTypeOf<string | undefined>()
   type Placement = import('../src/question-canvas.ts').CanvasObjectProjection['placement']
   expectTypeOf<Placement>().toEqualTypeOf<import('../src/objects.ts').TopicObjectPlacement | undefined>()
+})
+
+it('states the DSH-only figure model boundary in the figures persona prompt', () => {
+  const prompt = builtinPersona('werden-figures')
+  expect(prompt).toContain('本版本不提供插件内图像生成或 SVG 拆解模型能力')
+  expect(prompt).not.toContain(['werden_figure', 'generate', 'concept'].join('_'))
+  expect(prompt).not.toContain(['werden_figure', 'vectorize', 'svg'].join('_'))
 })

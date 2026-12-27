@@ -1,0 +1,91 @@
+/*
+ * Werden Science 社区 · 主题令牌「期刊目次」（端砚纸墨）
+ * 这是唯一放色值 / 字体 / 尺寸的地方；forum.css 只引用 var(--ws-*)。
+ * 来源：研究站 apps/research/src/app/globals.css 的「端砚纸墨」+ 品牌 Lockup（docs/assets/brand/lockup）
+ * 版本：2026-12-25 v2（上一版存档在 archive/theme-v1/）
+ *
+ * 选择器用 html[data-theme…]：Flarum 2.x 自己的明暗变量写在 [data-theme^=light] / [data-theme^=dark] 上，
+ * 加上 html 才能稳定盖过它；不写 :root，否则会盖掉 Flarum 的高对比模式。
+ */
+
+html[data-theme] {
+  /* —— 纸面（浅色） —— */
+  --ws-paper: #fdfcf8;          /* 页面底 */
+  --ws-paper-2: #f7f4ec;        /* 次级表面：搜索框、控件底、头像底 */
+  --ws-ink: #1a2332;            /* 主文字 / 主按钮底（对纸 15.4:1） */
+  --ws-ink-soft: #3a4556;       /* 次级正文（9.5:1） */
+  --ws-muted: #5d6678;          /* 元信息（5.6:1） */
+  --ws-read: #5b6472;           /* 已读标题（5.8:1） */
+  --ws-accent: #1554a8;         /* 链接 / 焦点 / 当前项 / 未读回复数（7.1:1） */
+  --ws-accent-deep: #0c3c80;    /* 主按钮悬停 */
+  --ws-accent-tint: #e6edf7;    /* 焦点外圈 */
+  --ws-line: #e8e4d9;           /* 细线 */
+  --ws-line-strong: #c9c2b2;    /* 刊头双线、头像描边 */
+  --ws-lead: #d6cfbf;           /* 目次点状引线 */
+  --ws-on-accent: #fdfcf8;      /* 主按钮上的字 */
+  --ws-avatar-paper: #f7f4ec;   /* 墨线默认头像（透明底 PNG）的衬纸；深色下也保持纸色才看得见 */
+  --ws-overlay: rgba(26, 35, 50, 0.55);  /* 弹窗遮罩（墨色半透明）。必须用逗号写法：Flarum 会用 LESS 编译主题，`rgb(a b c / x)` 里的斜杠会被当成除法 */
+
+  /* —— 讨论列表卡片（纸面卡片：比纸底亮一点，1px 边线，不做重投影） —— */
+  --ws-card: #fffdf9;
+  --ws-card-hover: #ffffff;
+  --ws-card-border: #e7e1d4;
+  --ws-card-border-hover: #cfc7b6;
+
+  /* —— 字体（零 webfont；Windows 无思源宋体时落到宋体常规，不出假粗体） —— */
+  --ws-serif: "Noto Serif SC", "Source Han Serif SC", "Source Han Serif CN", "Songti SC", "STSong", "SimSun", serif;
+  --ws-sans: "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+  --ws-num: "Segoe UI", "SF Pro Text", system-ui, sans-serif;
+
+  /* —— 尺寸 —— */
+  --ws-container: 1120px;
+  --ws-sidebar: 200px;
+  --ws-radius: 2px;
+  --ws-radius-card: 10px;
+  --ws-motion: 220ms;
+}
+
+/* —— 深色暖墨 —— */
+html[data-theme^="dark"] {
+  --ws-paper: #191714;
+  --ws-paper-2: #221f1b;
+  --ws-ink: #ece6da;
+  --ws-ink-soft: #c4bcad;
+  --ws-muted: #a39b8c;
+  --ws-read: #a39b8c;
+  --ws-accent: #8db8e9;
+  --ws-accent-deep: #b4d0f2;
+  --ws-accent-tint: #23303f;
+  --ws-line: #34302a;
+  --ws-line-strong: #4a453d;
+  --ws-lead: #3f3a33;
+  --ws-on-accent: #191714;
+  --ws-overlay: rgba(0, 0, 0, 0.62);
+
+  --ws-card: #1f1c18;
+  --ws-card-hover: #24211c;
+  --ws-card-border: #322e28;
+  --ws-card-border-hover: #4a443b;
+}
+
+/* —— 高对比：元信息提到次级正文、细线加深、引线加深 —— */
+html[data-theme="light-hc"] {
+  --ws-muted: #3a4556;
+  --ws-read: #3a4556;
+  --ws-line: #9c9584;
+  --ws-line-strong: #6f6a5d;
+  --ws-lead: #8a8372;
+  --ws-accent: #0c3c80;
+  --ws-card-border: #b8b19f;
+  --ws-card-border-hover: #8a8372;
+}
+html[data-theme="dark-hc"] {
+  --ws-muted: #d8d1c4;
+  --ws-read: #d8d1c4;
+  --ws-line: #6d665a;
+  --ws-line-strong: #8f887a;
+  --ws-lead: #7d766a;
+  --ws-accent: #b4d0f2;
+  --ws-card-border: #5a544a;
+  --ws-card-border-hover: #7a7365;
+}

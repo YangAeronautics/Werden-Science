@@ -29,31 +29,18 @@ type NormalizedKnowledgeState = {
 }
 type CredentialState = NonNullable<NonNullable<ModelSettingsData['credentials']>[KeyName]>
 /** Wire shape of `GET settings/engines`; the newer preference fields stay optional for older bridges. */
-type VectorizeEffort = "low" | "medium" | "high" | "xhigh" | "max" | "ultra"
-const VECTORIZE_EFFORTS: readonly VectorizeEffort[] = ["low", "medium", "high", "xhigh", "max", "ultra"]
 type EngineState = Omit<
   EnginePrefs,
-  | 'visionEndpoint'
-  | 'imageGenModel'
-  | 'imageGenEndpoint'
-  | 'figureVectorizeModel'
-  | 'figureVectorizeEffort'
   | 'localMineruCommand'
   | 'pythonCommand'
   | 'scholarMailto'
   | 'maxSearchResults'
 >
   & Record<KeyName, CredentialState>
-  & { imageGenApiKey?: { configured: boolean } }
   & KnowledgeState
   & {
     degraded: boolean
     digupCommand?: string
-    visionEndpoint?: string
-    imageGenModel?: string
-    imageGenEndpoint?: string
-    figureVectorizeModel?: string
-    figureVectorizeEffort?: VectorizeEffort
     localMineruCommand?: string
     pythonCommand?: string
     scholarMailto?: string
@@ -64,12 +51,6 @@ type EngineState = Omit<
 /** What the hook actually stores: the optional wire fields normalized to concrete values. */
 type NormalizedEngineState = Omit<
   EngineState,
-  | 'visionEndpoint'
-  | 'imageGenModel'
-  | 'imageGenEndpoint'
-  | 'figureVectorizeModel'
-  | 'figureVectorizeEffort'
-  | 'imageGenApiKey'
   | 'localMineruCommand'
   | 'pythonCommand'
   | 'scholarMailto'
@@ -78,12 +59,6 @@ type NormalizedEngineState = Omit<
 >
   & NormalizedKnowledgeState
   & {
-    visionEndpoint: string
-    imageGenModel: string
-    imageGenEndpoint: string
-    figureVectorizeModel: string
-    figureVectorizeEffort: VectorizeEffort
-    imageGenApiKey: { configured: boolean }
     localMineruCommand: string
     pythonCommand: string
     scholarMailto: string
@@ -108,6 +83,8 @@ interface Options {
   onDefaultModel?: ((selection: BridgeModelSelection, signal: AbortSignal) => Promise<{ selected: BridgeModelSelection }>) | undefined
   /** Leave the workbench and configure providers in the DSH host. */
   onReturnToHost?: (() => void) | undefined
+  /** Open the DSH settings page where providers and their API keys are configured. */
+  onOpenDshSettings?: (() => void) | undefined
   /** Triggered after engine/model settings are persisted so diagnostics refresh immediately. */
   onSettingsSaved?: (() => void) | undefined
 }
@@ -129,8 +106,8 @@ function knowledgeModel(value: unknown): value is KnowledgeModelSelection | null
 function checkedSettings(value: EngineState): NormalizedEngineState {
   if (!value || typeof value.autoIngest !== 'boolean'
       || !['huggingface', 'hf-mirror', 'local'].includes(value.digupDownloadSource)
-      || typeof value.defaultModel !== 'string' || typeof value.visionModel !== 'string'
-      || typeof value.mineruApiKey?.configured !== 'boolean' || typeof value.visionApiKey?.configured !== 'boolean'
+      || typeof value.defaultModel !== 'string'
+      || typeof value.mineruApiKey?.configured !== 'boolean'
       || (value.digupCommand !== undefined && typeof value.digupCommand !== 'string')
       || (value.domainKnowledgeAutoExtract !== undefined && typeof value.domainKnowledgeAutoExtract !== 'boolean')
       || (value.domainKnowledgeDefaultInChat !== undefined && typeof value.domainKnowledgeDefaultInChat !== 'boolean')
@@ -139,23 +116,13 @@ function checkedSettings(value: EngineState): NormalizedEngineState {
       || typeof value.degraded !== 'boolean') throw new Error(unavailable)
   const text = (input: unknown) => (typeof input === 'string' ? input : '')
   const limit = value.maxSearchResults
-  const effort = VECTORIZE_EFFORTS.includes(value.figureVectorizeEffort as VectorizeEffort)
-    ? (value.figureVectorizeEffort as VectorizeEffort)
-    : 'high'
   return {
     ...value,
     mineruApiKey: credentialPresence(value.mineruApiKey),
-    visionApiKey: credentialPresence(value.visionApiKey),
     domainKnowledgeAutoExtract: value.domainKnowledgeAutoExtract ?? true,
     domainKnowledgeDefaultInChat: value.domainKnowledgeDefaultInChat ?? true,
     knowledgeWeakModel: value.knowledgeWeakModel ?? null,
     knowledgeStrongModel: value.knowledgeStrongModel ?? null,
-    visionEndpoint: text(value.visionEndpoint),
-    imageGenModel: text(value.imageGenModel),
-    imageGenEndpoint: text(value.imageGenEndpoint),
-    figureVectorizeModel: text(value.figureVectorizeModel),
-    figureVectorizeEffort: effort,
-    imageGenApiKey: typeof value.imageGenApiKey?.configured === 'boolean' ? value.imageGenApiKey : { configured: false },
     localMineruCommand: text(value.localMineruCommand),
     pythonCommand: text(value.pythonCommand),
     scholarMailto: text(value.scholarMailto),
@@ -476,17 +443,17 @@ export function useLibraryEngines(options: Options) {
     ...(followHint ? { followHint } : {}),
     ...(settings?.degraded ? { degraded: true } : {}),
     ...(options.onReturnToHost ? { onReturnToHost: options.onReturnToHost } : {}),
+    ...(options.onOpenDshSettings ? { onOpenDshSettings: options.onOpenDshSettings } : {}),
     ...(knowledge ? { knowledge } : {}),
     feedback: feedback || (settings?.degraded ? '无法确认宿主凭据状态。' : ''),
     ...(settings ? {
       prefs: { autoIngest: settings.autoIngest,
-        digupDownloadSource: settings.digupDownloadSource, visionModel: settings.visionModel,
-        visionEndpoint: settings.visionEndpoint,
+        digupDownloadSource: settings.digupDownloadSource,
         pythonCommand: settings.pythonCommand, scholarMailto: settings.scholarMailto,
         maxSearchResults: settings.maxSearchResults,
         // 空串就是「跟随宿主」，与服务端 preferences.defaultModel 同一语义。
         defaultModel: fixed ? defaultModelKey : '' },
-      credentials: { mineruApiKey: settings.mineruApiKey, visionApiKey: settings.visionApiKey },
+      credentials: { mineruApiKey: settings.mineruApiKey },
     } : {}),
     onPreferences: updatePreferences,
     onCredential: (key, value) => { if (value === null || value.trim()) updatePreferences({ [key]: value }); else setFeedback('请输入非空凭据。') },

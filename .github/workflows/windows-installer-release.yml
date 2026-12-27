@@ -1,0 +1,185 @@
+name: Windows Installer Release
+
+# W548 plan v3 (deliverables/windows-installer-20261227/02-obs-pipeline-signing.md).
+# Stage 1 (this file today): OBS dry-run probe that proves the GitHub OIDC ->
+# Huawei Cloud STS (AssumeAgencyWithOIDC) -> OBS path end to end:
+#   OIDC token (audience werden-installer-ci) -> temporary credentials (<= 1 h,
+#   session policy narrowed to werden-science/_dry-run/<run_id>/) -> single-part
+#   and multipart upload -> anonymous public read-back (sha256, bytes, Range 206)
+#   -> delete -> anonymous 404/403.
+# Stage 2 (after the installer build lands on main, PR #31): build (windows) ->
+# publish (versioned, latest, latest.json) -> record, as in the plan. Not here yet.
+#
+# Only the probe job gets id-token: write, and only via environment
+# windows-installer (main only). No AK/SK, no repository secrets; the IAM trust
+# policy pins sub = repo:YangAeronautics/Werden-Science:environment:windows-installer.
+# Nothing outside werden-science/_dry-run/<run_id>/ is ever written.
+
+on:
+  workflow_dispatch:
+    inputs:
+      multipart:
+        description: Also upload a 60 MB object with 16 MB parts (checks multipart permissions)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-installer-release
+  cancel-in-progress: false
+
+env:
+  HWC_BUCKET: werden-download
+  OBS_PUBLIC_BASE: https://werden-download.obs.cn-east-3.myhuaweicloud.com
+  HWC_OIDC_AUDIENCE: werden-installer-ci
+  # obsutil 5.8.9 linux amd64. Huawei publishes only the "current/" URL (versioned paths such as
+  # obsutil/5.8.9/... return 403, checked 2026-12-27), so the version is pinned by the SHA-256 published at
+  # https://support.huaweicloud.com/utiltg-obs/obs_11_0003.html plus an exact `obsutil version` check.
+  # When Huawei moves "current/", this fails closed until both pins are updated together.
+  OBSUTIL_URL: https://obs-community.obs.cn-north-1.myhuaweicloud.com/obsutil/current/obsutil_linux_amd64.tar.gz
+  OBSUTIL_VERSION: 5.8.9
+  OBSUTIL_SHA256: 1f9111dde3fd9e894978b3281159d385f13bfd24beaad34a9bfb959f10013905
+
+jobs:
+  obs-dry-run-probe:
+    name: OBS dry-run probe (OIDC -> STS -> upload -> public read-back -> delete)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: windows-installer
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      HWC_OIDC_PROVIDER_URN: ${{ vars.HWC_OIDC_PROVIDER_URN }}
+      HWC_AGENCY_URN: ${{ vars.HWC_AGENCY_URN }}
+      HWC_REGION: ${{ vars.HWC_REGION }}
+    steps:
+      # This job can obtain cloud credentials, so every action is pinned to a commit SHA.
+      - name: Checkout (scripts only)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+
+      - name: Fetch obsutil (hash-pinned)
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/obsutil"; mkdir -p "$d"
+          curl -q --fail --silent --show-error --location --proto '=https' -o "$d/obsutil.tgz" "$OBSUTIL_URL"
+          echo "$OBSUTIL_SHA256  $d/obsutil.tgz" | sha256sum --check --strict
+          tar -xzf "$d/obsutil.tgz" -C "$d"
+          bin="$(find "$d" -type f -name obsutil | head -n1)"
+          chmod 755 "$bin"
+          "$bin" version | tee "$d/version.txt"
+          grep -q "obsutil version:$OBSUTIL_VERSION," "$d/version.txt" || { echo "::error::obsutil is not $OBSUTIL_VERSION"; exit 1; }
+          echo "OBSUTIL=$bin" >> "$GITHUB_ENV"
+
+      - name: Exchange GitHub OIDC for Huawei Cloud temporary credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Remove the raw credentials file on every exit path (success, failure or cancellation).
+          trap 'rm -f "$RUNNER_TEMP/hwc-sts.json"' EXIT
+          prefix="werden-science/_dry-run/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/"
+          echo "PROBE_PREFIX=$prefix" >> "$GITHUB_ENV"
+          node scripts/hwc-oidc-sts.mjs --audience "$HWC_OIDC_AUDIENCE" --out "$RUNNER_TEMP/hwc-sts.json" \
+            --session-policy-prefix "$prefix" --allow-delete --duration 3600 > "$RUNNER_TEMP/sts-meta.txt"
+          grep -v '^::add-mask::' "$RUNNER_TEMP/sts-meta.txt" | tee "$RUNNER_TEMP/sts-meta.json"
+          grep '^::add-mask::' "$RUNNER_TEMP/sts-meta.txt" || true
+          rm -f "$RUNNER_TEMP/sts-meta.txt"
+          cfg="$RUNNER_TEMP/obsutil.config"
+          # obsutil config -config=<path> exits 5 when the file does not exist yet; create it empty and private first.
+          ( umask 077; : > "$cfg" )
+          node -e "const c=require(process.argv[1]); const {spawnSync}=require('child_process'); const r=spawnSync(process.argv[2],['config','-i='+c.access_key_id,'-k='+c.secret_access_key,'-t='+c.security_token,'-e=https://obs.'+process.env.HWC_REGION+'.myhuaweicloud.com','-config='+process.argv[3]],{stdio:['ignore','ignore','inherit']}); process.exit(r.status ?? 1)" \
+            "$RUNNER_TEMP/hwc-sts.json" "$OBSUTIL" "$cfg"
+          chmod 600 "$cfg"
+          rm -f "$RUNNER_TEMP/hwc-sts.json"
+          echo "OBS_CFG=$cfg" >> "$GITHUB_ENV"
+
+      - name: Upload probe objects to the run's _dry-run prefix
+        shell: bash
+        env:
+          MULTIPART: ${{ inputs.multipart == true && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          p="$RUNNER_TEMP/probe"; mkdir -p "$p"
+          head -c 1048576 /dev/urandom > "$p/small.bin"
+          files=(small.bin)
+          if [ "$MULTIPART" = "true" ]; then head -c 62914560 /dev/urandom > "$p/multipart.bin"; files+=(multipart.bin); fi
+          # Register every planned object before uploading so cleanup also covers a failed or partial upload.
+          printf '%s\n' "${files[@]}" > "$RUNNER_TEMP/probe-planned.txt"
+          : > "$RUNNER_TEMP/probe-results.tsv"
+          for f in "${files[@]}"; do
+            sha="$(sha256sum "$p/$f" | awk '{print $1}')"; bytes="$(stat -c %s "$p/$f")"
+            start="$(date +%s)"
+            ok=false
+            for attempt in 1 2 3; do
+              if "$OBSUTIL" cp "$p/$f" "obs://$HWC_BUCKET/$PROBE_PREFIX$f" -config="$OBS_CFG" \
+                -threshold=50MB -ps=16MB -p=8 -cpd="$RUNNER_TEMP/obsutil_checkpoint" \
+                -meta="Cache-Control:no-cache" -f > "$RUNNER_TEMP/cp-$f.log" 2>&1; then ok=true; break; fi
+              echo "upload attempt $attempt for $f failed:"; tail -n 20 "$RUNNER_TEMP/cp-$f.log"
+              sleep 5
+            done
+            secs=$(( $(date +%s) - start ))
+            if [ "$ok" != "true" ]; then
+              if grep -qi 'ListMultipartUploadParts\|ListParts' "$RUNNER_TEMP/cp-$f.log"; then
+                echo "::error::multipart upload needs obs:object:ListMultipartUploadParts on werden-science/* in agency policy WerdenInstallerOBSAccess (W548 §1.5); the session policy already allows it"
+              fi
+              exit 1
+            fi
+            printf '%s\t%s\t%s\t%s\n' "$f" "$bytes" "$sha" "$secs" >> "$RUNNER_TEMP/probe-results.tsv"
+            echo "[PASS] uploaded $f ($bytes bytes) in ${secs}s"
+          done
+
+      - name: Anonymous public read-back (bytes, sha256, Range 206)
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS=$'\t' read -r f bytes sha secs; do
+            url="$OBS_PUBLIC_BASE/$PROBE_PREFIX$f"
+            start="$(date +%s)"
+            curl -q --fail --silent --show-error --proto '=https' -o "$RUNNER_TEMP/rb-$f" "$url"
+            dsecs=$(( $(date +%s) - start ))
+            test "$(stat -c %s "$RUNNER_TEMP/rb-$f")" = "$bytes"
+            test "$(sha256sum "$RUNNER_TEMP/rb-$f" | awk '{print $1}')" = "$sha"
+            code="$(curl -q --silent --proto '=https' -o /dev/null -w '%{http_code}' -r 0-99 "$url")"
+            test "$code" = "206"
+            echo "[PASS] $f public GET matches ($bytes bytes, sha256 ok, Range -> 206, ${dsecs}s)"
+            printf -- '- `%s`: %s bytes, upload %ss, public download %ss, Range 206\n' "$f" "$bytes" "$secs" "$dsecs" >> "$RUNNER_TEMP/probe-summary.md"
+          done < "$RUNNER_TEMP/probe-results.tsv"
+          list="$(curl -q --silent --proto '=https' -o /dev/null -w '%{http_code}' "$OBS_PUBLIC_BASE/?max-keys=1")"
+          test "$list" = "403"
+          echo "[PASS] anonymous bucket listing is refused (403)"
+
+      - name: Delete probe objects and confirm they are gone
+        if: always() && env.OBS_CFG != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f "$RUNNER_TEMP/probe-planned.txt" || exit 0
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            "$OBSUTIL" rm "obs://$HWC_BUCKET/$PROBE_PREFIX$f" -config="$OBS_CFG" -f || echo "rm $f returned non-zero (object may not exist)"
+            code="$(curl -q --silent --proto '=https' -o /dev/null -w '%{http_code}' "$OBS_PUBLIC_BASE/$PROBE_PREFIX$f")"
+            case "$code" in 403|404) echo "[PASS] $f removed (public GET -> $code)";; *) echo "::error::$f still readable (HTTP $code)"; exit 1;; esac
+          done < "$RUNNER_TEMP/probe-planned.txt"
+
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### OBS dry-run probe"
+            echo "- Bucket \`$HWC_BUCKET\`, prefix \`${PROBE_PREFIX:-<not reached>}\`"
+            if [ -f "$RUNNER_TEMP/sts-meta.json" ]; then echo "- STS: \`$(cat "$RUNNER_TEMP/sts-meta.json")\`"; fi
+            if [ -f "$RUNNER_TEMP/probe-summary.md" ]; then cat "$RUNNER_TEMP/probe-summary.md"; fi
+            echo "- Versioning is on and the agency has no DeleteObjectVersion: deleted probes leave noncurrent versions under _dry-run/ (ops can purge them)."
+          } >> "$GITHUB_STEP_SUMMARY"
+          rm -f "${OBS_CFG:-/nonexistent}"

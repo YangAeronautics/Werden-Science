@@ -12,12 +12,13 @@ Independently toggleable Scientific Figure Studio sub-plugin for Werden Science.
    - Surfaces explicit degraded diagnostics and copyable install hints whenever Tavotto is not installed.
 2. **Curated Python Plotting Catalog & Template Scaffolder**:
    - Exposes 16+ standalone, Tavotto-compatible journal figure `.py` templates (Nature, Science, Cell, IEEE, PNAS, ACS, Chinese core journals) and a license-verified catalog of 46 open-source GitHub Python plotting libraries, paired with the bundled `python/werden_plot/` package.
-3. **Material-Guided AI Concept Generation & Codex/Astra Layered SVG Vectorizer**:
-   - Resolves Material Library figure crops safely (`werden_material_image_resolve`), generates publication-style concept rasters via any OpenAI Images-compatible endpoint (`/v1/images/generations` and reference-guided `/v1/images/edits`, `werden_figure_generate_concept`), and dispatches Codex CLI (`auto/gpt-6.3-astra`) with an isolated Playwright render-and-compare self-check loop (`werden_figure_vectorize_svg`) to emit Tavotto-editable layered SVG (`draft/*.svg`) with static editability auditing.
+3. **Material Reference Image Resolution**:
+   - Resolves Material Library figure crops safely (`werden_material_image_resolve`) for `read_image` review and composition reference.
+   - Plugin-owned image generation and SVG decomposition model channels are intentionally removed in this release; they are deferred to 0.2.1 and require a verified DSH host capability when reintroduced.
 
 ## Model Experience
 
-The `werden-figures` domain provides nine figure workflow tools: `werden_tavotto_status`, `werden_tavotto_open`, `werden_plot_catalog`, `werden_plot_scaffold`, `werden_figure_record_audit`, `werden_figure_freeze`, `werden_material_image_resolve`, `werden_figure_generate_concept`, and `werden_figure_vectorize_svg`. The package also registers the uniquely named `werden-experiment-figures` addon with `extendsPreset: 'werden-experiment'`; this lets experiment agents inherit the six quantitative figure scaffolding and quality-audit tools without competing with the core `werden-experiment` domain.
+The `werden-figures` domain provides eight figure workflow tools: `werden_tavotto_status`, `werden_tavotto_open`, `werden_plot_catalog`, `werden_plot_scaffold`, `werden_figure_record_audit`, `werden_figure_freeze`, `werden_material_image_resolve`, and `werden_figure_setup_panels`. The package also registers the uniquely named `werden-experiment-figures` addon with `extendsPreset: 'werden-experiment'`; this lets experiment agents inherit the six quantitative figure scaffolding and quality-audit tools without competing with the core `werden-experiment` domain.
 
 Scaffolding can bind a dataset or a registered experiment result table. Experiment bindings resolve the table by `resultTableId`, read its bytes through the Werden object store, verify its registered SHA-256, preserve `l1InputHash`, and emit source paths plus binding metadata into `figure.json`. The document stores the single-claim brief, semantic color-charter reference, data bindings, and quality-audit state. Unbound scaffolds are explicitly marked `placeholder_skeleton`/degraded rather than presented as measured data.
 

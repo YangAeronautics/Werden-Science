@@ -1,3 +1,4 @@
+import { listenFetchSafeServer } from '../../../../scripts/test-support/fetch-safe-ports.ts'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -19,9 +20,12 @@ import * as bridge from '../src/index.ts'
 it('reports only the display location of an isolated real root, its schema version and the engines actually loaded', async () => {
   const root = mkdtempSync(join(tmpdir(), 'diagnostics-route-'))
   const ctx = new Context()
+  let catalogModels: Array<{ id: string; name: string; inputModalities?: string[] }> = [
+    { id: 'deepseek-chat', name: 'DeepSeek Chat' },
+  ]
   let handler: ((req: IncomingMessage, res: ServerResponse) => Promise<void>) | undefined
   const server = createServer((req, res) => handler ? void handler(req, res) : res.writeHead(404).end())
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  await listenFetchSafeServer(server)
   const request = (route: string, owner = true) => fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/werden/api/${route}`, {
     headers: { cookie: owner ? 'owner' : '' },
   })
@@ -39,7 +43,7 @@ it('reports only the display location of an isolated real root, its schema versi
     modelCatalog: async () => ({
       default: { provider: 'deepseek-official', model: 'deepseek-chat' },
       routableProviders: ['deepseek-official'],
-      groups: [{ id: 'deepseek-official', name: 'DeepSeek', models: [{ id: 'deepseek-chat', name: 'DeepSeek Chat' }] }],
+      groups: [{ id: 'deepseek-official', name: 'DeepSeek', models: catalogModels }],
       failures: [],
     }),
   } as never)
@@ -112,7 +116,21 @@ it('reports only the display location of an isolated real root, its schema versi
     ctx.provide('credentials', { describe } as never)
     ctx.provide('werdenLiterature' as never, { testMineru, mineruTestStatus } as never)
     expect(await diagnostic('mineru')).toMatchObject({ status: 'missing', summary: '密钥已配置，云端解析未验证' })
-    expect(await diagnostic('vision')).toMatchObject({ status: 'missing', summary: '独立视觉密钥已配置，尚未验证' })
+    expect(await diagnostic('vision')).toMatchObject({
+      status: 'missing', summary: '未找到可用的 DSH 多模态模型', action: { id: 'return-dsh' },
+    })
+    // Adding an image-input model to the DSH host catalog makes multimodal figure reading ready;
+    // plugin credential presence plays no part.
+    catalogModels = [
+      { id: 'deepseek-chat', name: 'DeepSeek Chat' },
+      { id: 'deepseek-multimodal', name: 'DeepSeek Multimodal', inputModalities: ['text', 'image'] },
+    ]
+    expect(await diagnostic('vision')).toMatchObject({
+      status: 'ready',
+      summary: expect.stringContaining('使用 DSH 多模态模型'),
+      details: expect.arrayContaining([expect.stringContaining('deepseek-official/deepseek-multimodal')]),
+    })
+    catalogModels = [{ id: 'deepseek-chat', name: 'DeepSeek Chat' }]
     const checkedAt = 1_700_000_000_000
     mineruTestStatus.mockResolvedValueOnce({ verified: false, reason: 'MINERU_AUTH', checkedAt })
     const auth = await diagnostic('mineru')
@@ -183,7 +201,7 @@ it('keeps the diagnostics route read-only and survives an unavailable model cata
   const ctx = new Context()
   let handler: ((req: IncomingMessage, res: ServerResponse) => Promise<void>) | undefined
   const server = createServer((req, res) => handler ? void handler(req, res) : res.writeHead(404).end())
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  await listenFetchSafeServer(server)
   const request = (method: string) => fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/werden/api/diagnostics`, {
     method, headers: { cookie: 'owner' },
   })
@@ -221,7 +239,7 @@ it('recognizes a persisted verified mineru-precise parse after restart while sti
   const ctx = new Context()
   let handler: ((req: IncomingMessage, res: ServerResponse) => Promise<void>) | undefined
   const server = createServer((req, res) => handler ? void handler(req, res) : res.writeHead(404).end())
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  await listenFetchSafeServer(server)
   const request = () => fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/werden/api/diagnostics`, {
     headers: { cookie: 'owner' },
   })

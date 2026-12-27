@@ -91,13 +91,8 @@ export function textTools(ctx: Context, options: TextCurationOptions = {}) {
       },
       async execute(args, exec) {
         boundTopic(ws, exec)
-        const prefs = ws.preferences?.getPreferences()
-        const visionModel = prefs?.visionModel?.trim()
-        const visionEndpoint = prefs?.visionEndpoint?.trim()
         const res = await curatePaperTextMaterials(ws, args.paperId, {
           ...options,
-          ...(visionModel ? { visionModel } : {}),
-          ...(visionEndpoint ? { visionEndpoint } : {}),
           ...(args.parseId ? { parseId: args.parseId } : {}),
           ...(args.targetCount !== undefined ? { targetCount: args.targetCount } : {}),
           ctx,

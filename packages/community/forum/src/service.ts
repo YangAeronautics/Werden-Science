@@ -1,10 +1,12 @@
 import { ForumError } from './errors.ts'
 import {
   ALLOWED_FORUM_SORTS,
+  normalizeApiMeta,
   normalizeDiscussion,
   normalizeDiscussionDetail,
   normalizeDiscussionList,
   normalizePost,
+  normalizeTagList,
   parseForumSessionResponse,
   parseUserProbeResponse,
   type ForumBootstrapDto,
@@ -14,9 +16,12 @@ import {
   type ForumDiscussionListDto,
   type ForumExchangeResult,
   type ForumLogoutResultDto,
+  type ForumMarkAllReadInput,
   type ForumPostDto,
   type ForumReplyInput,
   type ForumSessionResultDto,
+  type ForumTagListDto,
+  type ForumUpdateDiscussionInput,
   type ForumUserDto,
 } from './dto.ts'
 
@@ -45,6 +50,7 @@ export interface ForumServiceOptions {
 export interface ForumListInput {
   readonly q?: string | undefined
   readonly tag?: string | undefined
+  readonly subscription?: 'following' | undefined
   readonly offset?: number | undefined
   readonly limit?: number | undefined
   readonly sort?: string | undefined
@@ -348,12 +354,48 @@ export class ForumService {
       }
     }
     const token = await this.#flarumToken()
+    const meta = await this.#apiMeta()
     return {
       enabled: true,
       apiBase: this.#apiBase,
       authenticated: Boolean(user !== null && token !== null && token !== ''),
       user,
+      welcome: meta.welcome,
+      rules: meta.rules,
+      guestNotice: meta.guestNotice,
+      logoUrl: meta.logoUrl,
+      logoDarkModeUrl: meta.logoDarkModeUrl,
     }
+  }
+
+  /** Anonymous public `/api` metadata (welcome copy, composer rules); failures degrade to nulls. */
+  async #apiMeta(): Promise<Pick<ForumBootstrapDto, 'welcome' | 'rules' | 'guestNotice' | 'logoUrl' | 'logoDarkModeUrl'>> {
+    const empty = { welcome: null, rules: null, guestNotice: null, logoUrl: null, logoDarkModeUrl: null }
+    try {
+      const result = await this.#request(`${this.#base}/api`)
+      if (result.status !== 200) return empty
+      return normalizeApiMeta(result.json)
+    } catch {
+      return empty
+    }
+  }
+
+  /** Current linked Flarum user id from the cached session user (for `liked` derivation). */
+  async #currentUserId(): Promise<number | null> {
+    const stored = await this.#credentials.get('sessionUser')
+    if (stored === null) return null
+    try {
+      const parsed: unknown = JSON.parse(stored)
+      const id = record(parsed)?.id
+      return typeof id === 'number' && Number.isSafeInteger(id) ? id : null
+    } catch {
+      return null
+    }
+  }
+
+  /** Public accessor for the cached linked forum user id (F3 social DTO derivation: `liked`). */
+  async currentUserId(): Promise<number | null> {
+    return await this.#currentUserId()
   }
 
   /** Exchange and return only the renderer-safe session payload. */
@@ -387,6 +429,7 @@ export class ForumService {
         sort,
         'filter[q]': typeof input.q === 'string' && input.q.trim() !== '' ? input.q.trim() : undefined,
         'filter[tag]': typeof input.tag === 'string' && input.tag.trim() !== '' ? input.tag.trim() : undefined,
+        'filter[subscription]': input.subscription === 'following' ? 'following' : undefined,
       },
     })
     return normalizeDiscussionList(json, { offset, limit })
@@ -399,7 +442,78 @@ export class ForumService {
     const posts = await this.flarumFetch('/api/posts', {
       query: { include: 'user', 'filter[discussion]': id, 'page[limit]': limit, sort: 'number' },
     })
-    return normalizeDiscussionDetail(detail, posts)
+    return normalizeDiscussionDetail(detail, posts, await this.#currentUserId())
+  }
+
+  /** All tags (public). Hidden tags stay in the payload; the shell decides whether to show them. */
+  async listTags(): Promise<ForumTagListDto> {
+    // Public read: a guest actor may read tags even when no unified session is held.
+    const result = await this.#request(`${this.#base}/api/tags`)
+    if (result.status !== 200) {
+      if (result.status === 429) {
+        throw new ForumError(429, 'FORUM_RATE_LIMITED', 'The forum is rate limiting requests.', {
+          upstreamStatus: 429,
+          ...(result.retryAfterSeconds !== undefined ? { retryAfterSeconds: result.retryAfterSeconds } : {}),
+        })
+      }
+      throw new ForumError(502, 'FORUM_UPSTREAM_ERROR', 'The forum backend returned an unexpected response.', { upstreamStatus: result.status })
+    }
+    return normalizeTagList(result.json)
+  }
+
+  /** Persist the reader's position in a discussion (`PATCH /api/discussions/{id}` lastReadPostNumber). */
+  async markRead(id: number, lastReadPostNumber: number): Promise<{ ok: true; discussion: ForumDiscussionDto }> {
+    if (!Number.isSafeInteger(id) || id <= 0) throw new ForumError(400, 'FORUM_INVALID_ID', 'Invalid discussion id.')
+    if (!Number.isInteger(lastReadPostNumber) || lastReadPostNumber < 1) {
+      throw new ForumError(400, 'FORUM_INVALID_READ_POSITION', 'lastReadPostNumber must be a positive integer.')
+    }
+    await this.flarumFetch(`/api/discussions/${id}`, {
+      method: 'PATCH',
+      data: { data: { type: 'discussions', id: String(id), attributes: { lastReadPostNumber } } },
+    })
+    const full = await this.flarumFetch(`/api/discussions/${id}`, { query: { include: 'user,tags,lastPostedUser' } })
+    return { ok: true, discussion: normalizeDiscussion(full) }
+  }
+
+  /** Mark every discussion in the current filter as read (Flarum core `POST /api/discussions/read`). */
+  async markAllRead(input: ForumMarkAllReadInput = {}): Promise<{ ok: true }> {
+    await this.flarumFetch('/api/discussions/read', {
+      method: 'POST',
+      query: {
+        'filter[tag]': input.tag,
+        'filter[q]': input.q,
+        'filter[subscription]': input.subscription === 'following' ? 'following' : undefined,
+      },
+      data: {},
+    })
+    return { ok: true }
+  }
+
+  /**
+   * Update title / tagIds / subscription. Only send the attributes present in the
+   * patch so a subscription write never re-sends title or tags.
+   */
+  async updateDiscussion(id: number, patch: ForumUpdateDiscussionInput): Promise<ForumDiscussionDto> {
+    if (!Number.isSafeInteger(id) || id <= 0) throw new ForumError(400, 'FORUM_INVALID_ID', 'Invalid discussion id.')
+    const attributes: Record<string, unknown> = {}
+    if (patch.title !== undefined) attributes.title = patch.title
+    if ('subscription' in patch) attributes.subscription = patch.subscription ?? null
+    const relationships = patch.tagIds === undefined
+      ? undefined
+      : { tags: { data: patch.tagIds.map((tagId) => ({ type: 'tags', id: String(tagId) })) } }
+    await this.flarumFetch(`/api/discussions/${id}`, {
+      method: 'PATCH',
+      data: {
+        data: {
+          type: 'discussions',
+          id: String(id),
+          ...(Object.keys(attributes).length > 0 ? { attributes } : {}),
+          ...(relationships === undefined ? {} : { relationships }),
+        },
+      },
+    })
+    const full = await this.flarumFetch(`/api/discussions/${id}`, { query: { include: 'user,tags,lastPostedUser' } })
+    return normalizeDiscussion(full)
   }
 
   #setWriteCooldown(action: string, delayMs: number): void {
@@ -481,13 +595,30 @@ export class ForumService {
           },
         },
       })
-      return normalizePost(created)
+      return normalizePost(created, await this.#currentUserId())
     })
   }
 
   async deleteDiscussion(id: number): Promise<void> {
     if (!Number.isSafeInteger(id) || id <= 0) throw new ForumError(400, 'FORUM_INVALID_ID', 'Invalid discussion id.')
     await this.flarumFetch(`/api/discussions/${id}`, { method: 'DELETE' })
+  }
+
+  /** Edit one of your own posts; re-reads the post so `contentHtml`/`editedAt` come from Flarum. */
+  async updatePost(id: number, content: string): Promise<ForumPostDto> {
+    if (!Number.isSafeInteger(id) || id <= 0) throw new ForumError(400, 'FORUM_INVALID_ID', 'Invalid post id.')
+    await this.flarumFetch(`/api/posts/${id}`, {
+      method: 'PATCH',
+      data: { data: { type: 'posts', id: String(id), attributes: { content } } },
+    })
+    const full = await this.flarumFetch(`/api/posts/${id}`, { query: { include: 'user' } })
+    return normalizePost(full, await this.#currentUserId())
+  }
+
+  /** Delete one of your own posts (Flarum decides soft delete vs hide by permission). */
+  async deletePost(id: number): Promise<void> {
+    if (!Number.isSafeInteger(id) || id <= 0) throw new ForumError(400, 'FORUM_INVALID_ID', 'Invalid post id.')
+    await this.flarumFetch(`/api/posts/${id}`, { method: 'DELETE' })
   }
 
   /**

@@ -1,7 +1,7 @@
 // Offline smoke for @werden-science/dsh-knowledge: a scripted host `ctx.llm` (H63 shape) drives
 // card extraction -> topic distill -> counter-evidence check -> per-turn session index, with zero external inference.
 // `node scripts/scripted-knowledge-model.mjs` runs against built `lib/index.js` files (run `pnpm run build` first).
-// A real cloud model is EXTERNAL_REQUIRED and never simulated as a pass.
+// A real external model is EXTERNAL_REQUIRED and never simulated as a pass.
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -167,7 +167,7 @@ async function main() {
     await fiber.dispose()
     assert.equal(ctx.werdenAgents.listContextContributors().length, 0)
     mark('dispose-residue', 'PASS', 'contributor and services released')
-    mark('live-cloud-model', 'EXTERNAL_REQUIRED', 'real ctx.llm extraction quality needs host credentials')
+    mark('live-external-model', 'EXTERNAL_REQUIRED', 'real ctx.llm extraction quality needs host credentials')
   } finally {
     await ctx.fiber.dispose()
     rmSync(dataRoot, { recursive: true, force: true })

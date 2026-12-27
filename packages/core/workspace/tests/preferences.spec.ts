@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
@@ -44,6 +44,35 @@ describe('PreferencesStore & topic-to-node binding upgrade', () => {
     }
   })
 
+  it('drops retired unknown preference keys when reading older files while PUT stays strict', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'werden-prefs-migrate-'))
+    try {
+      const prefsPath = join(dir, 'preferences.json')
+      const profilePath = join(dir, 'profile.json')
+      writeFileSync(prefsPath, JSON.stringify({
+        skin: 'caffeine', readingScale: 'large', maxSearchResults: 35,
+        legacyRetiredField: 'old-value', legacyRetiredEndpoint: 'https://legacy.example.edu/v1',
+      }), 'utf8')
+      const store = new PreferencesStore(prefsPath, profilePath)
+      const loaded = store.getPreferences()
+      expect(loaded).toMatchObject({ skin: 'caffeine', readingScale: 'large', maxSearchResults: 35, autoAuditEvidence: true })
+      expect('legacyRetiredField' in loaded).toBe(false)
+      expect('legacyRetiredEndpoint' in loaded).toBe(false)
+      // The next save rewrites the file without the retired keys.
+      store.putPreferences({ skin: 'studio' })
+      const raw = JSON.parse(readFileSync(prefsPath, 'utf8')) as Record<string, unknown>
+      expect(raw.skin).toBe('studio')
+      expect(raw).not.toHaveProperty('legacyRetiredField')
+      expect(raw).not.toHaveProperty('legacyRetiredEndpoint')
+      // Retired/unknown fields are still rejected on PUT, and corrupt known values still fail closed.
+      expect(() => store.putPreferences({ legacyRetiredField: 'new-value' })).toThrowError(/无效字段/)
+      writeFileSync(prefsPath, JSON.stringify({ skin: 'not-a-skin' }), 'utf8')
+      expect(() => store.getPreferences()).toThrowError(/无法读取/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('validates the extended research control panel fields and persists the profile institution', () => {
     const dir = mkdtempSync(join(tmpdir(), 'werden-prefs-extended-'))
     try {
@@ -61,18 +90,15 @@ describe('PreferencesStore & topic-to-node binding upgrade', () => {
         notifyApprovals: false, notifySound: true, reducedMotion: true,
         defaultStartAgentId: 'werden-literature', defaultJournalPreset: 'nature',
         defaultPlotPalette: 'okabe-ito', scholarMailto: 'researcher@example.edu', maxSearchResults: 50,
-        visionEndpoint: 'https://vision.example.edu/v1', localMineruCommand: '/opt/mineru/bin/mineru',
-        imageGenEndpoint: 'https://ip2.hackstart.org/v1', imageGenModel: 'gpt-image-2.5-sunburst',
-        figureVectorizeModel: 'auto/gpt-6.3-astra', figureVectorizeEffort: 'xhigh',
+        localMineruCommand: '/opt/mineru/bin/mineru',
         pythonCommand: '/usr/bin/python3', leanCommand: '/opt/lean/bin/lean', lakeProjectDir: '/srv/mathlib',
         tavottoCommand: 'tavotto', reasoningModel: 'deepseek-reasoner', fastModel: 'deepseek-chat',
       })
       expect(saved).toMatchObject({
         readingScale: 'large', citationStyle: 'gbt7714', maxSearchResults: 50, scholarMailto: 'researcher@example.edu',
-        imageGenEndpoint: 'https://ip2.hackstart.org/v1', imageGenModel: 'gpt-image-2.5-sunburst',
-        figureVectorizeModel: 'auto/gpt-6.3-astra', figureVectorizeEffort: 'xhigh',
+        localMineruCommand: '/opt/mineru/bin/mineru', lakeProjectDir: '/srv/mathlib',
       })
-      expect(() => store.putPreferences({ figureVectorizeEffort: 'bogus' })).toThrowError(/无效字段/)
+      expect(() => store.putPreferences({ legacyRetiredField: 'bogus' })).toThrowError(/无效字段/)
       expect(new PreferencesStore(prefsPath, profilePath).getPreferences()).toMatchObject({ reducedMotion: true, lakeProjectDir: '/srv/mathlib' })
 
       expect(() => store.putPreferences({ readingScale: 'huge' })).toThrowError(/无效字段/)

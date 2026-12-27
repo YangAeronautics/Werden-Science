@@ -620,7 +620,7 @@ export function deriveFiguresFromExtraction(params: {
         summaryZh: '',
         ...(metrics.length > 0 ? { metricDirections: metrics } : {}),
         degraded: true,
-        reason: 'VISION_LLM_NOT_CONFIGURED',
+        reason: 'NO_MODEL_CONFIGURED',
       },
     })
   }

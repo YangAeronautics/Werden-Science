@@ -60,7 +60,7 @@ python -m werden_plot route --message tradeoff.pareto,regime.crossover
 
 ## 三、「我们可以怎么画？」——三种可编辑矢量画法与同源拼装
 
-严禁使用不可改字、拼写易错、字号失控的位图文生图模型来画定量图表或模块架构框图！本系统统一采用**毫米级真矢量三模式**，终稿 100% 可在右侧栏 **Tavotto** 双击编辑：
+严禁使用不可改字、拼写易错、字号失控的位图绘制模型来画定量图表或模块架构框图！本系统统一采用**毫米级真矢量三模式**，终稿 100% 可在右侧栏 **Tavotto** 双击编辑：
 
 ### 画法 A：定量数据图 + 视觉论证机关（`quantitative_py`）
 适用于全部实证结果图及 `teaser-result` / `analysis-finding` / `concept` 首图：

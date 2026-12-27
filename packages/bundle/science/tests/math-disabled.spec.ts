@@ -1,3 +1,4 @@
+import { listenFetchSafeServer } from '../../../../scripts/test-support/fetch-safe-ports.ts'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -24,7 +25,7 @@ describe('Independent component toggle: disabling @werden-science/dsh-math degra
     const ctx = new Context()
     let handler: ((req: IncomingMessage, res: ServerResponse) => Promise<void>) | undefined
     const server = createServer((req, res) => (handler ? void handler(req, res) : res.writeHead(404).end()))
-    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+    await listenFetchSafeServer(server)
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/werden/api/`
 
     const contexts: Array<{ name: string; text: () => string }> = []

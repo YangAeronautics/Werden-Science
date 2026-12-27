@@ -1,3 +1,4 @@
+import { listenFetchSafeServer } from '../../../../scripts/test-support/fetch-safe-ports.ts'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { mkdtemp, rm } from 'node:fs/promises'
 import type { AddressInfo } from 'node:net'
@@ -47,7 +48,7 @@ async function fixture() {
   const fiber = ctx.plugin(bridge)
   await fiber.await()
   const server = createServer((req, res) => handler ? void handler(req, res) : res.writeHead(404).end())
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  await listenFetchSafeServer(server)
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/werden/api/`
   const http = (method: string, path: string, data?: unknown, headers: Record<string, string> = {}) => fetch(base + path, {
     method, signal: AbortSignal.timeout(4_000), headers: { cookie: credential, 'content-type': 'application/json', ...headers },
