@@ -118,6 +118,13 @@ describe('windows-installer-publish.yml contract', () => {
     for (const m of src.matchAll(/obs:\/\/\$HWC_BUCKET\/\$(\w+)/g)) expect(['EXE_KEY', 'LATEST_KEY', 'POINTER_KEY', 'key']).toContain(m[1])
   })
 
+  it('summary steps never end on a failing `[ ... ] &&` test (run 52092724892 published fine but the summary exited 1)', () => {
+    for (const job of Object.values(wf.jobs) as Array<{ steps: Array<{ name: string; run?: string }> }>) {
+      const summary = job.steps.find(s => s.name === 'Summary')?.run ?? ''
+      expect(summary).not.toMatch(/^\s*\[[^\n]*\]\s*&&/m)
+    }
+  })
+
   it('removes the raw STS file on failure and keeps the obsutil config at 0600 in both credentialed jobs', () => {
     expect(runs('stage-upload')).toContain(`trap '[ "$?" = 0 ] || rm -f "$RUNNER_TEMP/hwc-sts.json"' EXIT`)
     expect(runs('publish')).toContain(`trap 'rm -f "$RUNNER_TEMP/hwc-sts.json"' EXIT`)

@@ -412,6 +412,6 @@ jobs:
             echo "### Installer publish (dry_run=$DRY_RUN)"
             echo "- Version \`$VERSION\`, versioned \`${EXE_KEY:-<not reached>}\`"
             echo "- latest: \`$OBS_PUBLIC_BASE/${LATEST_KEY:-}\`; pointer: \`$OBS_PUBLIC_BASE/${POINTER_KEY:-}\`"
-            [ -f "$RUNNER_TEMP/summary.md" ] && cat "$RUNNER_TEMP/summary.md"
-            [ "$DRY_RUN" = "true" ] && echo "- Dry run: nothing was written; no cloud credentials were requested."
+            if [ -f "$RUNNER_TEMP/summary.md" ]; then cat "$RUNNER_TEMP/summary.md"; fi
+            if [ "$DRY_RUN" = "true" ]; then echo "- Dry run: nothing was written; no cloud credentials were requested."; fi
           } >> "$GITHUB_STEP_SUMMARY"
