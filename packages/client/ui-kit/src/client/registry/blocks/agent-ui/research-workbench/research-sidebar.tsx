@@ -9,6 +9,7 @@ import {
   FolderIcon,
   ImagesIcon,
   LogOutIcon,
+  MessageCircleMoreIcon,
   MessagesSquareIcon,
   MessageSquareIcon,
   MoonIcon,
@@ -39,13 +40,14 @@ interface NavEntry {
   icon: LucideIcon
 }
 
-/** 左侧栏五个全局入口（对齐工作台导航层级：对话、智能体、素材库、科研能力库、工坊）。 */
+/** 左侧栏六个全局入口（对齐工作台导航层级：对话、智能体、素材库、科研能力库、工坊、论坛）。 */
 const MAIN_ENTRIES: NavEntry[] = [
   { screen: "home", label: "对话", icon: MessageSquareIcon },
   { screen: "capabilities", label: "智能体", icon: BotIcon },
   { screen: "library", label: "素材库", icon: ImagesIcon },
   { screen: "skills", label: "科研能力库", icon: BlocksIcon },
   { screen: "workshop", label: "工坊", icon: WrenchIcon },
+  { screen: "forum", label: "论坛", icon: MessageCircleMoreIcon },
 ]
 
 const CHAT_SCREENS: ResearchScreen[] = ["home", "stream", "canvas"]
@@ -188,7 +190,7 @@ function ResearchSidebar({
             <WerdenLogo className="size-5" />
           )}
         </div>
-        <ul className="flex flex-1 flex-col items-center gap-1 px-1.5 pt-1">
+        <ul className="flex flex-1 flex-col items-center gap-1 overflow-y-auto px-1.5 pt-1">
           {MAIN_ENTRIES.map((entry) => {
             const Icon = entry.icon
             const active =

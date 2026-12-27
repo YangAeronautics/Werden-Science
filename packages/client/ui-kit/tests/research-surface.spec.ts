@@ -266,7 +266,7 @@ describe('research surface mount', () => {
       await click(stage,'管理来源')
       expect(stage.querySelector('[aria-label=本课题会话库]')).not.toBeNull()
       const actions = [...sidebar.querySelectorAll('[data-slot=research-sidebar-item],[data-slot=research-sidebar-topic-session-library]')]
-      expect(actions.map(el=>el.textContent?.trim())).toEqual(['对话','智能体','会话库','素材库','科研能力库','工坊'])
+      expect(actions.map(el=>el.textContent?.trim())).toEqual(['对话','智能体','会话库','素材库','科研能力库','工坊','论坛'])
       expect(stage.querySelector('[data-slot=research-stage-surface]')?.hasAttribute('inert')).toBe(true)
       await act(async()=>surface.setCollapsed(true))
       expect(sidebar.querySelector('[data-slot=research-sidebar-topic-session-library]')).toBeNull()
@@ -403,7 +403,7 @@ describe('research surface mount', () => {
     const labels = [...sidebar.querySelectorAll('[data-slot="research-sidebar-item"]')].map(
       item => item.textContent?.trim() ?? '',
     )
-    expect(labels).toEqual(['对话', '智能体', '素材库', '科研能力库', '工坊'])
+    expect(labels).toEqual(['对话', '智能体', '素材库', '科研能力库', '工坊', '论坛'])
     expect(sidebar.querySelector('[data-slot="sidebar-topic-trigger"]')).not.toBeNull()
 
     // The in-surface settings modal must not lock the host page scroll.

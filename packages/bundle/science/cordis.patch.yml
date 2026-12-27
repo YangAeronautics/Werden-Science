@@ -887,6 +887,11 @@
       name: '@werden-science/dsh-workbench'
     - id: werden-account
       name: '@werden-science/dsh-account'
+    # Native forum shell bridge. F1 ships it disabled: the shell sits behind the
+    # 6th sidebar entry, and F5 flips this switch once the release wiring is done.
+    - id: werden-forum
+      name: '@werden-science/dsh-forum'
+      disabled: true
     - id: werden-insights-view
       name: '@werden-science/dsh-insights-view'
     - id: werden-literature

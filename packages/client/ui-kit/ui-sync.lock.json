@@ -560,10 +560,10 @@
     "block-research-sidebar": {
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-sidebar.tsx": {
-          "sha256": "6e08c46320b42e7b0d6c941ed8c4da03164838d74f48efeb6a4fd2760745c38f",
-          "synced": "d123ab19e4143538989f2fcfcac48a8431884bafb4b62ab4d12273d9a5408804",
-          "upstreamBase": "a16e5174aded7d787aeb49d485dcddb29c875a6d",
-          "upstreamCommit": "2ebc44ae66056133f6484e12470353f4a39bdbfb"
+          "sha256": "023ffebc455845b53fce229eafaa7cb8b078b1e0f582c5e1abf3605556e82d09",
+          "synced": "22201a040cda5e34f942a1796d9cde8ef3e2753bf91ff3081459d0c1f4dc5d94",
+          "upstreamBase": "2ebc44ae66056133f6484e12470353f4a39bdbfb",
+          "upstreamCommit": "16ad2cbaca1a4c3243110c2249869494a188db81"
         }
       }
     },
@@ -614,20 +614,20 @@
     "block-research-types": {
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-types.ts": {
-          "sha256": "023a3a3b5200bd52d2109e4b868cd8d5f330a910909b51c3891d52142cc90248",
-          "synced": "544cb7731851fa2021ae2ccba6fad9048d7350e14af6eb3fe7f0d2175416fc80",
-          "upstreamBase": "a16e5174aded7d787aeb49d485dcddb29c875a6d",
-          "upstreamCommit": "2ebc44ae66056133f6484e12470353f4a39bdbfb"
+          "sha256": "289581ccd4b786a2f24fcbcc0edb56eef4f91a2301e83bc6d7bbaddaccc18ee1",
+          "synced": "79712441aff5fe91f4d99fdb93b749540c8c1875a9abdbec476b14021178e3da",
+          "upstreamBase": "2ebc44ae66056133f6484e12470353f4a39bdbfb",
+          "upstreamCommit": "16ad2cbaca1a4c3243110c2249869494a188db81"
         }
       }
     },
     "block-research-workbench": {
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-workbench.tsx": {
-          "sha256": "7c4b573af365e1592ec5e9e097a3f5d73adc889a99876e47d364ac46e9390f8a",
-          "synced": "adfe093e24a97f8531bacf88388a82b88dcb0050a981eee6e34a50b4ac41b909",
-          "upstreamBase": "a16e5174aded7d787aeb49d485dcddb29c875a6d",
-          "upstreamCommit": "2ebc44ae66056133f6484e12470353f4a39bdbfb"
+          "sha256": "e46239b28d2905e74250707a6cebae86a09e82481e8c6e11e7ebb435d085ee40",
+          "synced": "858e96ac13e85690c6c88fa5979d81ce346bc5e76a9712e38318667363d1d2d0",
+          "upstreamBase": "2ebc44ae66056133f6484e12470353f4a39bdbfb",
+          "upstreamCommit": "16ad2cbaca1a4c3243110c2249869494a188db81"
         }
       }
     },

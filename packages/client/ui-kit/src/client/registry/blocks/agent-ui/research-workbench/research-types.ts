@@ -14,6 +14,7 @@ export type ResearchScreen =
   | "capabilities"
   | "skills"
   | "workshop"
+  | "forum"
   | "settings"
   | "profile"
   | "dossier"
@@ -1884,6 +1885,8 @@ export interface ResearchWorkbenchProps extends ResearchCanvasActions, ResearchT
   catalogImport?: ReactNode
   /** Host-owned DIY Agent & Pack Workshop screen opened from the left sidebar. */
   workshopView?: ReactNode
+  /** Host-owned community forum screen opened from the left sidebar. */
+  forumView?: ReactNode
   /** Additional views in the skills library, in caller order after the built-in views. */
   capabilityModules?: readonly ResearchCapabilityModule[] | undefined
   /** Additional sections shared by embedded settings and the settings modal. */
