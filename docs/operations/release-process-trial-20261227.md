@@ -37,7 +37,7 @@
 | --- | --- | --- |
 | [#46](https://github.com/YangAeronautics/Werden-Science/pull/46) | 已合入 `main`（`1d3e2cc`） | OBS 上传 workflow 现已在 `main`。本环境仍不能 `workflow_dispatch`。 |
 | [#48](https://github.com/YangAeronautics/Werden-Science/pull/48) | 已合入 `main`（`0991880`） | 修正 publish Summary 步在 `dry_run=false` 时误失败。 |
-| [#49](https://github.com/YangAeronautics/Werden-Science/pull/49) | 开放，本试跑分支 | 从当前 `main` 重建 25 包接线，并保存本日志。不对外真发。 |
+| [#49](https://github.com/YangAeronautics/Werden-Science/pull/49) | 开放，本试跑分支 | 从当前 `main` 重建 25 包接线，并保存本日志。提交 `41cb644` 的 Release Tooling 两道检查 PASS，`mergeable_state=clean`。不对外真发，本轮不合并。 |
 | [#39](https://github.com/YangAeronautics/Werden-Science/pull/39) | 草稿，base 仍是旧分支 `feat/forum-shell-f2`，dirty | 把 dsh-forum 接成第 25 个公开包。不能直接合。本轮不关闭。 |
 | [#31](https://github.com/YangAeronautics/Werden-Science/pull/31) | 草稿 | Windows 离线安装包。真机 D1 FAIL。本机已能跑其 Pester 与 NSIS 编译。 |
 | [#24](https://github.com/YangAeronautics/Werden-Science/pull/24) / [#27](https://github.com/YangAeronautics/Werden-Science/pull/27) / [#30](https://github.com/YangAeronautics/Werden-Science/pull/30) / [#47](https://github.com/YangAeronautics/Werden-Science/pull/47) | 开放 | 插件市场功能链，不阻塞本轮发布试跑。 |
@@ -141,3 +141,4 @@
 - 2026-12-27 18:46 北京时间：按 Web 提示词契约把 npm `0.2.0` 装进隔离 `web` profile，退出 0。UI 上「科研工作台」入口与首页 PASS。未见右上角更新提示。
 - 2026-12-27 18:49 北京时间：本地打出未签名 `WerdenScienceSetup-0.3.0.exe`，632498782 字节。未运行。
 - 2026-12-27 18:57 北京时间：`npm view @werden-science/dsh-forum` 仍 404。确认 Trusted Publishing 不能创建新包。Stable npm job 增加存在性检查。
+- 2026-12-27 19:01 北京时间：[#49](https://github.com/YangAeronautics/Werden-Science/pull/49) 提交 `41cb644` 的 [Release Tooling #52098311576](https://github.com/YangAeronautics/Werden-Science/actions/runs/52098311576) 两道检查全部 PASS。Validate prebuilt bundle tooling：5 个测试文件、69 个测试 PASS。Gate Python deps and runner specs：20/20 PASS。PR `mergeable_state=clean`。本轮仍不合并、不真发。Bugbot 对 OIDC 首次发布的意见已回复：dry-run 警告，真发失败；`dsh-forum` bootstrap 仍是维护者步骤。
