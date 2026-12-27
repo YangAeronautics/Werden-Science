@@ -31,21 +31,22 @@
 - 本机没有 `dsh`、没有 `makensis`、没有 `node_modules`。Python `3.12.10` 可用。
 - 开放 P0 / `release-blocker` issue：0。开放 issue 只有 `#3` 画布衍生连线。
 
-## 开放 PR（2026-12-27 17:43 北京时间实时查询；18:00 复核；18:42 再核 main）
+## 开放 PR（2026-12-27 17:43 北京时间实时查询；18:00 复核；18:42 再核 main；18:43 再核开放列表）
 
 | PR | 状态 | 对本轮试跑的意义 |
 | --- | --- | --- |
 | [#46](https://github.com/YangAeronautics/Werden-Science/pull/46) | 已合入 `main`（`1d3e2cc`） | OBS 上传 workflow 现已在 `main`。本环境仍不能 `workflow_dispatch`。 |
 | [#48](https://github.com/YangAeronautics/Werden-Science/pull/48) | 已合入 `main`（`0991880`） | 修正 publish Summary 步在 `dry_run=false` 时误失败。 |
-| [#39](https://github.com/YangAeronautics/Werden-Science/pull/39) | 草稿，base 仍是旧分支 `feat/forum-shell-f2`，dirty | 把 dsh-forum 接成第 25 个公开包。不能直接合，需从当前 `main` 重建。本轮不关闭。 |
-| [#31](https://github.com/YangAeronautics/Werden-Science/pull/31) | 草稿 | Windows 离线安装包。真机 D1 FAIL。 |
-| [#24](https://github.com/YangAeronautics/Werden-Science/pull/24) / [#27](https://github.com/YangAeronautics/Werden-Science/pull/27) / [#30](https://github.com/YangAeronautics/Werden-Science/pull/30) | 开放 | 插件市场功能链，不阻塞本轮发布试跑。 |
+| [#49](https://github.com/YangAeronautics/Werden-Science/pull/49) | 开放，本试跑分支 | 从当前 `main` 重建 25 包接线，并保存本日志。不对外真发。 |
+| [#39](https://github.com/YangAeronautics/Werden-Science/pull/39) | 草稿，base 仍是旧分支 `feat/forum-shell-f2`，dirty | 把 dsh-forum 接成第 25 个公开包。不能直接合。本轮不关闭。 |
+| [#31](https://github.com/YangAeronautics/Werden-Science/pull/31) | 草稿 | Windows 离线安装包。真机 D1 FAIL。本机已能跑其 Pester 与 NSIS 编译。 |
+| [#24](https://github.com/YangAeronautics/Werden-Science/pull/24) / [#27](https://github.com/YangAeronautics/Werden-Science/pull/27) / [#30](https://github.com/YangAeronautics/Werden-Science/pull/30) / [#47](https://github.com/YangAeronautics/Werden-Science/pull/47) | 开放 | 插件市场功能链，不阻塞本轮发布试跑。 |
 | [#25](https://github.com/YangAeronautics/Werden-Science/pull/25) | 开放 | dsh-calc 独立包，不阻塞本轮。 |
 | [#26](https://github.com/YangAeronautics/Werden-Science/pull/26) | 开放 | 文档，不阻塞本轮。 |
 | [#29](https://github.com/YangAeronautics/Werden-Science/pull/29) | 已合入 `main`（`fd115d1`） | 论坛 OIDC 注册门。 |
 | [#10](https://github.com/YangAeronautics/Werden-Science/pull/10) | 已合入 `main`（`108fed1`） | 论坛主题/auth 源。 |
 
-本轮不关闭任何 PR。`#39` 的发布接线会在本试跑分支上按当前 `main` 重做。
+本轮不关闭任何 PR。`#39` 的发布接线已在 `#49` 上按当前 `main` 重做。
 
 ## 步骤账本
 
@@ -77,14 +78,14 @@
 
 | 步 | 动作 | 状态 | 证据 / 备注 |
 | --- | --- | --- | --- |
-| S1 | Web / Desktop 命令行与提示词安装 | IN_PROGRESS | 当前公开 `v0.2.0`：GitHub tag 在 rc.5→rc.1 隔离 profile 安装退出 0；npm `@werden-science/dsh-science@0.2.0` 在 rc.5 退出 0。新 Stable 候选本地 D `0.3.0` 在 rc.5 `plugin add` 退出 0，`werden-forum` 仍禁用。`@werden-science/dsh-forum@0.3.0` 的 `npm publish --dry-run` 退出 0（提示未登录）。Desktop 本机未安装。提示词安装 NOT_RUN。新候选未公开发布 |
-| S2 | 打 Windows 安装包 | NOT_RUN | #31 未合入；本机无 makensis |
-| S3 | 安装包真机 | NOT_RUN | 上次预检 D1 FAIL |
-| S4 | 上传 OBS versions/ | EXTERNAL_REQUIRED | 本 Agent 未 dispatch、未上传。主人先跑通 [stage-upload #52091902310](https://github.com/YangAeronautics/Werden-Science/actions/runs/52091902310)（`0.2.0-preflight`）。随后 [publish #52092724892](https://github.com/YangAeronautics/Werden-Science/actions/runs/52092724892) 已写入 versions/、latest/、latest.json，但 Summary 步失败；`#48` 修了该步。2026-12-27 18:42 北京时间匿名 HEAD latest exe / latest.json / 版本化 exe 均为 200。`latest.json` 版本是 `0.2.0-preflight`，sha256 `76650e67...`，对应此前真机预检失败的那份安装包。本试跑未下载 614303616 字节安装包，也未做安装验收 |
+| S1 | Web / Desktop 命令行与提示词安装 | IN_PROGRESS | 当前公开 `v0.2.0`：GitHub tag 在 rc.5→rc.1 隔离 profile 安装退出 0。Web 提示词契约：隔离 `DSH_HOME`、DSH `0.3.0-rc.5`、profile `web`，执行 `dsh plugin --profile web add @werden-science/dsh-science@0.2.0` 退出 0；`--dump-config` 出现 science bundle，无 skipping/disabling。随后 `dsh --profile web` 打开 UI：左下角「科研工作台」可见，工作台首页「全部课题 / 新建课题」渲染 PASS。新 Stable 候选本地 D `0.3.0` 与 Next 本地 D 在 rc.5 `plugin add` 退出 0，`--dump-config` 中 `werden-forum` 仍 `disabled: true`。`@werden-science/dsh-forum@0.3.0` 的 `npm publish --dry-run` 退出 0（提示未登录）。`npm view @werden-science/dsh-forum` 仍 404。Desktop 未安装，Desktop CLI / 提示词 NOT_RUN。新候选未公开发布。这是当前公开 0.2.0 的 Web 路径，不是新 Stable 候选的公开安装 |
+| S2 | 打 Windows 安装包 | PASS（本地试编译） | 本机已装 NSIS 3.13。`#31` 工作树 Pester 48/48 PASS。合成 payload 的 smoke exe 编译 PASS（115248 字节，不可发布）。官方 DSH Desktop rc.5 安装包 pins PASS：312752944 字节、SHA-512 与 Authenticode 主体匹配。用本地 Stable `0.3.0` 的 25 个 tarball + 官方安装包打出未签名 `WerdenScienceSetup-0.3.0.exe`：632498782 字节，sha256 `15e9cbe8c8366a5d0d63994e1472ca114265a45b397da2823ba34eb882b6bd8a`。`#31` 未合入 `main`。未运行该 exe |
+| S3 | 安装包真机 | NOT_RUN | `#31` README 要求开发机不运行安装包。上次预检 D1 FAIL。本轮未在干净 QA 账户安装 |
+| S4 | 上传 OBS versions/ | EXTERNAL_REQUIRED | 本 Agent 未 dispatch、未上传本轮 `0.3.0` 试编译包。主人先跑通 [stage-upload #52091902310](https://github.com/YangAeronautics/Werden-Science/actions/runs/52091902310)（`0.2.0-preflight`）。随后 [publish #52092724892](https://github.com/YangAeronautics/Werden-Science/actions/runs/52092724892) 已写入 versions/、latest/、latest.json。`latest.json` 版本是 `0.2.0-preflight`，sha256 `76650e673029d1813b1e8de741379fe5b94be030fc8cd7283834a31d84794334`，614303616 字节。manifest 写明 `NOT field-accepted, link-verification only` |
 | S5 | 文案打磨 | NOT_RUN | 需用户一起改 |
-| S6 | Stable tag / Release / npm | NOT_RUN | 本轮不真发 |
-| S7 | 切 OBS latest 并用固定地址复验 | NOT_RUN | 主人已把 latest 指到 `0.2.0-preflight`。本试跑只做了匿名 HEAD/GET 元数据，没有下载安装包复验 |
-| S8 | 右上角更新提示 | NOT_RUN | 可从 v0.2.0 更到新 Stable，但需先有新 Release |
+| S6 | Stable tag / Release / npm | NOT_RUN | 本轮不真发。额外阻塞：`@werden-science/dsh-forum` 尚未在 npm 上存在。npm Trusted Publishing 只能给已存在的包配置，OIDC 不能创建新包。Stable `dry_run=false` 在 bootstrap 完成前会失败。本分支给 npm job 加了存在性检查：dry-run 只警告，真发直接失败 |
+| S7 | 切 OBS latest 并用固定地址复验 | PASS（哈希复验） | 主人已把 latest 指到 `0.2.0-preflight`。本试跑下载版本化 exe，字节 614303616，sha256 与 `SHA256SUMS` / `latest.json` 一致。未运行安装包。这不是新 Stable 安装包验收 |
+| S8 | 右上角更新提示 | NOT_RUN | 当前公开 0.2.0 Web UI 未见更新提示。要从 v0.2.0 更到新 Next/Stable，需先有对应 Release |
 | S9 | 官网 / GitHub / 论坛 / 公告栏 | NOT_RUN | 仅 Stable，且需用户确认文案 |
 
 ## 版本规划事实
@@ -100,14 +101,15 @@
 
 ## 阻塞与环境缺口
 
-1. 当前 main 上 `dsh-forum` 仍 private。本分支已改公开并提交 `a12482c`。
+1. 当前 main 上 `dsh-forum` 仍 private。本分支已改公开；rebase 后接线提交是 `fbb05de`。
 2. 本机默认 Node 22；试跑命令改用便携 Node `v24.24.0`。`pnpm` 仍可能报 Node 22 警告，发布脚本直接用 Node 24 执行。
-3. DSH CLI 已能装。Desktop 与干净 QA 账户仍没有。本机无 Visual Studio nmake，DSH 的 koffi 源码重编会失败，需 `--ignore-scripts`。
-4. 安装包脚本在 #31，未进 main；上次真机 D1 FAIL。本机没有 `makensis`。
-5. OBS 上传 workflow 已随 `#46` 进入 `main`。主人已把 `0.2.0-preflight` 写到 versions/ 与 latest。本 Agent 不能 dispatch。该 preflight 安装包此前真机 D1 FAIL，不能当成 Stable 安装包验收通过。
+3. DSH CLI 已能装。Desktop 与干净 QA 账户仍没有。本机无 Visual Studio nmake，DSH 的 koffi 源码重编会失败，需 `--ignore-scripts`。官方 Desktop rc.5 安装包已下载并核对 pins，但未安装。
+4. 安装包脚本在 #31，未进 main；上次真机 D1 FAIL。本机现已有 NSIS 3.13，本地能编译 smoke 与完整未签名 exe，但仍未做真机安装。
+5. OBS 上传 workflow 已随 `#46` 进入 `main`。主人已把 `0.2.0-preflight` 写到 versions/ 与 latest。本 Agent 不能 dispatch。该 preflight 安装包此前真机 D1 FAIL，不能当成 Stable 安装包验收通过。本轮本地 `0.3.0` 试编译包未上传。
 6. 本 Agent 不能用 `gh` 写操作触发 workflow；本地能跑的步骤本地跑，GitHub 手动发布记 `EXTERNAL_REQUIRED` 或 `NOT_RUN`。
 7. ui-kit 第三方声明原先未覆盖论坛引入的 `highlight.js` / `dompurify`。本分支已补审并重写 notices；这不是完整权利清算。
 8. 本机缺 `vcruntime`/`msvcp140` 系统运行库时，matplotlib 的 kiwisolver 无法加载。gate 跑的过程中不要改工作树，否则会报 build drift。
+9. `@werden-science/dsh-forum` 在 npm 上仍 404。npm 文档要求先有包才能在 Settings 里加 Trusted Publisher；OIDC 不能做新包的首次发布。真发 Stable 前需要维护者 bootstrap 该包并配置 trusted publisher。
 
 ## 时间线
 
@@ -133,3 +135,9 @@
 - 2026-12-27 18:41 北京时间：Stable dry-run `0.3.0` pack PASS；`dsh-forum` npm dry-run PASS；Stable 本地 D `9cfea29` PASS；本地 D 树在 rc.5 安装 PASS。
 - 2026-12-27 18:42 北京时间：OBS latest / latest.json / 版本化 preflight exe 匿名访问均为 200。`origin/main` = `0991880`。
 - 2026-12-27 18:43 北京时间：试跑分支 rebase 到 `0991880`，无冲突。本地 dry-run 盖戳提交仍是 rebase 前 worktree 里的对象，未推送。
+- 2026-12-27 18:43 北京时间：推送 `cursor/release-process-trial-0cc9`，打开 [#49](https://github.com/YangAeronautics/Werden-Science/pull/49)。开放列表新增 `#47`（插件市场文档，不阻塞本轮）。
+- 2026-12-27 18:44 北京时间：`#31` Pester 48/48 PASS。winget 装好 NSIS 3.13。官方 DSH Desktop rc.5 安装包 pins PASS。
+- 2026-12-27 18:45 北京时间：下载 OBS `0.2.0-preflight` 安装包，614303616 字节，sha256 `76650e67...` 与指针一致。未运行安装包。
+- 2026-12-27 18:46 北京时间：按 Web 提示词契约把 npm `0.2.0` 装进隔离 `web` profile，退出 0。UI 上「科研工作台」入口与首页 PASS。未见右上角更新提示。
+- 2026-12-27 18:49 北京时间：本地打出未签名 `WerdenScienceSetup-0.3.0.exe`，632498782 字节。未运行。
+- 2026-12-27 18:57 北京时间：`npm view @werden-science/dsh-forum` 仍 404。确认 Trusted Publishing 不能创建新包。Stable npm job 增加存在性检查。

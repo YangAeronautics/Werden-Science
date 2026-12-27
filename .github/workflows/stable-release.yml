@@ -33,6 +33,9 @@ name: Stable Release
 #   No NPM_TOKEN is used. dsh-forum is packed and published with the other public packages.
 #   npm trusted publisher per package: YangAeronautics / Werden-Science /
 #   stable-release.yml / environment npm-publish / allowed action: npm publish.
+#   OIDC cannot create a package that does not yet exist on npm. A new public
+#   package such as @werden-science/dsh-forum must be bootstrapped once, then
+#   given a trusted publisher, before dry_run=false.
 
 on:
   workflow_dispatch:
@@ -791,6 +794,33 @@ jobs:
           node scripts/npm-publish-plan.mjs --dir "$dir" --version "$VERSION" > "$RUNNER_TEMP/publish-order.txt"
           test "$(wc -l < "$RUNNER_TEMP/publish-order.txt")" -eq 25
           echo "[PASS] 25 tarballs match SHA256SUMS and release-manifest.json"
+
+      - name: Check every package already exists on npm before OIDC publish
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/release-assets"
+          missing=0
+          while IFS= read -r tarball; do
+            [ -z "$tarball" ] && continue
+            name="$(node -e "const m=require(process.argv[1]); process.stdout.write(m.packages.find(p=>p.tarball===process.argv[2]).name)" "$dir/release-manifest.json" "$tarball")"
+            if npm view "$name" version >/dev/null 2>&1; then
+              echo "[PASS] $name already exists on npm"
+              continue
+            fi
+            echo "$name is not on npm; trusted publishing cannot create a new package"
+            missing=$((missing + 1))
+          done < "$RUNNER_TEMP/publish-order.txt"
+          if [ "$missing" -eq 0 ]; then
+            echo "[PASS] all 25 packages already exist on npm"
+            exit 0
+          fi
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "::warning::$missing package(s) are not on npm yet; dry-run continues, but dry_run=false will fail until each missing package is bootstrapped and given a trusted publisher"
+            exit 0
+          fi
+          echo "::error::$missing package(s) are not on npm. Bootstrap the first version, configure the trusted publisher for stable-release.yml / environment npm-publish / npm publish, then re-run. OIDC trusted publishing cannot create a new package."
+          exit 1
 
       - name: npm publish (dry-run or OIDC with provenance) in dependency order
         shell: bash

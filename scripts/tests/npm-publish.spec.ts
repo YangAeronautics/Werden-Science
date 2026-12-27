@@ -253,6 +253,15 @@ describe('stable-release.yml npm-publish job contract', () => {
     expect(readBack?.run).toContain('--verify-registry')
   })
 
+  it('refuses a real OIDC publish when any package is missing from npm, and only warns on dry-run', () => {
+    const check = job.steps.find(step => step.name === 'Check every package already exists on npm before OIDC publish')
+    expect(check?.run).toContain('npm view "$name" version')
+    expect(check?.run).toContain('trusted publishing cannot create a new package')
+    expect(check?.run).toContain('if [ "$DRY_RUN" = "true" ]; then')
+    expect(check?.run).toContain('dry_run=false will fail until each missing package is bootstrapped')
+    expect(check?.run).toContain('exit 1')
+  })
+
   it('never overwrites an existing npm version and marks npm out of sync on failure without touching the Release', () => {
     const publishStep = job.steps.find(step => step.name === 'npm publish (dry-run or OIDC with provenance) in dependency order')
     expect(publishStep?.run).toContain('npm view "$name@$VERSION" version')
