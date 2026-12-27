@@ -137,12 +137,12 @@ describe('release version policy', () => {
     expect(() => planVersionBump(root, '0.2.0')).toThrow(/not lockstep.*@werden-science\/dsh-forum@0\.0\.9/)
   })
 
-  it('includes the real repository private @werden-science/dsh-forum in lockstep version reads', () => {
+  it('includes the real repository @werden-science/dsh-forum (public since 0.2.2) in lockstep version reads', () => {
     const workspace = readWorkspaceVersions(resolve(import.meta.dirname, '../..'))
     expect(workspace.consistent).toBe(true)
     const forum = workspace.packages.find(pkg => pkg.name === '@werden-science/dsh-forum')
-    expect(forum).toMatchObject({ dir: 'packages/community/forum', private: true, version: workspace.rootVersion })
-    expect(workspace.privatePackages.some(pkg => pkg.name === '@werden-science/dsh-forum')).toBe(true)
+    expect(forum).toMatchObject({ dir: 'packages/community/forum', private: false, version: workspace.rootVersion })
+    expect(workspace.publicPackages.some(pkg => pkg.name === '@werden-science/dsh-forum')).toBe(true)
   })
 
   it('rejects lower targets, legacy versions and inconsistent workspaces', () => {

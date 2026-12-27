@@ -206,7 +206,7 @@ function inputs(options) {
     release.commit === sourceCommit, 'wrong release identity')
   validateReleaseVersion(release.version)
   check(release.dsh === options.dshRange && release.node === '^24.22.3 || >=26.13.1', 'wrong candidate engines')
-  check(Array.isArray(release.packages) && release.packages.length === directories.size, 'expected 24 packages')
+  check(Array.isArray(release.packages) && release.packages.length === directories.size, 'expected 25 packages')
   const escapedVersion = release.version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const checksumPattern = new RegExp(`^([0-9a-f]{64})  (werden-science-dsh-[a-z0-9-]+-${escapedVersion}\\.tgz)$`)
   const checksums = new Map()

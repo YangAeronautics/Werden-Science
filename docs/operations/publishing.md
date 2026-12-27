@@ -4,10 +4,11 @@
 
 ## 结论
 
-1. **长期主发布通道用 npm Registry，发布整套 24 个公开包；入口包是 `@werden-science/dsh-science`。** 入口包的 23 个运行时依赖全是同一仓库的 `@werden-science/*` 包。只发布 `dsh-science`，或只发它的一个 tarball，安装时会在依赖解析阶段失败。多包发布后，`dsh-science` 的 `workspace:*` 会被 pnpm 改写成精确的发布版本号。
+1. **长期主发布通道用 npm Registry，发布整套 25 个公开包（0.2.2 起含论坛桥 `@werden-science/dsh-forum`）；入口包是 `@werden-science/dsh-science`。** 入口包的 24 个运行时依赖全是同一仓库的 `@werden-science/*` 包。只发布 `dsh-science`，或只发它的一个 tarball，安装时会在依赖解析阶段失败。多包发布后，`dsh-science` 的 `workspace:*` 会被 pnpm 改写成精确的发布版本号。
 2. **当前公开分发修订是 `v0.2.0`（包内版本 `0.2.0`；源码提交 `dda04d0d0a8b7f4c1da8dfaa87b5344f544eec08`；分发提交 `3287e7f00efeb41d9737ce38077d80c87752146d`；tag / Release `v0.2.0`）：**
    - `@werden-science/*` 的 24 个公开包已于 **2026-12-26 07:25 UTC** 以 `0.2.0` 发布到 npm（`latest=0.2.0`）。发布者是团队账号 `werdenai`，方式是本地 `npm stage publish` 后在 npmjs.com 用 2FA 批准（registry 元数据有 `approver`；每包另有 05:51–05:53 UTC 的 `0.0.0-stage` 占位版）。这次发布没有走 CI，**不带 provenance**。npm tarball 的运行时文件与 GitHub Release v0.2.0 附件逐文件一致，但 14/24 包的类型声明顺序或 `package.json` 键顺序不同，`dsh-ui-kit` 多 27 个旧构建类型文件，因此 shasum 只有 10/24 一致（核对证据：`deliverables/npm-publish-20261226/w489/REPORT.md`）。从 0.2.1 起改由 `stable-release.yml` 的 `npm-publish` job（见 [release-automation.md §3.4](release-automation.md)）用 OIDC 自动从 Release 附件原样发布，npm 与 Release 逐字节一致并带 provenance。
-   - v0.2.0 兼容声明：24 个公开包统一 `engines.dsh: ">=0.3.0-rc.1 <0.4.0-0"`、`engines.node: "^24.22.3 || >=26.13.1"`；DSH `peerDependencies` 共 42 处均使用同一区间；与 peer 同名的 DSH `devDependencies` 镜像同一区间，仅构建/测试使用、不在 peer 中的 8 处 DSH `devDependencies` 精确固定 `0.3.0-rc.4`，锁文件统一解析为 `0.3.0-rc.4` 编译基线；Cordis/Schemastery 声明不变；仓库内私有 `@werden-science/dsh-forum` 版本同为 `0.2.0`（不随 24 个公开包发布）。
+   - **0.2.2 起公开包数为 25**（新增 `@werden-science/dsh-forum`，论坛桥去 `private` 并随 bundle 发布）；以下 v0.2.0 的「24 个公开包」为历史事实。
+- v0.2.0 兼容声明：24 个公开包统一 `engines.dsh: ">=0.3.0-rc.1 <0.4.0-0"`、`engines.node: "^24.22.3 || >=26.13.1"`；DSH `peerDependencies` 共 42 处均使用同一区间；与 peer 同名的 DSH `devDependencies` 镜像同一区间，仅构建/测试使用、不在 peer 中的 8 处 DSH `devDependencies` 精确固定 `0.3.0-rc.4`，锁文件统一解析为 `0.3.0-rc.4` 编译基线；Cordis/Schemastery 声明不变；仓库内私有 `@werden-science/dsh-forum` 版本同为 `0.2.0`（不随 24 个公开包发布）。
    - 公开安装源：`github:YangAeronautics/Werden-Science#v0.2.0`（tag / Release `v0.2.0`，annotated tag 指向审计预构建分发提交 `3287e7f00efeb41d9737ce38077d80c87752146d`）。
    - 版本关系：`v0.1.0-r5` 仍可访问，仅声明/验证 `0.3.0-rc.1`–`0.3.0-rc.4`，不自动升级；`v0.1.0-r4` 仅声明 `0.3.0-rc.2`–`0.3.0-rc.4`；`v0.1.0-r3` 仅声明 `0.3.0-rc.4`；旧 `v0.1.0` 与 `v0.1.0-r2` 发布物不在本仓提供；旧范围不追溯修改。
    - v0.2.0 支持 DSH **`0.3.0-rc.1`–`0.3.0-rc.5`（Windows x64；编译基线 `0.3.0-rc.4`）**；五版均已在真实 Web 与 Desktop 宿主用离线脚本模型 fixture 验收通过（C8 五版 verified 无警告；公告栏五版 Web 41/41 + Desktop 核心/重启持久化；安全边界、最小科研路径、卸载与数据保留）。
@@ -24,9 +25,9 @@
 
 | 方式 | 何时用 | 对 Werden-Science 的含义 |
 | --- | --- | --- |
-| **npm 包（长期推荐）** | 常规用户安装、升级 | `dsh plugin --profile <实际profile> add @werden-science/dsh-science@<version>`。需要入口包和全部 23 个内部依赖已经公开在同一 registry。0.2.0 已发布（见上文第 1 条）；0.2.1 起与 GitHub Release 同步发布。 |
+| **npm 包（长期推荐）** | 常规用户安装、升级 | `dsh plugin --profile <实际profile> add @werden-science/dsh-science@<version>`。需要入口包和全部 24 个内部依赖已经公开在同一 registry。0.2.0 已发布（见上文第 1 条）；0.2.1 起与 GitHub Release 同步发布。 |
 | **单仓发布分支（可复现安装源）** | 固定复现预构建修订；npm 不可用时的备用安装源 | `github:YangAeronautics/Werden-Science#def56ed3a5586e0cc363acd0f506e41ed30524ae`（tag / Release `v0.1.0-r5`）。发布分支根就是预构建、自包含的 `@werden-science/dsh-science` 树（含随包依赖）；不要用源码 `main` 根或 `/packages/bundle/science` 子目录。上一修订 `v0.1.0-r4` 仍可访问，仅声明 `0.3.0-rc.2`–`0.3.0-rc.4`，不自动升级；`v0.1.0-r3` 仍可访问，仅声明 `0.3.0-rc.4`，不自动升级。 |
-| **GitHub Release tarball** | 固定复现某个版本、审计或镜像 | 24 个 `.tgz` 与 `release-manifest.json`/`SHA256SUMS` 是镜像/审计材料；入口 tarball 仍依赖完整 24 包闭包，不能单独离线安装。 |
+| **GitHub Release tarball** | 固定复现某个版本、审计或镜像 | 25 个 `.tgz` 与 `release-manifest.json`/`SHA256SUMS` 是镜像/审计材料；入口 tarball 仍依赖完整 25 包闭包，不能单独离线安装。 |
 | **自定义插件索引（Discover）** | 有 npm 版本后做站内发现与一键安装 | 发布一个静态 `format: 1` 的 `index.json`，每个版本声明精确 SemVer、`publishTimestamp` 与 npm 来源。索引只是发现入口，不代替 npm 发布，也不改变 `engines.dsh` 检查。 |
 | **本地目录 / `link:`** | 开发联调 | 在仓库里 `pnpm install && pnpm build` 后把 `packages/bundle/science` 链入隔离 profile。适合贡献者，不适合作为对外安装说明。 |
 | **Git 源码直装（monorepo 根或子目录）** | 不适合 | 根 `github:` 只装到 `werden-science` 根包（无 `dsh`/`main`/`exports`/`lib`，无运行时依赖）；子目录 `#path:` 因 `workspace:*` 失败。源码仓库需要先构建，只有专用发布分支上的预构建树可直装。 |
@@ -44,7 +45,7 @@
 - **DSH 0.3 基线与当前分发（v0.2.0）**：24 个公开包统一 `engines.dsh: ">=0.3.0-rc.1 <0.4.0-0"`、DSH peer 同区间、与 peer 同名的 dev 镜像同区间且 8 处仅构建/测试 DSH 依赖精确固定 `0.3.0-rc.4`、Node `^24.22.3 || >=26.13.1`；锁文件解析基线 `0.3.0-rc.4`。发布提交 `dda04d0d0a8b7f4c1da8dfaa87b5344f544eec08`（发布 PR #12 head；合并后 main `c327f0790a46c01b4acfd54b66d71d27020a9738` tree 相同）完成完整 `pnpm run gate`（六门 PASS，1650.1s，Node v24.22.3）、`release:check` 五版（rc.1–rc.5）均 exit 0、`release:pack -- --dsh 0.3.0-rc.5`（24 个公开包 0.2.0）与 verify-dir（26 文件/24 包）通过；预构建分发提交 `3287e7f00efeb41d9737ce38077d80c87752146d`（11,026 文件/304,844,358 字节，audit failures=0，scan 良性命中 28 项）已审计并作为 tag `v0.2.0` 指向对象；Release 已发布（draft=false、immutable=true、Latest）。旧 `v0.1.0-r5`/`r4`/`r3` 仍可访问且不追溯改范围。
 - **权利与依赖闭包**：A/C/D 资产按 MIT 公开，B 类服务标识作公开可见标识记录；两段第三方代码已 clean-room 替换；`client-only` 已从 24 包运行时闭包移除（`react-aria-components` 为构建期 devDependency）。
 - **发布前检查与打包**：
-  - `pnpm run release:check` 检查 24 个公开包的元数据、版本一致性、公开依赖闭包、构建产物与源清单 `workspace:*`。
+  - `pnpm run release:check` 检查 25 个公开包的元数据、版本一致性、公开依赖闭包、构建产物与源清单 `workspace:*`。
   - `pnpm run release:pack` 对每个包执行真实 `pnpm pack`，重新读取 tarball 内 `package.json`、`files`、`exports`、`cordis.patch.yml` 与依赖范围，生成 `dist/release/<version>/`、带 SHA-256 的 `release-manifest.json` 与 `SHA256SUMS`。
   - `--dsh <version>` 按 DSH 规则模拟安装时的兼容性判断；v0.2.0 声明范围已分别验证 `0.3.0-rc.5`、`0.3.0-rc.4`、`0.3.0-rc.3`、`0.3.0-rc.2`、`0.3.0-rc.1`（五版均 exit 0）。它只做 manifest 准入，不能证明宿主能启动。
   - 实际 tarball 校验包含 `package/LICENSE` 与仓库 MIT 全文逐字节一致、拒绝 `__pycache__`/`.pyc`、必需文件/导出/依赖闭包检查；相关测试在 `scripts/tests/release-preflight.spec.ts`。
@@ -59,7 +60,7 @@
 
 ### 2. npm 发布身份与 scope
 
-- 需要一个能发布 `@werden-science/*` 的 npm 账号/组织身份，并给所有 24 个包授权。当前尚未配置 npm 发布身份；在没有明确授权前不要实际执行 publish。
+- 需要一个能发布 `@werden-science/*` 的 npm 账号/组织身份，并给所有 25 个包授权。当前尚未配置 npm 发布身份；在没有明确授权前不要实际执行 publish。
 - 公开 release 可以手工 `npm login` 后用 `pnpm -r publish`，或在 GitHub Actions 里用受保护的 npm token / OIDC trusted publishing。不要把 token 写进仓库。
 - 首发前先在仓库根运行 `pnpm run release:check -- --dsh 0.3.0-rc.5`、`--dsh 0.3.0-rc.4`、`--dsh 0.3.0-rc.3`、`--dsh 0.3.0-rc.2`、`--dsh 0.3.0-rc.1` 与 `pnpm run release:pack -- --dsh 0.3.0-rc.4`，确认清单与 tarball 检查通过；不能靠“本地 `pnpm build` 成功”替代发布清单验证。
 
