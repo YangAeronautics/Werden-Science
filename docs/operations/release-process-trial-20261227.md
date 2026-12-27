@@ -54,20 +54,20 @@
 | 步 | 动作 | 状态 | 证据 / 备注 |
 | --- | --- | --- | --- |
 | 0 | 建立本日志 | PASS | 本文件 |
-| 1 | 取最新 main、查 P0 | PASS | main `60539bf`；P0 = 0 |
+| 1 | 取最新 main、查 P0 | PASS | 起点 main `60539bf`；复核时已到 `1d3e2cc`。P0 = 0 |
 | 2 | 准备 Node 24 与依赖 | PASS | 便携 Node `v24.24.0`；`pnpm install --frozen-lockfile` 完成 |
 | 3 | 在当前 main 上复现 pack 失败 | FAIL（预期） | `release:check`：`dsh-science` 依赖非公开的 `dsh-forum`；同时缺 build 产物。公开包计数当时仍是 24，因为 forum 还是 private |
 | 4 | 从当前 main 重建 25 包发布接线 | PASS | forum 已公开；release / npm / 预构建计数改为 25。`werden-forum` 仍 `disabled: true`。`pnpm run build` PASS。补审 `highlight.js` BSD-3-Clause 与 `dompurify` 双许可证（本分发取 Apache-2.0），并重写 `THIRD-PARTY-NOTICES.txt` |
-| 5 | gate / release:check / pack | FAIL | `release:check` 五版 rc.1–rc.5 PASS。`release:pack` PASS：25 tarball + manifest + SHA256SUMS，共 27 文件。`verify-dir` PASS。ui-kit tarball notices PASS。`validate-github-bundle-tool` 36/36 PASS。完整 `pnpm run gate`：hierarchy / manifests / cordis / docs-tests / git-hygiene PASS；pipeline FAIL。vitest 3 失败：`medical-flagship-pack.spec.ts` 当时缺 matplotlib；`forum-social.spec.ts` 两处把 UTC 午夜 `joinTime` 用本地时区格式化，本机 Pacific 显示成前一天。随后已装 CI Python 依赖；matplotlib 还需 `msvcp140.dll`。`TZ=UTC` 时论坛 12/12 PASS。本分支已 rebase 到 `1d3e2cc`。 |
+| 5 | gate / release:check / pack | IN_PROGRESS | `release:check` 五版 rc.1–rc.5 PASS。`release:pack` PASS：25 tarball + manifest + SHA256SUMS，共 27 文件。`verify-dir` PASS。ui-kit tarball notices PASS。`validate-github-bundle-tool` 36/36 PASS。第一次完整 gate：pipeline FAIL，3 个测试失败（缺 matplotlib；论坛日期按本机 Pacific 显示成前一天）。已装 CI Python 依赖，并补上本机缺失的 `msvcp140.dll` 后，医学包测试 PASS；`TZ=UTC` 时论坛 12/12 PASS。第二次 gate 因试跑中改了本日志触发 `build drift` 而 FAIL，不是测试失败。提交 `a12482c` 之后将在干净工作树上重跑 gate。 |
 | 6 | Windows 预构建分发提交 D | NOT_RUN | 必须在 Windows 上做 |
 | 7 | 推临时验收引用 | NOT_RUN | 本轮不对外发布；若只做 dry-run，可停在本地 D |
-| 8 | 最高 DSH 向下真机矩阵 | IN_PROGRESS | 已装 DSH CLI `0.3.0-rc.5`。公开 `v0.2.0` 在隔离 profile `werden-release-check` 上 `plugin add github:...#v0.2.0` 退出 0，`--dump-config` 出现 `@werden-science/dsh-science` 及 werden-* 插件行。这只证明当前公开 Stable 的 Web CLI 安装/配置合成，不是新候选验收，也不是 Desktop。rc.4→rc.1 尚未装 |
+| 8 | 最高 DSH 向下真机矩阵 | IN_PROGRESS | 公开 `v0.2.0` 的 Web CLI：rc.5 与 rc.4 隔离 profile 上 `plugin add github:...#v0.2.0` 均退出 0，`--dump-config` 出现 science bundle 与 werden-* 行。rc.4 需 `--ignore-scripts`，否则 koffi 会因本机无 nmake/编译器失败。这只证明当前公开 Stable，不是新候选，也不是 Desktop。rc.3→rc.1 尚未装 |
 
 ### Next 后半段
 
 | 步 | 动作 | 状态 | 证据 / 备注 |
 | --- | --- | --- | --- |
-| N1 | Next dry-run 计划与 pack | IN_PROGRESS | 自动 Next 版本 `0.3.0-next.20261227`。bump dry-run：根 + 25 公开包。当前 0.2.0 的 25 包 pack 已 PASS，但尚未按 Next 版本重打。GitHub `workflow_dispatch` 因本环境 `gh` 只读而 `EXTERNAL_REQUIRED` |
+| N1 | Next dry-run 计划与 pack | IN_PROGRESS | 试跑提交 `a12482c`。`git tag --merged HEAD` 仍为空。workflow fallback 的 `next-base`（无 `--from`）与按源码 SHA `dda04d0` 计算都得到 `0.3.0`。`next-version` = `0.3.0-next.20261227`。bump dry-run：根 + 25 公开包。changelog 无 `--from` 时会把已发布的 `v0.2.0` / `#11` 再写进 Next 说明；用 `--from dda04d0` 则不会。尚未按 Next 版本 `--write` 并重打。GitHub `workflow_dispatch` 因本环境 `gh` 只读而 `EXTERNAL_REQUIRED` |
 | N2 | 打 Next tag / 发 prerelease | NOT_RUN | 本轮不真发 |
 | N3 | 右上角更新提示 | NOT_RUN | 需要已发布的 Next Release 和已装旧版环境 |
 
@@ -75,10 +75,10 @@
 
 | 步 | 动作 | 状态 | 证据 / 备注 |
 | --- | --- | --- | --- |
-| S1 | Web / Desktop 命令行与提示词安装 | IN_PROGRESS | 当前公开 `v0.2.0`：GitHub tag 与 npm `@werden-science/dsh-science@0.2.0` 均在 rc.5 隔离 profile 安装退出 0，`--dump-config` 出现 science bundle。npm 安装有 host peer 警告，属预期。`@werden-science/dsh-forum` 在 npm 上 404。Desktop 本机未安装。提示词安装 NOT_RUN。新候选尚未发布 |
+| S1 | Web / Desktop 命令行与提示词安装 | IN_PROGRESS | 当前公开 `v0.2.0`：GitHub tag 在 rc.5 与 rc.4 隔离 profile 安装退出 0；npm `@werden-science/dsh-science@0.2.0` 在 rc.5 退出 0。`--dump-config` 出现 science bundle。npm 安装有 host peer 警告，属预期。`@werden-science/dsh-forum` 在 npm 上 404。Desktop 本机未安装。提示词安装 NOT_RUN。新候选尚未发布 |
 | S2 | 打 Windows 安装包 | NOT_RUN | #31 未合入；本机无 makensis |
 | S3 | 安装包真机 | NOT_RUN | 上次预检 D1 FAIL |
-| S4 | 上传 OBS versions/ | NOT_RUN | `#46` 已合入 `main`，但本环境不能 `workflow_dispatch`；本轮也不真传。公开 latest 先前匿名 HEAD 为 403 |
+| S4 | 上传 OBS versions/ | EXTERNAL_REQUIRED | 本 Agent 不能 dispatch，本轮也不真传。仓库主人已在 `main` `1d3e2cc` 上手动跑通 [Windows Installer Publish #52091902310](https://github.com/YangAeronautics/Werden-Science/actions/runs/52091902310)：`action=stage-upload`，版本 `0.2.0-preflight`，OIDC→STS 成功，版本化对象当时不存在，密封 PUT 产物已上传；`publish` job 按设计跳过。本试跑未下载、未打开该密封产物。2026-12-27 18:04 北京时间匿名 HEAD latest exe 与 latest.json 仍是 403 AccessDenied |
 | S5 | 文案打磨 | NOT_RUN | 需用户一起改 |
 | S6 | Stable tag / Release / npm | NOT_RUN | 本轮不真发 |
 | S7 | 切 OBS latest 并用固定地址复验 | NOT_RUN | |
@@ -98,13 +98,14 @@
 
 ## 阻塞与环境缺口
 
-1. 当前 main 上 `dsh-forum` 仍 private；本分支已改公开，但尚未提交。
+1. 当前 main 上 `dsh-forum` 仍 private。本分支已改公开并提交 `a12482c`。
 2. 本机默认 Node 22；试跑命令改用便携 Node `v24.24.0`。`pnpm` 仍可能报 Node 22 警告，发布脚本直接用 Node 24 执行。
-3. 真实 DSH 宿主、Desktop、干净 QA 账户：本机没有 `dsh`。
+3. DSH CLI 已能装。Desktop 与干净 QA 账户仍没有。本机无 Visual Studio nmake，DSH 的 koffi 源码重编会失败，需 `--ignore-scripts`。
 4. 安装包脚本在 #31，未进 main；上次真机 D1 FAIL。本机没有 `makensis`。
-5. OBS 上传 workflow 已随 `#46` 进入 `main`。本 Agent 不能 dispatch；本轮也不切 latest。
+5. OBS 上传 workflow 已随 `#46` 进入 `main`。主人已跑通 `0.2.0-preflight` 的 stage-upload。本 Agent 不能 dispatch；本轮也不切 latest。公开 latest 仍 403。
 6. 本 Agent 不能用 `gh` 写操作触发 workflow；本地能跑的步骤本地跑，GitHub 手动发布记 `EXTERNAL_REQUIRED` 或 `NOT_RUN`。
 7. ui-kit 第三方声明原先未覆盖论坛引入的 `highlight.js` / `dompurify`。本分支已补审并重写 notices；这不是完整权利清算。
+8. 本机缺 `vcruntime`/`msvcp140` 系统运行库时，matplotlib 的 kiwisolver 无法加载。gate 跑的过程中不要改工作树，否则会报 build drift。
 
 ## 时间线
 
@@ -118,3 +119,7 @@
 - 2026-12-27 18:00 北京时间（机器钟 02:00 PST）：完整 `pnpm run gate` 结束，pipeline FAIL，3 个测试失败。同期 `origin/main` 已到 `1d3e2cc`（`#10` `#29` `#46`）。开放 PR 现为 `#39` `#31` `#24` `#27` `#30` `#25` `#26`。开放 issue 仍只有 `#3`，P0 = 0。
 - 2026-12-27 18:14 北京时间：npm 隔离安装 `@werden-science/dsh-science@0.2.0` 退出 0，`--dump-config` 出现 science bundle。`@werden-science/dsh-forum` 仍 404。
 - 2026-12-27 18:02 北京时间：试跑分支 rebase 到 `origin/main` `1d3e2cc`，无冲突。`main` 上 forum 仍 private，preflight 仍要求 24 包。已安装 gate Python 依赖。论坛日期测试在 `TZ=UTC` 下 PASS。
+- 2026-12-27 18:02 北京时间：医学包测试在补齐 matplotlib/`msvcp140.dll` 后 PASS。提交 `a12482c`：25 包接线 + 本日志。
+- 2026-12-27 18:01 北京时间：主人 dispatch 的 Windows Installer Publish `52091902310` 成功，仅为 `0.2.0-preflight` 的 stage-upload。
+- 2026-12-27 18:04 北京时间：Next 计划复核仍为 `0.3.0-next.20261227`。OBS latest 仍 403。
+- 2026-12-27 18:15 北京时间：第二次 gate 因改日志触发 build drift FAIL。DSH rc.4 隔离安装公开 `v0.2.0` PASS。
