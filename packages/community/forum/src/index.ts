@@ -9,6 +9,8 @@ export * from './dto.ts'
 export * from './errors.ts'
 export * from './routes.ts'
 export * from './service.ts'
+export * from './social-dto.ts'
+export * from './social-service.ts'
 export { Config }
 
 /** Cordis function-plugin name. */

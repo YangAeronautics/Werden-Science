@@ -3,8 +3,14 @@
  * F1 ships the empty stub; the social workstream fills these slots in this file only
  * and adds its own new components next to it. F1 files stay untouched.
  */
-import type { ComponentType, ReactNode } from 'react'
+import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
+import { Flag } from 'lucide-react'
 import type { ForumDiscussionDto, ForumPostDto, ForumUserDto } from './forum-types.ts'
+import { ForumFlagDialog } from './forum-flag-dialog.tsx'
+import { ForumLikeButton } from './forum-like-button.tsx'
+import { ForumNotifications } from './forum-notifications.tsx'
+import { ForumProfile } from './forum-profile.tsx'
+import { ForumUserCard } from './forum-usercard.tsx'
 
 export interface ForumPostActionsSlotProps {
   readonly post: ForumPostDto
@@ -17,6 +23,8 @@ export interface ForumPostActionsSlotProps {
 export interface ForumHeaderNotificationsSlotProps {
   readonly authenticated: boolean
   readonly onRequireLogin: () => void
+  /** Optional: when provided, clicking a notification derived to a discussion opens it in the shell. */
+  readonly onOpenDiscussion?: (id: number) => void
 }
 
 export interface ForumProfileSlotProps {
@@ -30,6 +38,8 @@ export interface ForumProfileSlotProps {
 export interface ForumUserCardSlotProps {
   readonly user: ForumUserDto
   readonly children: ReactNode
+  /** Optional: enables the "view profile" action inside the card; omitted means no dead button. */
+  readonly onOpenProfile?: (userId: number) => void
 }
 
 export interface ForumSocialSlots {
@@ -39,6 +49,54 @@ export interface ForumSocialSlots {
   readonly UserCard?: ComponentType<ForumUserCardSlotProps>
 }
 
+function ForumPostActions({ post, authenticated, onChanged, onRequireLogin }: ForumPostActionsSlotProps) {
+  const [flagOpen, setFlagOpen] = useState(false)
+  const [flagged, setFlagged] = useState(post.flagged)
+
+  useEffect(() => {
+    setFlagged(post.flagged)
+  }, [post.flagged])
+
+  return (
+    <>
+      <ForumLikeButton
+        post={post}
+        authenticated={authenticated}
+        onRequireLogin={onRequireLogin}
+        {...(onChanged === undefined ? {} : { onChanged })}
+      />
+      {authenticated && flagged && (
+        <span className="forum-post-flagged" data-slot="forum-post-flagged">已举报</span>
+      )}
+      {authenticated && !flagged && post.canFlag && (
+        <button
+          type="button"
+          className="forum-post-flag-button"
+          data-slot="forum-post-flag"
+          onClick={() => setFlagOpen(true)}
+        >
+          <Flag size={13} aria-hidden="true" />举报
+        </button>
+      )}
+      {flagOpen && (
+        <ForumFlagDialog
+          postId={post.id}
+          onClose={() => setFlagOpen(false)}
+          onSubmitted={() => {
+            setFlagged(true)
+            onChanged?.({ ...post, flagged: true })
+          }}
+        />
+      )}
+    </>
+  )
+}
+
 export function createForumSocialSlots(): ForumSocialSlots {
-  return {}
+  return {
+    HeaderNotifications: props => <ForumNotifications {...props} />,
+    PostActions: props => <ForumPostActions {...props} />,
+    Profile: props => <ForumProfile {...props} />,
+    UserCard: props => <ForumUserCard {...props} />,
+  }
 }

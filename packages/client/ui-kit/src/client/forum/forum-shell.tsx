@@ -6,15 +6,39 @@ import type {
   ForumDiscussionDto,
   ForumDiscussionListDto,
   ForumFixture,
+  ForumPostDto,
   ForumScreen,
+  ForumSubscription,
   ForumTagDto,
+  ForumUserDto,
 } from './forum-types.ts'
+import { ForumComposer, type ForumComposerSubmit } from './forum-composer.tsx'
+import { ForumConfirmDialog } from './forum-dialog.tsx'
 import { ForumDetailScreen, type ForumInternalLink } from './forum-discussion-detail.tsx'
 import { ForumHeader } from './forum-header.tsx'
 import { ForumListScreen } from './forum-discussion-list.tsx'
 import { ForumTagsPage } from './forum-tags-page.tsx'
 import type { ForumSocialSlots } from './forum-social.tsx'
 import { ForumEmpty, ForumErrorCard, ForumLoginGuide, ForumSkeleton, ForumUnavailable } from './forum-ui.tsx'
+
+type ForumComposerState =
+  | { readonly mode: 'new' }
+  | { readonly mode: 'reply'; readonly discussionId: number; readonly quoteOf: ForumPostDto | null }
+  | { readonly mode: 'edit-post'; readonly post: ForumPostDto }
+  | { readonly mode: 'edit-discussion'; readonly discussion: ForumDiscussionDto }
+
+interface ForumDraft {
+  readonly title: string
+  readonly content: string
+  readonly tagIds: number[]
+}
+
+interface ForumConfirmState {
+  readonly kind: 'post' | 'discussion'
+  readonly id: number
+  readonly title: string
+  readonly text: string
+}
 
 export interface ForumShellProps {
   /** Injectable clock for frozen screenshots/tests. */
@@ -64,6 +88,13 @@ function timeOf(value: string | null): number {
   return Number.isFinite(parsed) ? parsed : 0
 }
 
+/** A tag whose `canAddToDiscussion` is false (e.g. 官方公告/学习文档 for members) blocks replies with a visible reason. */
+function replyRestrictionReason(tags: readonly ForumTagDto[]): string | null {
+  const blocked = tags.filter(tag => !tag.canAddToDiscussion)
+  if (blocked.length === 0) return null
+  return `「${blocked.map(tag => tag.name).join('」「')}」仅管理员与版主可回复，暂不能回复。`
+}
+
 function fixtureList(fixture: ForumFixture, screen: ForumScreen, limit: number): ForumDiscussionListDto | null {
   if (screen.name !== 'list') return null
   const sort = screen.sort ?? '-lastPostedAt'
@@ -111,6 +142,14 @@ export function ForumShell({ now, fixture, onLogin, onLogout, social, initialScr
   const [loginGuideOpen, setLoginGuideOpen] = useState(false)
   const [markingAll, setMarkingAll] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [composer, setComposer] = useState<ForumComposerState | null>(null)
+  const [drafts, setDrafts] = useState<Readonly<Record<string, ForumDraft>>>({})
+  const [submitting, setSubmitting] = useState(false)
+  const [composerError, setComposerError] = useState<string | null>(null)
+  const [cooldown, setCooldown] = useState(0)
+  const [subscriptionBusy, setSubscriptionBusy] = useState(false)
+  const [confirm, setConfirm] = useState<ForumConfirmState | null>(null)
+  const [deleting, setDeleting] = useState(false)
   const markedRef = useRef<Set<string>>(new Set())
   /** Last-read position as first observed when opening a discussion (keeps the divider stable for this visit). */
   const initialReadRef = useRef<Record<number, number | null>>({})
@@ -221,6 +260,11 @@ export function ForumShell({ now, fixture, onLogin, onLogout, social, initialScr
     return { ...data, discussion: applyRead(data.discussion, readOverrides) }
   }, [detailState.data, readOverrides])
 
+  const replyDisabledReason = useMemo(
+    () => (detailView === null ? null : replyRestrictionReason(detailView.discussion.tags)),
+    [detailView],
+  )
+
   // Persist the read position once the reader reaches the end of the loaded posts.
   useEffect(() => {
     if (!authenticated || screen.name !== 'detail' || detailView === null) return
@@ -238,6 +282,13 @@ export function ForumShell({ now, fixture, onLogin, onLogout, social, initialScr
       })
     }
   }, [authenticated, screen, detailView, live])
+
+  // One-second tick for the bridge's 429 cooldown countdown.
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const timer = window.setTimeout(() => setCooldown(value => Math.max(0, value - 1)), 1_000)
+    return () => window.clearTimeout(timer)
+  }, [cooldown])
 
   const requireLogin = useCallback(() => {
     setLoginGuideOpen(true)
@@ -272,6 +323,9 @@ export function ForumShell({ now, fixture, onLogin, onLogout, social, initialScr
   const openScreen = useCallback((next: ForumScreen) => {
     setLoginGuideOpen(false)
     setActionError(null)
+    setComposer(null)
+    setComposerError(null)
+    setConfirm(null)
     setLimit(DEFAULT_LIMIT)
     setScreen(next)
   }, [])
@@ -299,9 +353,181 @@ export function ForumShell({ now, fixture, onLogin, onLogout, social, initialScr
   }, [openDiscussion, openTag, openScreen, social])
 
   const handleNewDiscussion = useCallback(() => {
-    // F1 ships read-only shell; composing arrives in F2. Guests get the login guide.
-    requireLogin()
-  }, [requireLogin])
+    if (!authenticated) {
+      requireLogin()
+      return
+    }
+    setComposerError(null)
+    setLoginGuideOpen(false)
+    setComposer({ mode: 'new' })
+  }, [authenticated, requireLogin])
+
+  const openReply = useCallback((post: ForumPostDto | null) => {
+    if (!authenticated) {
+      requireLogin()
+      return
+    }
+    if (screen.name !== 'detail') return
+    if (replyDisabledReason !== null) {
+      // Tag-level reply restriction (Flarum tags: canAddToDiscussion === false).
+      setActionError(replyDisabledReason)
+      return
+    }
+    setComposerError(null)
+    setCooldown(0)
+    setComposer({ mode: 'reply', discussionId: screen.discussionId, quoteOf: post })
+  }, [authenticated, requireLogin, screen, replyDisabledReason])
+
+  const openEditPost = useCallback((post: ForumPostDto) => {
+    if (post.rawContent === null) {
+      setActionError('无法读取原文，暂不能编辑这条帖子')
+      return
+    }
+    setActionError(null)
+    setComposerError(null)
+    setCooldown(0)
+    setComposer({ mode: 'edit-post', post })
+  }, [])
+
+  const openEditDiscussion = useCallback((discussion: ForumDiscussionDto) => {
+    setComposerError(null)
+    setCooldown(0)
+    setComposer({ mode: 'edit-discussion', discussion })
+  }, [])
+
+  const draftKeyOf = (state: ForumComposerState | null): string => {
+    if (state === null) return ''
+    if (state.mode === 'new') return 'new'
+    if (state.mode === 'reply') return `reply:${state.discussionId}`
+    if (state.mode === 'edit-post') return `edit-post:${state.post.id}`
+    return `edit-discussion:${state.discussion.id}`
+  }
+
+  const clearDraft = (key: string) => {
+    setDrafts(previous => {
+      if (!(key in previous)) return previous
+      const next: Record<string, ForumDraft> = { ...previous }
+      delete next[key]
+      return next
+    })
+  }
+
+  const submitComposer = useCallback(async (payload: ForumComposerSubmit) => {
+    if (composer === null) return
+    if (!live) {
+      setComposerError('回放模式不支持发布')
+      return
+    }
+    const key = draftKeyOf(composer)
+    setSubmitting(true)
+    setComposerError(null)
+    try {
+      if (composer.mode === 'new') {
+        const created = await forumHttp.createDiscussion({
+          title: payload.title ?? '',
+          content: payload.content ?? '',
+          tagIds: payload.tagIds ?? [],
+        })
+        clearDraft(key)
+        setComposer(null)
+        setCooldown(10)
+        setScreen({ name: 'detail', discussionId: created.discussion.id })
+        setReloadTick(tick => tick + 1)
+      } else if (composer.mode === 'reply') {
+        await forumHttp.reply(composer.discussionId, { content: payload.content ?? '' })
+        clearDraft(key)
+        setComposer(null)
+        setCooldown(10)
+        setReloadTick(tick => tick + 1)
+      } else if (composer.mode === 'edit-post') {
+        await forumHttp.updatePost(composer.post.id, { content: payload.content ?? '' })
+        clearDraft(key)
+        setComposer(null)
+        setReloadTick(tick => tick + 1)
+      } else {
+        await forumHttp.updateDiscussion(composer.discussion.id, {
+          title: payload.title ?? '',
+          tagIds: payload.tagIds ?? [],
+        })
+        clearDraft(key)
+        setComposer(null)
+        setReloadTick(tick => tick + 1)
+      }
+    } catch (error) {
+      setComposerError(forumErrorMessage(error))
+      if (isForumClientError(error) && error.retryAfterSeconds !== undefined) setCooldown(error.retryAfterSeconds)
+    } finally {
+      setSubmitting(false)
+    }
+  }, [composer, live])
+
+  const confirmDelete = useCallback(async () => {
+    if (confirm === null) return
+    if (!live) {
+      setConfirm(null)
+      return
+    }
+    setDeleting(true)
+    try {
+      if (confirm.kind === 'post') {
+        await forumHttp.deletePost(confirm.id)
+        setConfirm(null)
+        setReloadTick(tick => tick + 1)
+      } else {
+        await forumHttp.deleteDiscussion(confirm.id)
+        setConfirm(null)
+        setComposer(null)
+        setScreen({ name: 'list' })
+        setReloadTick(tick => tick + 1)
+      }
+    } catch (error) {
+      setConfirm(null)
+      setActionError(forumErrorMessage(error))
+    } finally {
+      setDeleting(false)
+    }
+  }, [confirm, live])
+
+  const searchMentionUsers = useCallback((q: string): Promise<readonly ForumUserDto[]> => (
+    forumHttp.searchUsers(q).then(result => result.users).catch(() => [])
+  ), [])
+
+  const openProfile = useCallback((userId: number) => {
+    openScreen({ name: 'profile', userId })
+  }, [openScreen])
+
+  /** D1 follow/ignore: `PATCH /discussions/:id { subscription }` (never re-sends title/tags). */
+  const handleSubscriptionChange = useCallback(async (next: ForumSubscription) => {
+    if (screen.name !== 'detail') return
+    const id = screen.discussionId
+    setActionError(null)
+    if (!live) {
+      setDetailState(previous => previous.data === null
+        ? previous
+        : { ...previous, data: { ...previous.data, discussion: { ...previous.data.discussion, subscription: next } } })
+      return
+    }
+    setSubscriptionBusy(true)
+    try {
+      const updated = await forumHttp.updateDiscussion(id, { subscription: next })
+      setDetailState(previous => previous.data === null
+        ? previous
+        : { ...previous, data: { ...previous.data, discussion: updated.discussion } })
+      setListState(previous => previous.data === null
+        ? previous
+        : {
+            ...previous,
+            data: {
+              ...previous.data,
+              items: previous.data.items.map(item => item.id === id ? { ...item, subscription: updated.discussion.subscription } : item),
+            },
+          })
+    } catch (error) {
+      setActionError(forumErrorMessage(error))
+    } finally {
+      setSubscriptionBusy(false)
+    }
+  }, [screen, live])
 
   const handleSort = useCallback((sort: string) => {
     if (screen.name !== 'list') return
@@ -358,6 +584,86 @@ export function ForumShell({ now, fixture, onLogin, onLogout, social, initialScr
   const NotificationsSlot = social?.HeaderNotifications
   const detailInitialRead = detailState.id === null ? null : (initialReadRef.current[detailState.id] ?? null)
 
+  const composerDraft = composer === null ? undefined : drafts[draftKeyOf(composer)]
+  const quotePrefill = composer?.mode === 'reply' && composer.quoteOf !== null
+    ? `@${composer.quoteOf.author?.displayName ?? ''} #${composer.quoteOf.number ?? ''} `
+    : ''
+  const replyInitialContent = composerDraft !== undefined
+    ? composerDraft.content
+    : composer?.mode === 'edit-post'
+      ? (composer.post.rawContent ?? '')
+      : quotePrefill
+  const closeComposer = () => {
+    setComposer(null)
+    setComposerError(null)
+    setCooldown(0)
+  }
+  const replyComposerNode = composer !== null && (composer.mode === 'reply' || composer.mode === 'edit-post') && screen.name === 'detail'
+    ? (
+        <ForumComposer
+          key={composer.mode === 'reply' ? `reply-${composer.discussionId}-${composer.quoteOf?.id ?? 'root'}` : `edit-post-${composer.post.id}`}
+          mode={composer.mode}
+          tags={tags}
+          rules={bootstrap?.rules ?? null}
+          initialContent={replyInitialContent}
+          submitting={submitting}
+          error={composerError}
+          cooldownSeconds={composer.mode === 'reply' ? cooldown : 0}
+          onCancel={closeComposer}
+          onSubmit={(payload) => { void submitComposer(payload) }}
+          onChange={(draft) => {
+            const key = draftKeyOf(composer)
+            setDrafts(previous => ({ ...previous, [key]: draft }))
+          }}
+          onSearchUsers={composer.mode === 'reply' ? searchMentionUsers : undefined}
+        />
+      )
+    : undefined
+  const editDiscussionComposerNode = composer?.mode === 'edit-discussion'
+    ? (
+        <div className="forum-container forum-composer-container">
+          <ForumComposer
+            key={`edit-discussion-${composer.discussion.id}`}
+            mode="edit-discussion"
+            tags={tags}
+            rules={bootstrap?.rules ?? null}
+            initialTitle={composerDraft?.title ?? composer.discussion.title}
+            initialTagIds={composerDraft?.tagIds ?? composer.discussion.tags.map(tag => tag.id)}
+            submitting={submitting}
+            error={composerError}
+            onCancel={closeComposer}
+            onSubmit={(payload) => { void submitComposer(payload) }}
+            onChange={(draft) => {
+              const key = draftKeyOf(composer)
+              setDrafts(previous => ({ ...previous, [key]: draft }))
+            }}
+          />
+        </div>
+      )
+    : null
+  const newComposerNode = composer?.mode === 'new'
+    ? (
+        <div className="forum-container forum-composer-container">
+          <ForumComposer
+            key="new-discussion"
+            mode="new"
+            tags={tags}
+            rules={bootstrap?.rules ?? null}
+            initialTitle={composerDraft?.title ?? ''}
+            initialContent={composerDraft?.content ?? ''}
+            initialTagIds={composerDraft?.tagIds ?? []}
+            submitting={submitting}
+            error={composerError}
+            cooldownSeconds={cooldown}
+            onCancel={closeComposer}
+            onSubmit={(payload) => { void submitComposer(payload) }}
+            onChange={(draft) => setDrafts(previous => ({ ...previous, new: draft }))}
+            onSearchUsers={searchMentionUsers}
+          />
+        </div>
+      )
+    : null
+
   return (
     <div
       data-werden-ui=""
@@ -374,7 +680,7 @@ export function ForumShell({ now, fixture, onLogin, onLogout, social, initialScr
         onLogin={handleLoginDirect}
         onLogout={() => { void handleLogout() }}
         notifications={NotificationsSlot !== undefined
-          ? <NotificationsSlot authenticated={authenticated} onRequireLogin={requireLogin} />
+          ? <NotificationsSlot authenticated={authenticated} onRequireLogin={requireLogin} onOpenDiscussion={openDiscussion} />
           : undefined}
         fixture={!live}
       />
@@ -405,6 +711,7 @@ export function ForumShell({ now, fixture, onLogin, onLogout, social, initialScr
                 <div className="forum-inline-error" role="alert">{actionError}</div>
               </div>
             )}
+            {newComposerNode}
             <ForumListScreen
               bootstrap={bootstrap}
               tags={tags}
@@ -434,6 +741,12 @@ export function ForumShell({ now, fixture, onLogin, onLogout, social, initialScr
         {boot.status === 'ready' && !loginGuideOpen && screen.name === 'tags' && (
           <ForumTagsPage tags={tags} onTagClick={openTag} onBack={handleHome} />
         )}
+        {boot.status === 'ready' && !loginGuideOpen && actionError !== null && screen.name === 'detail' && (
+          <div className="forum-container" style={{ paddingTop: 16 }}>
+            <div className="forum-inline-error" role="alert">{actionError}</div>
+          </div>
+        )}
+        {boot.status === 'ready' && !loginGuideOpen && screen.name === 'detail' && editDiscussionComposerNode}
         {boot.status === 'ready' && !loginGuideOpen && screen.name === 'detail' && (
           <ForumDetailScreen
             detail={detailView}
@@ -448,6 +761,28 @@ export function ForumShell({ now, fixture, onLogin, onLogout, social, initialScr
             onTagClick={openTag}
             onInternalLink={handleInternalLink}
             onRequireLogin={requireLogin}
+            onReply={openReply}
+            replyDisabledReason={replyDisabledReason}
+            onEditPost={openEditPost}
+            onDeletePost={(post) => setConfirm({
+              kind: 'post',
+              id: post.id,
+              title: '删除这条回复？',
+              text: '删除后该楼层会显示为已删除，其他用户将看不到它的内容。',
+            })}
+            onSubscriptionChange={(next) => { void handleSubscriptionChange(next) }}
+            subscriptionBusy={subscriptionBusy}
+            onOpenProfile={openProfile}
+            onEditDiscussion={detailView !== null ? () => openEditDiscussion(detailView.discussion) : undefined}
+            onDeleteDiscussion={detailView !== null
+              ? () => setConfirm({
+                  kind: 'discussion',
+                  id: detailView.discussion.id,
+                  title: '删除这篇讨论？',
+                  text: '删除后这篇讨论及其回复将不再可见，且无法恢复。',
+                })
+              : undefined}
+            replyComposer={replyComposerNode}
           />
         )}
         {boot.status === 'ready' && !loginGuideOpen && screen.name === 'profile' && (
@@ -468,6 +803,17 @@ export function ForumShell({ now, fixture, onLogin, onLogout, social, initialScr
               )
         )}
       </main>
+      {confirm !== null && (
+        <ForumConfirmDialog
+          title={confirm.title}
+          text={confirm.text}
+          danger
+          busy={deleting}
+          confirmLabel={confirm.kind === 'discussion' ? '删除讨论' : '删除回复'}
+          onCancel={() => { if (!deleting) setConfirm(null) }}
+          onConfirm={() => { void confirmDelete() }}
+        />
+      )}
     </div>
   )
 }

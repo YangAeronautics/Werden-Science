@@ -27,6 +27,10 @@ export interface ForumTagDto {
   readonly discussionCount: number
   readonly description: string | null
   readonly position?: number | null | undefined
+  /** Flarum tag permission for the current actor: may start a discussion with this tag. */
+  readonly canStartDiscussion: boolean
+  /** Flarum tag permission for the current actor: may add this tag to an existing discussion. */
+  readonly canAddToDiscussion: boolean
 }
 
 export type ForumSubscription = 'follow' | 'ignore' | null
@@ -61,6 +65,8 @@ export interface ForumPostDto {
   readonly number: number | null
   readonly contentType: string
   readonly contentHtml: string | null
+  /** Raw Markdown source for editing when the actor may edit (Flarum exposes it only to editors). */
+  readonly rawContent: string | null
   readonly createdAt: string | null
   readonly editedAt: string | null
   readonly canEdit: boolean | null
