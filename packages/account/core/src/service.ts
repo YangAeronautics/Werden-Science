@@ -111,6 +111,16 @@ export class WerdenAccountService {
     return this.buildSnapshot()
   }
 
+  /**
+   * Starts (or joins) the PKCE registration flow against the IdP registrations endpoint. It reuses the login
+   * pending state, loopback callback, timeout, cancellation and code exchange; returns the four-state snapshot.
+   */
+  async beginOidcRegistration(): Promise<AccountSnapshotSummary> {
+    const oidc = this.requireOidc()
+    await oidc.beginRegistration()
+    return this.buildSnapshot()
+  }
+
   /** Cancels a pending browser login (cancelled error state); returns the four-state snapshot. */
   async cancelOidcLogin(): Promise<AccountSnapshotSummary> {
     const oidc = this.requireOidc()

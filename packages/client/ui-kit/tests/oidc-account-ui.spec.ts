@@ -103,12 +103,16 @@ const CANCELLED: ResearchOidcState = {
 function makeActions() {
   const actions: {
     onOidcLogin: ReturnType<typeof vi.fn>
+    onOidcRegister: ReturnType<typeof vi.fn>
     onOidcCancel: ReturnType<typeof vi.fn>
     onLogout: ReturnType<typeof vi.fn>
+    onRefresh: ReturnType<typeof vi.fn>
   } = {
     onOidcLogin: vi.fn(async () => undefined),
+    onOidcRegister: vi.fn(async () => undefined),
     onOidcCancel: vi.fn(async () => undefined),
     onLogout: vi.fn(async () => undefined),
+    onRefresh: vi.fn(async () => undefined),
   }
   return actions
 }
@@ -289,6 +293,120 @@ describe('OidcAccountCard four states', () => {
     expect(loggedOut.querySelector('[data-slot="oidc-account-card"]')?.getAttribute('data-phase')).toBe('unauthenticated')
     expect(loggedOut.querySelector('[data-slot="oidc-manage-account"]')).toBeNull()
   })
+
+  it('starts the host registration flow from the capability switch, never a static URL, and hides it otherwise', async () => {
+    const open = vi.mocked(window.open)
+    open.mockClear()
+    for (const state of [
+      { ...UNAUTH, registrationEnabled: true },
+      { ...CANCELLED, registrationEnabled: true },
+      { ...ERROR, registrationEnabled: true },
+    ]) {
+      const actions = makeActions()
+      const host = await mount(createElement(OidcAccountCard, { oidc: state, actions }))
+      const register = host.querySelector<HTMLButtonElement>('[data-slot="oidc-register-button"]')
+      expect(register, `register entry in ${state.phase}`).not.toBeNull()
+      expect(register!.textContent).toContain('注册科研账号')
+      expect(register!.disabled).toBe(false)
+      expect([...host.querySelectorAll('a')].filter(a => a.getAttribute('href') === '#')).toHaveLength(0)
+      await act(async () => register!.click())
+      await flushUi()
+      // Registration is a host PKCE flow: the button calls onOidcRegister and never opens a static URL itself.
+      expect(actions.onOidcRegister).toHaveBeenCalledOnce()
+      expect(actions.onOidcLogin).not.toHaveBeenCalled()
+      expect(window.open).not.toHaveBeenCalled()
+      expect(host.textContent).not.toContain('即将上线')
+    }
+    // Without the host capability the entry never renders (regardless of any URL the host may still send).
+    for (const state of [UNAUTH, { ...UNAUTH, registrationEnabled: false }, { ...UNAUTH, registrationEnabled: false, registrationUrl: 'https://example.test/register' } as ResearchOidcState]) {
+      const host = await mount(createElement(OidcAccountCard, { oidc: state, actions: makeActions() }))
+      expect(host.querySelector('[data-slot="oidc-register-button"]')).toBeNull()
+    }
+    // Pending and authenticated states never show the registration entry.
+    for (const state of [{ ...PENDING, registrationEnabled: true }, { ...AUTH, registrationEnabled: true }]) {
+      const host = await mount(createElement(OidcAccountCard, { oidc: state, actions: makeActions() }))
+      expect(host.querySelector('[data-slot="oidc-register-button"]')).toBeNull()
+    }
+    // Without a host onOidcRegister action the button stays disabled (no dead button).
+    const noAction = await mount(
+      createElement(OidcAccountCard, {
+        oidc: { ...UNAUTH, registrationEnabled: true },
+        actions: { onOidcLogin: vi.fn(async () => undefined) },
+      }),
+    )
+    expect(noAction.querySelector<HTMLButtonElement>('[data-slot="oidc-register-button"]')!.disabled).toBe(true)
+  })
+
+  it('reports a failed registration start with generic copy and keeps the guest card usable', async () => {
+    const actions = makeActions()
+    actions.onOidcRegister.mockRejectedValueOnce(new Error('ECONNREFUSED host register route'))
+    const host = await mount(createElement(OidcAccountCard, { oidc: { ...UNAUTH, registrationEnabled: true }, actions }))
+    const register = host.querySelector<HTMLButtonElement>('[data-slot="oidc-register-button"]')!
+    await act(async () => register.click())
+    await flushUi()
+    expect(host.querySelector('[data-slot="oidc-action-error"]')?.textContent).toBe('注册未完成，请稍后重试。')
+    expect(host.textContent).not.toContain('ECONNREFUSED')
+    expect(host.querySelector('[data-slot="oidc-account-card"]')?.getAttribute('data-phase')).toBe('unauthenticated')
+  })
+
+  it('keeps the phone-code slot hidden by default and renders it disabled only when the host enables it', async () => {
+    const hidden = await mount(createElement(OidcAccountCard, { oidc: UNAUTH, actions: makeActions() }))
+    expect(hidden.querySelector('[data-slot="oidc-phone-entry"]')).toBeNull()
+    expect(hidden.textContent).not.toContain('手机验证码')
+    const off = await mount(
+      createElement(OidcAccountCard, { oidc: { ...UNAUTH, phoneVerificationEnabled: false }, actions: makeActions() }),
+    )
+    expect(off.querySelector('[data-slot="oidc-phone-entry"]')).toBeNull()
+
+    const enabled = await mount(
+      createElement(OidcAccountCard, { oidc: { ...UNAUTH, phoneVerificationEnabled: true }, actions: makeActions() }),
+    )
+    const phone = enabled.querySelector<HTMLButtonElement>('[data-slot="oidc-phone-entry"]')
+    expect(phone).not.toBeNull()
+    expect(phone!.disabled).toBe(true)
+    expect(phone!.getAttribute('aria-disabled')).toBe('true')
+    expect(phone!.textContent).toContain('手机验证码注册/登录')
+    expect(enabled.textContent).toContain('当前仅支持邮箱注册与验证')
+    expect(enabled.textContent).not.toContain('即将上线')
+    // Phone registration/login is reserved only for guests; it never shows once authenticated/pending.
+    const authed = await mount(
+      createElement(OidcAccountCard, {
+        oidc: { ...AUTH, phoneVerificationEnabled: true },
+        actions: makeActions(),
+      }),
+    )
+    expect(authed.querySelector('[data-slot="oidc-phone-entry"]')).toBeNull()
+  })
+
+  it('authenticated: 刷新账号状态 invokes onRefresh, reports failures, and stays disabled without an action', async () => {
+    const actions = makeActions()
+    const host = await mount(createElement(OidcAccountCard, { oidc: AUTH, actions }))
+    const refresh = host.querySelector<HTMLButtonElement>('[data-slot="oidc-refresh-button"]')
+    expect(refresh).not.toBeNull()
+    expect(refresh!.disabled).toBe(false)
+    expect(refresh!.textContent).toContain('刷新账号状态')
+    await act(async () => refresh!.click())
+    await flushUi()
+    expect(actions.onRefresh).toHaveBeenCalledOnce()
+
+    // rejections surface user-facing copy only (never raw host errors) and keep the account card usable
+    actions.onRefresh.mockRejectedValueOnce(new Error('ECONNRESET from host'))
+    await act(async () => refresh!.click())
+    await flushUi()
+    expect(host.querySelector('[data-slot="oidc-action-error"]')?.textContent).toBe('刷新失败，请稍后重试。')
+    expect(host.textContent).not.toContain('ECONNRESET')
+    expect(host.querySelector('[data-slot="oidc-account-card"]')?.getAttribute('data-phase')).toBe('authenticated')
+
+    const noAction = await mount(
+      createElement(OidcAccountCard, {
+        oidc: AUTH,
+        actions: { onOidcLogin: vi.fn(async () => undefined) },
+      }),
+    )
+    const disabled = noAction.querySelector<HTMLButtonElement>('[data-slot="oidc-refresh-button"]')
+    expect(disabled).not.toBeNull()
+    expect(disabled!.disabled).toBe(true)
+  })
 })
 
 describe('ResearchSettings account tab (OIDC)', () => {
@@ -431,6 +549,50 @@ describe('ResearchSettings account tab (OIDC)', () => {
     })
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
+
+  it('passes the registration capability and phone switch through and starts registration via onOidcRegister', async () => {
+    const actions = makeActions()
+    const host = await mount(
+      createElement(ResearchSettings, {
+        ...shell,
+        open: true,
+        initialTab: 'account',
+        account: account({ ...UNAUTH, registrationEnabled: true, phoneVerificationEnabled: true }),
+        accountActions: actions,
+      }),
+    )
+    const section = host.querySelector('[data-slot="research-settings-account"]')!
+    const register = section.querySelector<HTMLButtonElement>('[data-slot="oidc-register-button"]')!
+    expect(register).not.toBeNull()
+    expect(register.textContent).toContain('注册科研账号')
+    await act(async () => register.click())
+    await flushUi()
+    expect(actions.onOidcRegister).toHaveBeenCalledOnce()
+    expect(window.open).not.toHaveBeenCalled()
+    const phone = section.querySelector<HTMLButtonElement>('[data-slot="oidc-phone-entry"]')!
+    expect(phone).not.toBeNull()
+    expect(phone.disabled).toBe(true)
+    expect(section.textContent).toContain('当前仅支持邮箱注册与验证')
+  })
+
+  it('wires the authenticated card 刷新账号状态 button to accountActions.onRefresh', async () => {
+    const actions = makeActions()
+    const host = await mount(
+      createElement(ResearchSettings, {
+        ...shell,
+        open: true,
+        initialTab: 'account',
+        account: account(AUTH),
+        accountActions: actions,
+      }),
+    )
+    const section = host.querySelector('[data-slot="research-settings-account"]')!
+    const refresh = section.querySelector<HTMLButtonElement>('[data-slot="oidc-refresh-button"]')!
+    expect(refresh).not.toBeNull()
+    await act(async () => refresh.click())
+    await flushUi()
+    expect(actions.onRefresh).toHaveBeenCalledOnce()
+  })
 })
 
 describe('ResearchFirstRunModal account step (OIDC)', () => {
@@ -545,6 +707,34 @@ describe('ResearchFirstRunModal account step (OIDC)', () => {
     expect(host.querySelector('[data-slot="oidc-account-card"]')).toBeNull()
     expect(host.textContent).toContain('默认科研对话模型')
     expect(host.textContent).toContain('沿用 DSH 配置')
+  })
+
+  it('passes the registration capability, phone switch and host actions through the first-run account step', async () => {
+    const actions = makeActions()
+    const guest = await mountFirstRun({ ...UNAUTH, registrationEnabled: true, phoneVerificationEnabled: true }, actions)
+    const register = guest.querySelector<HTMLButtonElement>('[data-slot="oidc-register-button"]')
+    expect(register).not.toBeNull()
+    expect(register!.textContent).toContain('注册科研账号')
+    await act(async () => register!.click())
+    await flushUi()
+    expect(actions.onOidcRegister).toHaveBeenCalledOnce()
+    expect(window.open).not.toHaveBeenCalled()
+    const phone = guest.querySelector<HTMLButtonElement>('[data-slot="oidc-phone-entry"]')!
+    expect(phone.disabled).toBe(true)
+    expect(guest.textContent).toContain('当前仅支持邮箱注册与验证')
+    await act(async () => {
+      const entry = roots[roots.length - 1]!
+      roots.pop()
+      entry.root.unmount()
+      entry.host.remove()
+    })
+
+    const authed = await mountFirstRun(AUTH, actions)
+    const refresh = authed.querySelector<HTMLButtonElement>('[data-slot="oidc-refresh-button"]')!
+    expect(refresh).not.toBeNull()
+    await act(async () => refresh.click())
+    await flushUi()
+    expect(actions.onRefresh).toHaveBeenCalledOnce()
   })
 })
 

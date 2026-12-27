@@ -86,6 +86,12 @@ export function registerAccountRoutes(ctx: Context, account: WerdenAccountServic
         return
       }
 
+      if (method === 'POST' && subroute === 'oidc/register') {
+        const snapshot = await account.beginOidcRegistration()
+        sendJson(res, 200, snapshot)
+        return
+      }
+
       if (method === 'POST' && subroute === 'oidc/cancel') {
         const snapshot = await account.cancelOidcLogin()
         sendJson(res, 200, snapshot)

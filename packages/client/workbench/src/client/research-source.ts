@@ -87,6 +87,9 @@ function mapSnapshotOidc(raw: unknown): OidcDto | undefined {
     mapped.authorizationUrl = o.authorizationUrl as string | null
   }
   if (typeof o.registrationEnabled === 'boolean') mapped.registrationEnabled = o.registrationEnabled
+  // Registration runs through the host PKCE flow (`oidc/register`); the snapshot never exposes a clickable URL.
+  // Any legacy/extra `registrationUrl` field is intentionally not in the allow-list and must be dropped here.
+  if (typeof o.phoneVerificationEnabled === 'boolean') mapped.phoneVerificationEnabled = o.phoneVerificationEnabled
   if (typeof o.accountConsoleUrl === 'string') mapped.accountConsoleUrl = o.accountConsoleUrl
   if (typeof o.issuer === 'string') mapped.issuer = o.issuer
   if (typeof o.startedAt === 'string' || o.startedAt === null) mapped.startedAt = o.startedAt as string | null

@@ -837,6 +837,7 @@ function HostSurface({
       window.clearInterval(timer)
     }
   }, [oidcPending])
+  const accountAvailable = liveAccount !== undefined && liveAccount !== null
   const [accountModalMode, setAccountModalMode] = useState<ResearchAccountModalMode | null>(null)
   const [selectedAgentId, setSelectedAgentId] = useState<string>('werden-supervisor')
   const [presetSwitch, setPresetSwitch] = useState<{ sessionId: string; topicId: string; id: string; name: string } | null>(null)
@@ -898,6 +899,29 @@ function HostSurface({
   }, [skin, resolvedMode, onFrameTokensChange])
 
   const real = true
+  useEffect(() => {
+    // Refresh the read-only account snapshot whenever the window regains focus (e.g. after the system-browser
+    // OIDC login or cancellation). Reading `account/state` also lets the host refresh tokens inside the skew
+    // window, so the sidebar/card reflect the latest account without a manual reload.
+    if (!real || !accountAvailable) return
+    let stopped = false
+    const refresh = () => {
+      if (stopped || document.visibilityState === 'hidden') return
+      void request<ResearchAccountState>('account/state')
+        .then(next => {
+          if (stopped || !next) return
+          setLiveAccount(previous => mergeLiveAccount(previous, next))
+        })
+        .catch(() => undefined)
+    }
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      stopped = true
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [real, accountAvailable])
   const needsLibraryV2 = screen === 'library' || tabs.some(t => t.kind === 'experiment')
   useEffect(() => {
     if (!real || !needsLibraryV2) return

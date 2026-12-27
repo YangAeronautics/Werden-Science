@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
 import type { Context } from '@deepseek-ai/cordis'
 import type { CredentialProvider, CredentialRecord } from '@deepseek-ai/dsh-credentials'
@@ -6,6 +7,7 @@ import { AccountCredentialStore, ACCOUNT_OIDC_KEY } from '../src/credentials.ts'
 import { DEFAULT_ACCOUNT_CONFIG, resolveAccountConfig } from '../src/config.ts'
 import {
   OidcAccountClient,
+  OpenIdClientLibrary,
   type OidcAuthorizationExchange,
   type OidcClientConfig,
   type OidcClientLibrary,
@@ -63,6 +65,8 @@ class FakeOidcLibrary implements OidcClientLibrary {
   endSessionCalls: { idToken?: string }[] = []
   lastRedirectUri = ''
   lastScope = ''
+  registrationCalls = 0
+  lastRegistrationEndpoint = ''
   startBehavior: StartBehavior = 'ok'
   exchangeBehavior: ExchangeBehavior = 'ok'
   refreshGate: (() => Promise<void>) | undefined
@@ -100,6 +104,19 @@ class FakeOidcLibrary implements OidcClientLibrary {
       nonce: `nonce-${this.startCalls}`,
       codeVerifier: `verifier-${this.startCalls}`,
     }
+  }
+
+  async startRegistration(input: { redirectUri: string; scope: string; endpoint: string }) {
+    this.registrationCalls += 1
+    this.lastRedirectUri = input.redirectUri
+    this.lastScope = input.scope
+    this.lastRegistrationEndpoint = input.endpoint
+    if (this.startBehavior === 'throw') throw new Error('registration endpoint unavailable')
+    const state = `reg-state-${this.registrationCalls}`
+    const nonce = `reg-nonce-${this.registrationCalls}`
+    await Promise.resolve()
+    const url = `${input.endpoint}?client_id=dsh-web&response_type=code&scope=${encodeURIComponent(input.scope)}&redirect_uri=${encodeURIComponent(input.redirectUri)}&state=${state}&nonce=${nonce}&code_challenge=reg-challenge-${this.registrationCalls}&code_challenge_method=S256`
+    return { url, state, nonce, codeVerifier: `reg-verifier-${this.registrationCalls}` }
   }
 
   async exchangeAuthorizationCode(input: OidcAuthorizationExchange): Promise<OidcTokenResponse> {
@@ -153,7 +170,9 @@ async function createHarness(overrides: Partial<OidcClientConfig> = {}): Promise
       oidcCallbackPath: '/oidc/callback',
       oidcScope: 'openid profile email',
       oidcAccountConsoleUrl: 'https://idp.example/realms/werden/account/',
-      oidcRegistrationEnabled: false,
+      oidcRegistrationEnabled: true,
+      oidcRegistrationUrl: 'https://idp.example/realms/werden/protocol/openid-connect/registrations',
+      oidcPhoneVerificationEnabled: false,
       oidcBrowser: 'system',
       oidcLoginTimeoutMs: 5_000,
       oidcRefreshSkewMs: 60_000,
@@ -462,17 +481,160 @@ describe('OidcAccountClient', () => {
     expect(afterDispose.error?.code).toBe('OIDC_NOT_AVAILABLE')
   })
 
-  it('keeps registration off by default and exposes it only when the host capability is enabled', async () => {
-    expect(DEFAULT_ACCOUNT_CONFIG.oidcRegistrationEnabled).toBe(false)
-    expect(resolveAccountConfig().oidcRegistrationEnabled).toBe(false)
-    expect(resolveAccountConfig({ oidcRegistrationEnabled: true }).oidcRegistrationEnabled).toBe(true)
-    const off = await createHarness()
-    expect(off.client.snapshot()).toMatchObject({ phase: 'unauthenticated', registrationEnabled: false })
-    const on = await createHarness({ oidcRegistrationEnabled: true })
+  it('defaults registration to enabled (production realm) and exposes the capability switch only', async () => {
+    // Account team confirmed registrationAllowed=true + verifyEmail=true in production; registration is live.
+    expect(DEFAULT_ACCOUNT_CONFIG.oidcRegistrationEnabled).toBe(true)
+    expect(resolveAccountConfig().oidcRegistrationEnabled).toBe(true)
+    expect(resolveAccountConfig({ oidcRegistrationEnabled: false }).oidcRegistrationEnabled).toBe(false)
+    const on = await createHarness()
     expect(on.client.snapshot()).toMatchObject({ phase: 'unauthenticated', registrationEnabled: true })
     const pending = await on.client.beginLogin()
     expect(pending.phase).toBe('pending')
     expect(pending.registrationEnabled).toBe(true)
+    // Disabled: the capability is reported as false and beginRegistration is a no-op (no browser, no pending flow).
+    const off = await createHarness({ oidcRegistrationEnabled: false })
+    expect(off.client.snapshot()).toMatchObject({ phase: 'unauthenticated', registrationEnabled: false })
+    const blocked = await off.client.beginRegistration()
+    expect(blocked.phase).toBe('unauthenticated')
+    expect(off.library.registrationCalls).toBe(0)
+    expect(off.library.startCalls).toBe(0)
+    expect(off.browsers).toHaveLength(0)
+  })
+
+  it('keeps the registration endpoint internal and phone verification hidden by default', async () => {
+    // The endpoint base is configuration for the host flow; it is never exposed as a clickable snapshot URL.
+    expect(DEFAULT_ACCOUNT_CONFIG.oidcRegistrationUrl).toBe(
+      'https://accounts.werdenai.com/realms/werden/protocol/openid-connect/registrations',
+    )
+    expect(DEFAULT_ACCOUNT_CONFIG.oidcPhoneVerificationEnabled).toBe(false)
+    expect(resolveAccountConfig().oidcRegistrationUrl).toBe(DEFAULT_ACCOUNT_CONFIG.oidcRegistrationUrl)
+    expect(resolveAccountConfig().oidcPhoneVerificationEnabled).toBe(false)
+    expect(
+      resolveAccountConfig({ oidcRegistrationUrl: 'https://accounts.werdenai.com/register?client=dsh-web' }).oidcRegistrationUrl,
+    ).toBe('https://accounts.werdenai.com/register?client=dsh-web')
+    // Empty string derives the endpoint from oidcIssuer at request time (no hardcoded URL).
+    expect(resolveAccountConfig({ oidcRegistrationUrl: '   ' }).oidcRegistrationUrl).toBe('')
+    expect(() => resolveAccountConfig({ oidcRegistrationUrl: 'javascript:alert(1)' })).toThrow(TypeError)
+
+    const on = await createHarness({ oidcPhoneVerificationEnabled: true })
+    const snapshot = on.client.snapshot()
+    expect(snapshot).toMatchObject({ phase: 'unauthenticated', registrationEnabled: true, phoneVerificationEnabled: true })
+    expect(snapshot.registrationUrl).toBeUndefined()
+    // Capabilities persist across phases via the shared snapshot base.
+    const pending = await on.client.beginLogin()
+    expect(pending).toMatchObject({ phase: 'pending', registrationEnabled: true, phoneVerificationEnabled: true })
+    expect(pending.registrationUrl).toBeUndefined()
+    await on.client.cancelLogin()
+    expect(on.client.snapshot()).toMatchObject({ phase: 'error', registrationEnabled: true, phoneVerificationEnabled: true })
+  })
+
+  it('beginRegistration builds a PKCE registration request, reuses the login loopback callback, and completes authentication', async () => {
+    const h = await createHarness({ oidcRegistrationUrl: 'https://accounts.werdenai.com/realms/werden/protocol/openid-connect/registrations' })
+    await h.client.ready()
+    const pending = await h.client.beginRegistration()
+    expect(pending.phase).toBe('pending')
+    expect(pending.authorizationUrl).toBeTruthy()
+    expect(pending.registrationUrl).toBeUndefined()
+    expect(h.library.startCalls).toBe(0)
+    expect(h.library.registrationCalls).toBe(1)
+    expect(h.library.lastRegistrationEndpoint).toBe('https://accounts.werdenai.com/realms/werden/protocol/openid-connect/registrations')
+    expect(h.library.lastRedirectUri).toBe(`http://127.0.0.1:${h.port}/oidc/callback`)
+    expect(h.library.lastScope).toBe('openid profile email')
+    const url = new URL(pending.authorizationUrl!)
+    expect(`${url.origin}${url.pathname}`).toBe('https://accounts.werdenai.com/realms/werden/protocol/openid-connect/registrations')
+    expect(url.searchParams.get('client_id')).toBe('dsh-web')
+    expect(url.searchParams.get('response_type')).toBe('code')
+    expect(url.searchParams.get('scope')).toBe('openid profile email')
+    expect(url.searchParams.get('redirect_uri')).toBe(`http://127.0.0.1:${h.port}/oidc/callback`)
+    expect(url.searchParams.get('state')).toBe('reg-state-1')
+    expect(url.searchParams.get('nonce')).toBe('reg-nonce-1')
+    expect(url.searchParams.get('code_challenge')).toBe('reg-challenge-1')
+    expect(url.searchParams.get('code_challenge_method')).toBe('S256')
+    expect(h.browsers).toEqual([pending.authorizationUrl])
+
+    // Double click while pending is idempotent for both intents: the same in-flight PKCE request is kept.
+    const again = await h.client.beginRegistration()
+    expect(again.authorizationUrl).toBe(pending.authorizationUrl)
+    const loginAgain = await h.client.beginLogin()
+    expect(loginAgain.authorizationUrl).toBe(pending.authorizationUrl)
+    expect(h.library.registrationCalls).toBe(1)
+    expect(h.library.startCalls).toBe(0)
+    expect(h.browsers).toHaveLength(1)
+
+    // The loopback callback handles the registration response exactly like login (same verifier/state/nonce exchange).
+    const state = stateFrom(pending.authorizationUrl)
+    const forged = await fetch(callbackUrl(h.port, 'wrong-state'))
+    expect(forged.status).toBe(400)
+    expect(h.client.snapshot().phase).toBe('pending')
+    const callback = await fetch(callbackUrl(h.port, state))
+    expect(callback.status).toBe(200)
+    expect(await callback.text()).toContain('登录完成')
+    await waitFor(() => h.client.snapshot().phase === 'authenticated')
+    expect(h.client.snapshot().user).toMatchObject({ email: 'researcher@uni.edu.cn', displayName: '林夏', emailVerified: true })
+    expect(h.library.exchangeCalls).toHaveLength(1)
+    expect(h.library.exchangeCalls[0]).toMatchObject({ state, nonce: 'reg-nonce-1', codeVerifier: 'reg-verifier-1' })
+    expect(h.store.has(ACCOUNT_OIDC_KEY)).toBe(true)
+    // Registration shares the login idempotency: once authenticated, another registration request is a no-op.
+    const afterAuth = await h.client.beginRegistration()
+    expect(afterAuth.phase).toBe('authenticated')
+    expect(h.library.registrationCalls).toBe(1)
+  })
+
+  it('cancels a pending registration like login and allows a fresh retry', async () => {
+    const h = await createHarness()
+    const pending = await h.client.beginRegistration()
+    expect(pending.phase).toBe('pending')
+    const cancelled = await h.client.cancelLogin()
+    expect(cancelled).toMatchObject({ phase: 'error', error: { code: 'OIDC_CANCELLED', cancelled: true } })
+    expect(cancelled.authorizationUrl).toBeUndefined()
+    await expect(fetch(callbackUrl(h.port, stateFrom(pending.authorizationUrl)))).rejects.toThrow()
+
+    const retry = await h.client.beginRegistration()
+    expect(retry.phase).toBe('pending')
+    expect(retry.authorizationUrl).not.toBe(pending.authorizationUrl)
+    expect(h.library.registrationCalls).toBe(2)
+    expect(h.browsers).toHaveLength(2)
+  })
+
+  it('derives the registration endpoint from oidcIssuer when oidcRegistrationUrl is empty', async () => {
+    const h = await createHarness({ oidcRegistrationUrl: '' })
+    const pending = await h.client.beginRegistration()
+    expect(pending.phase).toBe('pending')
+    expect(h.library.lastRegistrationEndpoint).toBe('https://idp.example/realms/werden/protocol/openid-connect/registrations')
+    expect(pending.registrationUrl).toBeUndefined()
+  })
+
+  it('OpenIdClientLibrary.startRegistration builds a registrations URL with complete fresh PKCE/state/nonce parameters', async () => {
+    const library = new OpenIdClientLibrary({ issuer: 'https://accounts.werdenai.com/realms/werden', clientId: 'dsh-web' })
+    const redirectUri = 'http://127.0.0.1:43120/oidc/callback'
+    const endpoint = 'https://accounts.werdenai.com/realms/werden/protocol/openid-connect/registrations'
+    const first = await library.startRegistration({ redirectUri, scope: 'openid profile email', endpoint })
+    const second = await library.startRegistration({ redirectUri, scope: 'openid profile email', endpoint })
+    const url = new URL(first.url)
+    expect(`${url.origin}${url.pathname}`).toBe(endpoint)
+    // Every parameter from the account-team template must be present.
+    for (const key of ['client_id', 'response_type', 'scope', 'redirect_uri', 'state', 'nonce', 'code_challenge', 'code_challenge_method']) {
+      expect(url.searchParams.get(key), `missing ${key}`).toBeTruthy()
+    }
+    expect(url.searchParams.get('client_id')).toBe('dsh-web')
+    expect(url.searchParams.get('response_type')).toBe('code')
+    expect(url.searchParams.get('scope')).toBe('openid profile email')
+    expect(url.searchParams.get('redirect_uri')).toBe(redirectUri)
+    expect(url.searchParams.get('code_challenge_method')).toBe('S256')
+    expect(url.searchParams.get('state')).toBe(first.state)
+    expect(url.searchParams.get('nonce')).toBe(first.nonce)
+    const challenge = url.searchParams.get('code_challenge')
+    expect(challenge).toMatch(/^[A-Za-z0-9_-]{43}$/)
+    // code_challenge = BASE64URL(SHA-256(code_verifier)) for the verifier kept in the pending flow.
+    const expectedChallenge = createHash('sha256').update(first.codeVerifier).digest('base64url')
+    expect(challenge).toBe(expectedChallenge)
+    expect(first.codeVerifier.length).toBeGreaterThanOrEqual(43)
+    // Each request gets fresh state/nonce/verifier/challenge (never a reusable static URL).
+    const next = new URL(second.url)
+    expect(next.searchParams.get('state')).not.toBe(url.searchParams.get('state'))
+    expect(next.searchParams.get('nonce')).not.toBe(url.searchParams.get('nonce'))
+    expect(next.searchParams.get('code_challenge')).not.toBe(challenge)
+    expect(second.codeVerifier).not.toBe(first.codeVerifier)
   })
 })
 
@@ -566,4 +728,48 @@ describe('WerdenAccountService OIDC integration', () => {
     expect(service.getOidcState()?.phase).toBe('unauthenticated')
   })
 
+  it('beginOidcRegistration returns a pending registration snapshot and cancelOidcLogin cancels it like login', async () => {
+    const port = await reserveFetchSafePort()
+    const { provider } = createInMemoryProvider()
+    const library = new FakeOidcLibrary()
+    const ctx = {
+      get: (name: string) => (name === 'credentials' ? provider : undefined),
+      emit: () => undefined,
+    } as unknown as Context
+    const service = new WerdenAccountService(
+      ctx,
+      { oidcEnabled: true, oidcBrowser: 'none', oidcCallbackPort: port },
+      { oidcLibrary: library },
+    )
+    disposables.push(() => service.dispose())
+    const pending = await service.beginOidcRegistration()
+    expect(pending.oidc).toMatchObject({ phase: 'pending', registrationEnabled: true })
+    expect(pending.oidc?.authorizationUrl).toContain(
+      'https://accounts.werdenai.com/realms/werden/protocol/openid-connect/registrations?',
+    )
+    expect(pending.oidc?.authorizationUrl).toContain('code_challenge_method=S256')
+    expect(pending.oidc?.authorizationUrl).toContain('code_challenge=reg-challenge-1')
+    expect(pending.oidc?.registrationUrl).toBeUndefined()
+    expect(JSON.stringify(pending)).not.toContain('reg-verifier')
+    expect(library.registrationCalls).toBe(1)
+    expect(library.startCalls).toBe(0)
+    const cancelled = await service.cancelOidcLogin()
+    expect(cancelled.oidc).toMatchObject({ phase: 'error', error: { code: 'OIDC_CANCELLED', cancelled: true } })
+    // After cancellation a fresh registration can start (the cancelled error state is cleared).
+    const retry = await service.beginOidcRegistration()
+    expect(retry.oidc?.phase).toBe('pending')
+    expect(library.registrationCalls).toBe(2)
+
+    // Disabled in config: the route-level service call is a no-op (no new pending flow).
+    const disabledLibrary = new FakeOidcLibrary()
+    const disabled = new WerdenAccountService(
+      ctx,
+      { oidcEnabled: true, oidcBrowser: 'none', oidcCallbackPort: await reserveFetchSafePort(), oidcRegistrationEnabled: false },
+      { oidcLibrary: disabledLibrary },
+    )
+    disposables.push(() => disabled.dispose())
+    const blocked = await disabled.beginOidcRegistration()
+    expect(blocked.oidc).toMatchObject({ phase: 'unauthenticated', registrationEnabled: false })
+    expect(disabledLibrary.registrationCalls).toBe(0)
+  })
 })

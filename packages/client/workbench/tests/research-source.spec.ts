@@ -64,6 +64,7 @@ describe('research snapshot mapping', () => {
           phase: 'authenticated',
           user: { displayName: '林夏', email: 'lin@lab.edu.cn', emailVerified: true, username: 'linxia' },
           registrationEnabled: true,
+          phoneVerificationEnabled: false,
           accountConsoleUrl: consoleUrl,
           issuer: 'https://accounts.werdenai.com/realms/werden',
           expiresAt: '2026-12-25T07:05:00.000Z',
@@ -79,6 +80,7 @@ describe('research snapshot mapping', () => {
       phase: 'authenticated',
       user: { displayName: '林夏', email: 'lin@lab.edu.cn', emailVerified: true, username: 'linxia' },
       registrationEnabled: true,
+      phoneVerificationEnabled: false,
       accountConsoleUrl: consoleUrl,
       issuer: 'https://accounts.werdenai.com/realms/werden',
       expiresAt: '2026-12-25T07:05:00.000Z',
@@ -103,6 +105,9 @@ describe('research snapshot mapping', () => {
           phase: 'error',
           error: { code: 'OIDC_CANCELLED', message: '登录已取消，可随时重新登录。', cancelled: true },
           registrationEnabled: false,
+          // Registration is a host PKCE flow now; any static URL field from an older host must never reach the renderer.
+          registrationUrl: 'https://accounts.werdenai.com/realms/werden/protocol/openid-connect/registrations',
+          phoneVerificationEnabled: true,
           accountConsoleUrl: consoleUrl,
         },
       },
@@ -111,8 +116,10 @@ describe('research snapshot mapping', () => {
       phase: 'error',
       error: { code: 'OIDC_CANCELLED', message: '登录已取消，可随时重新登录。', cancelled: true },
       registrationEnabled: false,
+      phoneVerificationEnabled: true,
       accountConsoleUrl: consoleUrl,
     })
+    expect(cancelled?.account?.oidc).not.toHaveProperty('registrationUrl')
 
     // First-screen registration capability and pending authorization URL are preserved.
     const pending = surfaceDataFromSnapshot({

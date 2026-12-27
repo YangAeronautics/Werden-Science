@@ -91,6 +91,20 @@ describe('OIDC research account UI end-to-end surface wiring', () => {
         }
         return Response.json(accountState)
       }
+      if (url.endsWith('/werden/api/account/oidc/register') && method === 'POST') {
+        accountState = {
+          ...accountState,
+          status: 'unauthenticated',
+          oidc: {
+            phase: 'pending',
+            authorizationUrl:
+              'https://accounts.werdenai.com/realms/werden/protocol/openid-connect/registrations?client_id=dsh-web&response_type=code&scope=openid%20profile%20email&redirect_uri=http%3A%2F%2F127.0.0.1%3A43120%2Foidc%2Fcallback&state=reg-state&nonce=reg-nonce&code_challenge=reg-challenge&code_challenge_method=S256',
+            registrationEnabled: true,
+            accountConsoleUrl: CONSOLE_URL,
+          },
+        }
+        return Response.json(accountState)
+      }
       if (url.endsWith('/werden/api/account/oidc/cancel') && method === 'POST') {
         accountState = {
           ...accountState,
@@ -279,6 +293,76 @@ describe('OIDC research account UI end-to-end surface wiring', () => {
     if (updated) expect(updated.getAttribute('data-phase')).toBe('unauthenticated')
   })
 
+  it('starts the host PKCE registration flow from the guest account dialog, reopens it, and cancels it like login', async () => {
+    const state: NonNullable<ResearchSurfaceData['account']> = {
+      status: 'unauthenticated',
+      apiConfigured: true,
+      oidc: {
+        phase: 'unauthenticated',
+        registrationEnabled: true,
+        phoneVerificationEnabled: true,
+        accountConsoleUrl: CONSOLE_URL,
+      },
+    }
+    const { calls } = mockBridgeFetch(state)
+    const { sidebar, stage } = await mountWithAccount(state)
+    await openUserMenu(sidebar)
+    await act(async () => { document.querySelector<HTMLButtonElement>('[data-slot="research-user-menu-login"]')!.click() })
+    const dialog = stage.querySelector('[data-slot="research-account-dialog"]')!
+    const phone = dialog.querySelector<HTMLButtonElement>('[data-slot="oidc-phone-entry"]')!
+    expect(phone).not.toBeNull()
+    expect(phone.disabled).toBe(true)
+    expect(phone.textContent).toContain('手机验证码注册/登录')
+    expect(dialog.textContent).toContain('当前仅支持邮箱注册与验证')
+    expect(dialog.textContent).not.toContain('即将上线')
+
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const register = dialog.querySelector<HTMLButtonElement>('[data-slot="oidc-register-button"]')!
+    expect(register).not.toBeNull()
+    expect(register.textContent).toContain('注册科研账号')
+    await act(async () => register.click())
+    await flushUi()
+    // The button asks the host to start the registration PKCE flow; the client opens no static registration URL.
+    expect(calls.some(c => c.url.endsWith('/werden/api/account/oidc/register') && c.method === 'POST')).toBe(true)
+    expect(open).not.toHaveBeenCalled()
+    expect(calls.some(c => c.url.endsWith('/werden/api/account/oidc/login') && c.method === 'POST')).toBe(false)
+
+    // The host responded with a pending snapshot whose authorizationUrl is the dynamic registrations URL (PKCE).
+    const pendingCard = dialog.querySelector('[data-slot="oidc-account-card"]')!
+    expect(pendingCard.getAttribute('data-phase')).toBe('pending')
+    expect(dialog.textContent).toContain('等待浏览器登录…')
+    const reopen = dialog.querySelector<HTMLButtonElement>('[data-slot="oidc-reopen-browser"]')!
+    await act(async () => reopen.click())
+    expect(open).toHaveBeenCalledTimes(1)
+    const reopened = String(open.mock.calls[0]![0])
+    expect(reopened).toContain('/protocol/openid-connect/registrations?')
+    expect(reopened).toContain('code_challenge_method=S256')
+    expect(reopened).toContain('code_challenge=reg-challenge')
+    expect(open.mock.calls[0]![1]).toBe('_blank')
+    expect(open.mock.calls[0]![2]).toBe('noopener,noreferrer')
+
+    await act(async () => dialog.querySelector<HTMLButtonElement>('[data-slot="oidc-cancel-button"]')!.click())
+    await flushUi()
+    expect(calls.some(c => c.url.endsWith('/werden/api/account/oidc/cancel') && c.method === 'POST')).toBe(true)
+    expect(dialog.querySelector('[data-slot="oidc-account-card"]')?.getAttribute('data-phase')).toBe('cancelled')
+  })
+
+  it('refreshes the OIDC session from the authenticated settings account card through account/oidc/refresh', async () => {
+    const { calls } = mockBridgeFetch(OIDC_AUTH_STATE)
+    const { sidebar, stage } = await mountWithAccount(OIDC_AUTH_STATE)
+    await openUserMenu(sidebar)
+    const menu = document.querySelector<HTMLElement>('[data-slot="research-user-menu"]')!
+    await act(async () => { menu.querySelector<HTMLButtonElement>('[data-slot="research-user-menu-account-settings"]')!.click() })
+    await flushUi()
+    const section = stage.querySelector<HTMLElement>('[data-slot="research-settings-account"]')!
+    const refresh = section.querySelector<HTMLButtonElement>('[data-slot="oidc-refresh-button"]')!
+    expect(refresh).not.toBeNull()
+    expect(refresh.textContent).toContain('刷新账号状态')
+    await act(async () => refresh.click())
+    await flushUi()
+    expect(calls.some(c => c.url.endsWith('/werden/api/account/oidc/refresh') && c.method === 'POST')).toBe(true)
+  })
+
   it('polls account/state while OIDC login is pending and switches to the authenticated card automatically', async () => {
     const { calls, completeLogin } = mockBridgeFetch(OIDC_UNAUTH_STATE)
     const { sidebar, stage } = await mountWithAccount(OIDC_UNAUTH_STATE)
@@ -302,6 +386,30 @@ describe('OIDC research account UI end-to-end surface wiring', () => {
     expect(statePolls.length).toBeGreaterThan(0)
     // Tokens never belong to the renderer snapshot.
     expect(JSON.stringify(completeLogin())).not.toMatch(/access_token|refresh_token|id_token/)
+  })
+
+  it('refreshes account/state when the window regains focus and reflects the account after browser login', async () => {
+    const { calls, completeLogin } = mockBridgeFetch(OIDC_UNAUTH_STATE)
+    const { sidebar } = await mountWithAccount(OIDC_UNAUTH_STATE)
+    const statePolls = () => calls.filter(c => c.url.endsWith('/werden/api/account/state')).length
+    const before = statePolls()
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+      await new Promise(resolve => setTimeout(resolve, 30))
+    })
+    // Window focus (e.g. returning from the system-browser login) re-reads the host account snapshot.
+    expect(statePolls()).toBeGreaterThan(before)
+
+    // The login completed while the window was in the background: the next focus shows the account in the sidebar.
+    completeLogin()
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+      await new Promise(resolve => setTimeout(resolve, 30))
+    })
+    await openUserMenu(sidebar)
+    const menu = document.querySelector<HTMLElement>('[data-slot="research-user-menu"]')!
+    expect(menu.querySelector('[data-slot="research-sidebar-account-badge"]')?.textContent).toBe('已登录')
+    expect(menu.textContent).toContain('lin@lab.edu.cn')
   })
 
   it('keeps registrationEnabled=true from the first snapshot and shows the register-capable login CTA (W264 F1)', async () => {

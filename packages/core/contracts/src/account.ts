@@ -33,7 +33,16 @@ export interface AccountOidcState {
    * Whether public self-registration is actually available in the IdP for this deployment. Defaults to false so the
    * UI never promises registration before Keycloak registration is enabled.
    */
+  /**
+   * Host capability: public self-registration is live in the IdP. Controls the login/register copy and whether the
+   * UI renders the 「注册科研账号」 entry, whose button triggers the host `oidc/register` PKCE flow (never a static URL).
+   */
   readonly registrationEnabled?: boolean
+  /**
+   * Reserved host capability for phone-code registration/login. Defaults to absent/false so the entry stays hidden;
+   * the UI only renders a disabled reserved slot when the host explicitly enables it.
+   */
+  readonly phoneVerificationEnabled?: boolean
   readonly accountConsoleUrl?: string
   readonly issuer?: string
   readonly startedAt?: string | null

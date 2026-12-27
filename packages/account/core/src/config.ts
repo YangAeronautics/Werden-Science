@@ -17,8 +17,20 @@ export interface AccountConfig {
   oidcScope: string
   /** Keycloak account console URL opened by 「管理科研账号（账户控制台）↗」. */
   oidcAccountConsoleUrl: string
-  /** Whether public self-registration is actually enabled in the IdP; defaults to false so the UI never promises it. */
+  /**
+   * Whether public self-registration is actually enabled in the IdP. Controls both the login/register copy and the
+   * 「注册科研账号」 entry (which starts the host `oidc/register` PKCE flow). The production realm has
+   * `registrationAllowed=true` with email verification, so this defaults to true; set false to hide the entry.
+   */
   oidcRegistrationEnabled: boolean
+  /**
+   * Internal registration endpoint base (Keycloak `/protocol/openid-connect/registrations`). It is NOT a clickable
+   * URL: the host appends fresh PKCE/state/nonce/redirect_uri parameters on every `beginRegistration()` call.
+   * An empty string derives the endpoint from `oidcIssuer`. Entry visibility is controlled by `oidcRegistrationEnabled`.
+   */
+  oidcRegistrationUrl: string
+  /** Reserved switch for phone-code registration/login; false keeps the UI entry hidden. */
+  oidcPhoneVerificationEnabled: boolean
   /** How long a started browser login stays pending before it fails with OIDC_TIMEOUT (ms). */
   oidcLoginTimeoutMs: number
   /** `system` opens the authorization URL in the OS browser; `none` leaves it pending (tests / manual fallback via authorizationUrl). */
@@ -36,7 +48,12 @@ export const DEFAULT_ACCOUNT_CONFIG: Readonly<AccountConfig> = Object.freeze({
   oidcCallbackPath: '/oidc/callback',
   oidcScope: 'openid profile email',
   oidcAccountConsoleUrl: 'https://accounts.werdenai.com/realms/werden/account/',
-  oidcRegistrationEnabled: false,
+  // The production realm has registrationAllowed=true (email + verification link), so registration is live.
+  oidcRegistrationEnabled: true,
+  // Keycloak's standard registrations endpoint (endpoint base only; PKCE parameters are appended per request).
+  // Empty string derives it from oidcIssuer.
+  oidcRegistrationUrl: 'https://accounts.werdenai.com/realms/werden/protocol/openid-connect/registrations',
+  oidcPhoneVerificationEnabled: false,
   oidcLoginTimeoutMs: 5 * 60 * 1_000,
   oidcBrowser: 'system',
   oidcRefreshSkewMs: 60_000,
@@ -71,7 +88,13 @@ export const Config: Schema<AccountConfig> = Schema.object({
     .description('Keycloak account console URL for 「管理科研账号（账户控制台）↗」.'),
   oidcRegistrationEnabled: Schema.boolean()
     .default(DEFAULT_ACCOUNT_CONFIG.oidcRegistrationEnabled)
-    .description('Whether public self-registration is enabled in Keycloak (registrationAllowed + SMTP). Defaults to false; only flip to true when registration is actually live.'),
+    .description('Whether public self-registration is live in the IdP (registrationAllowed + email verification). Controls the login/register copy and the 「注册科研账号」 entry; defaults to true for the production realm.'),
+  oidcRegistrationUrl: Schema.string()
+    .default(DEFAULT_ACCOUNT_CONFIG.oidcRegistrationUrl)
+    .description('Internal registration endpoint base (Keycloak /protocol/openid-connect/registrations); the host appends fresh PKCE/state/nonce parameters per request. Never exposed as a clickable URL; empty string derives it from oidcIssuer.'),
+  oidcPhoneVerificationEnabled: Schema.boolean()
+    .default(DEFAULT_ACCOUNT_CONFIG.oidcPhoneVerificationEnabled)
+    .description('Reserved switch for phone-code registration/login; false hides the entry, true renders it disabled until implemented.'),
   oidcLoginTimeoutMs: Schema.number()
     .min(10_000)
     .max(30 * 60 * 1_000)
@@ -121,6 +144,8 @@ export function resolveAccountConfig(input?: Partial<AccountConfig>): AccountCon
     oidcScope: (input?.oidcScope ?? DEFAULT_ACCOUNT_CONFIG.oidcScope).trim() || DEFAULT_ACCOUNT_CONFIG.oidcScope,
     oidcAccountConsoleUrl: normalizeBaseUrl(input?.oidcAccountConsoleUrl ?? DEFAULT_ACCOUNT_CONFIG.oidcAccountConsoleUrl),
     oidcRegistrationEnabled: input?.oidcRegistrationEnabled ?? DEFAULT_ACCOUNT_CONFIG.oidcRegistrationEnabled,
+    oidcRegistrationUrl: normalizeBaseUrl(input?.oidcRegistrationUrl ?? DEFAULT_ACCOUNT_CONFIG.oidcRegistrationUrl),
+    oidcPhoneVerificationEnabled: input?.oidcPhoneVerificationEnabled ?? DEFAULT_ACCOUNT_CONFIG.oidcPhoneVerificationEnabled,
     oidcLoginTimeoutMs: input?.oidcLoginTimeoutMs ?? DEFAULT_ACCOUNT_CONFIG.oidcLoginTimeoutMs,
     oidcBrowser: input?.oidcBrowser === 'none' ? 'none' : 'system',
     oidcRefreshSkewMs: input?.oidcRefreshSkewMs ?? DEFAULT_ACCOUNT_CONFIG.oidcRefreshSkewMs,
