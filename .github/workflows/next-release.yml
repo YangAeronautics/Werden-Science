@@ -18,9 +18,9 @@ name: Next Release
 # Release, skipped in dry-run). The distribution tool plans for the platform
 # it runs on, so the prebuilt commit must be built on Windows.
 
+# Scheduled runs were removed on 2026-12-27 (W687): the team no longer runs
+# Next/Stable releases; this workflow is manual (workflow_dispatch) only.
 on:
-  schedule:
-    - cron: '0 2 * * *'
   workflow_dispatch:
     inputs:
       force:
