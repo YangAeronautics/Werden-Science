@@ -200,6 +200,39 @@ describe('stable-release.yml npm-publish job contract', () => {
     expect(runs).toContain("'npm '+process.argv[1]+' < 11.5.1'")
   })
 
+  // Run the guard itself (the shell before `npm --version`) with controlled env.
+  // Spawning bash costs seconds on Windows runners/dev boxes, hence the explicit timeouts.
+  const guardStep = job.steps.find(step => step.name === 'Refuse long-lived npm tokens; check npm CLI')
+  const guard = (guardStep?.run ?? '').split('npm_version=')[0] + 'echo GUARD_PASS\n'
+  const runGuard = (env: Record<string, string>) => {
+    const clean = Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== 'NPM_TOKEN' && key !== 'NODE_AUTH_TOKEN'))
+    return spawnSync('bash', ['-c', guard], { encoding: 'utf8', env: { ...clean, ...env } })
+  }
+
+  it('lets the setup-node NODE_AUTH_TOKEN placeholder (or no token) through the guard', () => {
+    expect(guard).toContain('XXXXX-XXXXX-XXXXX-XXXXX')
+    for (const env of [{}, { NODE_AUTH_TOKEN: '' }, { NODE_AUTH_TOKEN: 'XXXXX-XXXXX-XXXXX-XXXXX' }]) {
+      const res = runGuard(env)
+      expect(res.status, JSON.stringify(env)).toBe(0)
+      expect(res.stdout).toContain('GUARD_PASS')
+    }
+   }, 60_000)
+
+  it('refuses any other NODE_AUTH_TOKEN and any NPM_TOKEN', () => {
+    for (const env of [
+      { NODE_AUTH_TOKEN: 'npm_abcdefghijklmnopqrstuvwxyz0123456789' },
+      { NODE_AUTH_TOKEN: 'XXXXX-XXXXX-XXXXX-XXXXX ' },
+      { NPM_TOKEN: 'npm_abcdefghijklmnopqrstuvwxyz0123456789' },
+      { NPM_TOKEN: 'XXXXX-XXXXX-XXXXX-XXXXX' },
+      { NPM_TOKEN: 'npm_x', NODE_AUTH_TOKEN: 'XXXXX-XXXXX-XXXXX-XXXXX' },
+    ]) {
+      const res = runGuard(env)
+      expect(res.status, JSON.stringify(Object.keys(env))).toBe(1)
+      expect(res.stdout).toContain('refusing to run with a long-lived npm token')
+      expect(res.stdout).not.toContain('GUARD_PASS')
+    }
+   }, 60_000)
+
   it('dry-run publishes nothing; real publish uses --provenance --access public on the Release tarballs', () => {
     expect(runs).toContain('npm publish "$dir/$tarball" --dry-run --provenance --access public --tag latest')
     expect(runs).toContain('npm publish "$dir/$tarball" --provenance --access public --tag latest')

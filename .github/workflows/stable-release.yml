@@ -753,7 +753,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ -n "${NPM_TOKEN:-}" ] || [ -n "${NODE_AUTH_TOKEN:-}" ]; then
+          # setup-node with registry-url exports this fixed placeholder (not a
+          # credential); OIDC trusted publishing replaces it. Anything else is refused.
+          if [ -n "${NPM_TOKEN:-}" ] || { [ -n "${NODE_AUTH_TOKEN:-}" ] && [ "${NODE_AUTH_TOKEN}" != "XXXXX-XXXXX-XXXXX-XXXXX" ]; }; then
             echo "::error::refusing to run with a long-lived npm token; OIDC trusted publishing must be the only npm credential"
             exit 1
           fi
