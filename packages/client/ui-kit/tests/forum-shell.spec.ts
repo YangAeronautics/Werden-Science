@@ -250,13 +250,32 @@ describe('ForumShell (fixture replay) — F1 read-only shell', () => {
     expect(q('[data-slot="forum-post-actions"] [data-testid="like-slot"]')).not.toBeNull()
     expect(all('[data-slot="forum-post-actions"]')).toHaveLength(3)
 
-    // The stub slot set is empty; the shell stays read-only.
-    expect(Object.keys(createForumSocialSlots())).toEqual([])
+    // F3 fills the social slots; the shell itself stays read-only until they are injected.
+    expect(Object.keys(createForumSocialSlots()).sort()).toEqual(['HeaderNotifications', 'PostActions', 'Profile', 'UserCard'])
 
     await mount(React.createElement(ForumUnavailable))
     expect(q('[data-slot="forum-unavailable"]')).not.toBeNull()
     expect(container.textContent).toContain('社区论坛组件未启用')
     expect(container.textContent).toContain('werden-forum')
+  })
+
+  it('forwards shell navigation into the social slots (notification → discussion, UserCard → profile)', async () => {
+    const social: ForumSocialSlots = {
+      HeaderNotifications: ({ onOpenDiscussion }) => React.createElement('button', {
+        'data-testid': 'open-from-notification',
+        onClick: () => onOpenDiscussion?.(24),
+      }, 'notification'),
+      UserCard: ({ user, onOpenProfile, children }) => React.createElement('span', { 'data-testid': 'usercard-slot', 'data-user': user.id }, children, React.createElement('button', { 'data-testid': 'open-profile', onClick: () => onOpenProfile?.(15) }, 'profile')),
+    }
+    await mountFixture(makeForumFixture(), { social })
+    expect(q('[data-slot="forum-header-actions"] [data-testid="open-from-notification"]')).not.toBeNull()
+    await click(q('[data-testid="open-from-notification"]'))
+    expect(q('[data-slot="forum-screen"]')?.getAttribute('data-screen')).toBe('detail')
+    expect(q('[data-slot="forum-hero-title"]')?.textContent).toBe('Werden Science v0.2.0 已发布')
+    expect(all('[data-testid="usercard-slot"]').length).toBeGreaterThan(0)
+    await click(q('[data-testid="usercard-slot"] [data-testid="open-profile"]'))
+    expect(q('[data-slot="forum-screen"]')?.getAttribute('data-screen')).toBe('profile')
+    expect(container.textContent).toContain('用户资料页暂未启用')
   })
 
   it('keeps the frozen F1 anchor contract unique where it must be', async () => {

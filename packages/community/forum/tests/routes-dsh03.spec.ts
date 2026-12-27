@@ -58,8 +58,9 @@ function makeMockFetch(): ForumFetch {
   let lastReadPostNumber: number | null = null
   let subscription: 'follow' | 'ignore' | null = null
   const tags = [
-    { type: 'tags', id: '1', attributes: { name: '官方公告', slug: 'announcements', color: '#1e3657', icon: 'fas fa-bullhorn', isPrimary: true, isHidden: false, discussionCount: 1, description: null, position: 1 } },
-    { type: 'tags', id: '2', attributes: { name: '已解决', slug: 'solved', color: 'not-a-color', icon: null, isPrimary: false, isHidden: false, discussionCount: 0, description: '已解决', position: 7 } },
+    { type: 'tags', id: '1', attributes: { name: '官方公告', slug: 'announcements', color: '#1e3657', icon: 'fas fa-bullhorn', isPrimary: true, isHidden: false, discussionCount: 1, description: null, position: 1, canStartDiscussion: false, canAddToDiscussion: false } },
+    { type: 'tags', id: '2', attributes: { name: '已解决', slug: 'solved', color: 'not-a-color', icon: null, isPrimary: false, isHidden: false, discussionCount: 0, description: '已解决', position: 7, canStartDiscussion: true, canAddToDiscussion: true } },
+    { type: 'tags', id: '3', attributes: { name: '未标明权限', slug: 'legacy', isPrimary: false, isHidden: false, discussionCount: 0, description: null, position: 9 } },
   ]
   const metaAttributes = {
     welcomeTitle: '欢迎来到 Werden Science 社区',
@@ -136,6 +137,24 @@ function makeMockFetch(): ForumFetch {
   if (url.pathname === '/api/posts' && method === 'GET') return json(200, { data: [], included: [], links: {} })
   if (url.pathname === '/api/posts' && method === 'POST') {
     return json(201, { data: { type: 'posts', id: '100', attributes: { number: 2, contentType: 'comment', contentHtml: '<p>reply</p>', canEdit: true, canDelete: false, canHide: true } } })
+  }
+  const postMatch = /^\/api\/posts\/(\d+)$/.exec(url.pathname)
+  if (postMatch !== null) {
+    if (method === 'PATCH') {
+      const content = String((body?.data?.attributes as { content?: string } | undefined)?.content ?? '')
+      return json(200, { data: { type: 'posts', id: postMatch[1], attributes: {} } })
+    }
+    if (method === 'GET') {
+      return json(200, {
+        data: {
+          type: 'posts', id: postMatch[1],
+          attributes: { number: 2, contentType: 'comment', contentHtml: `<p>${url.searchParams.get('edited') ?? 'edited'}</p>`, content: 'edited body', editedAt: '2026-12-27T00:00:00Z', canEdit: true, canDelete: true, canLike: true, canFlag: false, isApproved: true, likesCount: 0 },
+          relationships: { user: { data: { type: 'users', id: '7' } } },
+        },
+        included: [{ type: 'users', id: '7', attributes: { username: 'w219_p1_new', displayName: 'w219_p1_new', avatarUrl: null } }],
+      })
+    }
+    if (method === 'DELETE') return json(200, {})
   }
   return json(404, { errors: [{ status: '404', code: 'not_found' }] })
   }
@@ -299,10 +318,18 @@ it('serves F1 shell routes: tags, read markers, mark-all-read and PATCH discussi
     const tags = await f.request('/tags')
     expect(tags.status).toBe(200)
     const tagBody = await tags.json() as { items: Array<Record<string, unknown>> }
-    expect(tagBody.items).toHaveLength(2)
-    expect(tagBody.items[0]).toMatchObject({ id: 1, name: '官方公告', slug: 'announcements', color: '#1e3657', isPrimary: true, discussionCount: 1 })
-    // A non-hex colour never reaches the renderer.
-    expect(tagBody.items[1]).toMatchObject({ id: 2, color: null, isPrimary: false, description: '已解决' })
+    expect(tagBody.items).toHaveLength(3)
+    expect(tagBody.items[0]).toMatchObject({
+      id: 1, name: '官方公告', slug: 'announcements', color: '#1e3657', isPrimary: true, discussionCount: 1,
+      canStartDiscussion: false, canAddToDiscussion: false,
+    })
+    // A non-hex colour never reaches the renderer; per-actor tag permissions are passed through.
+    expect(tagBody.items[1]).toMatchObject({
+      id: 2, color: null, isPrimary: false, description: '已解决',
+      canStartDiscussion: true, canAddToDiscussion: true,
+    })
+    // Payloads that omit the flags (older fixtures) stay selectable; the server still enforces the permission.
+    expect(tagBody.items[2]).toMatchObject({ id: 3, canStartDiscussion: true, canAddToDiscussion: true })
 
     const read = await f.post('/discussions/1/read', { lastReadPostNumber: 2 })
     expect(read.status).toBe(200)
@@ -344,6 +371,41 @@ it('serves F1 shell routes: tags, read markers, mark-all-read and PATCH discussi
     const following = await f.request('/discussions?subscription=following&limit=5')
     expect(following.status).toBe(200)
     expect(await following.json()).toMatchObject({ items: [] })
+  } finally {
+    await f.close()
+  }
+})
+
+it('serves F2 write routes: PATCH and DELETE own posts', async () => {
+  const f = await fixture()
+  try {
+    await f.post('/session', {})
+    const jsonHeaders = { 'content-type': 'application/json' }
+
+    const edited = await f.request('/posts/100', { method: 'PATCH', headers: jsonHeaders, body: JSON.stringify({ content: 'edited body' }) })
+    expect(edited.status).toBe(200)
+    expect(await edited.json()).toMatchObject({
+      post: { id: 100, rawContent: 'edited body', canEdit: true, canDelete: true, canLike: true, author: { id: 7, username: 'w219_p1_new' } },
+    })
+
+    const empty = await f.request('/posts/100', { method: 'PATCH', headers: jsonHeaders, body: JSON.stringify({ content: '   ' }) })
+    expect(empty.status).toBe(400)
+    expect(await empty.json()).toMatchObject({ code: 'FORUM_INVALID_CONTENT' })
+
+    const tooLong = await f.request('/posts/100', { method: 'PATCH', headers: jsonHeaders, body: JSON.stringify({ content: 'x'.repeat(64 * 1024) }) })
+    expect(tooLong.status).toBe(413)
+
+    const removed = await f.request('/posts/100', { method: 'DELETE' })
+    expect(removed.status).toBe(200)
+    expect(await removed.json()).toEqual({ ok: true })
+
+    const badId = await f.request('/posts/abc', { method: 'DELETE' })
+    expect(badId.status).toBe(400)
+    expect(await badId.json()).toMatchObject({ code: 'FORUM_INVALID_ID' })
+
+    const noBody = await f.request('/posts/100', { method: 'PATCH' })
+    expect(noBody.status).toBe(400)
+    expect(await noBody.json()).toMatchObject({ code: 'FORUM_INVALID_CONTENT' })
   } finally {
     await f.close()
   }

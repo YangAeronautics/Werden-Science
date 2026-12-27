@@ -30,8 +30,47 @@ describe('forum contentHtml sanitizer (DESIGN §3)', () => {
     const root = rootOf(html)
     expect(root.querySelectorAll('script')).toHaveLength(0)
     const code = root.querySelector('pre > code')
-    expect(code?.getAttribute('class')).toBe('language-bash')
+    expect(code?.classList.contains('language-bash')).toBe(true)
+    expect(code?.classList.contains('hljs')).toBe(true)
+    expect(code?.getAttribute('data-highlighted')).toBe('yes')
     expect(code?.textContent).toBe('echo "hello forum"')
+    // D4: locally highlighted with the hljs span structure (post 24 no longer gets a mask).
+    expect(code?.querySelector('span.hljs-built_in, span.hljs-keyword, span.hljs-string') ?? null).not.toBeNull()
+    expect(html).toContain('hljs-built_in')
+  })
+
+  it('highlights code locally with highlight.js and leaves unknown/long/injected blocks plain', () => {
+    const python = sanitizeForumHtml('<pre><code class="language-python">def greet(name):\n    return f"hi {name}"</code></pre>').html ?? ''
+    expect(python).toContain('hljs-keyword')
+    expect(python).toContain('data-highlighted="yes"')
+
+    const alias = sanitizeForumHtml('<pre><code class="language-js">const x = 1</code></pre>').html ?? ''
+    expect(alias).toContain('hljs-keyword')
+    expect(alias).toContain('hljs-number')
+
+    const unknown = sanitizeForumHtml('<pre><code class="language-unknownlang">x = 1</code></pre>').html ?? ''
+    expect(unknown).toContain('data-highlighted="no"')
+    expect(unknown).not.toContain('hljs-keyword')
+    expect(unknown).not.toContain('class="language-unknownlang hljs"')
+
+    const injected = sanitizeForumHtml('<pre><code class="language-&quot;&gt;&lt;img src=x onerror=alert(1)&gt;">x = 1</code></pre>').html ?? ''
+    expect(injected).not.toContain('<img')
+    expect(injected).not.toContain('onerror')
+    expect(injected).toContain('data-highlighted="no"')
+
+    const longCode = sanitizeForumHtml(`<pre><code class="language-python">${'x = 1\n'.repeat(4000)}</code></pre>`).html ?? ''
+    expect(longCode).toContain('data-highlighted="no"')
+    expect(longCode).not.toContain('span class="hljs-')
+
+    // Inline code is never highlighted.
+    const inline = sanitizeForumHtml('<p><code>const x = 1</code></p>').html ?? ''
+    expect(inline).not.toContain('data-highlighted')
+    expect(inline).not.toContain('hljs-keyword')
+
+    // Script text inside the code block stays escaped literal text, never executed markup.
+    const attack = sanitizeForumHtml('<pre><code class="language-html">&lt;script&gt;alert(1)&lt;/script&gt;</code></pre>').html ?? ''
+    expect(attack).toContain('hljs-tag')
+    expect(attack).not.toContain('<script>alert(1)</script>')
   })
 
   it('de-links javascript:/data:/vbscript: URLs but keeps the anchor text', () => {

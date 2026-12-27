@@ -107,6 +107,11 @@ export { forumHttp, forumErrorMessage, isForumClientError } from './forum/forum-
 export type { ForumClientError } from './forum/forum-http.ts'
 export { sanitizeForumHtml, isAllowedForumImageUrl } from './forum/forum-sanitize.ts'
 export type { ForumSanitizeResult } from './forum/forum-sanitize.ts'
+export { ForumComposer, FORUM_EMOJI } from './forum/forum-composer.tsx'
+export type { ForumComposerMode, ForumComposerProps, ForumComposerSubmit } from './forum/forum-composer.tsx'
+export { ForumConfirmDialog } from './forum/forum-dialog.tsx'
+export type { ForumConfirmDialogProps } from './forum/forum-dialog.tsx'
+export { FORUM_HIGHLIGHT, FORUM_HIGHLIGHT_MAX_CHARS, highlightForumCodeBlocks, resolveForumLanguage } from './forum/forum-highlight.ts'
 export type {
   ForumBootstrapDto,
   ForumDiscussionDetailDto,

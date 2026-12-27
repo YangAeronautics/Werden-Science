@@ -24,6 +24,10 @@ export interface ForumTagDto {
   readonly discussionCount: number
   readonly description: string | null
   readonly position?: number | null | undefined
+  /** Flarum tag permission for the current actor (`tag{id}.startDiscussion`): may start a discussion with this tag. */
+  readonly canStartDiscussion: boolean
+  /** Flarum tag permission for the current actor: may add this tag to an existing discussion. */
+  readonly canAddToDiscussion: boolean
 }
 
 export type ForumSubscription = 'follow' | 'ignore' | null
@@ -59,6 +63,8 @@ export interface ForumPostDto {
   readonly number: number | null
   readonly contentType: string
   readonly contentHtml: string | null
+  /** Raw Markdown source for editing when the actor may edit (Flarum exposes it only to editors). */
+  readonly rawContent: string | null
   readonly createdAt: string | null
   readonly editedAt: string | null
   readonly canEdit: boolean | null
@@ -251,7 +257,7 @@ function indexIncluded(json: JsonRecord): IncludedIndex {
   return { users, tags, flags }
 }
 
-function userDto(node: JsonRecord): ForumUserDto {
+export function userDto(node: JsonRecord): ForumUserDto {
   const attributes = isRecord(node.attributes) ? node.attributes : {}
   const id = num(node.id)
   if (id === null) throw malformed('user id')
@@ -293,6 +299,10 @@ function tagDto(node: JsonRecord): ForumTagDto | null {
     discussionCount: num(attributes.discussionCount) ?? 0,
     description: description !== null && description.trim() !== '' ? description : null,
     position: num(attributes.position),
+    // Flarum computes these per actor. If an older payload omits them, keep the
+    // previous behaviour (selectable) — the server still enforces the permission.
+    canStartDiscussion: bool(attributes.canStartDiscussion) ?? true,
+    canAddToDiscussion: bool(attributes.canAddToDiscussion) ?? true,
   }
 }
 
@@ -403,6 +413,7 @@ function normalizePostNode(item: unknown, index: IncludedIndex, currentUserId: n
     number: num(attributes.number),
     contentType: str(attributes.contentType) ?? 'comment',
     contentHtml: str(attributes.contentHtml),
+    rawContent: str(attributes.content),
     createdAt: str(attributes.createdAt),
     editedAt: str(attributes.editedAt),
     canEdit: bool(attributes.canEdit),
@@ -598,6 +609,11 @@ export function parseReplyBody(body: unknown): ForumReplyInput {
     throw new ForumError(400, 'FORUM_INVALID_CONTENT', 'content is too long.')
   }
   return { content: rawContent }
+}
+
+/** Validate `PATCH /posts/:id` (edit own post body; same limits as a reply). */
+export function parseUpdatePostBody(body: unknown): ForumReplyInput {
+  return parseReplyBody(body)
 }
 
 /** Validate `POST /discussions/:id/read` (`lastReadPostNumber` is 1-based). */

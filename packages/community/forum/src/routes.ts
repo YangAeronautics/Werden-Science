@@ -9,8 +9,11 @@ import {
   parseReadBody,
   parseReplyBody,
   parseUpdateDiscussionBody,
+  parseUpdatePostBody,
 } from './dto.ts'
 import type { ForumService } from './service.ts'
+import { ForumSocialService } from './social-service.ts'
+import { parseFlagBody, parseLikeBody, parseNotificationId } from './social-dto.ts'
 
 export const FORUM_ROUTE_PREFIX = '/werden/api/forum'
 const MAX_BODY_BYTES = 64 * 1024
@@ -76,6 +79,14 @@ async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknow
   return parsed as Record<string, unknown>
 }
 
+function safeDecodeSegment(raw: string): string {
+  try {
+    return decodeURIComponent(raw)
+  } catch (cause) {
+    throw new ForumError(400, 'FORUM_INVALID_ID', 'Invalid path segment.', { cause })
+  }
+}
+
 /**
  * Register the owner-only `/werden/api/forum/*` bridge on the DSH webServer.
  *
@@ -93,6 +104,7 @@ export function registerForumRoutes(ctx: Context, service: ForumService, apiBase
   }
 
   const lifetime = new AbortController()
+  const social = new ForumSocialService(service)
 
   const handler = async (req: IncomingMessage, res: ServerResponse, peer?: PeerLike): Promise<void> => {
     const close = new AbortController()
@@ -208,6 +220,85 @@ export function registerForumRoutes(ctx: Context, service: ForumService, apiBase
         const body = await readJsonBody(req)
         const input = parseReadBody(body)
         sendJson(res, 200, await service.markRead(id, input.lastReadPostNumber))
+        return
+      }
+
+      const postMatch = /^\/posts\/([^/]+)$/.exec(route)
+      if (postMatch !== null && method === 'PATCH') {
+        const id = parsePositiveId(postMatch[1] ?? '')
+        const body = await readJsonBody(req)
+        const input = parseUpdatePostBody(body)
+        sendJson(res, 200, { post: await service.updatePost(id, input.content) })
+        return
+      }
+      if (postMatch !== null && method === 'DELETE') {
+        const id = parsePositiveId(postMatch[1] ?? '')
+        await service.deletePost(id)
+        sendJson(res, 200, { ok: true })
+        return
+      }
+
+      // ---- F3 social & notifications (append-only; no write cooldown) ----------------------
+
+      const likeMatch = /^\/posts\/([^/]+)\/like$/.exec(route)
+      if (likeMatch !== null && method === 'POST') {
+        const id = parsePositiveId(likeMatch[1] ?? '')
+        const input = parseLikeBody(await readJsonBody(req))
+        sendJson(res, 200, await social.likePost(id, input))
+        return
+      }
+
+      const flagMatch = /^\/posts\/([^/]+)\/flag$/.exec(route)
+      if (flagMatch !== null && method === 'POST') {
+        const id = parsePositiveId(flagMatch[1] ?? '')
+        const input = parseFlagBody(await readJsonBody(req))
+        sendJson(res, 200, await social.flagPost(id, input))
+        return
+      }
+
+      if (method === 'GET' && route === '/notifications') {
+        const offset = parsePositiveIntegerParam(url.searchParams.get('offset'), 0, 0, 1_000_000)
+        const limit = parsePositiveIntegerParam(url.searchParams.get('limit'), 20, 1, 50)
+        sendJson(res, 200, await social.notifications({ offset, limit }))
+        return
+      }
+
+      if (method === 'POST' && route === '/notifications/read') {
+        await readJsonBody(req)
+        sendJson(res, 200, await social.markAllNotificationsRead())
+        return
+      }
+
+      if (method === 'DELETE' && route === '/notifications') {
+        sendJson(res, 200, await social.clearNotifications())
+        return
+      }
+
+      const notificationReadMatch = /^\/notifications\/([^/]+)\/read$/.exec(route)
+      if (notificationReadMatch !== null && method === 'POST') {
+        const id = parseNotificationId(notificationReadMatch[1] ?? '')
+        await readJsonBody(req)
+        sendJson(res, 200, await social.markNotificationRead(id))
+        return
+      }
+
+      if (method === 'GET' && route === '/users/search') {
+        sendJson(res, 200, await social.searchUsers(url.searchParams.get('q') ?? ''))
+        return
+      }
+
+      const userPostsMatch = /^\/users\/([^/]+)\/posts$/.exec(route)
+      if (userPostsMatch !== null && method === 'GET') {
+        const id = parsePositiveId(safeDecodeSegment(userPostsMatch[1] ?? ''))
+        const offset = parsePositiveIntegerParam(url.searchParams.get('offset'), 0, 0, 1_000_000)
+        const limit = parsePositiveIntegerParam(url.searchParams.get('limit'), 20, 1, 50)
+        sendJson(res, 200, await social.userPosts(id, { offset, limit }))
+        return
+      }
+
+      const userMatch = /^\/users\/([^/]+)$/.exec(route)
+      if (userMatch !== null && method === 'GET') {
+        sendJson(res, 200, await social.getUser(safeDecodeSegment(userMatch[1] ?? '')))
         return
       }
 

@@ -33,10 +33,18 @@ const admin: ForumUserDto = {
   usesDefaultAvatar: true,
 }
 
+/** Default fixture tags are fully writable for the actor; tag-permission tests override the flags. */
 export const forumTags: ForumTagDto[] = [
-  { id: 1, name: '官方公告', slug: 'announcements', color: '#1e3657', icon: 'fas fa-bullhorn', isPrimary: true, isHidden: false, discussionCount: 1, description: null, position: 1 },
-  { id: 8, name: '学习文档', slug: 'docs', color: '#1e3657', icon: 'fas fa-book', isPrimary: true, isHidden: false, discussionCount: 7, description: '从安装到第一次检索，按主题整理的使用文档。', position: 8 },
-  { id: 7, name: '已解决', slug: 'solved', color: '#6b7a3a', icon: 'fas fa-check', isPrimary: false, isHidden: false, discussionCount: 0, description: null, position: 7 },
+  { id: 1, name: '官方公告', slug: 'announcements', color: '#1e3657', icon: 'fas fa-bullhorn', isPrimary: true, isHidden: false, discussionCount: 1, description: null, position: 1, canStartDiscussion: true, canAddToDiscussion: true },
+  { id: 8, name: '学习文档', slug: 'docs', color: '#1e3657', icon: 'fas fa-book', isPrimary: true, isHidden: false, discussionCount: 7, description: '从安装到第一次检索，按主题整理的使用文档。', position: 8, canStartDiscussion: true, canAddToDiscussion: true },
+  { id: 7, name: '已解决', slug: 'solved', color: '#6b7a3a', icon: 'fas fa-check', isPrimary: false, isHidden: false, discussionCount: 0, description: null, position: 7, canStartDiscussion: true, canAddToDiscussion: true },
+]
+
+/** Tags in the post-W644 restricted shape: 官方公告 (1) and 学习文档 (8) are Admin/Moderator only. */
+export const restrictedForumTags: ForumTagDto[] = [
+  { ...forumTags[0]!, canStartDiscussion: false, canAddToDiscussion: false },
+  { ...forumTags[1]!, canStartDiscussion: false, canAddToDiscussion: false },
+  forumTags[2]!,
 ]
 
 function baseDiscussion(overrides: Partial<ForumDiscussionDto> & { id: number; title: string }): ForumDiscussionDto {
@@ -107,6 +115,7 @@ export const forumDiscussions: ForumDiscussionDto[] = [
 function post(overrides: Partial<ForumPostDto> & { id: number; number: number; contentHtml: string }): ForumPostDto {
   return {
     contentType: 'comment',
+    rawContent: null,
     createdAt: '2026-12-25T05:00:00Z',
     editedAt: null,
     canEdit: false,

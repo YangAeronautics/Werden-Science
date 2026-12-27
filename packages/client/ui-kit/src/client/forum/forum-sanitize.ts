@@ -7,6 +7,7 @@
  * the two whitelisted hosts is fetched.
  */
 import createDOMPurify from 'dompurify'
+import { highlightForumCodeBlocks } from './forum-highlight.ts'
 
 const MAX_HTML_LENGTH = 200_000
 const FORUM_ORIGIN = 'https://community.werdenai.com'
@@ -201,7 +202,11 @@ export function sanitizeForumHtml(input: string | null | undefined): ForumSaniti
   cleanClasses(root)
   cleanAnchors(root)
   const blockedImages = cleanImages(root, doc)
-  const second = purify.sanitize(root.innerHTML, FORUM_PURIFY_CONFIG)
+  // D4: after sanitizing, colour `pre > code` with the locally bundled highlight.js.
+  // highlight.js only reads textContent and emits escaped `span.hljs-*`.
+  highlightForumCodeBlocks(root)
+  // Defence in depth: `data-highlighted` is the only data attribute added after the first pass.
+  const second = purify.sanitize(root.innerHTML, { ...FORUM_PURIFY_CONFIG, ADD_ATTR: ['data-highlighted'] })
   return { html: second, tooLarge: false, blockedImages }
 }
 

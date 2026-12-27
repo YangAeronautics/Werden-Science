@@ -393,6 +393,11 @@ export class ForumService {
     }
   }
 
+  /** Public accessor for the cached linked forum user id (F3 social DTO derivation: `liked`). */
+  async currentUserId(): Promise<number | null> {
+    return await this.#currentUserId()
+  }
+
   /** Exchange and return only the renderer-safe session payload. */
   async startSession(): Promise<ForumSessionResultDto> {
     const exchanged = await this.exchangeSession()
@@ -597,6 +602,23 @@ export class ForumService {
   async deleteDiscussion(id: number): Promise<void> {
     if (!Number.isSafeInteger(id) || id <= 0) throw new ForumError(400, 'FORUM_INVALID_ID', 'Invalid discussion id.')
     await this.flarumFetch(`/api/discussions/${id}`, { method: 'DELETE' })
+  }
+
+  /** Edit one of your own posts; re-reads the post so `contentHtml`/`editedAt` come from Flarum. */
+  async updatePost(id: number, content: string): Promise<ForumPostDto> {
+    if (!Number.isSafeInteger(id) || id <= 0) throw new ForumError(400, 'FORUM_INVALID_ID', 'Invalid post id.')
+    await this.flarumFetch(`/api/posts/${id}`, {
+      method: 'PATCH',
+      data: { data: { type: 'posts', id: String(id), attributes: { content } } },
+    })
+    const full = await this.flarumFetch(`/api/posts/${id}`, { query: { include: 'user' } })
+    return normalizePost(full, await this.#currentUserId())
+  }
+
+  /** Delete one of your own posts (Flarum decides soft delete vs hide by permission). */
+  async deletePost(id: number): Promise<void> {
+    if (!Number.isSafeInteger(id) || id <= 0) throw new ForumError(400, 'FORUM_INVALID_ID', 'Invalid post id.')
+    await this.flarumFetch(`/api/posts/${id}`, { method: 'DELETE' })
   }
 
   /**

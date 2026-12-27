@@ -1,6 +1,6 @@
-import { useMemo, type MouseEvent } from 'react'
-import { ChevronLeft, RotateCw } from 'lucide-react'
-import type { ForumDiscussionDetailDto, ForumPostDto } from './forum-types.ts'
+import { useMemo, type MouseEvent, type ReactNode } from 'react'
+import { ChevronLeft, MessageSquare, RotateCw } from 'lucide-react'
+import type { ForumDiscussionDetailDto, ForumPostDto, ForumSubscription } from './forum-types.ts'
 import { formatAbsoluteDate, formatRelativeTime } from './forum-time.ts'
 import { forumErrorMessage } from './forum-http.ts'
 import { sanitizeForumHtml } from './forum-sanitize.ts'
@@ -20,10 +20,17 @@ export interface ForumPostProps {
   readonly social?: ForumSocialSlots | undefined
   readonly onInternalLink?: ((link: ForumInternalLink) => void) | undefined
   readonly onRequireLogin: () => void
+  readonly onReply?: ((post: ForumPostDto) => void) | undefined
+  readonly onEditPost?: ((post: ForumPostDto) => void) | undefined
+  readonly onDeletePost?: ((post: ForumPostDto) => void) | undefined
+  readonly onOpenProfile?: ((userId: number) => void) | undefined
+  /** Set when a tag of the discussion denies `addToDiscussion`: reply is disabled with this reason. */
+  readonly replyDisabledReason?: string | null | undefined
 }
 
 /** The only place in the shell that inserts post HTML (DOMPurify output, §3.1). */
-export function ForumPostView({ post, discussion, authenticated, nowMs, social, onInternalLink, onRequireLogin }: ForumPostProps) {
+export function ForumPostView({ post, discussion, authenticated, nowMs, social, onInternalLink, onRequireLogin, onReply, onEditPost, onDeletePost, onOpenProfile, replyDisabledReason }: ForumPostProps) {
+  const replyBlocked = replyDisabledReason !== null && replyDisabledReason !== undefined
   const safe = useMemo(() => sanitizeForumHtml(post.contentHtml), [post.contentHtml])
   const deleted = post.isHidden === true
   const pending = post.isApproved === false
@@ -81,8 +88,23 @@ export function ForumPostView({ post, discussion, authenticated, nowMs, social, 
       data-deleted="false"
     >
       <header className="forum-post-header" data-slot="forum-post-header">
-        <ForumAvatar user={post.author} className="forum-post-avatar" />
-        <span className="forum-post-author" data-slot="forum-post-author">{post.author?.displayName ?? '已注销用户'}</span>
+        {(() => {
+          const UserCardSlot = social?.UserCard
+          const authorNode = (
+            <>
+              <ForumAvatar user={post.author} className="forum-post-avatar" />
+              <span className="forum-post-author" data-slot="forum-post-author">{post.author?.displayName ?? '已注销用户'}</span>
+            </>
+          )
+          if (UserCardSlot !== undefined && post.author !== null) {
+            return (
+              <UserCardSlot user={post.author} {...(onOpenProfile === undefined ? {} : { onOpenProfile })}>
+                {authorNode}
+              </UserCardSlot>
+            )
+          }
+          return authorNode
+        })()}
         <span className="forum-post-meta" data-slot="forum-post-meta">
           <time dateTime={post.createdAt ?? undefined} title={formatAbsoluteDate(post.createdAt)}>{formatRelativeTime(post.createdAt, nowMs) || '刚刚'}</time>
           {post.editedAt !== null && <span data-slot="forum-post-edited">已编辑</span>}
@@ -102,9 +124,35 @@ export function ForumPostView({ post, discussion, authenticated, nowMs, social, 
           <p className="forum-empty-text">内容渲染失败，请到线上论坛查看。</p>
         )}
       </div>
-      {Actions !== undefined && (
+      {(Actions !== undefined || (authenticated && discussion !== null && (discussion.canReply !== false || replyBlocked || post.canEdit === true || post.canDelete === true))) && (
         <div className="forum-post-actions" data-slot="forum-post-actions">
-          <Actions post={post} discussion={discussion} authenticated={authenticated} onRequireLogin={onRequireLogin} />
+          {authenticated && discussion !== null && discussion.isLocked !== true && (discussion.canReply !== false || replyBlocked) && (
+            <button
+              type="button"
+              className="forum-text-button"
+              data-slot="forum-post-reply"
+              data-reply-disabled={replyBlocked ? 'true' : 'false'}
+              disabled={replyBlocked}
+              title={replyBlocked ? replyDisabledReason ?? undefined : undefined}
+              onClick={() => onReply?.(post)}
+            >
+              <MessageSquare size={13} aria-hidden="true" />回复
+            </button>
+          )}
+          {Actions !== undefined && (
+            <Actions
+              post={post}
+              discussion={discussion}
+              authenticated={authenticated}
+              onRequireLogin={onRequireLogin}
+            />
+          )}
+          {authenticated && post.canEdit === true && (
+            <button type="button" className="forum-text-button" data-slot="forum-post-edit" onClick={() => onEditPost?.(post)}>编辑</button>
+          )}
+          {authenticated && post.canDelete === true && (
+            <button type="button" className="forum-text-button" data-slot="forum-post-delete" onClick={() => onDeletePost?.(post)}>删除</button>
+          )}
         </div>
       )}
     </article>
@@ -125,6 +173,17 @@ export interface ForumDetailScreenProps {
   readonly onTagClick: (slug: string) => void
   readonly onInternalLink: (link: ForumInternalLink) => void
   readonly onRequireLogin: () => void
+  readonly onReply?: ((post: ForumPostDto | null) => void) | undefined
+  readonly onEditPost?: ((post: ForumPostDto) => void) | undefined
+  readonly onDeletePost?: ((post: ForumPostDto) => void) | undefined
+  readonly onEditDiscussion?: (() => void) | undefined
+  readonly onDeleteDiscussion?: (() => void) | undefined
+  readonly onSubscriptionChange?: ((next: ForumSubscription) => void) | undefined
+  readonly subscriptionBusy?: boolean | undefined
+  readonly onOpenProfile?: ((userId: number) => void) | undefined
+  readonly replyComposer?: ReactNode
+  /** Tag-based reply restriction (`canAddToDiscussion === false`): disables reply with a reason. */
+  readonly replyDisabledReason?: string | null | undefined
 }
 
 export function ForumDetailScreen(props: ForumDetailScreenProps) {
@@ -153,6 +212,7 @@ export function ForumDetailScreen(props: ForumDetailScreenProps) {
   }
 
   const { discussion, posts } = detail
+  const replyBlocked = props.replyDisabledReason !== null && props.replyDisabledReason !== undefined
   const visibleTags = discussion.tags.filter(tag => !tag.isHidden)
   const lastRead = props.initialLastRead !== undefined ? props.initialLastRead : discussion.lastReadPostNumber
   const lastPostNumber = discussion.lastPostNumber ?? posts.length
@@ -186,6 +246,42 @@ export function ForumDetailScreen(props: ForumDetailScreenProps) {
             <span>发布于 {formatRelativeTime(discussion.createdAt, nowMs) || '刚刚'}</span>
             <span>{discussion.commentCount} 条回复</span>
             {discussion.isLocked && <span>已锁定，暂不能回复</span>}
+            {authenticated && props.onSubscriptionChange !== undefined && (
+              <span
+                className="forum-subscription-toggle"
+                data-slot="forum-subscription-toggle"
+                data-state={discussion.subscription === 'follow' ? 'follow' : discussion.subscription === 'ignore' ? 'ignore' : 'none'}
+              >
+                {discussion.subscription === 'follow'
+                  ? (
+                      <button type="button" className="forum-text-button" data-subscription="none" disabled={props.subscriptionBusy === true} onClick={() => props.onSubscriptionChange?.(null)}>
+                        已关注 · 取消
+                      </button>
+                    )
+                  : discussion.subscription === 'ignore'
+                    ? (
+                        <button type="button" className="forum-text-button" data-subscription="none" disabled={props.subscriptionBusy === true} onClick={() => props.onSubscriptionChange?.(null)}>
+                          忽略中 · 取消
+                        </button>
+                      )
+                    : (
+                        <>
+                          <button type="button" className="forum-text-button" data-subscription="follow" disabled={props.subscriptionBusy === true} onClick={() => props.onSubscriptionChange?.('follow')}>
+                            关注
+                          </button>
+                          <button type="button" className="forum-text-button" data-subscription="ignore" disabled={props.subscriptionBusy === true} onClick={() => props.onSubscriptionChange?.('ignore')}>
+                            忽略
+                          </button>
+                        </>
+                      )}
+              </span>
+            )}
+            {authenticated && discussion.canRename === true && props.onEditDiscussion !== undefined && (
+              <button type="button" className="forum-text-button" data-slot="forum-edit-discussion" onClick={props.onEditDiscussion}>重命名 / 改标签</button>
+            )}
+            {authenticated && discussion.canDelete === true && props.onDeleteDiscussion !== undefined && (
+              <button type="button" className="forum-text-button" data-slot="forum-delete-discussion" onClick={props.onDeleteDiscussion}>删除讨论</button>
+            )}
           </div>
         </div>
       </section>
@@ -202,6 +298,11 @@ export function ForumDetailScreen(props: ForumDetailScreenProps) {
                 social={social}
                 onInternalLink={props.onInternalLink}
                 onRequireLogin={props.onRequireLogin}
+                onReply={props.onReply}
+                onEditPost={props.onEditPost}
+                onDeletePost={props.onDeletePost}
+                onOpenProfile={props.onOpenProfile}
+                replyDisabledReason={props.replyDisabledReason}
               />
               {showDivider && post.number === lastRead && (
                 <div className="forum-read-divider" data-slot="forum-read-divider">已读到这里</div>
@@ -209,6 +310,27 @@ export function ForumDetailScreen(props: ForumDetailScreenProps) {
             </div>
           ))}
         </div>
+        {authenticated && props.replyComposer !== undefined && (
+          <div className="forum-reply-composer" data-slot="forum-reply-composer">{props.replyComposer}</div>
+        )}
+        {authenticated && props.replyComposer === undefined && !discussion.isLocked && props.onReply !== undefined && (discussion.canReply !== false || replyBlocked) && (
+          <div className="forum-reply-cta" data-reply-disabled={replyBlocked ? 'true' : 'false'}>
+            <p className="forum-empty-text" data-slot={replyBlocked ? 'forum-reply-restricted-reason' : undefined}>
+              {replyBlocked ? props.replyDisabledReason : '参与这个话题的讨论。'}
+            </p>
+            <button
+              type="button"
+              className="forum-button-primary forum-reply-open"
+              data-slot="forum-reply-open"
+              data-reply-disabled={replyBlocked ? 'true' : 'false'}
+              disabled={replyBlocked}
+              title={replyBlocked ? props.replyDisabledReason ?? undefined : undefined}
+              onClick={() => props.onReply?.(null)}
+            >
+              回复
+            </button>
+          </div>
+        )}
         {!authenticated && (
           <div className="forum-reply-cta">
             <p className="forum-empty-text">登录科研账号后即可回复这个话题。</p>

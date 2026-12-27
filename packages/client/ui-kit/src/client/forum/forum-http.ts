@@ -65,6 +65,8 @@ export function forumErrorMessage(error: unknown): string {
       return '正文不能为空，且不超过 63000 字'
     case 'FORUM_INVALID_TAGS':
       return '标签选择不符合要求'
+    case 'FORUM_INVALID_FLAG_REASON':
+      return '请填写举报说明'
     case 'FORUM_INVALID_READ_POSITION':
       return '已读位置无效'
     case 'FORUM_NOT_FOUND':
