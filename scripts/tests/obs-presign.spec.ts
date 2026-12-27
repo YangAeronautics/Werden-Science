@@ -118,8 +118,20 @@ describe('windows-installer-publish.yml contract', () => {
     for (const m of src.matchAll(/obs:\/\/\$HWC_BUCKET\/\$(\w+)/g)) expect(['EXE_KEY', 'LATEST_KEY', 'POINTER_KEY', 'key']).toContain(m[1])
   })
 
+  it('removes the raw STS file on failure and keeps the obsutil config at 0600 in both credentialed jobs', () => {
+    expect(runs('stage-upload')).toContain(`trap '[ "$?" = 0 ] || rm -f "$RUNNER_TEMP/hwc-sts.json"' EXIT`)
+    expect(runs('publish')).toContain(`trap 'rm -f "$RUNNER_TEMP/hwc-sts.json"' EXIT`)
+    for (const job of ['stage-upload', 'publish']) {
+      const r = runs(job)
+      expect(r.indexOf('chmod 600 "$cfg"'), job).toBeGreaterThan(r.indexOf("'config','-i='"))
+    }
+  })
+
   it('refuses to overwrite a versioned installer and switches latest in order: versioned -> latest/ -> latest.json', () => {
     expect(runs('stage-upload')).toContain('versioned installers are never overwritten')
+    // Session credentials lack ListBucket (missing keys answer 403), so absence is checked anonymously.
+    expect(runs('stage-upload')).toContain("-w '%{http_code}' -I \"$OBS_PUBLIC_BASE/$EXE_KEY\"")
+    expect(src).not.toMatch(/obsutil" stat/)
     const p = runs('publish')
     const readBack = p.indexOf('curl -q --fail --silent --show-error --proto \'=https\' --retry 3 -o "$RUNNER_TEMP/versioned.exe"')
     const copyLatest = p.indexOf('"obs://$HWC_BUCKET/$EXE_KEY" "obs://$HWC_BUCKET/$LATEST_KEY"')

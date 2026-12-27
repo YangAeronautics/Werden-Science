@@ -136,7 +136,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          trap 'rm -f "$RUNNER_TEMP/hwc-sts-cfg.json"' EXIT
+          # Credentials are kept for the signing step on success and removed on any failure.
+          trap '[ "$?" = 0 ] || rm -f "$RUNNER_TEMP/hwc-sts.json"' EXIT
           node scripts/hwc-oidc-sts.mjs --audience "$HWC_OIDC_AUDIENCE" --out "$RUNNER_TEMP/hwc-sts.json" \
             --session-policy-prefix "$VERSIONED_DIR" --duration 3600 > "$RUNNER_TEMP/sts-meta.txt"
           grep -v '^::add-mask::' "$RUNNER_TEMP/sts-meta.txt" | tee "$RUNNER_TEMP/sts-meta.json"
@@ -146,19 +147,21 @@ jobs:
           ( umask 077; : > "$cfg" )
           node -e "const c=require(process.argv[1]); const {spawnSync}=require('child_process'); const r=spawnSync(process.argv[2],['config','-i='+c.access_key_id,'-k='+c.secret_access_key,'-t='+c.security_token,'-e=https://obs.'+process.env.HWC_REGION+'.myhuaweicloud.com','-config='+process.argv[3]],{stdio:['ignore','ignore','inherit']}); process.exit(r.status ?? 1)" \
             "$RUNNER_TEMP/hwc-sts.json" "$OBSUTIL" "$cfg"
+          chmod 600 "$cfg"
           echo "OBS_CFG=$cfg" >> "$GITHUB_ENV"
 
+      # The session has no ListBucket, so OBS answers 403 for a missing key; check anonymously instead.
+      # The bucket policy grants anonymous GetObject on every object, so 200 means it exists.
       - name: Refuse if the versioned installer already exists
         shell: bash
         run: |
           set -euo pipefail
-          if "$OBSUTIL" stat "obs://$HWC_BUCKET/$EXE_KEY" -config="$OBS_CFG" > "$RUNNER_TEMP/stat.log" 2>&1; then
-            echo "::error::$EXE_KEY already exists; versioned installers are never overwritten (use a new version or -rN)"; exit 1
-          fi
-          if ! grep -q '404' "$RUNNER_TEMP/stat.log"; then
-            echo "::error::could not confirm $EXE_KEY is absent:"; cat "$RUNNER_TEMP/stat.log"; exit 1
-          fi
-          echo "[PASS] $EXE_KEY is free"
+          code="$(curl -q --silent --proto '=https' -o /dev/null -w '%{http_code}' -I "$OBS_PUBLIC_BASE/$EXE_KEY")"
+          case "$code" in
+            200) echo "::error::$EXE_KEY already exists; versioned installers are never overwritten (use a new version or -rN)"; exit 1 ;;
+            403|404) echo "[PASS] $EXE_KEY is free (anonymous HEAD -> $code)" ;;
+            *) echo "::error::could not confirm $EXE_KEY is absent (anonymous HEAD -> $code)"; exit 1 ;;
+          esac
 
       - name: Sign and seal one PUT for the versioned installer
         shell: bash
@@ -342,6 +345,7 @@ jobs:
           ( umask 077; : > "$cfg" )
           node -e "const c=require(process.argv[1]); const {spawnSync}=require('child_process'); const r=spawnSync(process.argv[2],['config','-i='+c.access_key_id,'-k='+c.secret_access_key,'-t='+c.security_token,'-e=https://obs.'+process.env.HWC_REGION+'.myhuaweicloud.com','-config='+process.argv[3]],{stdio:['ignore','ignore','inherit']}); process.exit(r.status ?? 1)" \
             "$RUNNER_TEMP/hwc-sts.json" "$OBSUTIL" "$cfg"
+          chmod 600 "$cfg"
           echo "OBS_CFG=$cfg" >> "$GITHUB_ENV"
 
       - name: Write SHA256SUMS and installer-manifest.json next to the versioned installer (never overwrite)
@@ -351,11 +355,13 @@ jobs:
           set -euo pipefail
           for f in SHA256SUMS installer-manifest.json; do
             key="$VERSIONED_DIR/$f"
-            if "$OBSUTIL" stat "obs://$HWC_BUCKET/$key" -config="$OBS_CFG" > "$RUNNER_TEMP/stat-$f.log" 2>&1; then
-              echo "$key already exists; keeping it (versioned objects are immutable)"
-              continue
-            fi
-            grep -q '404' "$RUNNER_TEMP/stat-$f.log" || { echo "::error::could not confirm $key is absent"; cat "$RUNNER_TEMP/stat-$f.log"; exit 1; }
+            # Anonymous HEAD (see stage-upload): 200 = exists, 403/404 = absent.
+            code="$(curl -q --silent --proto '=https' -o /dev/null -w '%{http_code}' -I "$OBS_PUBLIC_BASE/$key")"
+            case "$code" in
+              200) echo "$key already exists; keeping it (versioned objects are immutable)"; continue ;;
+              403|404) ;;
+              *) echo "::error::could not confirm $key is absent (anonymous HEAD -> $code)"; exit 1 ;;
+            esac
             case "$f" in *.json) ct=application/json;; *) ct=text/plain;; esac
             "$OBSUTIL" cp "$RUNNER_TEMP/meta/$f" "obs://$HWC_BUCKET/$key" -config="$OBS_CFG" \
               -meta="Content-Type:$ct#Cache-Control:public, max-age=31536000, immutable" -f > "$RUNNER_TEMP/cp-$f.log" 2>&1 \
