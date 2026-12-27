@@ -90,4 +90,10 @@ describe('plugin manifest v2', () => {
     expect(() => previewPluginManifest(JSON.stringify({ ...pluginV2, setup: { credentials: ['API_KEY'] } }))).toThrow('密钥')
     expect(() => previewPluginManifest(JSON.stringify({ ...pluginV2, runtime: 'mcp' }))).toThrow('dsh-bundle')
   })
+  it('rejects an install package name that does not match the declared npm source', () => {
+    expect(() => previewPluginManifest(JSON.stringify({
+      ...pluginV2,
+      install: { packageName: '@other/calc', spec: '@other/calc@1.0.0' },
+    }))).toThrow('来源一致')
+  })
 })

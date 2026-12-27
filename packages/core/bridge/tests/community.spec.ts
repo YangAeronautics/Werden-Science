@@ -161,6 +161,20 @@ it('returns a normalized v2 preview with a one-time confirm ticket and keeps v1 
   store.clear()
 })
 
+it('rejects community preview of an unpinned v2 manifest and does not issue a ticket for secrets', async () => {
+  const store = new CommunityPluginPreviewStore()
+  const unpinned = pluginItem({ ...calcManifest, install: { packageName: '@lab/calc', spec: '@lab/calc@^1.0.0' } })
+  network.mockResolvedValueOnce(registry(unpinned.item)).mockResolvedValueOnce(new Response(unpinned.bytes))
+  await expect(store.preview(unpinned.item.id, unpinned.item.version, unpinned.item.sha256, signal))
+    .rejects.toMatchObject({ status: 422, code: 'INVALID_PLUGIN_MANIFEST' })
+  const secret = pluginItem({ ...calcManifest, description: 'sk-test-12345678901234567890' })
+  network.mockResolvedValueOnce(registry(secret.item)).mockResolvedValueOnce(new Response(secret.bytes))
+  const blocked = await store.preview(secret.item.id, secret.item.version, secret.item.sha256, signal)
+  expect(blocked).toMatchObject({ canConfirm: false, canInstall: false })
+  expect(blocked.previewToken).toBeUndefined()
+  store.clear()
+})
+
 it('rejects v2 entries missing kind or with kind-incompatible paths', async () => {
   const missing = { ...item } as Record<string, unknown>; delete missing.kind
   for (const bad of [missing, { ...item, kind: 'skill' }, { ...item, kind: 'plugin' }]) {

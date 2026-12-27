@@ -1,6 +1,6 @@
 # 智能体生态落地决断与验收边界
 
-2026-12-20 更新：科研能力市场扩展到 **Skill、智能体、插件** 三类统一视图，流程见 [`docs/community/README.md`](../community/README.md)。Skill 使用 `werden-skill.v1` 便携包，智能体使用 `werden-agent-bundle.v1` 数据包（均为版本化、最大 180 KiB，不自动执行包内代码或包含 MCP），插件只接受 `werden-plugin.v1` 元数据清单并由 DSH 宿主安装管理。社区索引 `schemaVersion: 2` 带 `kind`；旧的 `schemaVersion: 1` Agent 索引向后兼容读取。导入必须经过预览、权限/来源/密钥核对和一次性确认票据；Skill 保存到用户私有 Skill 区，Agent 安装后保持不可变并绑定版本修订。
+2026-12-20 更新：科研能力市场扩展到 **Skill、智能体、插件** 三类统一视图，流程见 [`docs/community/README.md`](../community/README.md)。Skill 使用 `werden-skill.v1` 便携包，智能体使用 `werden-agent-bundle.v1` 数据包（均为版本化、最大 180 KiB，不自动执行包内代码或包含 MCP），插件接受 `werden-plugin.v1`（只展示）与 `werden-plugin.v2`（确认后由市场编排器按宿主契约安装并探测）。社区索引 `schemaVersion: 2` 带 `kind`；旧的 `schemaVersion: 1` Agent 索引向后兼容读取。导入必须经过预览、权限/来源/密钥核对和一次性确认票据；Skill 保存到用户私有 Skill 区，Agent 安装后保持不可变并绑定版本修订。
 
 社区仓库：`https://github.com/YangAeronautics/werden-science-community`
 

@@ -21,8 +21,8 @@ flowchart TD
     L1C["L1 Core Contracts (@werden-science/dsh-contracts: 5 Domain Primitives + Object/Bridge Types + Personas)"]
     L1W["L1 Core Workspace (@werden-science/dsh-workspace: Single UserScienceRoot + SQLite Facts + Bounded Sub-Delegation)"]
     L1A["L1 Core Agents (@werden-science/dsh-agents: Orchestrator + Scoped Decorate + Domain Skills + Revision Policy)"]
-    L1B["L1 Core Bridge & Client (@werden-science/dsh-bridge, dsh-skills, dsh-ui-kit, dsh-workbench)"]
-    L2D["L2 Optional Global / Infra (@werden-science/dsh-retrieval-digup, future dsh-calc / dsh-session-import)"]
+    L1B["L1 Core Bridge & Client (@werden-science/dsh-bridge, dsh-plugin-market, dsh-skills, dsh-ui-kit, dsh-workbench)"]
+    L2D["L2 Optional Global / Infra (@werden-science/dsh-retrieval-digup, dsh-calc, dsh-session-import)"]
     L3L["L3 Domain: Literature (@werden-science/dsh-literature — 21 Tools + Three-Library Auto-Organizer)"]
     L3M["L3 Domain: Math Reference (@werden-science/dsh-math — Coordinator + Explorer + Referee + 3-Tier Verifier)"]
     L3F["L3 Domain: Figure Studio (@werden-science/dsh-figure-studio — werden_plot + Tavotto Runtime)"]
@@ -45,8 +45,8 @@ flowchart TD
 | 层级 | 包范围 | 核心职责 | 允许依赖 | 严禁行为 |
 | --- | --- | --- | --- | --- |
 | **L0 宿主内核** | `@deepseek-ai/dsh*`、`@deepseek-ai/cordis` | 原生会话、工具/技能调度、Preset 注册、WebServer、前端 Slot 宿主 | 宿主内部 | 严禁分叉或魔改；严禁依赖 `dsh-host-contract.md` 未证实的私有 API |
-| **L1 核心底座** | `packages/core/*`、`packages/client/*` | 单一数据仓、有界多智能体互通（`depth <= 2`）、五大通用领域原语、自绘科研工作台与桥接 API | L0 + 同层单向（`contracts → workspace → agents → bridge`） | 严禁反向强依赖任何 L2/L3 业务插件；严禁把领域专属逻辑硬编码进总控或 UI 壳 |
-| **L2 全局辅助 / 检索** | `packages/retrieval/*`、规划中的 `packages/global/*` | 跨领域无状态基础能力（本地检索 Sidecar、精确有理数/符号计算、只读历史导入） | L0 + L1（仅所需契约/工作区） | 严禁污染普通 DSH 会话；严禁要求 L3 编译期强耦合 |
+| **L1 核心底座** | `packages/core/*`、`packages/client/*` | 单一数据仓、有界多智能体互通（`depth <= 2`）、五大通用领域原语、自绘科研工作台、桥接 API，以及科研能力市场的插件编排器 `@werden-science/dsh-plugin-market` | L0 + 同层单向（`contracts → workspace → agents → bridge`） | 严禁反向强依赖任何 L2/L3 业务插件；严禁把领域专属逻辑硬编码进总控或 UI 壳 |
+| **L2 全局辅助 / 检索** | `packages/retrieval/*`、`packages/global/*` | 跨领域无状态基础能力（本地检索 Sidecar、`@werden-science/dsh-calc` 精确有理数/符号计算、只读历史导入） | L0 + L1（仅所需契约/工作区） | 严禁污染普通 DSH 会话；严禁要求 L3 编译期强耦合 |
 | **L3 垂直科研领域** | `packages/literature/*`、`packages/math/*`、`packages/experiment/*` 及未来学科组 | 领域专属多角色工作流、确定性门控、领域技能与可审计产物交付 | L0 + L1；**仅允许运行时零导入探测 L2** | 严禁 L3 ↔ L3 编译期互依赖；严禁卸载后遗留工具、技能、路由或定时器 |
 
 ### 1.2 L1 五大通用领域原语（`@werden-science/dsh-contracts`）
@@ -130,9 +130,10 @@ flowchart TD
 | 路线 / Issue | 归属层级 | 核心交付与互通边界 | 当前基线状态 |
 | --- | --- | --- | --- |
 | **Issue #11（Line 3）** | L1 + L3 范例 | 五大通用领域原语、深度 `<= 2` 有界域内子派发、首个三角色数学插件 `@werden-science/dsh-math`、独立开关测试、生态路线图与数学真宿主脚本化冒烟 | Wave 1–3 落地中 |
-| **Issue #18（PR #22）** | L2 全局插件 | `@werden-science/dsh-calc`（`calc_eval` 精确有理数/符号求值）与只读会话导入；`@werden-science/dsh-math` 已预留零导入运行时探测无缝对接 Tier 2 | 独立分支并行，零文件冲突 |
+| **Issue #18（PR #22）** | L2 全局插件 | `@werden-science/dsh-calc`（`calc_eval` / `calc_convert` / `calc_date`）与只读会话导入；`@werden-science/dsh-math` 已预留零导入运行时探测无缝对接 Tier 2。science 组合包继续装配 `werden-calc` | 已入库；独立 calc 钉扎安装 spec 仍为 UNKNOWN（宿主契约 H83） |
+| **科研能力市场插件第一期** | L1 + 社区 | `werden-plugin.v2` 钉扎清单、社区预览确认、`plugin-market` 编排器、市场 **使用** / **设置**。v1 清单只展示。社区仓仍只托管 JSON，代码钉在可安装源上 | 本阶段打通确认后安装闭环；calc 独立安装 spec 在 H83 复测前保持降级 |
 | **文献三库与检索线（PR #32 / #34）** | L2 + L3 | `packages/literature/core` 21 工具、三库自动整理、`@werden-science/dsh-retrieval-digup` 本地检索 Sidecar | `origin/main` 已合流主干 |
 | **图表工坊线（PR #33 / #34）** | L3 | `packages/experiment/figure-studio`（`werden_plot` + Tavotto 托管运行时） | `origin/main` 已合流主干 |
 | **前端工作台与画布线（Line 4A/4B / PR #35）** | L1 Client | `packages/client/{ui-kit,workbench}` 自绘主界面、问题演进画布；`agent-options.ts` 已为 `werden-math` 预留一级能力席位 | 严格写隔离，无直接依赖冲突 |
 | **投递重试修复（PR #31）** | L1 Agents | `packages/core/agents/src/{delivery,host-session}.ts` 投递未入箱重试 | 严格避开修改文件，无冲突 |
-| **后续学科与社区插件（Issue #12 / #13 / #15 / #17）** | L3 / 社区 | 按本文 §3 8 步 SOP 接入实验自动化、学科专用仿真/分析、日程提醒与可安装社区扩展包 | 复用 L1 原语与 `dsh-math` 范例 |
+| **后续学科与社区插件（Issue #12 / #13 / #15 / #17）** | L3 / 社区 | 按本文 §3 8 步 SOP 接入实验自动化、学科专用仿真/分析、日程提醒。社区插件走 `werden-plugin.v2` 钉扎清单与市场确认安装 | 复用 L1 原语、`dsh-math` 范例与第一期 `dsh-bundle` 运行时 |

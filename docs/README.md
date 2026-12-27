@@ -28,7 +28,7 @@ For the open-source overview, installation, and feature tour, see the root [READ
 | [`docs/operations/publishing.md`](operations/publishing.md) | **DSH release and installation runbook**: single-repository release tag, npm / tarball / index tradeoffs, v0.2.0 verified DSH `0.3.0-rc.1`–`0.3.0-rc.5` (current release; previous r5 rc.1–rc.4; build baseline `0.3.0-rc.4`), preflight and clean-install acceptance |
 | [`docs/operations/release-runbook.md`](operations/release-runbook.md) | **Release & acceptance SOP (R1/R2/R7/R8)**: pre-approved payloads & approval externalization, serialized heavy gates / long-turn checkpoints, post-release sync targets (site ≤30 min, forum ≤60 min, README ≤30 min, announcement entries ≤4h), post-acceptance cleanup checklist |
 | [`docs/agents/git-workflow.md`](agents/git-workflow.md) | Git branch, optional worktree isolation, and pre-merge verification handbook |
-| [`docs/community/README.md`](community/README.md) | **社区智能体包使用指南**：导出、隐私与许可证检查、预览/确认、第一次任务、拒答、版本固定、回滚与恢复 |
+| [`docs/community/README.md`](community/README.md) | **社区科研能力市场**：Skill、智能体与插件的导出、预览/确认、v2 钉扎安装与恢复 |
 
 ---
 
@@ -43,6 +43,7 @@ Every package follows the strict two-level layout `packages/<group>/<pkg>` and i
 | **L1 Core** | [`packages/core/workspace`](../packages/core/workspace/) | `@werden-science/dsh-workspace` | Single `<UserScienceRoot>` layout, SQLite WAL facts, multi-topic & canvas graph |
 | **L1 Core** | [`packages/core/agents`](../packages/core/agents/) | `@werden-science/dsh-agents` | Bounded multi-agent orchestrator (`depth <= 2`), domain dispatch, and external delegation |
 | **L1 Core** | [`packages/core/bridge`](../packages/core/bridge/) | `@werden-science/dsh-bridge` | Owner-authenticated HTTP/SSE bridge routes and managed session turn projection |
+| **L1 Core** | [`packages/core/plugin-market`](../packages/core/plugin-market/) | `@werden-science/dsh-plugin-market` | Community v2 plugin preview, confirm-install, host probe, and `.werden/plugins` state |
 | **L1 Core** | [`packages/core/skills`](../packages/core/skills/) | `@werden-science/dsh-skills` | Hash-locked, reviewed OpenScience research skills catalog |
 | **L1 Core** | [`packages/core/topic-sources`](../packages/core/topic-sources/) | `@werden-science/dsh-topic-sources` | Read-only topic source links and tiered history reader |
 | **L1 Core** | [`packages/core/resume-session`](../packages/core/resume-session/) | `@werden-science/dsh-resume-session` | Import Claude Code or Codex history into a DSH session and continue |

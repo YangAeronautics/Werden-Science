@@ -25,4 +25,4 @@ Bridge 只转发 `plugins/preview`、`plugins/confirm-install`、`plugins/status
 - 独立 calc bundle 的钉扎 spec 仍为 UNKNOWN；补齐并复测宿主安装前保持降级。
 - Desktop 壳上的 `pluginManager` 行为未实测，缺失方法时显式降级。
 - 第一期不提供卸载按钮，尽管宿主已有公开卸载/停用方法。
-- 市场界面的使用/设置按钮由后续 `market-ui` 任务接入，本包只提供编排与状态。
+- 市场界面的 **使用** / **设置** 由 `@werden-science/dsh-ui-kit` 调用本包的预览、确认、状态与设置路由。

@@ -4,7 +4,7 @@
 
 Global DeepSeek Harness plugin for exact arithmetic, unit conversion, and calendar dates. It registers `calc_eval`, `calc_convert`, and `calc_date` on `ctx.tools` and does not depend on any other Werden package.
 
-The package is an independently installable DSH bundle: `dsh.bundle.patch` points at `cordis.patch.yml`, which inserts the `werden-calc` row for `@werden-science/dsh-calc`. The science bundle continues to assemble the same `werden-calc` row, so existing science installs keep the calc tools.
+The package is an independently installable DSH bundle: `dsh.bundle.patch` points at `cordis.patch.yml`, which inserts the `werden-calc` row for `@werden-science/dsh-calc`. The science bundle continues to assemble the same `werden-calc` row, so existing science installs keep the calc tools. A pinned public install spec for a standalone calc bundle remains UNKNOWN until host contract H83 is re-tested.
 
 The behavior follows `@magpie-community/tools-calc` at `magpie-community/plugins@86298250`. See `NOTICE.md`.
 

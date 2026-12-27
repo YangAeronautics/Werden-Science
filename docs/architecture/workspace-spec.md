@@ -29,6 +29,7 @@ Werden-Science/
 │   │   ├── workspace/             # @werden-science/dsh-workspace（单一数据根目录 + SQLite 事实库 + 有界子派活）
 │   │   ├── agents/                # @werden-science/dsh-agents（编排引擎、域内子派发、装饰器与多运行时委派）
 │   │   ├── bridge/                # @werden-science/dsh-bridge（HTTP/RPC/SSE 桥接与 Turn 投影器）
+│   │   ├── plugin-market/         # @werden-science/dsh-plugin-market（社区 v2 插件预览、确认安装、宿主探测与 .werden/plugins 状态）
 │   │   └── skills/                # @werden-science/dsh-skills（哈希锁随包技能目录）
 │   ├── client/                    # 【前端壳层与组件库组（Web Client）】
 │   │   ├── ui-kit/                # @werden-science/dsh-ui-kit（OKLCH 三皮肤 + [data-werden-ui] 隔离令牌）
@@ -44,7 +45,7 @@ Werden-Science/
 │   └── bundle/                    # 【可安装组合包组（dsh.bundle）】
 │       └── science/               # @werden-science/dsh-science（顶层组合包 cordis.patch.yml，按稳定 id 组装各子组件）
 │   └── global/                    # 【全局插件组（可独立安装或按 id 装配进 science 包）】
-│       └── <pkg>/                 # 独立插件（如 calc）禁止依赖任何 @werden-science/*，且 core 禁止反向依赖
+│       └── calc/                  # @werden-science/dsh-calc（calc_eval / calc_convert / calc_date）；禁止依赖任何 @werden-science/*。science 组合包继续装配 werden-calc。独立 calc 钉扎安装 spec 仍为 UNKNOWN（宿主契约 H83）
 ├── scripts/
 │   ├── dsh-gate.mjs               # 硬性验收标准与子包脚手架 CLI
 │   ├── build-client-bundles.mjs   # DSH 浏览器端 window.__ModuleLoader__.load 闭包打包器

@@ -15,7 +15,7 @@
 
 - **Skill**：展示随包目录与本机私有 Skill；支持上传 `SKILL.md`、扫描密钥/私有路径、保存到本机私有 Skill 库，以及下载规范 `skill.werden-skill.zip` 供社区 PR 投稿。社区索引中的 Skill 先预览、再确认安装，不会覆盖同名 Skill。
 - **智能体**：展示社区 `main` 索引中的版本化 Agent 包；可下载 `.werden-agent.zip`，也可在预览中核对入口、权限、依赖、文件和冲突后确认导入；上传/分享入口沿用 **智能体 → 团队配置**。
-- **插件**：展示宿主插件清单和社区 `werden-plugin.v1` 元数据条目。插件是可执行宿主扩展：市场只展示目录、下载清单并说明宿主安装路径，**不在工作台解压、加载或静默安装第三方插件**。没有可用宿主安装契约时明确标记为需宿主处理。
+- **插件**：展示宿主插件清单，以及社区 `werden-plugin.v1` / `werden-plugin.v2` 清单。v1 仍可下载和展示，但不能一键安装。v2 必须声明 `runtime: dsh-bundle`、钉扎 `install.spec`（npm 精确版本，或 git 的 40 位 commit）和探测用工具名；第一期 `setup.credentials` 必须为空。社区插件卡片提供 **使用** 与 **设置**：先预览来源、SHA-256、权限和是否需要重启或 `allowBuilds`，确认后才由 `@werden-science/dsh-plugin-market` 调用宿主 `pluginManager.installBundle` 并探测 `listBundles` / `listPlugins`。卡片状态为 **未安装**、**配置中**、**已就绪**、**未就绪**；未就绪必须带 `degraded` 与 `reason`。市场不在工作台解压插件代码，也不把 `installBundle` 当更新器。宿主能力缺失、探测失败或没有已证实的安装 spec 时明确降级，不假装安装成功。已随 science 组合包装配的 `werden-calc` 显示已就绪；独立 calc 钉扎 spec 仍为 `UNKNOWN`（见宿主契约 H83），未装配时保持未就绪。
 
 社区 `registry.json` 使用 `schemaVersion: 2`，每个条目带 `kind`（`agent` / `skill` / `plugin`）。旧版 `schemaVersion: 1` 的 Agent 索引仍可读取；客户端只信任固定社区仓库 `main` 分支，并核对条目路径、字节数和 SHA-256。市场 UI 不会自动上传或发布：上传只会生成预览和版本化导出包，投稿仍需按贡献指南提交 GitHub PR。
 

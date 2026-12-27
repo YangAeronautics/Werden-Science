@@ -132,6 +132,37 @@ const calcPreview = {
   item: calcItem, sha256: calcItem.sha256, previewToken: 'plugin-ticket',
 }
 
+it('distinguishes loading, empty and degraded market states', async () => {
+  let release!: (value: Response) => void
+  const hung = new Promise<Response>(resolve => { release = resolve })
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.includes('community/market-search')) return hung
+    if (url.includes('catalog/skills')) return Response.json([])
+    if (url.includes('skills/local-list')) return Response.json({ items: [] })
+    if (url.includes('catalog/plugins-and-mcps')) return Response.json({ items: [], degraded: false, reason: null })
+    if (url.includes('plugins/status')) return Response.json({ items: [], degraded: false, reason: null })
+    throw new Error(`unexpected ${url}`)
+  }))
+  await mount()
+  expect(host!.querySelector('[data-slot="capability-market"]')!.getAttribute('data-market-state')).toBe('loading')
+  expect(host!.textContent).toContain('正在读取社区索引')
+  await act(async () => { release(Response.json({ items: [] })) })
+  expect(host!.querySelector('[data-slot="capability-market"]')!.getAttribute('data-market-state')).toBe('empty')
+  expect(host!.textContent).toContain('没有匹配的科研能力')
+
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.includes('community/market-search')) return new Response(JSON.stringify({ error: 'OFFLINE' }), { status: 502 })
+    if (url.includes('catalog/skills')) return Response.json([])
+    if (url.includes('skills/local-list')) return Response.json({ items: [] })
+    if (url.includes('catalog/plugins-and-mcps')) return Response.json({ items: [], degraded: false, reason: null })
+    if (url.includes('plugins/status')) return Response.json({ items: [], degraded: false, reason: null })
+    throw new Error(`unexpected ${url}`)
+  }))
+  await act(async () => { [...host!.querySelectorAll('button')].find(button => button.textContent?.includes('刷新市场'))!.click() })
+  expect(host!.querySelector('[data-slot="capability-market"]')!.getAttribute('data-market-state')).toBe('degraded')
+  expect(host!.textContent).toContain('社区索引不可用')
+})
+
 it('shows 使用 and 设置 on community plugin cards and keeps host-only plugins read-only', async () => {
   const fetch = vi.fn(async (url: string) => {
     if (url.includes('community/market-search')) return Response.json({ items: [calcItem] })

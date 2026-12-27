@@ -127,6 +127,40 @@ describe('@werden-science/dsh-plugin-market', () => {
     expect(manager.installBundle).not.toHaveBeenCalled()
   })
 
+  it('degrades when inspect reports the spec is not an installable bundle', async () => {
+    const manager = host({
+      inspect: vi.fn(async () => ({ accepted: false, code: 'not-a-bundle' })),
+    })
+    const { market } = await mount(manager)
+    const result = await market.confirmInstall(labTicket, new AbortController().signal)
+    expect(result).toMatchObject({ status: 'not-ready', label: '未就绪', degraded: true })
+    expect(result.reason).toMatch(/组合包|inspect/)
+    expect(manager.installBundle).not.toHaveBeenCalled()
+  })
+
+  it('degrades when pluginManager is present but installBundle is missing', async () => {
+    const manager = host()
+    delete (manager as { installBundle?: unknown }).installBundle
+    const { market } = await mount(manager)
+    const result = await market.confirmInstall(labTicket, new AbortController().signal)
+    expect(result).toMatchObject({ status: 'not-ready', degraded: true })
+    expect(result.reason).toMatch(/installBundle/)
+  })
+
+  it('does not report ready when declared tools are missing from the host registry', async () => {
+    const manager = host()
+    manager.installBundle.mockImplementation(async () => {
+      manager.listBundles.mockResolvedValue([{ name: '@lab/calc', installed: true, enabled: true }])
+      manager.listPlugins.mockResolvedValue([{ entryId: 'include:lab-calc', moduleName: '@lab/calc', enabled: true, fiberPhase: 'active' }])
+      return { application: 'applied', changed: true }
+    })
+    const { ctx, market } = await mount(manager)
+    ctx.provide('tools', { get: () => undefined })
+    const result = await market.confirmInstall(labTicket, new AbortController().signal)
+    expect(result.status).not.toBe('ready')
+    expect(result).toMatchObject({ status: 'not-ready', degraded: true })
+  })
+
   it('refuses relative install specs and does not call installBundle', async () => {
     const manager = host()
     const { market } = await mount(manager)

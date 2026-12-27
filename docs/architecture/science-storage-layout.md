@@ -18,6 +18,7 @@
       │  ├─ profile.json、preferences.json 个人信息和偏好
       │  ├─ dossier/、agents/             科研画像和智能体定义
       │  ├─ runs/、insights/              科研执行轨迹和洞察，不是聊天原文
+      │  ├─ plugins/                      科研能力市场插件安装状态（`SCIENCE_LAYOUT.pluginsRoot`）
       │  └─ indexes/                      检索索引，按类型确认后才可重建
       ├─ library/                         共用文献和素材；保留已有布局
       ├─ objects/<objectId>/              工作稿、版本和附件的唯一文件位置
