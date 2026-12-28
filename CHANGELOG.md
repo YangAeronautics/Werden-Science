@@ -1,5 +1,61 @@
 # Changelog
 
+## [0.3.0] - 2026-12-29
+
+- Channel: Stable
+- Supported DSH: `>=0.3.0-rc.1 <0.4.0-0`
+- DSH prerequisite: DSH must satisfy the declared engines.dsh range above. Below its lower bound the host disables this plugin before its UI can show upgrade guidance; use a complete installer or upgrade DSH first.
+
+### Features
+
+- **ui-kit:** sync new Werden Science logo into workbench chrome (#68) (`c27364a`)
+- **forum-theme:** sync official new logo lockups and header sizing (W741, v1.5.2) (#67) (`059d40b`)
+- **forum-theme:** add admin daily summary and convert-post-to-wish (W738, v1.5.0) (#65) (`060389f`)
+- **forum:** allow Chinese usernames end to end (W736) (#63) (`f800fd4`)
+- **forum-theme:** show wishes/progress only on forum home (v1.4.1) (#61) (`f5fe002`)
+- **forum-theme:** add AI pre-publication compliance review (v1.4.0) (#60) (`f26a3ba`)
+- **forum-theme:** 愿望清单与开发进度（v1.3.0，管理台在 /admin） (#58) (`9f8ff30`)
+- **ui-kit:** collapse appearance to skin x light/dark and sync pending work (#51) (`6c297da`)
+- **ui-kit:** add plugin use and settings on the capability market (#30) (`268b803`)
+- **plugin-market:** add confirm-install orchestrator and bridge routes (#27) (`8ef3865`)
+- **workspace:** accept pinned werden-plugin.v2 manifests (#24) (`e8b1921`)
+- **calc:** make dsh-calc an independently installable bundle (#25) (`0fec4ef`)
+- **account:** add registration entry, phone placeholder and refresh (W665) (#42) (`f51a8fc`)
+- **forum:** add account registration entry to guest login guide and session refresh (W665) (#43) (`ac33f6e`)
+- **forum:** add write flows, social features and tag-permission gating (F2+F3) (#38) (`c306f60`)
+- **forum:** add read-only forum shell, bridge DTOs and workbench entry (F1) (#37) (`c32c02e`)
+
+### Fixes
+
+- **updater:** allow in-app updates from npm and GitHub installs (`a7fe6df`)
+- **forum-theme:** count only leaf nodes in progress summary (W739, v1.5.1) (#66) (`4bf72df`)
+- **forum-theme:** escape CSS min() for LESS and pin admin nav entry to top (#59) (`8df52ba`)
+- **installer:** keep the publish summary step from failing a successful run (#48) (`0991880`)
+- **community:** gate OIDC signup with registration token on allow_sign_up=0 (theme v1.2.8) (#29) (`fd115d1`)
+- **community:** track forum theme/auth sources; fix bfcache guest login & reply back-loop (theme v1.2.6) (#10) (`108fed1`)
+- **installer:** create the obsutil config file before obsutil config writes it (#41) (`5542925`)
+- **ci:** let the setup-node NODE_AUTH_TOKEN placeholder through the npm guard (#36) (`3573ca5`)
+- **scripts:** accept the `--` pnpm forwards to release and lab scripts (#34) (`5d87ad0`)
+- **ci:** pin gate Python deps and hold tampered-token run active (#33) (`a48af01`)
+- **ci:** use gate-compliant kebab release branch name (#19) (`a33cc73`)
+- **ci:** install dependencies before release version validation (#18) (`6175bb0`)
+
+### Other Changes
+
+- **brand:** sync new Werden Science lockup, README hero and logo assets (#69) (`3e05261`)
+- **onboarding:** refresh first-run GIFs and posters (#62) (`16b722d`)
+- **plugin-market:** finish phase-1 tests and market docs (#47) (`3e3630b`)
+- **architecture:** record plugin-market host install evidence (#26) (`df6036d`)
+- **installer:** publish installers to OBS behind a fixed latest URL (#46) (`1d3e2cc`)
+- **release:** remove the Next Release schedule trigger (#45) (`60539bf`)
+- **ui-kit:** neutralize auth-card refresh JSDoc and drop W459 exception (#44) (`3c9521c`)
+- **installer:** add the OBS dry-run probe with GitHub OIDC to Huawei Cloud STS (#40) (`9fcb7a3`)
+- **release:** build the prebuilt distribution on a Windows job (#35) (`a8f03d9`)
+- **release:** publish npm automatically from stable-release with OIDC trusted publishing (#21) (`d6e1eec`)
+- **release:** record RELEASE_BOT_TOKEN expiry and dry-run findings (#17) (`de0d910`)
+- **release:** add R1/R2/R7/R8 runbook and 13-role README wording (#14) (`dbeba79`)
+- **release:** update public docs for v0.2.0 (#13) (`9713948`)
+
 ## [0.2.0] - 2026-12-26
 
 - Channel: Stable
