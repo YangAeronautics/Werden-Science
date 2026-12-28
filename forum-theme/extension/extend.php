@@ -14,6 +14,7 @@ use WerdenScience\Theme\Api\UserAvatarFields;
 use WerdenScience\Theme\Avatar\DefaultAvatarDriver;
 use WerdenScience\Theme\Oidc\GuardServiceProvider;
 use WerdenScience\Theme\Oidc\OidcRegistrationGate;
+use WerdenScience\Theme\User\UsernameRules;
 use WerdenScience\Theme\Wishes\Api\AdminPageController;
 use WerdenScience\Theme\Wishes\Api\AdminStateController;
 use WerdenScience\Theme\Wishes\Api\ApproveWishController;
@@ -124,4 +125,11 @@ return [
     // from an uploaded one (e.g. avoiding a "remove avatar" action for defaults).
     (new Extend\ApiResource(UserResource::class))
         ->fields(UserAvatarFields::class),
+
+    // v1.4.2（W736）：用户名允许中文（U+4E00–U+9FFF）+ 英文字母/数字/下划线/连字符，2–30 字符。
+    // Flarum 2.1 的建号/改名校验在 UserResource 的 username 字段规则（不是 UserValidator）；
+    // 用公开的 Extend\ApiResource 字段 mutator 替换规则，不改 vendor core。覆盖 floxum OIDC
+    // 首次登录 SignUpModal → POST /api/users 以及用户改名；OIDC 注册闸门/邮箱冲突守卫不变。
+    (new Extend\ApiResource(UserResource::class))
+        ->field('username', [UsernameRules::class, 'configureField']),
 ];

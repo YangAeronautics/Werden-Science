@@ -2,6 +2,24 @@
 
 Werden Science 社区 Flarum 2.1 主题扩展「期刊目次」+ 默认头像 + OIDC 邮箱冲突守卫 + 仅 OIDC 建号闸门 + **愿望清单 / 开发进度（v1.3.0）**。
 
+## v1.4.2（W736，2026-12-28）：论坛用户名支持中文（与科研账号 Keycloak 对齐）
+
+**背景**：W734 已把科研账号（Keycloak realm `werden`）用户名改为支持中文（U+4E00–U+9FFF、ASCII 字母/数字、`. _ @ -`，min 2、max 255）。W736 让论坛也保留中文用户名（如「寒江雪」「张三」「欧阳娜娜」），不再被拒或被清洗成 `member`。**无迁移、无数据变更、无接口/权限变更；已有账号不改名。**
+
+- **核对到的两条线上首次登录建号路径（均已修）**：
+  1. **浏览器 OIDC（floxum-oidc）**：新邮箱 → registration token → 前端 `SignUpModal` 预填 → `POST /api/users` 建号。Flarum 2.1 这里走 **`UserResource` 的 `username` 字段校验**（`regex:/^(?![0-9]*$)[a-z0-9_-]+$/i`、`minLength:3`、`maxLength:30`），中文被拒、2 字名被 min 拦。（W734 报告提到的 `UserValidator` 在 Flarum 2.1 只被 `SavePasswordController` 用于密码重置，不在建号/改名路径。）
+  2. **应用内论坛壳（`werden/forum-auth`）**：`POST /api/werden/forum/session` → `AccountProvisioner` 直接写库；`AccountRules::usernameBase()` 用 `[^A-Za-z0-9_-]` 把中文清掉 → `member`/`member-xxxx`。已随 **forum-auth 0.1.1** 一并修复（同 PR）。
+- **主题扩展修复方式（不改 vendor core）**：新增 `src/User/UsernameRules.php`，并在 `extend.php` 用 Flarum 公开的 `Extend\ApiResource(UserResource::class)->field('username', [UsernameRules::class, 'configureField'])` 字段 mutator：`rules('string', true, true)` 重置原规则，再装回 `requiredOnCreateWithout(['token'])`（仅创建时必填，OIDC 注册 token 流程保持）、`unique('users','username', true)`（更新时忽略自身）、`regex(UsernameRules::PATTERN)`、`minLength(2)`、`maxLength(30)`，并覆盖 `username.regex` 的中文提示为「用户名只能包含中文、英文字母、数字、下划线和连字符（-），并以中文、英文字母或数字开头，长度 2–30 个字符。」；`description` 同步。`writable`/`set`（改名 `rename()`）不变；OIDC 注册闸门（`UserResource` Create endpoint 的 `visible`）与 `GuardedResponseFactory` 邮箱冲突守卫、默认头像字段均未改。
+- **允许的字符与长度**（主题与 forum-auth 完全一致）：首字符 = 汉字（U+4E00–U+9FFF）/ ASCII 字母 / 数字；后续 = 汉字 / ASCII 字母 / 数字 / `_` / `-`；长度 **2–30 个字符**（按 Unicode 码点，mbstring）。空格、`<`、`>`、`&`、引号、emoji、全角标点、CJK 扩展 A、`.`、`@`、`·` 均不允许；Flarum API 路径直接 422 拒绝并显示中文提示；forum-auth 直接建号路径先清洗（去掉不允许字符、去首尾 `_-`、空则 `member`，单字补 `0`，按字符截断 30），再走原冲突后缀 `-xxxx` 逻辑（按字符预留后缀空间，30 个汉字=90 UTF-8 字节 ≤ `users.username` varchar(100)）。Keycloak 额外允许的 `.`/`@` 在论坛用户名中被去掉（避免与提及 `@` / 邮箱语法冲突）。
+- **文件**：新 `src/User/UsernameRules.php`、`tests/verify-username-cjk.php`；改 `extend.php`、`composer.json`（**1.4.2**）、`README.md`。同 PR 改 `forum-auth`：`src/AccountRules.php`（MIN 2、保留汉字、`mb_*` 长度/截断、`USERNAME_PATTERN`、`isValidUsername()`）、`composer.json`（**0.1.1**）、`README.md`、`tests/phpunit/AccountRulesTest.php`、新增 `tests/verify-account-rules.php`。
+- **测试**（本机运行）：
+  - 主题 `php tests/verify-username-cjk.php`：`UsernameRules::isValid()` 接受/拒绝对照表（寒江雪/张三/李四/王小明/欧阳娜娜/中英混合/30 汉字 等；空/1 字/前导 `_- . @`/空格/`<> & 引号`/`.`/`@`/`·`/emoji/CJK 扩展 A/31 字 拒绝）、`configureField()` 的调用序列与重装规则（string 重置、required_without token、unique、regex、min2/max30、中文消息、返回同一 field）、`extend.php` 静态接线（保留 OIDC 闸门/头像/Guard、不碰 UserValidator）、与 `forum-auth` `AccountRules` 的 PATTERN/MIN/MAX/样本集合逐项一致。
+  - `forum-auth` `php tests/verify-account-rules.php`：trustedEmail 回归、ASCII 清洗保持（`jane doe!`→`janedoe`、`a`→`a0`）、中文/2 字/中英混合/单字补 0/空格与 `<>·.@` 清洗/非法 UTF-8 兜底、30 码点截断（90 字节）、`isValidUsername` 接受/拒绝表、`usernameCandidate` 中文冲突后缀（`寒江雪-ab12`）与 30 码点/80 字节上限、`cdef` 截断；
+  - 回归：主题包内 PHP lint、`verify-wishes.php` 179 PASS、OIDC 邮箱守卫/注册闸门/默认头像、前端 harness **56/56**（无前端改动）；`forum-auth` 其余测试文件 lint 通过（PHPUnit 需线上 Flarum autoload，未在本地跑，用等价独立脚本覆盖）。
+- **部署 / 回滚（Server；无迁移、无数据变更）**：主题 `composer require werden-science/theme:1.4.2` + `composer require werden/forum-auth:0.1.1` → `cache:clear` → `assets:publish`（无迁移表）。回滚：主题重装 1.4.1、forum-auth 重装 0.1.0（`composer remove` + 恢复备份的 composer 文件或重装旧 zip）；均无数据库变更。真机验收：新中文用户名 Keycloak 账号首次经浏览器 OIDC（SignUpModal 预填中文→提交成功→Flarum username 保留中文）与经应用内论坛壳（direct provision→保留中文，冲突自动 `-xxxx`）两条路径；`/u/寒江雪` 个人页、显示名、回复显示；2 字名；含 `.`/`@` 的 Keycloak 名在论坛被去掉；非法字符仍被拒；既有账号/管理员登录/OIDC 守卫/注册闸门无回归；已有账号改名仍可用。
+- **残留风险**：① Flarum mentions 的用户名格式正则仍是 ASCII（`@寒江雪` 不能按用户名解析；显示名格式 `@"寒江雪"#id` 可用，既有 @ 英文用户不受影响）——如需要中文 @ 需另改 mentions 扩展或设置；② 默认用户 slug 驱动为 `UsernameSlugDriver`，个人页 URL 为 `/u/百分号编码的中文`（UTF-8 路径），需真机确认路由/链接/返回正常；③ floxum-oidc 若不传 `preferred_username` 或自行清洗用户名，浏览器首登预填可能仍是别的值（需 staging 真机确认；本扩展已放开校验，用户可在弹窗中改为中文原名或原生壳路径自动保留）；④ 未改 `UserValidator`（Flarum 仅密码重置使用，与用户名无关）；⑤ 已有中文名的 Flarum 账号改名/保存时新规则可接受（不再被旧 ASCII 正则卡住）。
+- **注意**：本版本基于 v1.4.1（含 v1.4.0 AI 审查、v1.4.1 仅首页显示与 admin 入口修复）；**同时需要部署 `werden/forum-auth` 0.1.1** 才能让应用内论坛壳首登也保留中文；只升主题则浏览器路径生效、forum-auth 路径仍是旧清洗逻辑。
+
 ## v1.4.1（W735，2026-12-28）：愿望清单/开发进度仅在论坛首页显示 + `/admin` 入口原生样式
 
 **W735（用户新要求）**：左右两侧入口「愿望清单」「开发进度」及面板**只在论坛首页的讨论列表页**出现；进入讨论详情页（`/d/...`）及其他非首页页面后全部隐藏；正确处理 Flarum SPA 无刷新路由切换。另一并修复 W730 反馈的深色 `/admin` 侧栏入口对比度问题。**无后端/接口/权限/数据/迁移变化，`/admin/werden` 与 AI 审查逻辑不变。**

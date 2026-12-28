@@ -1,6 +1,6 @@
 {
     "name": "werden/forum-auth",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "type": "flarum-extension",
     "description": "Exchanges a verified Keycloak access token (JWKS, issuer, audience, role) for a scoped Flarum API token for the Werden native forum shell; reuses floxum OIDC mappings and auto-provisions first-time users from verified emails.",
     "keywords": [

@@ -5,7 +5,18 @@ authentication adapter between the unified-account Keycloak realm and Flarum's
 own authorisation system; it does **not** replace the `floxum-oidc` browser
 login, and it does not implement an OIDC provider.
 
-Version: `0.1.0` (W223 P1) · Flarum extension ID: `werden-forum-auth`.
+Version: `0.1.1` (W736 username CJK support; W223 P1 base) · Flarum extension ID: `werden-forum-auth`.
+
+### Username policy (W736)
+
+Keycloak's realm `werden` accepts Chinese usernames since W734 (Han U+4E00–U+9FFF, ASCII letters/digits, `. _ @ -`, min 2 chars). Since 0.1.1 the provisioning path keeps them:
+
+- `AccountRules::usernameBase()` keeps **Han characters U+4E00–U+9FFF, ASCII letters/digits and `_ -`**, strips everything else (spaces, `<`, `>`, `.`, `@`, emoji …) and trims leading/trailing `_`/`-`; empty → `member`.
+- Length is counted in **characters (mbstring)**: minimum **2** (so `张三`, `李四` stay as-is; single-char names are padded with `0`, e.g. `寒` → `寒0`), maximum **30** (`users.username` is `varchar(100)`; 30 Han characters = 90 UTF-8 bytes, always fits).
+- First character is a Han character, ASCII letter or digit (matches Keycloak). `.`/`@` are allowed by Keycloak but intentionally not allowed in Flarum usernames (they clash with mention/email syntax) and are stripped on provisioning.
+- Collision suffix logic is unchanged: `base`, then `base-xxxx` (room computed in characters so mixed/CJK bases stay ≤30 codepoints).
+- `AccountRules::isValidUsername()` exposes the same pattern/length rule for tests; the Flarum browser path's matching validation is installed by `werden-science/theme` (v1.4.2+) on `UserResource::username`.
+- Existing Flarum accounts are never renamed by this change (only newly provisioned users use the new rule).
 
 ## What it does
 
