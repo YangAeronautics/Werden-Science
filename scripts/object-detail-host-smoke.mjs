@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { seedObjectDetail } from './object-detail-fixture.mjs'
+import { hostAuthenticatedUrl } from './host-web-auth.mjs'
 
 const button = (parent, name) => parent.getByRole('button', { name, exact: true })
 const slot = (parent, name) => parent.locator(`[data-slot="${name}"]`)
@@ -477,7 +478,7 @@ export async function checkObjectDetailPage(ctx, load, executablePath, mode = '-
   if (fixture.status === 'EXTERNAL_REQUIRED') return fixture
   const topicId = fixture.topicId ?? fixture.objects?.survey?.topicId
   const topicTitle = ctx.werdenWorkspace.snapshot(undefined, true).topics.find(t => t.id === topicId)?.title
-  const url = ctx.connection.authenticatedUrl(origin)
+  const url = hostAuthenticatedUrl(ctx, origin)
   assert.equal(new URL(url).origin, origin)
   const mod = await load('playwright-core')
   const browser = await (mod.default ?? mod).chromium.launch({ executablePath, headless: true })

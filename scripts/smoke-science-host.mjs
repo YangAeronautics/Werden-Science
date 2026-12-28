@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { DSH_BUILD_BASELINE } from '../packages/core/contracts/src/dsh-compatibility.ts'
+import { hostAuthenticatedUrl } from './host-web-auth.mjs'
 
 const script = fileURLToPath(import.meta.url)
 const repo = dirname(dirname(script))
@@ -17,8 +18,11 @@ const objectReceipt = objectMode && `${objectMode.slice(2)}-browser`
 export const version = DSH_BUILD_BASELINE
 /** Acceptance-tool acceptance host version; real Web+Desktop acceptance made rc.5 part of the verified range via dsh-compatibility.ts. */
 export const RC5_ACCEPTANCE_RELEASE = '0.3.0-rc.5'
-/** Smoke modes may target the build baseline or the rc.5 acceptance candidate. */
-export const supportedReleases = Object.freeze([version, RC5_ACCEPTANCE_RELEASE])
+/** Smoke modes may target verified rc.1–rc.5 hosts and declared 0.4 preview hosts except alpha.3. */
+export const supportedReleases = Object.freeze([
+  '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', version, RC5_ACCEPTANCE_RELEASE,
+  '0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-rc.1',
+])
 export function isSupportedRelease(release = version) {
   return supportedReleases.includes(release)
 }
@@ -86,7 +90,7 @@ async function ui(ctx, load, browserPath, root) {
   const mod = await load('playwright-core'); const { chromium } = mod.default ?? mod; const browser = await chromium.launch({ executablePath: browserPath, headless: true })
   try {
     const page = await browser.newPage(); page.setDefaultTimeout(18000)
-    await page.goto(ctx.connection.authenticatedUrl(ctx.webServer.getOrigin()))
+    await page.goto(hostAuthenticatedUrl(ctx))
     const entry = page.locator('[data-werden-entry]'); await entry.waitFor()
     const remnants = page.locator('[data-werden-ui], [data-werden-style], [data-werden-host]')
     assert.equal(await remnants.count(), 0);
@@ -483,7 +487,7 @@ export function savedNoteReceipt(events, objectId) {
 async function ownerRoutes(ctx, request, timeoutMs) {
   const origin = ctx.webServer.getOrigin()
   const signal = AbortSignal.timeout(timeoutMs)
-  const signed = await request(ctx.connection.authenticatedUrl(origin), { redirect: 'manual', signal })
+  const signed = await request(hostAuthenticatedUrl(ctx, origin), { redirect: 'manual', signal })
   const cookie = signed.headers.getSetCookie()[0]?.split(';')[0]
   assert(signed.status === 303 && cookie, 'Isolated DSH did not issue owner credentials')
   return async function call(route, method = 'GET', payload) {

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile, writeFile, realpath } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { hostAuthenticatedUrl } from './host-web-auth.mjs'
 
 const presetId = 'werden-literature'
 const oldSkill = 'bayesian-inference'
@@ -35,7 +36,7 @@ async function* reply(signal) {
 async function ownerApi(ctx, signal) {
   const origin = ctx.webServer.getOrigin()
   assert.equal(new URL(origin).hostname,'127.0.0.1')
-  const login = await fetch(ctx.connection.authenticatedUrl(origin),{redirect:'manual',signal})
+  const login = await fetch(hostAuthenticatedUrl(ctx, origin),{redirect:'manual',signal})
   assert.equal(login.status,303)
   const cookie = login.headers.getSetCookie()[0]?.split(';')[0]
   assert(cookie,'Missing owner cookie')
@@ -124,7 +125,7 @@ export async function checkHubPage(ctx,load,browserPath) {
   try {
     const page = await browser.newPage()
     page.setDefaultTimeout(15000)
-    await page.goto(ctx.connection.authenticatedUrl(ctx.webServer.getOrigin()))
+    await page.goto(hostAuthenticatedUrl(ctx))
     const entry = page.locator('[data-werden-entry]')
     await entry.waitFor()
     const overlay = page.getByRole('dialog').filter({hasText:/预览版|preview/i})

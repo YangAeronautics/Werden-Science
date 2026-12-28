@@ -12,6 +12,7 @@
 
 import assert from 'node:assert/strict'
 import { assertIsolatedWorker, continuityResponder, parseContinuityArgs } from './agent-ecosystem-lab-continuity.mjs'
+import { hostAuthenticatedUrl } from './host-web-auth.mjs'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import {
@@ -178,7 +179,7 @@ function verifyDisabledPlugins(ctx, disableIds) {
 async function createOwnerApi(ctx, signal) {
   const origin = ctx.webServer.getOrigin()
   assert.equal(new URL(origin).hostname, '127.0.0.1')
-  const login = await fetch(ctx.connection.authenticatedUrl(origin), { redirect: 'manual', signal })
+  const login = await fetch(hostAuthenticatedUrl(ctx, origin), { redirect: 'manual', signal })
   assert.equal(login.status, 303, `Expected 303 owner login redirect, got ${login.status}`)
   const cookie = login.headers.getSetCookie()[0]?.split(';')[0]
   assert(cookie, 'Missing owner cookie from isolated host')
@@ -658,7 +659,7 @@ async function runBrowserCheck(ctx, load, browserPath, expectedNames) {
     page.on('pageerror', err => pageErrors.push(err.message))
     page.setDefaultTimeout(18_000)
     step = 'goto'
-    await page.goto(ctx.connection.authenticatedUrl(ctx.webServer.getOrigin()))
+    await page.goto(hostAuthenticatedUrl(ctx))
     step = 'wait-entry'
     const entry = page.locator('[data-werden-entry]')
     await entry.waitFor()
@@ -1150,7 +1151,7 @@ async function runServeWorker(flags) {
 
   const seeded = flags.seed ? seedLabWorkspace(ctx) : null
   const origin = ctx.webServer.getOrigin()
-  const authUrl = ctx.connection.authenticatedUrl(origin)
+  const authUrl = hostAuthenticatedUrl(ctx, origin)
   const manifest = {
     pid: process.pid,
     origin,

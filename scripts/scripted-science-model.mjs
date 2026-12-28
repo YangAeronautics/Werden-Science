@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, writeFile, realpath } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { hostAuthenticatedUrl } from './host-web-auth.mjs'
 
 export const question = '请调研随附的测试论文：第 1 页对于证据版本说了什么？请给出可核查的报告。'
 const task = '阅读授权的 scripted.pdf，按页引用原文，发布含出处的调研报告并回报主管。'
@@ -168,7 +169,7 @@ export async function runScriptedScienceCycle(ctx, makePdf) {
     assert.equal(nativeJob.data.toolCall?.callId,parseCall.data.callId)
     assert.equal(nativeJob.data.owner,worker.sessionId)
     const origin = ctx.webServer.getOrigin()
-    const login = await fetch(ctx.connection.authenticatedUrl(origin),{redirect:'manual',signal})
+    const login = await fetch(hostAuthenticatedUrl(ctx, origin),{redirect:'manual',signal})
     const cookie = login.headers.getSetCookie()[0]?.split(';')[0]
     assert(login.status === 303 && cookie,'Isolated host did not issue owner credentials')
     const readThread = async id => {

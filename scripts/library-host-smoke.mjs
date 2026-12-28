@@ -1,6 +1,7 @@
 // Run after building: node scripts/smoke-science-host.mjs --library
 // Reuse WERDEN_SMOKE_INSTALL and WERDEN_SMOKE_BROWSER from docs/agents/science-host-smoke.md.
 import assert from 'node:assert/strict'
+import { hostAuthenticatedUrl } from './host-web-auth.mjs'
 
 export async function checkLibraryPage(ctx, load, executablePath) {
   const mod = await load('playwright-core')
@@ -9,7 +10,7 @@ export async function checkLibraryPage(ctx, load, executablePath) {
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 960 } })
     page.setDefaultTimeout(18000)
-    await page.goto(ctx.connection.authenticatedUrl(ctx.webServer.getOrigin()))
+    await page.goto(hostAuthenticatedUrl(ctx))
     const entry = page.locator('[data-werden-entry]')
     await entry.waitFor()
     const notice = page.getByRole('dialog').filter({ hasText: /预览版|preview/i })

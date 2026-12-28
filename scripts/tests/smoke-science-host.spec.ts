@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { checkLiveDigupSettings, checkOfflineDigupImport, checkLiveModelSettings, isSupportedRelease, isolatedEnv, RC5_ACCEPTANCE_RELEASE, supportedReleases, verifyInstall, version, eventReader, makePdf, redactSecrets, savedNoteReceipt } from '../smoke-science-host.mjs'
+import { hostAuthenticatedUrl } from '../host-web-auth.mjs'
 
 import { checkDistillState, distinctKnowledgeModels, verifyLiveClaim, verifyPreciseParse } from '../mineru-host-smoke.mjs'
 import { verifyContributionLedger } from '../insights-host-smoke.mjs'
@@ -204,13 +205,44 @@ describe('real-host smoke isolation', () => {
       const unsupported='0.2.3-alpha.3'; writeFileSync(join(dir,'package.json'),JSON.stringify({name:'@deepseek-ai/dsh',version:unsupported})); expect(()=>verifyInstall(root)).toThrow(); expect(()=>verifyInstall(root,unsupported)).toThrow(/Unsupported/); expect(()=>verifyInstall(root,'alpha')).toThrow(/Unsupported/)
     } finally { rmSync(root,{recursive:true}) }
   })
+  it('collects the host login URL from webserver/entry-url when connection.authenticatedUrl is absent', () => {
+    const origin = 'http://127.0.0.1:3456'
+    const ctx = {
+      webServer: { getOrigin: () => origin },
+      connection: {},
+      emit(subject: unknown, event: string, baseUrl: string, entries: Array<{ label: string, url: string, open: boolean }>) {
+        expect(subject).toBe(ctx.webServer)
+        expect(event).toBe('webserver/entry-url')
+        expect(baseUrl).toBe(origin)
+        entries.push({ label: 'dsh web', url: `${origin}/?token=launch`, open: true })
+      },
+    }
+    expect(hostAuthenticatedUrl(ctx)).toBe(`${origin}/?token=launch`)
+    expect(hostAuthenticatedUrl({
+      webServer: { getOrigin: () => origin },
+      connection: { authenticatedUrl: () => `${origin}/?token=legacy` },
+    })).toBe(`${origin}/?token=legacy`)
+    expect(() => hostAuthenticatedUrl({
+      webServer: { getOrigin: () => origin },
+      connection: {},
+      emit() { /* Token listener absent */ },
+    })).toThrow(/authenticated Web entry URL/)
+  })
   it('allows the rc.5 acceptance candidate while keeping the default baseline and rejecting unknown releases', () => {
     expect(version).toBe('0.3.0-rc.4')
     expect(RC5_ACCEPTANCE_RELEASE).toBe('0.3.0-rc.5')
-    expect(supportedReleases).toEqual([version, RC5_ACCEPTANCE_RELEASE])
+    expect(supportedReleases).toEqual([
+      '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', version, RC5_ACCEPTANCE_RELEASE,
+      '0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-rc.1',
+    ])
     expect(isSupportedRelease()).toBe(true)
+    expect(isSupportedRelease('0.3.0-rc.1')).toBe(true)
     expect(isSupportedRelease('0.3.0-rc.5')).toBe(true)
+    expect(isSupportedRelease('0.4.0-alpha.1')).toBe(true)
+    expect(isSupportedRelease('0.4.0-alpha.2')).toBe(true)
+    expect(isSupportedRelease('0.4.0-rc.1')).toBe(true)
     expect(isSupportedRelease('0.3.0-rc.6')).toBe(false)
+    expect(isSupportedRelease('0.4.0-alpha.3')).toBe(false)
     expect(isSupportedRelease('0.4.0')).toBe(false)
 
     const root = mkdtempSync(join(tmpdir(), 'werden-test-release-rc5-'))

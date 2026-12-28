@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { hostAuthenticatedUrl } from './host-web-auth.mjs'
 
 // Runs only inside the isolated profile launched by smoke-science-host. Replace the provider boundary,
 // not the Session, Agent, Cordis scope, workspace, or insights storage.
@@ -221,7 +222,7 @@ export async function checkInsightsPage(ctx, load, executablePath) {
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, acceptDownloads: true })
     page.setDefaultTimeout(18_000)
-    await page.goto(ctx.connection.authenticatedUrl(ctx.webServer.getOrigin()))
+    await page.goto(hostAuthenticatedUrl(ctx))
     const entry = page.locator('[data-werden-entry]')
     await entry.waitFor()
     for (const [text, name] of [[/预览版|preview/i, /继续|continue/i], [/添加 API Key|add api key/i, /关闭|close/i]]) {

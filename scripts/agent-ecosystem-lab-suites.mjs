@@ -10,6 +10,7 @@ import {
   makeBitmapPdf,
   redactText,
 } from './agent-ecosystem-lab-core.mjs'
+import { hostAuthenticatedUrl } from './host-web-auth.mjs'
 
 const SCIENCE_TOOL_PREFIX_RE = /^(?:werden_|literature_|delegate_agent$|calc_|resume_)/
 
@@ -235,7 +236,7 @@ export async function runUiAudit(ctx, load, browserPath, options = {}) {
     })
 
     step = 'goto-host'
-    await page.goto(ctx.connection.authenticatedUrl(ctx.webServer.getOrigin()))
+    await page.goto(hostAuthenticatedUrl(ctx))
     const entry = page.locator('[data-werden-entry]')
     await entry.waitFor()
     await dismissHostLaunchDialogs(page)

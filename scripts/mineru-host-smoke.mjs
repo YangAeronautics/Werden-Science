@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { hostAuthenticatedUrl } from './host-web-auth.mjs'
 
 /** Read-only evidence check: both the locator and the exact quote must be pinned to this parse. */
 export function verifyLiveClaim(workspace, claim, paperId, parseId) {
@@ -180,7 +181,7 @@ export async function checkMineruIngest(ctx, load, pdfPath, documentTitle, mark)
   assert(query?.trim(), 'Expected a substantive distilled Insight statement')
   // Query through the same authenticated route as the workbench, not a fixture or direct index read.
   const origin = ctx.webServer.getOrigin()
-  const login = await fetch(ctx.connection.authenticatedUrl(origin), { redirect: 'manual', signal })
+  const login = await fetch(hostAuthenticatedUrl(ctx, origin), { redirect: 'manual', signal })
   const cookie = login.headers.getSetCookie()[0]?.split(';')[0]
   assert(login.status === 303 && cookie, 'Isolated host did not issue owner credentials')
   const url = new URL('/werden/api/knowledge/insights', origin)
