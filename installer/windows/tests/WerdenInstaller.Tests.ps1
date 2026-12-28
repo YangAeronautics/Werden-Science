@@ -438,12 +438,15 @@ Describe 'offline cache and persisted store (payload cleanup must not break inst
       $local = Join-Path $root 'local'
       Write-Bytes (Join-Path $payload 'pnpm-store\v11\index.txt') ([Text.Encoding]::ASCII.GetBytes('store'))
       Write-Bytes (Join-Path $payload 'pnpm-cache\v12\metadata\https%3A+registry.npmjs.org\@deepseek-ai\schemastery.jsonl') ([Text.Encoding]::ASCII.GetBytes('meta'))
+      Write-Bytes (Join-Path $payload 'plugins\werden-science-dsh-science-0.3.0.tgz') ([Text.Encoding]::ASCII.GetBytes('tgz'))
       $paths = Publish-WerdenOfflineStore -PayloadRoot $payload -LocalAppData $local
       (Test-Path (Join-Path $paths.StoreDir 'v11\index.txt')) | Should Be $true
       (Test-Path (Join-Path $paths.CacheDir 'v12\metadata\https%3A+registry.npmjs.org\@deepseek-ai\schemastery.jsonl')) | Should Be $true
+      (Test-Path (Join-Path $paths.PluginDir 'werden-science-dsh-science-0.3.0.tgz')) | Should Be $true
       Remove-Item -LiteralPath $payload -Recurse -Force
       (Test-Path (Join-Path $paths.StoreDir 'v11\index.txt')) | Should Be $true
       (Test-Path (Join-Path $paths.CacheDir 'v12\metadata\https%3A+registry.npmjs.org\@deepseek-ai\schemastery.jsonl')) | Should Be $true
+      (Test-Path (Join-Path $paths.PluginDir 'werden-science-dsh-science-0.3.0.tgz')) | Should Be $true
     } finally { Remove-Item -Recurse -Force $root }
   }
   It 'uninstalls against the persisted store and cache, then deletes them' {

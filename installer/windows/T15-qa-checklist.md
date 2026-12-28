@@ -20,7 +20,7 @@
 | # | 操作 | 记录 | 通过标准 |
 |---|---|---|---|
 | S0 | 查看 rc.5 自带 pnpm 的版本：`resources\runtime\primary-runtime\dependencies\pnpm\package.json` | 版本号 | — |
-| S1 | `"<Desktop>\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "<payload>\plugins\werden-science-dsh-science-0.2.0.tgz" --offline --store-dir "%LOCALAPPDATA%\WerdenScience\Installer\offline\pnpm-store" --cache-dir "%LOCALAPPDATA%\WerdenScience\Installer\offline\pnpm-cache"` | 完整 stdout/stderr、退出码、耗时 | 退出码 0 |
+| S1 | `"<Desktop>\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "%LOCALAPPDATA%\WerdenScience\Installer\offline\plugins\werden-science-dsh-science-0.2.0.tgz" --offline --store-dir "%LOCALAPPDATA%\WerdenScience\Installer\offline\pnpm-store" --cache-dir "%LOCALAPPDATA%\WerdenScience\Installer\offline\pnpm-cache"` | 完整 stdout/stderr、退出码、耗时 | 退出码 0 |
 | S2 | 若 S1 因内部包（`@werden-science/dsh-*@0.2.0`）解析失败：在 profile 的 `package.json` 里加 `pnpm.overrides`，把 23 个内部包指向 `file:<payload>\plugins\<tgz>`，再重跑 S1 | 改动的 diff、输出 | 退出码 0 |
 | S3 | 检查 `profiles\desktop\node_modules\@werden-science\dsh-science\package.json` 的版本，以及 `node_modules` 中第三方依赖是否齐全（`pdfjs-dist`、`react`、`openid-client`） | 列表 | 版本 0.2.0，依赖齐全 |
 | S4 | 启动 Desktop，确认左下角「科研工作台」入口出现，并且能进入 | 截图 | 能进入 |

@@ -48,7 +48,7 @@
 - `run-id` 格式是 `yyyyMMddHHmmss` 加 4 位十六进制随机数
 - 无论成功还是失败，结束时都删除该 run 的目录；`logs\` 保留
 - 删除前先解开 payload 内 pnpm store 的 `projects` 目录符号链接 / 交接点。NSIS `RMDir /r` 会跟随这些链接，否则会删掉已装好的 Desktop profile
-- 安装时把离线 store/cache 复制到 `%LOCALAPPDATA%\WerdenScience\Installer\offline\`，插件安装和卸载都使用该持久目录。payload 清理后 node_modules 仍指向这份 store，否则卸载会报 `ERR_PNPM_UNEXPECTED_STORE`
+- 安装时把离线 store/cache 和插件 tgz 复制到 `%LOCALAPPDATA%\WerdenScience\Installer\offline\`，插件安装和卸载都使用该持久目录。payload 清理后 node_modules 仍指向这份 store，profile 里的 `file:` 规格也仍指向这份 tgz，否则卸载会报 `ERR_PNPM_UNEXPECTED_STORE`，或留下指向已删除 payload 的依赖路径
 - 单实例锁：
   - 命名互斥体 `Local\WerdenScience.Installer`，安装与卸载共用
   - 兜底文件锁 `%LOCALAPPDATA%\WerdenScience\Installer\run.lock`，内容为 `{pid, runId, acquiredAt}`；若记录的 PID 已不存在，视为陈旧锁，可以接管

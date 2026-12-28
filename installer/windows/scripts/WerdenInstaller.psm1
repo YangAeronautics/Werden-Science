@@ -625,6 +625,7 @@ function Get-WerdenOfflineStorePaths {
     Root = $root
     StoreDir = Join-Path $root 'pnpm-store'
     CacheDir = Join-Path $root 'pnpm-cache'
+    PluginDir = Join-Path $root 'plugins'
   }
 }
 
@@ -656,6 +657,8 @@ function Publish-WerdenOfflineStore {
   $paths = Get-WerdenOfflineStorePaths -LocalAppData $LocalAppData
   Copy-WerdenOfflineTree -From (Join-Path $PayloadRoot 'pnpm-store') -To $paths.StoreDir
   Copy-WerdenOfflineTree -From (Join-Path $PayloadRoot 'pnpm-cache') -To $paths.CacheDir
+  # Keep the entry tarball after NSIS deletes payload\<run-id>. The profile records a file: spec.
+  Copy-WerdenOfflineTree -From (Join-Path $PayloadRoot 'plugins') -To $paths.PluginDir
   return $paths
 }
 

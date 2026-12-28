@@ -114,7 +114,6 @@ try {
   Write-WerdenLog -Log $log -Message "plugin: installed=$current bundled=$($release.version) action=$pluginAction"
 
   if ($pluginAction -ne 'Skip') {
-    $entry = Join-Path $PayloadRoot ("plugins\werden-science-dsh-science-{0}.tgz" -f $release.version)
     $snapshotDir = Join-Path (Get-WerdenInstallerRoot) ("snapshots\" + $RunId)
     $saved = Save-WerdenProfileSnapshot -ProfileDir $profileDir -SnapshotDir $snapshotDir
     try {
@@ -123,7 +122,11 @@ try {
         if (-not (Test-Path -LiteralPath $offline.CacheDir -PathType Container)) {
           throw (New-WerdenError -CodeName 'PluginInstallFailed' -Message "离线 pnpm 元数据缓存缺失：$($offline.CacheDir)")
         }
-        Write-WerdenLog -Log $log -Message "offline: store=$($offline.StoreDir) cache=$($offline.CacheDir)"
+        $entry = Join-Path $offline.PluginDir ("werden-science-dsh-science-{0}.tgz" -f $release.version)
+        if (-not (Test-Path -LiteralPath $entry -PathType Leaf)) {
+          throw (New-WerdenError -CodeName 'PluginInstallFailed' -Message "离线插件包缺失：$entry")
+        }
+        Write-WerdenLog -Log $log -Message "offline: store=$($offline.StoreDir) cache=$($offline.CacheDir) plugin=$entry"
         $r = Invoke-WerdenDesktopCli -CliPath $paths.Cli -Arguments (Get-WerdenPluginAddArguments -EntryTarball $entry -StoreDir $offline.StoreDir -CacheDir $offline.CacheDir) -DshHome $dshHomeResolved -Log $log
         if ($r.ExitCode -ne 0) { throw (New-WerdenError -CodeName 'PluginInstallFailed' -Message "插件安装命令退出码 $($r.ExitCode)") }
       }
