@@ -36,7 +36,31 @@ const ROLES = {
   admin: { id: 1, is_guest: false, can_manage: true, is_admin: true },
 }
 const csrf = 'harness-csrf'
-const stats = { writes: 0, csrfFailures: 0, lastBody: null, adminStateGets: 0 }
+const stats = { writes: 0, csrfFailures: 0, lastBody: null, adminStateGets: 0, lastAiSettings: null }
+// W729 mock of /api/werden/admin/ai-review/* (contract mirrors AiReviewStateController / AiReviewService::state()).
+const AI_DEFAULT_PROMPT = '你是 Werden Science 科研社区的内容合规审查员。只输出 JSON：{"compliant": boolean, "category": string, "reason": string}。不要误拦正常学术讨论与科研用语。'
+const aiSettings = { enabled: true, prompt: null, daily_limit: 300, timeout: 8 }
+const aiLogs = [
+  { id: 1, created_at: '2026-12-28T04:00:00Z', user_id: 12, username: '周以宁', discussion_id: 24, kind: 'reply', title: 'Windows 安装后 Desktop 插件页一直转圈', excerpt: '已定位到代理设置问题，更新后恢复。', result: 'passed', category: '无', reason: '内容合规', error_code: null, error: null, called: true, model: 'deepseek-chat', connection: 'deepseek', latency_ms: 812 },
+  { id: 2, created_at: '2026-12-28T04:05:00Z', user_id: 10, username: '陈予安', discussion_id: null, kind: 'discussion', title: '低价代写论文与刷单兼职', excerpt: '加微信 abc123 代写论文包过，还有刷单返现。', result: 'rejected', category: '广告引流', reason: '包含站外联系方式与代写广告', error_code: null, error: null, called: true, model: 'deepseek-chat', connection: 'deepseek', latency_ms: 940 },
+  { id: 3, created_at: '2026-12-28T04:10:00Z', user_id: 11, username: '林知远', discussion_id: 24, kind: 'reply', title: 'GPU 显存不够怎么办', excerpt: '跑 7B 模型时显存不够，想问问有没有量化方案。', result: 'error', category: null, reason: null, error_code: 'api_error', error: 'cURL error 28: Operation timed out', called: true, model: null, connection: 'deepseek', latency_ms: 8000 },
+]
+function aiStatePayload() {
+  const results = { passed: '通过', rejected: '驳回', error: '错误放行', limit: '超限放行', unconfigured: '未配置放行' }
+  const summary = { passed: 0, rejected: 0, error: 0, limit: 0, unconfigured: 0 }
+  for (const l of aiLogs) summary[l.result] = (summary[l.result] || 0) + 1
+  const calls = aiLogs.filter((l) => l.called).length
+  const fmt = (l) => ({ ...l, result_label: results[l.result] || l.result, kind_label: l.kind === 'discussion' ? '新主题' : '回复' })
+  return {
+    feature_key: 'werden-science-theme.ai-review',
+    settings: { enabled: aiSettings.enabled, prompt: aiSettings.prompt || AI_DEFAULT_PROMPT, default_prompt: AI_DEFAULT_PROMPT, prompt_is_custom: !!aiSettings.prompt, daily_limit: aiSettings.daily_limit, timeout: aiSettings.timeout, max_prompt_length: 4000, limits: { daily_limit: [1, 5000], timeout: [3, 30] } },
+    today: { date: '2026-12-28', calls, limit: aiSettings.daily_limit, remaining: Math.max(0, aiSettings.daily_limit - calls), summary },
+    ai: { available: false, feature_enabled: true, connection: null, model: null, reason: '尚未配置 AI 连接：请到 Flarum 后台 → AI → Connections 添加 DeepSeek 官方 API Key，并设置默认连接。' },
+    logs: aiLogs.slice().reverse().map(fmt),
+    recent_errors: aiLogs.slice().reverse().filter((l) => ['error', 'limit', 'unconfigured'].includes(l.result)).map(fmt),
+    labels: { results, kinds: { discussion: '新主题', reply: '回复' } },
+  }
+}
 let actorRole = 'member'
 let nextWishId = 100
 let nextProgressId = 20
@@ -187,6 +211,24 @@ function handleApi(req, res, pathname, body) {
       for (const id of ids) { const idx = progress.findIndex((x) => x.id === id); if (idx >= 0) progress.splice(idx, 1) }
       return json(res, 200, { deleted: ids.length, wishes_updated: 0, progress: progress.map(progressDto) })
     }
+  }
+  // W729 AI review admin endpoints (admin guard above already enforced 401/403)
+  if (method === 'GET' && pathname === '/api/werden/admin/ai-review/state') {
+    return json(res, 200, aiStatePayload())
+  }
+  if (method === 'PATCH' && pathname === '/api/werden/admin/ai-review/settings') {
+    const b = body || {}
+    if (b.enabled !== undefined && typeof b.enabled !== 'boolean') return json(res, 422, { error: 'INVALID_SETTINGS', message: '总开关必须是布尔值。' })
+    if (b.daily_limit !== undefined) { const n = Number(b.daily_limit); if (!Number.isInteger(n) || n < 1 || n > 5000) return json(res, 422, { error: 'INVALID_SETTINGS', message: '每日调用上限必须是 1–5000 之间的整数。' }); aiSettings.daily_limit = n }
+    if (b.timeout !== undefined) { const n = Number(b.timeout); if (!Number.isInteger(n) || n < 3 || n > 30) return json(res, 422, { error: 'INVALID_SETTINGS', message: '调用超时必须是 3–30 秒之间的整数。' }); aiSettings.timeout = n }
+    if (b.prompt !== undefined) { if (typeof b.prompt !== 'string' || !b.prompt.trim()) return json(res, 422, { error: 'INVALID_SETTINGS', message: '审查提示词不能为空。' }); const p = b.prompt.trim(); if ([...p].length > 4000) return json(res, 422, { error: 'INVALID_SETTINGS', message: '审查提示词最多 4000 个字符。' }); aiSettings.prompt = p === AI_DEFAULT_PROMPT ? null : p }
+    if (b.enabled !== undefined) aiSettings.enabled = b.enabled
+    stats.lastAiSettings = b
+    return json(res, 200, aiStatePayload())
+  }
+  if (method === 'POST' && pathname === '/api/werden/admin/ai-review/reset-prompt') {
+    aiSettings.prompt = null
+    return json(res, 200, aiStatePayload())
   }
   return json(res, 404, { error: 'NOT_FOUND', message: '接口不存在。' })
 }
@@ -424,7 +466,7 @@ await S('Page.navigate', { url: origin + '/admin-harness.html' })
 await waitFor(`!!(window.__werdenAdminPage && window.__werdenAdminPage.state.loaded && document.querySelector('#wp-admin-app .wp-tabs'))`)
 await sleep(300)
 const apShell = await evaluate(`(() => ({ title: (document.querySelector('.wp-ap-title') || {}).textContent, tabs: Array.from(document.querySelectorAll('[data-ap-tab]')).map(t => t.dataset.apTab), pendingRows: Array.from(document.querySelectorAll('[data-ap-pending-row]')).map(r => r.dataset.apPendingRow), forumTabs: document.querySelectorAll('#wp-wish-tab, #wp-progress-tab').length, back: Array.from(document.querySelectorAll('.wp-ap-back')).map(a => a.getAttribute('href')), adminGets: 1 }))()`)
-check('live-admin-page-shell', apShell.title === 'Werden 管理' && JSON.stringify(apShell.tabs) === JSON.stringify(['pending', 'wishes', 'progress']) && apShell.pendingRows.length === 3 && apShell.forumTabs === 0 && JSON.stringify(apShell.back) === JSON.stringify(['/admin#/', '/']), apShell)
+check('live-admin-page-shell', apShell.title === 'Werden 管理' && JSON.stringify(apShell.tabs) === JSON.stringify(['pending', 'wishes', 'progress', 'ai']) && apShell.pendingRows.length === 3 && apShell.forumTabs === 0 && JSON.stringify(apShell.back) === JSON.stringify(['/admin#/', '/']), apShell)
 await shot('live-05-desktop-admin-pending.png')
 await click('[data-ap-reject="15"]'); await sleep(250)
 check('live-admin-reject-requires-reason', /拒绝时必须写明理由/.test(await text('#wp-toast')) === true && (await evaluate(`document.querySelectorAll('[data-ap-pending-row]').length`)) === 3, { toast: await text('#wp-toast') })
@@ -479,6 +521,35 @@ await evaluate(`(() => { var a = document.getElementById('werden-admin-nav-link'
 await sleep(250)
 const navTest2 = await evaluate(`(() => { var a = document.getElementById('werden-admin-nav-link'); var dd = document.querySelector('#admin-navigation .Dropdown-menu'); return { exists: !!a, atTop: !!(a && dd.firstElementChild === a), children: dd.children.length }; })()`)
 check('live-admin-nav-link-reinserted-at-top', navTest2.exists && navTest2.atTop && navTest2.children === 13, navTest2)
+
+// ——— 7b. AI review tab (W729) ———
+await click('[data-ap-tab="ai"]')
+await waitFor(`!!(window.__werdenAdminPage.state.ai && document.querySelector('#wp-ai-prompt') && document.querySelector('[data-ap-ai-save]'))`)
+await sleep(250)
+const aiUi = await evaluate(`(() => { const s = window.__werdenAdminPage.state.ai; const tabs = Array.from(document.querySelectorAll('[data-ap-tab]')).map(t => t.dataset.apTab); const panel = document.querySelector('.wp-ap-panel'); const txt = panel ? panel.textContent : ''; return { tabs, promptMatches: (document.querySelector('#wp-ai-prompt') || {}).value === s.settings.default_prompt, limit: (document.querySelector('#wp-ai-daily-limit') || {}).value, timeout: (document.querySelector('#wp-ai-timeout') || {}).value, logs: document.querySelectorAll('.wp-ai-logs:not(.wp-ai-logs--errors) .wp-ai-log').length, errorRows: document.querySelectorAll('.wp-ai-logs--errors .wp-ai-log').length, chipCount: document.querySelectorAll('.wp-ai-stat').length, hasConnectionsHint: /Connections/.test(txt) && /DeepSeek/.test(txt), hasOfficialLink: !!document.querySelector('.wp-ai-card a[href="/admin#/extension/flarum-ai"]'), errorsShown: /cURL error 28/.test(txt), hasExcerptDetails: !!(panel.querySelector('.wp-ai-logs:not(.wp-ai-logs--errors)') && panel.querySelector('.wp-ai-logs:not(.wp-ai-logs--errors) details.wp-ai-excerpt')), calls: s.today.calls, summary: s.today.summary, aiAvailable: s.ai.available }; })()`)
+check('live-admin-ai-tab-shell', JSON.stringify(aiUi.tabs) === JSON.stringify(['pending', 'wishes', 'progress', 'ai']) && aiUi.promptMatches && aiUi.limit === '300' && aiUi.timeout === '8' && aiUi.logs === 3 && aiUi.errorRows === 1 && aiUi.chipCount === 5 && aiUi.hasConnectionsHint && aiUi.hasOfficialLink && aiUi.errorsShown && aiUi.hasExcerptDetails && aiUi.calls === 3 && aiUi.summary.rejected === 1 && aiUi.summary.error === 1 && aiUi.summary.passed === 1 && aiUi.aiAvailable === false, aiUi)
+await evaluate(`window.scrollTo(0, 0); true`); await sleep(200)
+await shot('live-07-desktop-admin-ai-review.png')
+await fill('#wp-ai-daily-limit', '0'); await click('[data-ap-ai-save]'); await sleep(220)
+check('live-admin-ai-client-validation', /每日调用上限必须是 1–5000/.test(await text('#wp-toast')) === true && stats.lastAiSettings === null, { toast: await text('#wp-toast') })
+await fill('#wp-ai-daily-limit', '500'); await fill('#wp-ai-timeout', '10'); await fill('#wp-ai-prompt', '自定义审查提示词：只输出 JSON，字段 compliant/category/reason，不要误拦学术讨论与科研用语。')
+await click('[data-ap-ai-save]')
+await waitFor(`(() => { const s = window.__werdenAdminPage.state.ai.settings; return s.daily_limit === 500 && s.timeout === 10 && s.prompt_is_custom === true; })()`)
+const aiSaved = await evaluate(`(() => { const s = window.__werdenAdminPage.state.ai.settings; return { enabled: s.enabled, prompt: s.prompt, limit: s.daily_limit, timeout: s.timeout, custom: s.prompt_is_custom, toast: (document.querySelector('#wp-toast') || {}).textContent, mock: window.__werdenAiMock === undefined ? null : window.__werdenAiMock }; })()`)
+check('live-admin-ai-save-custom-prompt', aiSaved.prompt.startsWith('自定义审查提示词') && aiSaved.limit === 500 && aiSaved.timeout === 10 && aiSaved.custom === true && aiSaved.enabled === true, { ...aiSaved, prompt: aiSaved.prompt.slice(0, 24) + '…' })
+await click('[data-ap-ai-reset-prompt]')
+await waitFor(`window.__werdenAdminPage.state.ai.settings.prompt_is_custom === false`)
+const aiReset = await evaluate(`(() => { const s = window.__werdenAdminPage.state.ai.settings; return { custom: s.prompt_is_custom, promptMatches: (document.querySelector('#wp-ai-prompt') || {}).value === s.default_prompt && s.prompt === s.default_prompt, toast: (document.querySelector('#wp-toast') || {}).textContent }; })()`)
+check('live-admin-ai-reset-default-prompt', aiReset.custom === false && aiReset.promptMatches && /已恢复默认审查提示词/.test(aiReset.toast || ''), aiReset)
+await evaluate(`(() => { const el = document.getElementById('wp-ai-enabled'); el.checked = false; el.dispatchEvent(new Event('change', { bubbles: true })); return true })()`)
+await click('[data-ap-ai-save]')
+await waitFor(`window.__werdenAdminPage.state.ai.settings.enabled === false`)
+const aiOff = await evaluate(`(() => ({ enabled: window.__werdenAdminPage.state.ai.settings.enabled, chip: Array.from(document.querySelectorAll('.wp-ai-status .wp-chip')).map(x => x.textContent).join('|') }))()`)
+check('live-admin-ai-toggle-off', aiOff.enabled === false && /已关闭/.test(aiOff.chip || ''), aiOff)
+await evaluate(`(() => { const el = document.getElementById('wp-ai-enabled'); el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); return true })()`)
+await click('[data-ap-ai-save]')
+await waitFor(`window.__werdenAdminPage.state.ai.settings.enabled === true`)
+check('live-admin-ai-toggle-on-and-csrf', (await evaluate(`window.__werdenAdminPage.state.ai.settings.enabled === true`)) === true && stats.csrfFailures === 0, { writes: stats.writes, csrfFailures: stats.csrfFailures })
 
 // ——— 8. breakpoint: mobile drawer ———
 await setViewport(390, 844, true, 2)

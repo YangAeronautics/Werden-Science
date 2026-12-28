@@ -4,6 +4,12 @@ use Flarum\Api\Context;
 use Flarum\Api\Endpoint\Create;
 use Flarum\Api\Resource\UserResource;
 use Flarum\Extend;
+use Flarum\Post\Event\Saving as PostSaving;
+use WerdenScience\Theme\AiReview\AiReviewServiceProvider;
+use WerdenScience\Theme\AiReview\Api\AiReviewResetPromptController;
+use WerdenScience\Theme\AiReview\Api\AiReviewStateController;
+use WerdenScience\Theme\AiReview\Api\AiReviewUpdateSettingsController;
+use WerdenScience\Theme\AiReview\Listeners\ReviewPostOnSaving;
 use WerdenScience\Theme\Api\UserAvatarFields;
 use WerdenScience\Theme\Avatar\DefaultAvatarDriver;
 use WerdenScience\Theme\Oidc\GuardServiceProvider;
@@ -47,6 +53,20 @@ return [
     (new Extend\ServiceProvider())
         ->register(WishServiceProvider::class),
 
+    // v1.4.0（W729）：AI 自动审查 —— 复用官方 flarum/ai（W725 已启用）：注册 systemFeature，
+    // 在「新主题首帖 / 新回复」保存前（Flarum\Post\Event\Saving）审查，不合规抛 ValidationException 阻止落库。
+    // API Key 只存在官方 AI → Connections；本扩展只保存开关/上限/超时/提示词与审查日志。
+    (new Extend\ServiceProvider())
+        ->register(AiReviewServiceProvider::class),
+    (new \Flarum\Ai\Extend\Ai())
+        ->systemFeature(
+            'werden-science-theme.ai-review',
+            'Werden 内容合规审查',
+            '新主题与回复保存前调用官方 AI 连接做合规审查；API 错误/未配置时放行并记录。'
+        ),
+    (new Extend\Event())
+        ->listen(PostSaving::class, ReviewPostOnSaving::class),
+
     // v1.3.0（W722）：论坛前端脚本仍只有 js/forum.js 一个入口（Flarum 2.1 的 Frontend::js 只能设一个文件）；
     // 打包时把 extension/js/wishes-progress.js 追加到 js/forum.js 末尾（见 README「v1.3.0 打包」）。
     (new Extend\Frontend('forum'))
@@ -80,7 +100,11 @@ return [
         ->delete('/werden/admin/wishes/{id}/merge', 'werden.admin.wishes.unmerge', UnmergeWishController::class)
         ->post('/werden/admin/progress', 'werden.admin.progress.create', CreateProgressController::class)
         ->patch('/werden/admin/progress/{id}', 'werden.admin.progress.update', UpdateProgressController::class)
-        ->delete('/werden/admin/progress/{id}', 'werden.admin.progress.delete', DeleteProgressController::class),
+        ->delete('/werden/admin/progress/{id}', 'werden.admin.progress.delete', DeleteProgressController::class)
+        // v1.4.0（W729）：AI 审查（仅 Admin 组；控制器内 isAdmin() 再校验）
+        ->get('/werden/admin/ai-review/state', 'werden.admin.ai-review.state', AiReviewStateController::class)
+        ->patch('/werden/admin/ai-review/settings', 'werden.admin.ai-review.settings', AiReviewUpdateSettingsController::class)
+        ->post('/werden/admin/ai-review/reset-prompt', 'werden.admin.ai-review.reset-prompt', AiReviewResetPromptController::class),
 
     // v1.3.0（W726）：「Werden 管理」页面 —— 位于 Flarum 原生 /admin 下的服务器路由（/admin/werden）。
     // 该集合的中间件包含 RequireAdministrateAbility、StartSession、CSRF 等；控制器内再强制 isAdmin()。

@@ -81,3 +81,74 @@ body.wp-ap-body {
   .wp-ap-panel { padding: 12px 12px 18px; }
   .wp-ap-card .wp-tabs { padding: 2px 8px 0; }
 }
+
+/* —— W729 · AI 审查标签页（不使用 CSS min()/max()/clamp() 函数，保持 LESS 兼容） —— */
+.wp-ai-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+.wp-ai-card {
+  background: var(--ws-paper-2, #f7f4ec);
+  border: 1px solid var(--ws-line, #e8e4d9);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.wp-ai-h { margin: 0 0 8px; font-size: 14px; font-weight: 700; line-height: 1.4; color: var(--ws-ink, #1a2332); }
+.wp-ai-h--section { margin: 18px 0 8px; }
+.wp-ai-count { margin-left: 6px; font-size: 11.5px; font-weight: 400; color: var(--ws-muted, #5d6678); }
+.wp-ai-status { list-style: none; margin: 0 0 8px; padding: 0; }
+.wp-ai-status li {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  padding: 5px 0; border-bottom: 1px dashed var(--ws-line, #e8e4d9);
+  font-size: 12.5px; line-height: 1.55;
+}
+.wp-ai-status li > span:first-child { flex: none; color: var(--ws-muted, #5d6678); white-space: nowrap; }
+.wp-ai-status-val { text-align: right; word-break: break-word; }
+.wp-ai-ok { color: var(--wp-done, #1d7a4c); font-weight: 700; }
+.wp-ai-bad { color: var(--wp-danger, #b42318); font-weight: 700; }
+.wp-ai-stats { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-bottom: 8px; }
+.wp-ai-stat {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 9px; border-radius: 999px;
+  background: var(--ws-card, #fffdf9); border: 1px solid var(--ws-line, #e8e4d9);
+  font-size: 12px; color: var(--ws-ink-soft, #3a4556);
+}
+.wp-ai-stat b { font-weight: 700; color: var(--ws-ink, #1a2332); }
+.wp-ai-stat--passed b { color: var(--wp-done, #1d7a4c); }
+.wp-ai-stat--rejected b { color: var(--wp-danger, #b42318); }
+.wp-ai-check {
+  display: flex; align-items: flex-start; gap: 7px;
+  padding: 7px 0; font-size: 13px; line-height: 1.6; color: var(--ws-ink, #1a2332);
+}
+.wp-ai-check input { margin-top: 3px; }
+.wp-ai-textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Microsoft YaHei UI", monospace;
+  font-size: 12.5px; line-height: 1.65; min-height: 200px; white-space: pre-wrap;
+}
+.wp-ai-logs { display: flex; flex-direction: column; gap: 8px; }
+.wp-ai-log {
+  border: 1px solid var(--ws-line, #e8e4d9); border-radius: 10px;
+  background: var(--ws-paper, #fdfcf8); padding: 10px 12px;
+}
+.wp-ai-log-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.wp-ai-chip { font-size: 11px; }
+.wp-ai-chip--passed { background: rgba(29, 122, 76, 0.12); color: #14663c; border-color: rgba(29, 122, 76, 0.3); }
+.wp-ai-chip--rejected { background: rgba(180, 35, 24, 0.1); color: #b42318; border-color: rgba(180, 35, 24, 0.3); }
+.wp-ai-chip--error, .wp-ai-chip--limit, .wp-ai-chip--unconfigured {
+  background: rgba(180, 110, 10, 0.12); color: #8a5a00; border-color: rgba(180, 110, 10, 0.3);
+}
+.wp-ai-kind {
+  font-size: 11px; color: var(--ws-muted, #5d6678);
+  border: 1px solid var(--ws-line, #e8e4d9); border-radius: 4px; padding: 0 5px;
+}
+.wp-ai-log-title { font-size: 13px; font-weight: 600; color: var(--ws-ink, #1a2332); }
+.wp-ai-log-time { margin-left: auto; font-size: 11.5px; color: var(--ws-muted, #5d6678); white-space: nowrap; }
+.wp-ai-log-meta { margin: 5px 0 0; font-size: 12px; line-height: 1.6; color: var(--ws-ink-soft, #3a4556); word-break: break-word; }
+.wp-ai-log-meta--quiet { font-size: 11.5px; color: var(--ws-muted, #5d6678); }
+.wp-ai-excerpt { margin-top: 6px; font-size: 12px; color: var(--ws-ink-soft, #3a4556); }
+.wp-ai-excerpt summary { cursor: pointer; color: var(--ws-accent-deep, #0c3c80); }
+.wp-ai-excerpt pre {
+  margin: 6px 0 0; padding: 8px 10px; max-height: 220px; overflow: auto;
+  background: var(--ws-paper-2, #f7f4ec); border-radius: 6px;
+  white-space: pre-wrap; word-break: break-word; font-size: 12px; line-height: 1.6;
+}
+@media (max-width: 720px) {
+  .wp-ai-grid { grid-template-columns: 1fr; }
+}

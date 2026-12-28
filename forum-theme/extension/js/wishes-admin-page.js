@@ -31,8 +31,8 @@
   ]
   var PROGRESS_ORDER = { done: 0, in_progress: 1, planned: 2, unscheduled: 3 }
 
-  var state = { pending: [], wishes: [], progress: [], loaded: false, error: '', forbidden: false }
-  var ui = { tab: 'pending', busy: false, mergeFor: null, rejectReasons: {}, wishReasons: {}, newProgress: { title: '', note: '', status: 'planned', parentId: '' } }
+  var state = { pending: [], wishes: [], progress: [], loaded: false, error: '', forbidden: false, ai: null, aiError: '', aiLoading: false }
+  var ui = { tab: 'pending', busy: false, aiBusy: false, mergeFor: null, rejectReasons: {}, wishReasons: {}, newProgress: { title: '', note: '', status: 'planned', parentId: '' } }
   var csrf = cfg.csrf || ''
 
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] }) }
@@ -202,6 +202,112 @@
       '<div class="wp-admin-list">' + rows + '</div>'
   }
 
+  function fmtLogTime(iso) {
+    if (!iso) return ''
+    var d = new Date(iso)
+    if (isNaN(d.getTime())) return String(iso)
+    var p = function (n) { return String(n).padStart(2, '0') }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes())
+  }
+
+  function aiLogsHtml(items, compact) {
+    if (!items || items.length === 0) return '<p class="wp-empty">' + (compact ? '暂无错误记录。' : '还没有审查记录。') + '</p>'
+    return '<div class="wp-ai-logs' + (compact ? ' wp-ai-logs--errors' : '') + '">' + items.map(function (r) {
+      var res = String(r.result || '')
+      var reasonBits = []
+      if (r.category) reasonBits.push('分类：' + esc(r.category))
+      if (r.reason) reasonBits.push('理由：' + esc(r.reason))
+      if (r.error) reasonBits.push('说明：' + esc(r.error))
+      var meta = []
+      if (r.model) meta.push('模型：' + esc(r.model))
+      if (r.connection) meta.push('连接：' + esc(r.connection))
+      if (r.latency_ms != null) meta.push('耗时：' + esc(r.latency_ms) + ' ms')
+      meta.push(r.called ? '已调用 AI' : '未调用 AI')
+      var html = '<div class="wp-ai-log" data-ap-ai-log="' + esc(r.id) + '" data-result="' + esc(res) + '">' +
+        '<div class="wp-ai-log-head">' +
+          '<span class="wp-chip wp-ai-chip wp-ai-chip--' + esc(res) + '">' + esc(r.result_label || res) + '</span>' +
+          '<span class="wp-ai-kind">' + esc(r.kind_label || r.kind || '') + '</span>' +
+          '<span class="wp-ai-log-title">' + esc(r.title || '（无标题）') + '</span>' +
+          '<span class="wp-ai-log-time">' + esc(fmtLogTime(r.created_at)) + '</span>' +
+        '</div>' +
+        '<p class="wp-ai-log-meta">@' + esc(r.username || '已删除用户') + (reasonBits.length ? ' · ' + reasonBits.join(' · ') : '') + '</p>' +
+        '<p class="wp-ai-log-meta wp-ai-log-meta--quiet">' + meta.join(' · ') + '</p>'
+      if (!compact && r.excerpt) {
+        html += '<details class="wp-ai-excerpt"><summary>查看原文摘要</summary><pre>' + esc(r.excerpt) + '</pre></details>'
+      }
+      return html + '</div>'
+    }).join('') + '</div>'
+  }
+
+  function aiHtml() {
+    if (state.aiError) {
+      return '<div class="wp-ap-error">' + esc(state.aiError) + '<button type="button" class="wp-btn wp-btn--small" data-ap-ai-retry>重试</button></div>'
+    }
+    if (!state.ai) {
+      return '<p class="wp-ap-loading">正在加载 AI 审查设置…</p>'
+    }
+    var s = state.ai.settings || {}
+    var t = state.ai.today || {}
+    var ai = state.ai.ai || {}
+    var summary = t.summary || {}
+    var labels = state.ai.labels || {}
+    var results = labels.results || {}
+    var limits = s.limits || {}
+    var dl = limits.daily_limit || [1, 5000]
+    var to = limits.timeout || [3, 30]
+    var promptLen = charLen(s.prompt || '')
+    var chips = Object.keys(results).map(function (k) {
+      return '<span class="wp-ai-stat wp-ai-stat--' + esc(k) + '"><b>' + esc(summary[k] || 0) + '</b>' + esc(results[k] || k) + '</span>'
+    }).join('')
+    var aiStatus = ai.available
+      ? '<span class="wp-ai-ok">可用</span> <code>' + esc(ai.connection || '默认连接') + '</code> · ' + esc(ai.model || '连接默认模型')
+      : '<span class="wp-ai-bad">不可用</span> ' + esc(ai.reason || '请检查官方 AI 配置')
+    var enabledChip = s.enabled ? '<span class="wp-chip wp-chip--ok">已开启</span>' : '<span class="wp-chip wp-chip--plain">已关闭</span>'
+    var featureChip = ai.feature_enabled ? '<span class="wp-chip wp-chip--ok">已启用</span>' : '<span class="wp-chip wp-chip--pending">未启用</span>'
+    var officialUrl = String(cfg.adminUrl || '/admin#/') + 'extension/flarum-ai'
+    var logs = state.ai.logs || []
+    var errs = state.ai.recent_errors || []
+
+    return '<div class="wp-ai-grid">' +
+        '<section class="wp-ai-card">' +
+          '<h3 class="wp-ai-h">运行状态</h3>' +
+          '<ul class="wp-ai-status">' +
+            '<li><span>总开关</span>' + enabledChip + '</li>' +
+            '<li><span>官方 AI 功能（systemFeature）</span>' + featureChip + '</li>' +
+            '<li><span>连接 / 模型</span><span class="wp-ai-status-val">' + aiStatus + '</span></li>' +
+            '<li><span>今日调用（' + esc(t.date || '') + '）</span><b>' + esc(t.calls != null ? t.calls : 0) + ' / ' + esc(t.limit != null ? t.limit : s.daily_limit) + '</b></li>' +
+          '</ul>' +
+          '<p class="wp-note">AI 审查复用官方 <code>flarum/ai</code>：API Key 不保存在本页，也不会回显。请到 Flarum 后台「AI → Connections」添加 <b>DeepSeek 官方 API Key</b> 并设置默认连接；连接、模型与官方用量限额也在官方 AI 页面调整。保存本页「总开关」会同步官方 AI 里本审查功能的启用状态。</p>' +
+          '<p><a class="wp-btn wp-btn--small" href="' + esc(officialUrl) + '">打开官方 AI 设置（Connections / 模型 / 用量）</a></p>' +
+        '</section>' +
+        '<section class="wp-ai-card">' +
+          '<h3 class="wp-ai-h">今日审查结果</h3>' +
+          '<div class="wp-ai-stats">' + chips + '</div>' +
+          '<p class="wp-note">按 Asia/Shanghai 自然日统计；「错误放行 / 超限放行 / 未配置放行」都只记录、不拦截发帖；只有明确「驳回」才会阻止内容保存。管理员与有隐藏帖子权限的版主豁免审查；编辑已发布帖子不重审。</p>' +
+        '</section>' +
+      '</div>' +
+      '<div class="wp-admin-form">' +
+        '<p class="wp-admin-section-title">审查设置</p>' +
+        '<div class="wp-form-row">' +
+          '<div class="wp-field"><label class="wp-label">总开关</label><label class="wp-ai-check"><input type="checkbox" id="wp-ai-enabled"' + (s.enabled ? ' checked' : '') + '> 开启 AI 自动审查（新主题首帖与回复保存前审查；不合规直接驳回）</label></div>' +
+          '<div class="wp-field"><label class="wp-label" for="wp-ai-daily-limit">本地每日调用上限<small>' + esc(dl[0]) + '–' + esc(dl[1]) + ' 次；超出后放行并记录</small></label><input class="wp-input" id="wp-ai-daily-limit" type="number" min="' + esc(dl[0]) + '" max="' + esc(dl[1]) + '" step="1" value="' + esc(s.daily_limit) + '"></div>' +
+          '<div class="wp-field"><label class="wp-label" for="wp-ai-timeout">调用超时（秒）<small>' + esc(to[0]) + '–' + esc(to[1]) + ' 秒；失败最多重试 1 次</small></label><input class="wp-input" id="wp-ai-timeout" type="number" min="' + esc(to[0]) + '" max="' + esc(to[1]) + '" step="1" value="' + esc(s.timeout) + '"></div>' +
+        '</div>' +
+        '<div class="wp-field"><label class="wp-label" for="wp-ai-prompt">合规审查提示词（系统提示）<small>' + (s.prompt_is_custom ? '已自定义' : '当前为默认提示词') + ' · ' + promptLen + '/' + esc(s.max_prompt_length || 4000) + '</small></label>' +
+          '<textarea class="wp-textarea wp-ai-textarea" id="wp-ai-prompt" rows="12" maxlength="' + esc(s.max_prompt_length || 4000) + '">' + esc(s.prompt || '') + '</textarea></div>' +
+        '<div class="wp-admin-row-controls">' +
+          '<button type="button" class="wp-btn wp-btn--primary wp-btn--small" data-ap-ai-save>保存设置</button>' +
+          '<button type="button" class="wp-btn wp-btn--small" data-ap-ai-reset-prompt>恢复默认提示词</button>' +
+          '<span class="wp-merged-note">提示词请保留「只输出 JSON」要求与 compliant / category / reason 字段，否则模型输出可能无法解析（解析失败会按错误放行并记录）。</span>' +
+        '</div>' +
+      '</div>' +
+      '<h3 class="wp-ai-h wp-ai-h--section">最近错误</h3>' +
+      aiLogsHtml(errs, true) +
+      '<h3 class="wp-ai-h wp-ai-h--section">最近审查记录 <span class="wp-ai-count">最近 ' + logs.length + ' 条</span></h3>' +
+      '<p class="wp-note">仅管理员可见；日志保存在独立表 forum_ai_review_log；原文摘要最多展示前 500 字。</p>' +
+      aiLogsHtml(logs, false)
+  }
+
   function render() {
     if (!state.loaded) {
       appEl.innerHTML = '<div class="wp-ap-head"><div><h1 class="wp-ap-title">Werden 管理</h1><p class="wp-ap-sub">愿望清单与开发进度 · 仅 Admin 组可见</p></div></div>' +
@@ -212,8 +318,9 @@
       { key: 'pending', label: '待审核', count: state.pending.length },
       { key: 'wishes', label: '愿望管理', count: null },
       { key: 'progress', label: '开发进度条目', count: state.progress.length },
+      { key: 'ai', label: 'AI 审查', count: null },
     ]
-    var body = ui.tab === 'wishes' ? wishesHtml() : ui.tab === 'progress' ? progressHtml() : pendingHtml()
+    var body = ui.tab === 'ai' ? aiHtml() : ui.tab === 'wishes' ? wishesHtml() : ui.tab === 'progress' ? progressHtml() : pendingHtml()
     appEl.innerHTML = '<div class="wp-ap-head"><div><h1 class="wp-ap-title">Werden 管理</h1><p class="wp-ap-sub">愿望清单与开发进度 · 仅 Admin 组可见 · 不涉及帖子管理</p></div></div>' +
       '<div class="wp-ap-card">' +
         '<div class="wp-tabs" role="tablist" aria-label="Werden 管理分区">' + tabs.map(function (t) {
@@ -317,13 +424,81 @@
     })
   }
 
+  // ———————————————————————— AI 审查（W729） ————————————————————————
+  function ensureAi(force) {
+    if (state.aiLoading) return
+    if (state.ai && !force) return
+    state.aiLoading = true
+    state.aiError = ''
+    if (ui.tab === 'ai') render()
+    api('GET', '/admin/ai-review/state').then(function (data) {
+      state.aiLoading = false
+      state.ai = data
+      if (ui.tab === 'ai') render()
+    }, function (e) {
+      state.aiLoading = false
+      state.aiError = (e && e.message) || '加载 AI 审查设置失败'
+      if (ui.tab === 'ai') render()
+    })
+  }
+  function aiSave() {
+    if (ui.aiBusy || !state.ai) return
+    var s = state.ai.settings || {}
+    var limits = s.limits || {}
+    var dl = limits.daily_limit || [1, 5000]
+    var to = limits.timeout || [3, 30]
+    var enabledEl = document.getElementById('wp-ai-enabled')
+    var limitEl = document.getElementById('wp-ai-daily-limit')
+    var timeoutEl = document.getElementById('wp-ai-timeout')
+    var promptEl = document.getElementById('wp-ai-prompt')
+    var enabled = !!(enabledEl && enabledEl.checked)
+    var limit = Number(limitEl ? limitEl.value : NaN)
+    var timeout = Number(timeoutEl ? timeoutEl.value : NaN)
+    var prompt = promptEl ? String(promptEl.value || '') : ''
+    if (!Number.isInteger(limit) || limit < dl[0] || limit > dl[1]) { toast('本地每日调用上限必须是 ' + dl[0] + '–' + dl[1] + ' 之间的整数。'); return }
+    if (!Number.isInteger(timeout) || timeout < to[0] || timeout > to[1]) { toast('调用超时必须是 ' + to[0] + '–' + to[1] + ' 秒之间的整数。'); return }
+    if (prompt.trim().length === 0) { toast('审查提示词不能为空；如需恢复默认请点「恢复默认提示词」。'); return }
+    ui.aiBusy = true
+    api('PATCH', '/admin/ai-review/settings', { enabled: enabled, daily_limit: limit, timeout: timeout, prompt: prompt }).then(function (data) {
+      ui.aiBusy = false
+      state.ai = data
+      render()
+      toast('已保存 AI 审查设置。')
+    }, function (e) {
+      ui.aiBusy = false
+      toast((e && e.message) || '保存 AI 审查设置失败')
+    })
+  }
+  function aiResetPrompt() {
+    if (ui.aiBusy) return
+    ui.aiBusy = true
+    api('POST', '/admin/ai-review/reset-prompt').then(function (data) {
+      ui.aiBusy = false
+      state.ai = data
+      render()
+      toast('已恢复默认审查提示词。')
+    }, function (e) {
+      ui.aiBusy = false
+      toast((e && e.message) || '恢复默认提示词失败')
+    })
+  }
+
   // ———————————————————————— events ————————————————————————
   rootEl.addEventListener('click', function (ev) {
     var t = ev.target
     if (!(t instanceof Element)) return
     if (t.closest('[data-ap-retry]')) { load(); return }
     var tab = t.closest('[data-ap-tab]')
-    if (tab) { ui.tab = tab.dataset.apTab; ui.mergeFor = null; render(); return }
+    if (tab) {
+      ui.tab = tab.dataset.apTab
+      ui.mergeFor = null
+      if (ui.tab === 'ai') ensureAi(false)
+      render()
+      return
+    }
+    if (t.closest('[data-ap-ai-retry]')) { ensureAi(true); return }
+    if (t.closest('[data-ap-ai-save]')) { aiSave(); return }
+    if (t.closest('[data-ap-ai-reset-prompt]')) { aiResetPrompt(); return }
     var a
     if ((a = t.closest('[data-ap-approve]'))) { approve(a.dataset.apApprove); return }
     if ((a = t.closest('[data-ap-reject]'))) { reject(a.dataset.apReject); return }

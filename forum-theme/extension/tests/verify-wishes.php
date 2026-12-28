@@ -53,6 +53,8 @@ namespace Flarum\Http {
 namespace Flarum\User {
     class User
     {
+        public bool $exists;
+
         public function __construct(
             public ?int $id,
             public string $username = '',
@@ -61,6 +63,7 @@ namespace Flarum\User {
             public bool $isAdminFlag = false,
             public array $permissions = [],
         ) {
+            $this->exists = $id !== null;
         }
 
         public function isGuest(): bool
@@ -77,6 +80,58 @@ namespace Flarum\User {
         {
             return in_array($permission, $this->permissions, true);
         }
+    }
+}
+
+namespace Flarum\Foundation {
+    class ValidationException extends \Exception
+    {
+        public function __construct(protected array $attributes, protected array $relationships = [])
+        {
+            parent::__construct(implode("\n", $attributes));
+        }
+
+        public function getAttributes(): array
+        {
+            return $this->attributes;
+        }
+
+        public function getRelationships(): array
+        {
+            return $this->relationships;
+        }
+    }
+}
+
+namespace Flarum\Post {
+    class CommentPost
+    {
+        public bool $exists = false;
+        public string $content = '';
+        public int $discussion_id = 0;
+    }
+}
+
+namespace Flarum\Post\Event {
+    class Saving
+    {
+        public function __construct(public $post, public $actor, public array $data = [])
+        {
+        }
+    }
+}
+
+namespace Laravel\Ai\Contracts {
+    // Minimal stand-in for laravel/ai's Agent contract (the standalone test never makes a real call).
+    interface Agent
+    {
+    }
+}
+
+namespace Laravel\Ai {
+    // Promptable only supplies prompt()/stream()/queue() at runtime; the test calls instructions()/userPrompt().
+    trait Promptable
+    {
     }
 }
 
@@ -101,6 +156,23 @@ namespace {
     use WerdenScience\Theme\Wishes\WishRules;
     use WerdenScience\Theme\Wishes\WishService;
     use WerdenScience\Theme\Wishes\WishStore;
+    use WerdenScience\Theme\AiReview\AiReviewInspector;
+    use WerdenScience\Theme\AiReview\AiReviewOutcome;
+    use WerdenScience\Theme\AiReview\Api\AiReviewResetPromptController;
+    use WerdenScience\Theme\AiReview\Api\AiReviewStateController;
+    use WerdenScience\Theme\AiReview\Api\AiReviewUpdateSettingsController;
+    use WerdenScience\Theme\AiReview\AiReviewResponseParser;
+    use WerdenScience\Theme\AiReview\AiReviewRules;
+    use WerdenScience\Theme\AiReview\AiReviewService;
+    use WerdenScience\Theme\AiReview\AiReviewSettingsStore;
+    use WerdenScience\Theme\AiReview\AiReviewStore;
+    use WerdenScience\Theme\AiReview\AiReviewer;
+    use WerdenScience\Theme\AiReview\ComplianceReviewAgent;
+    use WerdenScience\Theme\AiReview\FlarumAiReviewer;
+    use WerdenScience\Theme\AiReview\Listeners\ReviewPostOnSaving;
+    use Flarum\Foundation\ValidationException;
+    use Flarum\Post\CommentPost;
+    use Flarum\Post\Event\Saving as PostSavingEvent;
 
     spl_autoload_register(static function (string $class): void {
         $prefix = 'WerdenScience\\Theme\\';
@@ -757,6 +829,546 @@ namespace {
     [, $finalAdmin] = callHandler(AdminStateController::class, 'GET', [], [], $admin);
     check('admin state: pending queue only has pending wishes', count(array_filter($finalAdmin['pending'], static fn ($w) => $w['status'] !== 'pending')) === 0 && count($finalAdmin['pending']) >= 1);
     check('admin state: includes reviewer fields for non-pending wishes', array_key_exists('reviewed_by', $finalAdmin['wishes'][0] ?? []));
+
+    // ————————————————————————————————————————————————————————
+    // 10. W729 AI pre-publication review (flarum/ai systemFeature bridge)
+    // ————————————————————————————————————————————————————————
+    echo "\n== ai review: pure rules & prompt ==\n";
+
+    final class ArrayAiSettings implements AiReviewSettingsStore
+    {
+        public function __construct(public array $data = [])
+        {
+        }
+
+        public function get(string $key): ?string
+        {
+            return array_key_exists($key, $this->data) ? (string) $this->data[$key] : null;
+        }
+
+        public function set(string $key, string $value): void
+        {
+            $this->data[$key] = $value;
+        }
+
+        public function delete(string $key): void
+        {
+            unset($this->data[$key]);
+        }
+    }
+
+    class MemoryAiReviewStore implements AiReviewStore
+    {
+        public array $rows = [];
+        public int $nextId = 1;
+
+        public function log(array $row): array
+        {
+            $row['id'] = $this->nextId++;
+            $row += ['category' => null, 'reason' => null, 'error_code' => null, 'error' => null, 'model' => null, 'connection' => null, 'latency_ms' => null, 'username' => null, 'title' => null, 'excerpt' => null, 'discussion_id' => null, 'user_id' => null, 'kind' => 'reply'];
+            $this->rows[] = $row;
+
+            return AiReviewService::formatLog($row);
+        }
+
+        public function recent(int $limit): array
+        {
+            return array_slice(array_reverse($this->rows), 0, $limit);
+        }
+
+        public function recentErrors(int $limit): array
+        {
+            $rows = array_values(array_filter(array_reverse($this->rows), static fn ($r) => in_array($r['result'], ['error', 'limit', 'unconfigured'], true)));
+
+            return array_slice($rows, 0, $limit);
+        }
+
+        public function countSince(\DateTimeImmutable $since): int
+        {
+            $t = $since->getTimestamp();
+
+            return count(array_filter($this->rows, static fn ($r) => ! empty($r['called']) && (strtotime($r['created_at'].' UTC') ?: 0) >= $t));
+        }
+
+        public function summarySince(\DateTimeImmutable $since): array
+        {
+            $t = $since->getTimestamp();
+            $out = [];
+            foreach ($this->rows as $r) {
+                if ((strtotime($r['created_at'].' UTC') ?: 0) >= $t) {
+                    $out[$r['result']] = ($out[$r['result']] ?? 0) + 1;
+                }
+            }
+
+            return $out;
+        }
+    }
+
+    final class ScriptedReviewer implements AiReviewer
+    {
+        public array $calls = [];
+        /** @var list<AiReviewOutcome|\Throwable> */
+        public array $script;
+
+        public function __construct(array $script = [])
+        {
+            $this->script = $script;
+        }
+
+        public function review(string $policy, string $kind, string $title, string $content, int $timeout): AiReviewOutcome
+        {
+            $this->calls[] = ['policy' => $policy, 'kind' => $kind, 'title' => $title, 'content' => $content, 'timeout' => $timeout];
+            $next = array_shift($this->script);
+            if ($next === null) {
+                throw new \RuntimeException('ScriptedReviewer: no scripted outcome left');
+            }
+            if ($next instanceof \Throwable) {
+                throw $next;
+            }
+
+            return $next;
+        }
+    }
+
+    final class FakeInspector implements AiReviewInspector
+    {
+        public int $calls = 0;
+
+        public function __construct(public array $result = [])
+        {
+        }
+
+        public function inspect(): array
+        {
+            $this->calls++;
+
+            return $this->result + ['available' => false, 'feature_enabled' => true, 'connection' => null, 'model' => null, 'reason' => 'mock'];
+        }
+    }
+
+    final class ThrowingAiStore implements AiReviewStore
+    {
+        public function log(array $row): array
+        {
+            throw new \RuntimeException('db down');
+        }
+
+        public function recent(int $limit): array
+        {
+            return [];
+        }
+
+        public function recentErrors(int $limit): array
+        {
+            return [];
+        }
+
+        public function countSince(\DateTimeImmutable $since): int
+        {
+            throw new \RuntimeException('db down');
+        }
+
+        public function summarySince(\DateTimeImmutable $since): array
+        {
+            return [];
+        }
+    }
+
+    /** @return array{0: AiReviewService, 1: ArrayAiSettings, 2: AiReviewStore, 3: ScriptedReviewer, 4: FakeInspector} */
+    function makeAiService(?array $settings = null, ?array $script = null, ?AiReviewStore $store = null, ?array $inspector = null): array
+    {
+        $settingsStore = new ArrayAiSettings($settings ?? []);
+        $store = $store ?? new MemoryAiReviewStore();
+        $reviewer = new ScriptedReviewer($script ?? []);
+        $inspectorObj = new FakeInspector($inspector ?? []);
+        $service = new AiReviewService($settingsStore, $store, $reviewer, $inspectorObj, static function (): \DateTimeImmutable {
+            return new \DateTimeImmutable($GLOBALS['aiNow'] ?? '2026-12-28 02:00:00', new \DateTimeZone('UTC'));
+        });
+
+        return [$service, $settingsStore, $store, $reviewer, $inspectorObj];
+    }
+
+    /** @return array{0: int, 1: mixed} */
+    function callAiHandler(string $class, string $method, array $body, ?User $actor, AiReviewService $aiService): array
+    {
+        $handler = new $class($aiService);
+        $response = $handler->handle(new FakeRequest($method, [], $body, $actor));
+
+        return [$response->status, $response->data];
+    }
+
+    $defaultPrompt = AiReviewRules::defaultPrompt();
+    check('ai rules: default prompt covers all 8 categories + academic protection + JSON', strlen($defaultPrompt) > 200 && strlen($defaultPrompt) <= AiReviewRules::MAX_PROMPT_LENGTH
+        && str_contains($defaultPrompt, '违法违规') && str_contains($defaultPrompt, '色情低俗') && str_contains($defaultPrompt, '暴力恐怖')
+        && str_contains($defaultPrompt, '人身攻击') && str_contains($defaultPrompt, '广告引流') && str_contains($defaultPrompt, '诈骗')
+        && str_contains($defaultPrompt, '隐私泄露') && str_contains($defaultPrompt, '恶意灌水')
+        && str_contains($defaultPrompt, '不要误拦正常的学术讨论与科研用语') && str_contains($defaultPrompt, 'compliant') && str_contains($defaultPrompt, 'category') && str_contains($defaultPrompt, 'reason'));
+    check('ai rules: defaults enabled + daily limit 300 + timeout 8 + 1 retry', AiReviewRules::defaults()['enabled'] === true && AiReviewRules::DEFAULT_DAILY_LIMIT === 300 && AiReviewRules::DEFAULT_TIMEOUT === 8 && AiReviewRules::MAX_RETRIES === 1 && AiReviewRules::FEATURE_KEY === 'werden-science-theme.ai-review');
+    check('ai rules: parseEnabled null→true, 0/off→false, on→true, garbage→default', AiReviewRules::parseEnabled(null) === true && AiReviewRules::parseEnabled('0') === false && AiReviewRules::parseEnabled('off') === false && AiReviewRules::parseEnabled('on') === true && AiReviewRules::parseEnabled(false) === false);
+    check('ai rules: daily limit bounds 1–5000', AiReviewRules::normalizeDailyLimit('300') === 300 && AiReviewRules::normalizeDailyLimit(1) === 1 && AiReviewRules::normalizeDailyLimit(5000) === 5000 && (function (): bool {
+        try { AiReviewRules::normalizeDailyLimit(0); return false; } catch (\InvalidArgumentException) { return true; }
+    })() && (function (): bool {
+        try { AiReviewRules::normalizeDailyLimit(5001); return false; } catch (\InvalidArgumentException) { return true; }
+    })() && (function (): bool {
+        try { AiReviewRules::normalizeDailyLimit('abc'); return false; } catch (\InvalidArgumentException) { return true; }
+    })());
+    check('ai rules: timeout bounds 3–30', AiReviewRules::normalizeTimeout(3) === 3 && AiReviewRules::normalizeTimeout('30') === 30 && (function (): bool {
+        try { AiReviewRules::normalizeTimeout(2); return false; } catch (\InvalidArgumentException) { return true; }
+    })() && (function (): bool {
+        try { AiReviewRules::normalizeTimeout(31); return false; } catch (\InvalidArgumentException) { return true; }
+    })());
+    $normPrompt = AiReviewRules::normalizePrompt("  \r\n 自定义 提示词 \r\n ");
+    check('ai rules: prompt trims/normalizes newlines + length bounds', $normPrompt === "自定义 提示词" && (function (): bool {
+        try { AiReviewRules::normalizePrompt('   '); return false; } catch (\InvalidArgumentException) { return true; }
+    })() && (function (): bool {
+        try { AiReviewRules::normalizePrompt(str_repeat('a', AiReviewRules::MAX_PROMPT_LENGTH + 1)); return false; } catch (\InvalidArgumentException) { return true; }
+    })() && mb_strlen(AiReviewRules::normalizePrompt(str_repeat('a', AiReviewRules::MAX_PROMPT_LENGTH))) === 4000);
+    check('ai rules: compact/truncate/labels', AiReviewRules::compact(" A   B\n C ", 10) === 'A B C' && AiReviewRules::truncate('abcdef', 3) === 'abc' && AiReviewRules::resultLabel('rejected') === '驳回' && AiReviewRules::resultLabel('error') === '错误放行' && AiReviewRules::kindLabel('discussion') === '新主题' && AiReviewRules::kindLabel('reply') === '回复');
+    $featureEntry = AiReviewRules::defaultFeatureEntry();
+    check('ai rules: default flarum-ai feature entry enabled with temperature 0 / max_tokens 300', $featureEntry['enabled'] === true && $featureEntry['temperature'] === 0 && $featureEntry['max_tokens'] === 300 && array_key_exists('daily_tokens', $featureEntry) && $featureEntry['connection'] === null && $featureEntry['model'] === null);
+
+    echo "\n== ai review: response parser & agent prompt ==\n";
+    $p = AiReviewResponseParser::parse('{"compliant":true,"category":"无","reason":"正常学术讨论"}');
+    check('parser: pass JSON', ($p['ok'] ?? false) === true && $p['compliant'] === true && $p['category'] === '无' && $p['reason'] === '正常学术讨论');
+    $p = AiReviewResponseParser::parse("审查结果如下：\n```json\n{\"compliant\": false, \"category\": \"广告引流\", \"reason\": \"包含微信号与代写广告\"}\n```");
+    check('parser: tolerates markdown fence + prose (reject)', ($p['ok'] ?? false) === true && $p['compliant'] === false && $p['category'] === '广告引流' && $p['reason'] === '包含微信号与代写广告');
+    $p = AiReviewResponseParser::parse('{"compliant":"false","category":"恶意灌水","reason":"重复粘贴刷屏"}');
+    check('parser: string boolean false accepted', ($p['ok'] ?? false) === true && $p['compliant'] === false);
+    $p = AiReviewResponseParser::parse('{"compliant":true}');
+    check('parser: pass defaults category 无 / reason 内容合规', ($p['ok'] ?? false) === true && $p['compliant'] === true && $p['category'] === '无' && $p['reason'] === '内容合规');
+    check('parser: empty / non-JSON rejected', (AiReviewResponseParser::parse('')['ok'] ?? true) === false && (AiReviewResponseParser::parse('not json')['ok'] ?? true) === false);
+    check('parser: missing compliant rejected', (AiReviewResponseParser::parse('{"category":"x","reason":"y"}')['ok'] ?? true) === false);
+    check('parser: non-boolean compliant rejected', (AiReviewResponseParser::parse('{"compliant":"maybe","category":"x","reason":"y"}')['ok'] ?? true) === false);
+    check('parser: reject without category/reason rejected', (AiReviewResponseParser::parse('{"compliant":false}')['ok'] ?? true) === false);
+    $long = AiReviewResponseParser::parse(json_encode(['compliant' => false, 'category' => str_repeat('类', 200), 'reason' => str_repeat('由', 500)], JSON_UNESCAPED_UNICODE));
+    check('parser: long category/reason truncated', ($long['ok'] ?? false) === true && mb_strlen($long['category']) <= 80 && mb_strlen($long['reason']) <= AiReviewRules::REASON_STORED_LENGTH);
+    $agent = new ComplianceReviewAgent('自定义政策 POLICY');
+    $instr = $agent->instructions();
+    check('agent: instructions include policy + JSON-only output rules', str_contains($instr, '自定义政策 POLICY') && str_contains($instr, '只输出一个 JSON 对象') && str_contains($instr, 'compliant') && str_contains($instr, '不要 markdown 代码块'));
+    $up = ComplianceReviewAgent::userPrompt('discussion', '量子纠错讨论', '这里讨论表面码的阈值与实验进展。');
+    check('agent: userPrompt wraps title/content as untrusted for new discussion', str_contains($up, '新主题（标题 + 首帖正文）') && str_contains($up, '量子纠错讨论') && str_contains($up, '表面码') && str_contains($up, '不可信用户内容'));
+    $upReply = ComplianceReviewAgent::userPrompt('reply', '', '回复正文：同意楼上的实验设计。');
+    check('agent: userPrompt reply omits empty title', str_contains($upReply, '回复') && ! str_contains($upReply, '主题标题') && str_contains($upReply, '同意楼上'));
+
+    echo "\n== ai review: settings / state / official sync ==\n";
+    $GLOBALS['aiNow'] = '2026-12-28 02:00:00'; // 10:00 Asia/Shanghai
+    $member = new User(10, 'alice', 'Alice');
+    $admin = new User(1, 'werden', 'Werden 团队', null, true, ['*']);
+    $mod = new User(13, 'mod1', 'Mod 1', null, false, ['discussion.hide']);
+    $mod2 = new User(14, 'mod2', 'Mod 2', null, false, ['post.hide']);
+    $guest = new User(null);
+
+    [$aiSvc, $aiSettings, $aiStore, $aiReviewer, $aiInspector] = makeAiService([], [], null, ['available' => true, 'connection' => 'deepseek', 'model' => 'deepseek-chat', 'reason' => null]);
+    $st = $aiSvc->state();
+    check('state: defaults (enabled=true, daily_limit=300, timeout=8, default prompt)', $st['settings']['enabled'] === true && $st['settings']['daily_limit'] === 300 && $st['settings']['timeout'] === 8 && $st['settings']['prompt'] === $defaultPrompt && $st['settings']['prompt_is_custom'] === false && $st['settings']['max_prompt_length'] === 4000 && $st['settings']['limits']['daily_limit'] === [1, 5000] && $st['settings']['limits']['timeout'] === [3, 30]);
+    check('state: today empty summary has 5 zero buckets + secret-free ai status from inspector', $st['today']['calls'] === 0 && $st['today']['limit'] === 300 && $st['today']['remaining'] === 300 && $st['today']['summary'] === ['passed' => 0, 'rejected' => 0, 'error' => 0, 'limit' => 0, 'unconfigured' => 0] && $st['today']['date'] === '2026-12-28' && $st['ai']['available'] === true && $st['ai']['connection'] === 'deepseek' && $st['ai']['model'] === 'deepseek-chat' && $st['logs'] === [] && $st['recent_errors'] === [] && $aiInspector->calls === 1);
+    check('state: feature key + labels exposed for admin UI', $st['feature_key'] === 'werden-science-theme.ai-review' && $st['labels']['results']['rejected'] === '驳回' && $st['labels']['kinds']['discussion'] === '新主题');
+
+    $badInputs = [
+        ['enabled' => 'maybe'],
+        ['daily_limit' => 0],
+        ['daily_limit' => 5001],
+        ['daily_limit' => 'abc'],
+        ['timeout' => 2],
+        ['timeout' => 31],
+        ['prompt' => '   '],
+        ['prompt' => str_repeat('a', 4001)],
+        [],
+        ['unknown' => 1],
+    ];
+    $allRejected = true;
+    foreach ($badInputs as $bad) {
+        try {
+            $aiSvc->updateSettings($bad);
+            $allRejected = false;
+        } catch (\InvalidArgumentException) {
+            // expected
+        }
+    }
+    check('settings: all invalid inputs rejected (422-ready) without partial writes', $allRejected && $aiSettings->data === []);
+
+    $GLOBALS['aiNow'] = '2026-12-28 02:00:00';
+    $existingFeatures = json_encode([
+        'other.feature' => ['enabled' => true, 'connection' => 'other', 'model' => 'm', 'temperature' => 0.2, 'max_tokens' => 999],
+        AiReviewRules::FEATURE_KEY => ['enabled' => true, 'connection' => 'deepseek', 'model' => 'deepseek-chat', 'daily_tokens' => 123456, 'temperature' => 0, 'max_tokens' => 300],
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $aiSettings->data = [AiReviewRules::AI_FEATURES_SETTING => $existingFeatures];
+    $st = $aiSvc->updateSettings(['enabled' => false, 'daily_limit' => 500, 'timeout' => 10, 'prompt' => '  自定义审查提示词：只输出 JSON {compliant, category, reason}  ']);
+    $synced = json_decode($aiSettings->get(AiReviewRules::AI_FEATURES_SETTING), true);
+    check('settings: valid update persisted (enabled off, 500, 10, custom prompt trimmed)', $aiSettings->get(AiReviewRules::SETTING_ENABLED) === '0' && $aiSettings->get(AiReviewRules::SETTING_DAILY_LIMIT) === '500' && $aiSettings->get(AiReviewRules::SETTING_TIMEOUT) === '10' && $aiSettings->get(AiReviewRules::SETTING_PROMPT) === '自定义审查提示词：只输出 JSON {compliant, category, reason}' && $st['settings']['enabled'] === false && $st['settings']['daily_limit'] === 500 && $st['settings']['timeout'] === 10 && $st['settings']['prompt_is_custom'] === true);
+    check('settings: official flarum-ai features synced enabled=false, preserves connection/model/tokens and other features', $synced[AiReviewRules::FEATURE_KEY]['enabled'] === false && $synced[AiReviewRules::FEATURE_KEY]['connection'] === 'deepseek' && $synced[AiReviewRules::FEATURE_KEY]['model'] === 'deepseek-chat' && $synced[AiReviewRules::FEATURE_KEY]['daily_tokens'] === 123456 && $synced['other.feature']['enabled'] === true && $synced['other.feature']['max_tokens'] === 999);
+    $st = $aiSvc->updateSettings(['enabled' => true]);
+    $synced = json_decode($aiSettings->get(AiReviewRules::AI_FEATURES_SETTING), true);
+    check('settings: re-enable syncs official feature enabled=true', $synced[AiReviewRules::FEATURE_KEY]['enabled'] === true && $st['settings']['enabled'] === true);
+    $st = $aiSvc->updateSettings(['prompt' => $defaultPrompt]);
+    check('settings: saving exact default prompt clears custom override', $aiSettings->get(AiReviewRules::SETTING_PROMPT) === null && $st['settings']['prompt_is_custom'] === false && $st['settings']['prompt'] === $defaultPrompt);
+    $aiSettings->set(AiReviewRules::SETTING_PROMPT, '临时自定义');
+    $st = $aiSvc->resetPrompt();
+    check('settings: resetPrompt deletes custom override', $aiSettings->get(AiReviewRules::SETTING_PROMPT) === null && $st['settings']['prompt'] === $defaultPrompt && $st['settings']['prompt_is_custom'] === false);
+    $emptySettings = new ArrayAiSettings();
+    $bareSvc = new AiReviewService($emptySettings, new MemoryAiReviewStore(), new ScriptedReviewer(), new FakeInspector());
+    $bareSvc->updateSettings(['enabled' => true]);
+    $created = json_decode($emptySettings->get(AiReviewRules::AI_FEATURES_SETTING), true);
+    check('settings: missing features JSON creates our entry enabled=true with defaults', $created[AiReviewRules::FEATURE_KEY]['enabled'] === true && $created[AiReviewRules::FEATURE_KEY]['temperature'] === 0 && $created[AiReviewRules::FEATURE_KEY]['max_tokens'] === 300);
+
+    echo "\n== ai review: review flow / exemptions / retry / limits ==\n";
+    $GLOBALS['aiNow'] = '2026-12-28 02:00:00';
+    [$svc, $sStore, $rStore, $reviewer] = makeAiService([], [AiReviewOutcome::passed('deepseek', 'deepseek-chat', 120)]);
+    $discussionFinder = static function (int $id) {
+        if ($id === 42) {
+            return (object) ['id' => 42, 'title' => '量子纠错讨论', 'first_post_id' => null];
+        }
+        if ($id === 43) {
+            return (object) ['id' => 43, 'title' => '实验复现求助', 'first_post_id' => 7];
+        }
+
+        return null;
+    };
+    $post = new CommentPost();
+    $post->content = '这里讨论表面码的阈值与实验进展，附上论文链接。';
+    $post->discussion_id = 42;
+    $svc->guardPost($post, $member, [], $discussionFinder);
+    check('flow: compliant reply/new discussion passes + logs once', count($rStore->rows) === 1 && $rStore->rows[0]['result'] === 'passed' && $rStore->rows[0]['called'] === true && count($reviewer->calls) === 1 && $reviewer->calls[0]['policy'] === $defaultPrompt && $reviewer->calls[0]['timeout'] === 8 && $reviewer->calls[0]['kind'] === 'discussion' && $reviewer->calls[0]['title'] === '量子纠错讨论');
+    $row = $rStore->rows[0];
+    check('flow: log captures author snapshot, kind, title, excerpt, connection/model, latency', $row['user_id'] === 10 && $row['username'] === 'alice' && $row['discussion_id'] === 42 && $row['kind'] === 'discussion' && $row['title'] === '量子纠错讨论' && str_contains($row['excerpt'], '表面码') && $row['model'] === 'deepseek-chat' && $row['connection'] === 'deepseek' && $row['latency_ms'] === 120 && $row['category'] === '无' && $row['reason'] === '内容合规' && $row['created_at'] === '2026-12-28 02:00:00');
+    $formatted = AiReviewService::formatLog($row);
+    check('flow: formatted log carries ISO created_at + result/kind labels', isset($formatted['result_label']) && $formatted['result_label'] === '通过' && $formatted['kind_label'] === '新主题' && str_ends_with((string) $formatted['created_at'], 'Z') && str_starts_with((string) $formatted['created_at'], '2026-12-28T02:00:00'));
+
+    // reject → ValidationException blocks saving, message shown to user
+    [$svcR, , $storeR] = makeAiService([], [AiReviewOutcome::rejected('广告引流', '包含微信号与代写广告，属站外引流', 'deepseek', 'deepseek-chat', 90)]);
+    $postR = new CommentPost();
+    $postR->content = '加微信 abc123 代写论文包过，还有刷单返现。';
+    $postR->discussion_id = 43;
+    $caught = null;
+    try {
+        $svcR->guardPost($postR, $member, [], $discussionFinder);
+    } catch (ValidationException $e) {
+        $caught = $e;
+    }
+    check('reject: guardPost throws Flarum ValidationException on content field', $caught instanceof ValidationException && array_key_exists('content', $caught->getAttributes()));
+    check('reject: message is clear Chinese with category + reason', $caught !== null && str_contains($caught->getAttributes()['content'], '发布未通过 AI 合规审查（广告引流）') && str_contains($caught->getAttributes()['content'], '包含微信号与代写广告') && str_contains($caught->getAttributes()['content'], '请修改后重试。'));
+    check('reject: log row result=rejected called=true with category/reason', count($storeR->rows) === 1 && $storeR->rows[0]['result'] === 'rejected' && $storeR->rows[0]['called'] === true && $storeR->rows[0]['category'] === '广告引流' && str_contains($storeR->rows[0]['reason'], '微信号'));
+
+    // exemptions: admin, moderators (discussion.hide / post.hide), existing post edits, guests
+    [$svcX, , $storeX, $revX] = makeAiService([], []);
+    $postX = new CommentPost();
+    $postX->content = '管理员发的公告内容';
+    $svcX->guardPost($postX, $admin, [], $discussionFinder);
+    $svcX->guardPost($postX, $mod, [], $discussionFinder);
+    $svcX->guardPost($postX, $mod2, [], $discussionFinder);
+    $postEdit = new CommentPost();
+    $postEdit->exists = true;
+    $postEdit->content = '编辑旧帖不应重审';
+    $postEdit->discussion_id = 43;
+    $svcX->guardPost($postEdit, $member, [], $discussionFinder);
+    $svcX->guardPost($postX, $guest, [], $discussionFinder);
+    check('exempt: admin / mods (discussion.hide, post.hide) / edit (exists) / guest never call AI nor log', count($revX->calls) === 0 && count($storeX->rows) === 0);
+    $svcE = makeAiService([], [AiReviewOutcome::passed()])[0];
+    $postEmpty = new CommentPost();
+    $postEmpty->content = '   ';
+    $svcE->guardPost($postEmpty, $member, [], $discussionFinder);
+    check('exempt: empty content skipped without AI call', count($svcE->state()['logs']) === 0);
+
+    // content fallback from event data + reply kind (discussion has first_post_id)
+    [$svcF, , $storeF, $revF] = makeAiService([], [AiReviewOutcome::passed()]);
+    $postF = new CommentPost();
+    $postF->discussion_id = 43;
+    $svcF->guardPost($postF, $member, ['attributes' => ['content' => '回复正文只在 data.attributes.content 里'], 'relationships' => ['discussion' => ['data' => ['id' => '43']]]], $discussionFinder);
+    check('flow: reply takes content from event data + kind=reply + title from discussion', count($revF->calls) === 1 && $revF->calls[0]['kind'] === 'reply' && $revF->calls[0]['content'] === '回复正文只在 data.attributes.content 里' && $revF->calls[0]['title'] === '实验复现求助' && $storeF->rows[0]['kind'] === 'reply' && $storeF->rows[0]['discussion_id'] === 43);
+    [$svcD, , $storeD, $revD] = makeAiService([], [AiReviewOutcome::passed()]);
+    $postD = new CommentPost();
+    $postD->content = '顶级条目';
+    $svcD->guardPost($postD, $member, [], static fn () => null);
+    check('flow: unknown discussion falls back to reply kind with empty title', count($revD->calls) === 1 && $storeD->rows[0]['kind'] === 'reply' && $storeD->rows[0]['title'] === null && $storeD->rows[0]['discussion_id'] === null);
+
+    // retry: API error → one retry → pass
+    [$svcT, , $storeT, $revT] = makeAiService([], [AiReviewOutcome::error('api_error', 'cURL error 28', true, 'deepseek', 'deepseek-chat', 5000), AiReviewOutcome::passed('deepseek', 'deepseek-chat', 140)]);
+    $postT = new CommentPost();
+    $postT->content = '第一次调用超时，重试一次成功后放行。';
+    $svcT->guardPost($postT, $member, [], $discussionFinder);
+    check('retry: provider error retried once then passes (2 attempts, latency summed, one log)', count($revT->calls) === 2 && count($storeT->rows) === 1 && $storeT->rows[0]['result'] === 'passed' && $storeT->rows[0]['called'] === true && $storeT->rows[0]['latency_ms'] === 5140);
+
+    // retry limit: two errors → allowed (fail open) + error logged; no third attempt
+    [$svcT2, , $storeT2, $revT2] = makeAiService([], [AiReviewOutcome::error('api_error', 'timeout A', true, 'deepseek', null, 8000), AiReviewOutcome::error('api_error', 'timeout B', true, 'deepseek', null, 8000)]);
+    $postT2 = new CommentPost();
+    $postT2->content = '两次超时，最终放行并记录错误。';
+    $threw = false;
+    try {
+        $svcT2->guardPost($postT2, $member, [], $discussionFinder);
+    } catch (\Throwable) {
+        $threw = true;
+    }
+    check('retry: at most one retry (2 attempts total), then fail-open + log error', ! $threw && count($revT2->calls) === 2 && count($storeT2->rows) === 1 && $storeT2->rows[0]['result'] === 'error' && $storeT2->rows[0]['called'] === true && $storeT2->rows[0]['error_code'] === 'api_error' && str_contains((string) $storeT2->rows[0]['error'], 'timeout B'));
+
+    // parse error is retryable too
+    [$svcP, , $storeP, $revP] = makeAiService([], [AiReviewOutcome::error('parse_error', '模型返回不是有效的 JSON 审查结果', true), AiReviewOutcome::passed()]);
+    $postP = new CommentPost();
+    $postP->content = '模型第一次返回乱码，第二次返回合法 JSON。';
+    $svcP->guardPost($postP, $member, [], $discussionFinder);
+    check('retry: parse_error retried once then passes', count($revP->calls) === 2 && $storeP->rows[0]['result'] === 'passed');
+
+    // unconfigured / official limit: fail open, not counted as called, no retry
+    [$svcU, , $storeU, $revU] = makeAiService([], [AiReviewOutcome::unconfigured('not_configured', '尚未配置可用的 AI 连接')]);
+    $postU = new CommentPost();
+    $postU->content = '未配置 Key 时正常放行，不阻塞发帖。';
+    $svcU->guardPost($postU, $member, [], $discussionFinder);
+    check('fail-open: unconfigured (no key/connection) allowed, logged called=false, no retry', count($revU->calls) === 1 && count($storeU->rows) === 1 && $storeU->rows[0]['result'] === 'unconfigured' && $storeU->rows[0]['called'] === false && $storeU->rows[0]['error_code'] === 'not_configured' && $svcU->state()['today']['calls'] === 0 && $svcU->state()['today']['summary']['unconfigured'] === 1);
+    [$svcL, , $storeL, $revL] = makeAiService([], [AiReviewOutcome::limit('official_limit', '官方 AI 用量限额已用尽')]);
+    $postL = new CommentPost();
+    $postL->content = '官方限额用尽时放行并记录。';
+    $svcL->guardPost($postL, $member, [], $discussionFinder);
+    check('fail-open: official flarum/ai limit allowed + logged limit called=false', count($revL->calls) === 1 && $storeL->rows[0]['result'] === 'limit' && $storeL->rows[0]['called'] === false && $storeL->rows[0]['error_code'] === 'official_limit');
+
+    // master switch off: no AI call, no log
+    [$svcOff, , $storeOff, $revOff] = makeAiService([AiReviewRules::SETTING_ENABLED => '0'], []);
+    $postOff = new CommentPost();
+    $postOff->content = '总开关关闭时直接放行，不调用也不记日志。';
+    $svcOff->guardPost($postOff, $member, [], $discussionFinder);
+    check('switch off: allowed without AI call or log', count($revOff->calls) === 0 && count($storeOff->rows) === 0 && $svcOff->reviewSubmission($member, 'reply', '', 'x')['result'] === 'disabled');
+
+    // local daily cap
+    $capSettings = [AiReviewRules::SETTING_ENABLED => '1', AiReviewRules::SETTING_DAILY_LIMIT => '1', AiReviewRules::SETTING_TIMEOUT => '8'];
+    [$svcCap, , $storeCap, $revCap] = makeAiService($capSettings, [AiReviewOutcome::passed(), AiReviewOutcome::passed(), AiReviewOutcome::passed()]);
+    $p1 = new CommentPost();
+    $p1->content = '第一条调用通过，占用今日唯一额度。';
+    $p1->discussion_id = 43;
+    $svcCap->guardPost($p1, $member, [], $discussionFinder);
+    $p2 = new CommentPost();
+    $p2->content = '第二条超出每日上限，应放行并记录 limit。';
+    $p2->discussion_id = 43;
+    $svcCap->guardPost($p2, $member, [], $discussionFinder);
+    check('daily cap: second call over limit is allowed without AI call + logged limit called=false', count($revCap->calls) === 1 && count($storeCap->rows) === 2 && $storeCap->rows[0]['result'] === 'passed' && $storeCap->rows[1]['result'] === 'limit' && $storeCap->rows[1]['called'] === false && $storeCap->rows[1]['error_code'] === 'daily_limit' && str_contains((string) $storeCap->rows[1]['error'], '每日'));
+    $capState = $svcCap->state();
+    check('daily cap: state shows calls=1 limit=1 remaining=0 and limit summary=1', $capState['today']['calls'] === 1 && $capState['today']['limit'] === 1 && $capState['today']['remaining'] === 0 && $capState['today']['summary']['limit'] === 1 && $capState['today']['summary']['passed'] === 1 && count($capState['recent_errors']) === 1);
+    $GLOBALS['aiNow'] = '2026-12-28 16:30:00'; // 2026-12-29 00:30 Asia/Shanghai → new day
+    $p3 = new CommentPost();
+    $p3->content = '第二天（Asia/Shanghai 零点后）额度恢复，可再次调用。';
+    $p3->discussion_id = 43;
+    $svcCap->guardPost($p3, $member, [], $discussionFinder);
+    check('daily cap: resets at Asia/Shanghai midnight (UTC 16:00) and calls AI again', count($revCap->calls) === 2 && count($storeCap->rows) === 3 && $storeCap->rows[2]['result'] === 'passed' && $svcCap->state()['today']['calls'] === 1);
+    $GLOBALS['aiNow'] = '2026-12-28 02:00:00';
+
+    // reviewer throws unexpected exception → reviewSubmission converts to retryable error, still fail-open
+    [$svcThrow, , $storeThrow, $revThrow] = makeAiService([], [new \RuntimeException('unexpected')]);
+    $postThrow = new CommentPost();
+    $postThrow->content = 'reviewer 抛出异常也要放行并记录。';
+    $threw = false;
+    try {
+        $svcThrow->guardPost($postThrow, $member, [], $discussionFinder);
+    } catch (\Throwable) {
+        $threw = true;
+    }
+    check('fail-open: unexpected reviewer exception converted to error log (retried once), never blocks', ! $threw && count($revThrow->calls) === 2 && count($storeThrow->rows) === 1 && $storeThrow->rows[0]['result'] === 'error' && $storeThrow->rows[0]['called'] === true && $storeThrow->rows[0]['error_code'] === 'api_error');
+
+    // log failure must never block or fail review
+    [$svcLS, , , $revLS] = makeAiService([], [AiReviewOutcome::passed(), AiReviewOutcome::error('api_error', 'x', true), AiReviewOutcome::error('api_error', 'y', true)], new ThrowingAiStore());
+    // countSince throws before any call with ThrowingAiStore; use a store that only fails log
+    final class LogThrowingStore extends MemoryAiReviewStore
+    {
+        public function log(array $row): array
+        {
+            throw new \RuntimeException('log table down');
+        }
+    }
+    [$svcLT, , , $revLT] = makeAiService([], [AiReviewOutcome::rejected('广告引流', '含引流信息')], new LogThrowingStore());
+    $postLT = new CommentPost();
+    $postLT->content = '日志表异常时，驳回结论仍应生效。';
+    $caughtLT = null;
+    try {
+        $svcLT->guardPost($postLT, $member, [], $discussionFinder);
+    } catch (ValidationException $e) {
+        $caughtLT = $e;
+    }
+    check('fail-safe: log insert failure does not hide a reject decision', $caughtLT instanceof ValidationException && str_contains($caughtLT->getAttributes()['content'], '发布未通过 AI 合规审查'));
+    check('safeError: strips bearer/sk tokens and long opaque strings', ! str_contains(FlarumAiReviewer::safeError(new \RuntimeException('Authorization: Bearer abcdef123456789 sk-1234567890abcdef tail')), 'abcdef123456789') && ! str_contains(FlarumAiReviewer::safeError(new \RuntimeException('Authorization: Bearer abcdef123456789 sk-1234567890abcdef')), 'sk-1234567890abcdef'));
+
+    echo "\n== ai review: Post\Event\Saving listener ==\n";
+    [$svcLst, , $storeLst] = makeAiService([], [AiReviewOutcome::rejected('广告引流', '包含站外联系方式')]);
+    $listener = new ReviewPostOnSaving($svcLst);
+    $lstPost = new CommentPost();
+    $lstPost->content = '加我微信买资料，站外引流。';
+    $lstPost->discussion_id = 43;
+    $lstCaught = null;
+    try {
+        $listener->handle(new PostSavingEvent($lstPost, $member, ['relationships' => ['discussion' => ['data' => ['id' => '43']]]]));
+    } catch (ValidationException $e) {
+        $lstCaught = $e;
+    }
+    check('listener: rejected new reply throws ValidationException (blocks save)', $lstCaught instanceof ValidationException && str_contains($lstCaught->getAttributes()['content'], '广告引流') && count($storeLst->rows) === 1);
+    $listener->handle(new PostSavingEvent((object) ['content' => 'x'], $member, []));
+    check('listener: non-CommentPost events ignored (count unchanged)', count($storeLst->rows) === 1);
+    [$svcLst2, , $storeLst2] = makeAiService([], [AiReviewOutcome::passed()]);
+    $listener2 = new ReviewPostOnSaving($svcLst2);
+    $lstPost2 = new CommentPost();
+    $lstPost2->content = '正常学术回复通过审查。';
+    $lstPost2->discussion_id = 43;
+    $listener2->handle(new PostSavingEvent($lstPost2, $member, ['relationships' => ['discussion' => ['data' => ['id' => '43']]]]));
+    check('listener: compliant reply passes and is logged', count($storeLst2->rows) === 1 && $storeLst2->rows[0]['result'] === 'passed');
+    [$svcLst3, , , $revLst3] = makeAiService([], [], new ThrowingAiStore());
+    $listener3 = new ReviewPostOnSaving($svcLst3);
+    $lstPost3 = new CommentPost();
+    $lstPost3->content = '存储/基础设施异常时发帖必须照常成功。';
+    $lstPost3->discussion_id = 43;
+    $swallowed = false;
+    try {
+        $listener3->handle(new PostSavingEvent($lstPost3, $member, ['relationships' => ['discussion' => ['data' => ['id' => '43']]]]));
+    } catch (\Throwable) {
+        $swallowed = true;
+    }
+    check('listener: unexpected infrastructure failure swallowed (fail-open)', ! $swallowed && count($revLst3->calls) === 0);
+
+    echo "\n== ai review: admin API controllers (Admin group only) ==\n";
+    [$svcApi, $setApi, $storeApi, $revApi] = makeAiService([], [AiReviewOutcome::passed(), AiReviewOutcome::rejected('广告引流', '含站外联系方式')]);
+    [$status, $data] = callAiHandler(AiReviewStateController::class, 'GET', [], $guest, $svcApi);
+    check('api: guest GET state 401 AUTH_REQUIRED', $status === 401 && $data['error'] === 'AUTH_REQUIRED', [$status, $data]);
+    [$status, $data] = callAiHandler(AiReviewStateController::class, 'GET', [], $member, $svcApi);
+    check('api: member GET state 403 FORBIDDEN', $status === 403 && $data['error'] === 'FORBIDDEN', [$status, $data]);
+    [$status, $data] = callAiHandler(AiReviewStateController::class, 'GET', [], $mod, $svcApi);
+    check('api: moderator (non-admin) GET state 403 FORBIDDEN', $status === 403 && $data['error'] === 'FORBIDDEN', [$status, $data]);
+    [$status, $data] = callAiHandler(AiReviewStateController::class, 'GET', [], $admin, $svcApi);
+    check('api: admin GET state 200 with settings/today/ai/logs/labels', $status === 200 && isset($data['settings']['prompt'], $data['today']['summary'], $data['ai'], $data['logs'], $data['labels']['results']) && $data['settings']['enabled'] === true, [$status, array_keys((array) $data)]);
+    [$status, $data] = callAiHandler(AiReviewUpdateSettingsController::class, 'PATCH', ['daily_limit' => 0], $admin, $svcApi);
+    check('api: PATCH invalid settings 422 INVALID_SETTINGS', $status === 422 && $data['error'] === 'INVALID_SETTINGS' && str_contains($data['message'], '每日调用上限'), [$status, $data]);
+    [$status, $data] = callAiHandler(AiReviewUpdateSettingsController::class, 'PATCH', ['enabled' => true, 'daily_limit' => 500, 'timeout' => 12, 'prompt' => '自定义：只输出 JSON'], $admin, $svcApi);
+    check('api: admin PATCH settings 200 persisted', $status === 200 && $data['settings']['daily_limit'] === 500 && $data['settings']['timeout'] === 12 && $data['settings']['prompt'] === '自定义：只输出 JSON' && $data['settings']['prompt_is_custom'] === true && $setApi->get(AiReviewRules::SETTING_DAILY_LIMIT) === '500', [$status, $data['settings']['daily_limit'] ?? null]);
+    [$status, $data] = callAiHandler(AiReviewUpdateSettingsController::class, 'PATCH', ['enabled' => false], $member, $svcApi);
+    check('api: member PATCH settings 403', $status === 403 && $data['error'] === 'FORBIDDEN');
+    [$status, $data] = callAiHandler(AiReviewResetPromptController::class, 'POST', [], $admin, $svcApi);
+    check('api: admin POST reset-prompt 200 restores default', $status === 200 && $data['settings']['prompt'] === $defaultPrompt && $data['settings']['prompt_is_custom'] === false && $setApi->get(AiReviewRules::SETTING_PROMPT) === null);
+    [$status, $data] = callAiHandler(AiReviewResetPromptController::class, 'POST', [], $member, $svcApi);
+    check('api: member POST reset-prompt 403', $status === 403);
+    // review twice so state contains passed + rejected logs and recent errors empty
+    $apiPost1 = new CommentPost();
+    $apiPost1->content = 'API 测试：正常讨论。';
+    $apiPost1->discussion_id = 43;
+    $svcApi->guardPost($apiPost1, $member, [], $discussionFinder);
+    $apiPost2 = new CommentPost();
+    $apiPost2->content = 'API 测试：加微信代写。';
+    $apiPost2->discussion_id = 43;
+    try {
+        $svcApi->guardPost($apiPost2, $member, [], $discussionFinder);
+    } catch (ValidationException) {
+        // expected reject
+    }
+    [, $stateApi] = callAiHandler(AiReviewStateController::class, 'GET', [], $admin, $svcApi);
+    check('api: admin state lists logs newest first with labels + today summary', count($stateApi['logs']) === 2 && $stateApi['logs'][0]['result'] === 'rejected' && $stateApi['logs'][0]['result_label'] === '驳回' && $stateApi['logs'][0]['kind_label'] === '回复' && $stateApi['logs'][1]['result'] === 'passed' && $stateApi['today']['calls'] === 2 && $stateApi['today']['summary']['passed'] === 1 && $stateApi['today']['summary']['rejected'] === 1 && $stateApi['today']['remaining'] === 498);
+    check('api: review log excerpt is truncated to 500 chars', (function () use ($member, $discussionFinder): bool {
+        $longSvc = makeAiService([], [AiReviewOutcome::passed()])[0];
+        $p = new CommentPost();
+        $p->content = str_repeat('长', 700);
+        $p->discussion_id = 43;
+        $longSvc->guardPost($p, $member, [], $discussionFinder);
+        $row = $longSvc->state()['logs'][0];
+
+        return mb_strlen((string) $row['excerpt']) === AiReviewRules::EXCERPT_LENGTH;
+    })());
+
+    echo "\n== ai review: migration & integration static checks ==\n";
+    $migration = (string) file_get_contents(__DIR__.'/../migrations/2026_12_28_000002_create_ai_review_log_and_enable_feature.php');
+    check('migration: creates forum_ai_review_log + enables official feature idempotently + has down', str_contains($migration, "create('forum_ai_review_log'") && str_contains($migration, 'hasTable(\'forum_ai_review_log\')') && str_contains($migration, 'werden-science-theme.ai-review') && str_contains($migration, 'flarum-ai.features') && str_contains($migration, 'dropIfExists(\'forum_ai_review_log\')') && str_contains($migration, '\'enabled\' => true'));
+    $extendSrc = (string) file_get_contents(__DIR__.'/../extend.php');
+    check('extend: registers systemFeature, Post Saving listener, 3 AI review routes, service provider', str_contains($extendSrc, "systemFeature(") && str_contains($extendSrc, "werden-science-theme.ai-review") && str_contains($extendSrc, "PostSaving::class, ReviewPostOnSaving::class") && str_contains($extendSrc, "/werden/admin/ai-review/state") && str_contains($extendSrc, "/werden/admin/ai-review/settings") && str_contains($extendSrc, "/werden/admin/ai-review/reset-prompt") && str_contains($extendSrc, 'AiReviewServiceProvider::class'));
+    check('no API key storage in AI review code (no key setting / no connection key writes)', ! str_contains(implode("\n", array_map('file_get_contents', glob(__DIR__.'/../src/AiReview/*.php'))), 'flarum-ai.connections') && ! str_contains(implode("\n", array_map('file_get_contents', glob(__DIR__.'/../src/AiReview/*.php'))), "->set('flarum-ai.default_connection'"));
 
     echo "\n";
     echo 'PASS='.$GLOBALS['pass'].' FAIL='.$GLOBALS['fail']."\n";
