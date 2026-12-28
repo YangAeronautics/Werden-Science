@@ -47,7 +47,8 @@
 - `%LOCALAPPDATA%\WerdenScience\Installer\payload\<run-id>\`，不使用 `%TEMP%`
 - `run-id` 格式是 `yyyyMMddHHmmss` 加 4 位十六进制随机数
 - 无论成功还是失败，结束时都删除该 run 的目录；`logs\` 保留
-- 删除前先解开 payload 内 pnpm store 的 `projects` 目录符号链接 / 交接点。NSIS `RMDir /r` 会跟随这些链接，否则会删掉已装好的 Desktop profile
+- 删除前先解开 payload 内 pnpm store 的 `projects` 目录符号链接 / 交接点。若仍有残留重解析点，清理脚本失败，NSIS 不会执行 `RMDir /r`，否则会删掉已装好的 Desktop profile
+- 完整离线包用 Desktop 同款 pnpm 11.28.5 建 `v11` store，并通过本地 registry 写入 `@scope/name@version` 键；pnpm 10 的 `v10` store 或 `file:` 键都不能给 Desktop `--offline` 使用
 - 安装时把离线 store/cache 和插件 tgz 复制到 `%LOCALAPPDATA%\WerdenScience\Installer\offline\`，插件安装和卸载都使用该持久目录。payload 清理后 node_modules 仍指向这份 store，profile 里的 `file:` 规格也仍指向这份 tgz，否则卸载会报 `ERR_PNPM_UNEXPECTED_STORE`，或留下指向已删除 payload 的依赖路径
 - 单实例锁：
   - 命名互斥体 `Local\WerdenScience.Installer`，安装与卸载共用

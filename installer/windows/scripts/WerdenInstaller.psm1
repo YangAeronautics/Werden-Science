@@ -639,6 +639,7 @@ function Copy-WerdenOfflineTree {
   }
   if (Test-Path -LiteralPath $To) {
     [void](Remove-WerdenReparsePoints -Root $To)
+    Assert-WerdenNoReparsePoints -Root $To
     Remove-Item -LiteralPath $To -Recurse -Force
   }
   [void](New-Item -ItemType Directory -Force -Path $To)
@@ -667,8 +668,15 @@ function Remove-WerdenOfflineStore {
   $paths = Get-WerdenOfflineStorePaths -LocalAppData $LocalAppData
   if (Test-Path -LiteralPath $paths.Root) {
     [void](Remove-WerdenReparsePoints -Root $paths.Root)
+    Assert-WerdenNoReparsePoints -Root $paths.Root
     Remove-Item -LiteralPath $paths.Root -Recurse -Force
   }
+}
+
+function Stop-WerdenProcessTree {
+  param([Parameter(Mandatory = $true)][int]$ProcessId)
+  if ($ProcessId -le 0) { return }
+  $null = & $env:ComSpec /d /c ("taskkill /T /F /PID $ProcessId")
 }
 
 function Invoke-WerdenDesktopCli {
@@ -695,7 +703,8 @@ function Invoke-WerdenDesktopCli {
   $stdout = $proc.StandardOutput.ReadToEndAsync()
   $stderr = $proc.StandardError.ReadToEndAsync()
   if (-not $proc.WaitForExit($TimeoutSeconds * 1000)) {
-    $proc.Kill()
+    # cmd.exe starts dsh.cmd and then pnpm. Killing only cmd.exe leaves pnpm writing the profile.
+    Stop-WerdenProcessTree -ProcessId $proc.Id
     throw (New-WerdenError -CodeName 'PluginInstallFailed' -Message "DeepSeek Harness 命令行超过 $TimeoutSeconds 秒未结束")
   }
   $proc.WaitForExit()
@@ -758,6 +767,23 @@ function Remove-WerdenReparsePoints {
     if (-not (Test-Path -LiteralPath $link.FullName)) { $removed++ }
   }
   return $removed
+}
+
+function Assert-WerdenNoReparsePoints {
+  param([Parameter(Mandatory = $true)][string]$Root)
+  if (-not (Test-Path -LiteralPath $Root)) { return }
+  $pending = New-Object System.Collections.Stack
+  $pending.Push((Get-Item -LiteralPath $Root -Force))
+  while ($pending.Count -gt 0) {
+    $dir = $pending.Pop()
+    foreach ($child in @(Get-ChildItem -LiteralPath $dir.FullName -Force -ErrorAction SilentlyContinue)) {
+      $isReparse = [bool]($child.Attributes -band [IO.FileAttributes]::ReparsePoint)
+      if ($isReparse) {
+        throw (New-WerdenError -CodeName 'PluginInstallFailed' -Message "仍有未解开的重解析点，拒绝递归删除：$($child.FullName)")
+      }
+      if ($child.PSIsContainer) { $pending.Push($child) }
+    }
+  }
 }
 
 Export-ModuleMember -Function * -Variable ExitCodes

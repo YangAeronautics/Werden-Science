@@ -341,11 +341,17 @@ Function WsCleanupPayload
     DetailPrint "$(STR_CLEANING)"
     ${If} ${FileExists} "$PayloadDir\scripts\Clear-WerdenPayloadLinks.ps1"
       ${DisableX64FSRedirection}
-      ExecWait '"${POWERSHELL_EXE}" ${POWERSHELL_ARGS} "$PayloadDir\scripts\Clear-WerdenPayloadLinks.ps1" -PayloadRoot "$PayloadDir"'
+      ExecWait '"${POWERSHELL_EXE}" ${POWERSHELL_ARGS} "$PayloadDir\scripts\Clear-WerdenPayloadLinks.ps1" -PayloadRoot "$PayloadDir"' $0
       ${EnableX64FSRedirection}
+      ${If} $0 == 0
+        RMDir /r "$PayloadDir"
+        RMDir "$LOCALAPPDATA\${WS_DATA_REL}\payload"
+      ${Else}
+        DetailPrint "payload link cleanup failed; leaving payload in place so RMDir /r cannot follow leftover junctions"
+      ${EndIf}
+    ${Else}
+      DetailPrint "payload link cleanup script missing; leaving payload in place so RMDir /r cannot follow leftover junctions"
     ${EndIf}
-    RMDir /r "$PayloadDir"
-    RMDir "$LOCALAPPDATA\${WS_DATA_REL}\payload"
     StrCpy $PayloadDir ""
   ${EndIf}
 FunctionEnd

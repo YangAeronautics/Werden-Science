@@ -481,12 +481,59 @@ Describe 'payload reparse points (NSIS RMDir /r follows directory symlinks)' {
       (Test-Path -LiteralPath $link) | Should Be $false
       (Test-Path -LiteralPath $marker) | Should Be $true
       ([IO.File]::ReadAllText($marker)) | Should Be '{"keep":true}'
+      Assert-WerdenNoReparsePoints -Root (Join-Path $root 'payload')
     } finally {
       if (Test-Path -LiteralPath $root) {
         [void](Remove-WerdenReparsePoints -Root $root)
         Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
       }
     }
+  }
+}
+
+Describe 'leftover reparse points and CLI process trees' {
+  It 'refuses recursive delete while a store project junction remains' {
+    $root = New-TestRoot
+    try {
+      $profile = Join-Path $root 'profile'
+      $offline = Join-Path $root 'WerdenScience\Installer\offline\pnpm-store\v11\projects'
+      [void](New-Item -ItemType Directory -Force -Path $profile, $offline)
+      $marker = Join-Path $profile 'package.json'
+      [IO.File]::WriteAllText($marker, '{"keep":true}')
+      $link = Join-Path $offline 'deadbeef'
+      cmd /c "mklink /J `"$link`" `"$profile`"" | Out-Null
+      (Test-Path -LiteralPath $link) | Should Be $true
+      $threw = $false
+      try { Assert-WerdenNoReparsePoints -Root (Join-Path $root 'WerdenScience\Installer\offline') } catch { $threw = $true }
+      $threw | Should Be $true
+      (Test-Path -LiteralPath $marker) | Should Be $true
+    } finally {
+      if (Test-Path -LiteralPath $root) {
+        [void](Remove-WerdenReparsePoints -Root $root)
+        Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+      }
+    }
+  }
+  It 'kills a timed-out CLI process tree instead of only cmd.exe' {
+    $root = New-TestRoot
+    try {
+      $marker = Join-Path $root 'child.pid'
+      $psi = New-Object System.Diagnostics.ProcessStartInfo
+      $psi.FileName = $env:ComSpec
+      $psi.Arguments = '/d /s /c "ping -t 127.0.0.1 >nul"'
+      $psi.UseShellExecute = $false
+      $psi.CreateNoWindow = $true
+      $proc = [System.Diagnostics.Process]::Start($psi)
+      Start-Sleep -Seconds 1
+      $children = @(Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq $proc.Id })
+      $children.Count | Should BeGreaterThan 0
+      Stop-WerdenProcessTree -ProcessId $proc.Id
+      Start-Sleep -Seconds 1
+      $proc.HasExited | Should Be $true
+      foreach ($child in $children) {
+        (Get-Process -Id $child.ProcessId -ErrorAction SilentlyContinue) | Should Be $null
+      }
+    } finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
   }
 }
 

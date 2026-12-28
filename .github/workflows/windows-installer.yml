@@ -140,20 +140,34 @@ jobs:
         run: |
           # Strip model/service credentials from this step (team rule; nothing here needs them).
           Get-ChildItem env: | Where-Object { $_.Name -match '^(ANTHROPIC|OPENAI|DEEPSEEK|GEMINI|OPENROUTER|MINERU|VISION|WERDEN_LLM)' } | ForEach-Object { Remove-Item "env:$($_.Name)" }
-          npm install -g pnpm@10.28.2
+          # Desktop rc.5 ships pnpm 11.28.5. pnpm 10 writes a v10 store that pnpm 11 --offline cannot use.
+          npm install -g pnpm@11.28.5
           $w = 'C:\wi'; New-Item -ItemType Directory -Force "$w\proj", "$w\store", "$w\cache" | Out-Null
           $m = Get-Content "$w\rel\release-manifest.json" -Raw | ConvertFrom-Json
-          $ov = [ordered]@{}; foreach ($pk in $m.packages) { $ov[$pk.name] = "file:../rel/$($pk.tarball)" }
-          [ordered]@{ name = 'werden-offline-store-builder'; private = $true; version = '0.0.0'
-            dependencies = [ordered]@{ '@werden-science/dsh-science' = $ov['@werden-science/dsh-science'] }
-            pnpm = [ordered]@{ overrides = $ov; supportedArchitectures = [ordered]@{ os = @('win32'); cpu = @('x64'); libc = @() } } } |
+          $deps = [ordered]@{}
+          foreach ($pk in $m.packages) { $deps[$pk.name] = [string]$pk.version }
+          [ordered]@{ name = 'werden-offline-store-builder'; private = $true; version = '0.0.0'; dependencies = $deps } |
             ConvertTo-Json -Depth 6 | Set-Content "$w\proj\package.json" -Encoding ascii
-          'packages: []' | Set-Content "$w\proj\pnpm-workspace.yaml" -Encoding ascii
+          '@werden-science:registry=http://127.0.0.1:4873/' | Set-Content "$w\proj\.npmrc" -Encoding ascii
+          $registry = Start-Process -FilePath 'node' -ArgumentList @('installer\windows\build\Start-WerdenOfflineRegistry.mjs', "$w\rel", '4873') -PassThru -WindowStyle Hidden
+          $ready = $false
+          for ($i = 0; $i -lt 40; $i++) {
+            try {
+              $ping = Invoke-WebRequest -Uri 'http://127.0.0.1:4873/-/ping' -UseBasicParsing -TimeoutSec 2
+              if ($ping.StatusCode -eq 200) { $ready = $true; break }
+            } catch { Start-Sleep -Milliseconds 250 }
+          }
+          if (-not $ready) { throw 'local offline registry did not start' }
           Push-Location "$w\proj"
           $env:CI = 'true'
-          pnpm install --ignore-scripts --store-dir "$w\store" --cache-dir "$w\cache" --package-import-method copy
-          if ($LASTEXITCODE -ne 0) { throw "pnpm install exit $LASTEXITCODE" }
-          Pop-Location
+          try {
+            pnpm install --ignore-scripts --store-dir "$w\store" --cache-dir "$w\cache" --package-import-method copy
+            if ($LASTEXITCODE -ne 0) { throw "pnpm install exit $LASTEXITCODE" }
+          } finally {
+            Pop-Location
+            if ($registry -and -not $registry.HasExited) { Stop-Process -Id $registry.Id -Force }
+          }
+          if (-not (Test-Path "$w\store\v11")) { throw 'offline store is not pnpm 11 layout v11' }
           node installer\windows\build\Seed-OfflinePnpmMetadata.mjs "$w\rel" "$w\cache"
           if ($LASTEXITCODE -ne 0) { throw "offline metadata seed exit $LASTEXITCODE" }
           # Third-party license list from the store closure plus the verified canvas supplement.

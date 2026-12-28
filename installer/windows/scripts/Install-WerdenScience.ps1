@@ -177,6 +177,7 @@ try {
 } finally {
   try {
     $unlinked = Remove-WerdenReparsePoints -Root $PayloadRoot
+    Assert-WerdenNoReparsePoints -Root $PayloadRoot
     if ($log) { Write-WerdenLog -Log $log -Message "payload: unlinked $unlinked reparse point(s) before cleanup" }
   } catch {
     if ($log) { Write-WerdenLog -Log $log -Message ("payload: reparse unlink failed: {0}" -f $_.Exception.Message) }

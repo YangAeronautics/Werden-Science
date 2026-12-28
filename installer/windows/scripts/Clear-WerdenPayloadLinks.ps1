@@ -15,4 +15,5 @@ param(
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'WerdenInstaller.psm1') -Force
 [void](Remove-WerdenReparsePoints -Root $PayloadRoot)
+Assert-WerdenNoReparsePoints -Root $PayloadRoot
 exit 0
