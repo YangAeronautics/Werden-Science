@@ -259,7 +259,8 @@ H83 里有一句已经过时：它仍写“本仓 `packages/global/calc/package.
 | 应用内更新 npm + GitHub 路径 | PASS（代码） | `a7fe6df2` 允许 npm 与 GitHub 源。`47c673be` 修复 npm 恢复命令改写与 dispose 期间探测中止。Bugbot 两条线程已按该提交关闭。候选把 npm 裸版本识别为 registry，单测覆盖 `0.3.0` → `0.3.1` |
 | 脚本模型最小科研路径 | PASS | 冒烟改为从 `webserver/entry-url` 收集登录 URL（`8dbe01e6`）。rc.1–rc.5、`0.4.0-alpha.1`、`0.4.0-alpha.2`、`0.4.0-rc.1` 的 `--backend-only --scripted-model` 均 PASS。真实外部模型对话仍为 EXTERNAL_REQUIRED |
 | 已验证范围扩到通过验收的 0.4 预览 | PASS | `eec612b5` 将 verified 扩为 `0.3.0-rc.1`–`0.3.0-rc.5`、`0.4.0-alpha.1`、`0.4.0-alpha.2`、`0.4.0-rc.1`。`0.4.0-alpha.3` 仍在声明与已验证范围外 |
-| PR #70 CI | PASS | head `1295f0b4156e031941ead40ca78c7db18f2c356b`：Gate Python deps SUCCESS，Validate prebuilt bundle tooling SUCCESS。其后若再推文档提交，需重核 CI |
+| PR #70 CI | PASS | head `bff64d7f7dbc035718f82076f08acbbb8c8f1f6f`：[Release Tooling #52407562832](https://github.com/YangAeronautics/Werden-Science/actions/runs/52407562832) 两道检查全部 SUCCESS。Gate Python deps and runner specs 用时 2m57s；Validate prebuilt bundle tooling 用时 20s。PR `mergeable=MERGEABLE`。本条记账提交之后需再核对该记账提交的 CI。本轮仍不合并 |
+| PR #71 CI | PASS | head `5f01858ae9668d53ddba1111f89f7d80297e816b`：Pester + NSIS compile smoke SUCCESS（32s）。Full offline exe (manual) SKIPPED。Bugbot 三条线程已按该提交关闭。PR `mergeable=MERGEABLE`。本轮仍不合并 |
 | pack / 预构建 D | PASS | 与 head `eec612b5` 一致。26 tarball。manifest SHA256 `928c8ed870b507b1fc6ab6ac7a58f6c3657eb0e8958b2e476fdab3ba76555ee5`。本地 D `082e2788f037ce50e9fff57d9b8e41c89956aa9b`，tree `f0d54cf821586989baf2e2899eaf3792777df860`，12803 文件，未推送。`github-bundle-source.json` 的 source commit 为 `eec612b5` |
 | 0.4 宿主按已验证重装复测 | PASS | 用上述 D 无豁免重装。真实 Edge 与真实 Desktop：`0.4.0-rc.1`、`0.4.0-alpha.2`、`0.4.0-alpha.1` 首启与重启的关于与更新均显示已验证范围 `0.3.0-rc.1 ～ 0.3.0-rc.5、0.4.0-alpha.1 ～ 0.4.0-alpha.2、0.4.0-rc.1` 与「已验证」，`sawUnverified=false`。卸载后 Web / Desktop 入口消失。本地/link 安装仍显示不提供应用内自动更新 |
 | rc.5→rc.1 完整 Web+Desktop UI 验收 | PASS（界面） | 先前对 D `22f0b1e9` / 源 `47c673be` 的完整矩阵仍有效。rc.1–rc.5 当时已显示已验证。本轮未重做该五版矩阵 |
