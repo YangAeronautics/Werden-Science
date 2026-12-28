@@ -70,7 +70,7 @@ html[data-theme] body { background: var(--ws-paper); color: var(--ws-ink); font-
 
 .App-header { border-bottom: 1px solid var(--ws-line); }
 .Header-title a { display: flex; align-items: center; color: var(--ws-ink); }
-.Header-logo { height: 24px; width: auto; max-height: none; }   /* 后台上传的 Lockup 浅 / 深两版 */
+.Header-logo { height: 32px; width: auto; max-height: none; }   /* 后台上传的 Lockup 浅 / 深两版（v1.5.2 新 2603×538 Lockup 按 32px 高显示，宽约 155px） */
 .Header-controls .Button { color: var(--ws-ink-soft); }
 
 /* 语言切换只留地球图标 */

@@ -2,6 +2,32 @@
 
 Werden Science 社区 Flarum 2.1 主题扩展「期刊目次」+ 默认头像 + OIDC 邮箱冲突守卫 + 仅 OIDC 建号闸门 + **愿望清单 / 开发进度（v1.3.0）** + **AI 自动审查（v1.4.0）** + **后台「每日汇总」（v1.5.0）**。
 
+## v1.5.2（W741，2026-12-28）：同步官方新 LOGO（蓝色渐变图形标 + 单行「Werden Science」横版 Lockup）
+
+**背景**：用户更新官方 LOGO 为新蓝色渐变图形标 + 单行「Werden Science」横版 lockup（2603×538）。本次把两份新 PNG 纳入主题扩展并随 **v1.5.2** 发布；v1.5.2 基于最新 main（已含 W736 v1.4.2 中文用户名、W738 v1.5.0 每日汇总、W739 v1.5.1 叶子计数修复），**无迁移、无后端/接口/权限/数据改动**。
+
+- **新增跟踪资产（原先扩展源码未跟踪 logo，旧 logo 仅来自 v1.2.8 基座包）**：
+  - `assets/logo-light.png` — **207,602 B**，**SHA-256 `3a5ed59d63dc58cc4df74b51f65f4c061c6b7dbed9fa783c43e56234122acc85`**，2603×538（浅色页头用：蓝色图形标 + 蓝→青渐变字标）。
+  - `assets/logo-dark.png` — **190,488 B**，**SHA-256 `49ea16fe0e5992e4da77974a9c3f5eba2e21023e21d11c376c6ff7df3bb37a7b`**，2603×538（深色页头用：图形标 + 浅蓝白字标）。
+  - 两份与主仓 `docs/assets/brand/lockup/werden-science-lockup-{light,dark}-theme.png` 逐字节一致（构建脚本断言）；`extend.php` 仍为 `Extend\Theme()->logo(__DIR__.'/assets/logo-light.png')->logoDarkMode(__DIR__.'/assets/logo-dark.png')`；Flarum 按 `[data-theme^=dark]` 自动切换浅/深 Logo，深色高对比沿用深色版，浅色高对比沿用浅色版。
+  - 旧基座包 Logo（1774×201，`logo-light.png` `aaec9a48…` / `logo-dark.png` `137a8a72…`）仅存在于 v1.2.8 构建基座；构建时被扩展目录中的新 Logo 覆盖，不再进入 1.5.2 包。
+- **页头显示尺寸（`Header-logo`）**：新 Lockup 宽高比 4.84（旧 8.83）。沿用旧的 24px 高时仅 116×24px，字标约 10px 高、在 52px 页头内偏小难读；对比 24 / 32 / 36px 预览截图后取 **32px 高（约 155×32px，垂直居中 y=10，仍在 52px 页头内、与 36px 搜索框协调）**：
+  - `forum-theme/theme/forum.css`（预览/设计源）：`.Header-logo { height: 32px; width: auto; max-height: none; }`。
+  - `forum-theme/extension/assets/wishes-progress.css`（随扩展发布的论坛样式，追加节选）：`.Header-title .Header-logo { height: 32px; width: auto; max-height: none; }`（更高特异性覆盖基座 `assets/forum.css` 的 `.Header-logo{height:24px}`；**基座 `assets/forum.css` 保持逐字节不变**；未使用裸 `min()/max()/clamp()`，原 5 处 `~"min(` 不变）。
+  - 手机端同样 32px（宽约 155px，小于旧 logo 的 212px 宽，不增加占位；预览页移动端页头为抽屉式，Logo 位于抽屉 `.Header-title` 内，270px 抽屉宽度可容纳）。
+- **其它 LOGO 位置核对**：
+  - `forum-theme/theme/assets/logo-{light,dark}.png`（`forum-theme/preview/pages/*.html` 本地预览页 header 引用）**一并更新为新 Logo**（与扩展资产同哈希），预览页 header 直接呈现新 Logo。
+  - `/admin/werden` 自绘管理页无 Logo（仅文字标题「Werden 管理」）；Flarum 原生 `/admin` 的 `AdminHeader` 只渲染图标+标题（不读取论坛 Logo），故无后台 Logo 需同步。
+  - **favicon**：本主题扩展与 v1.2.8 基座包均不含 favicon 资产（仓库内无 favicon 文件）；Flarum 的 favicon 是后台设置（`favicon_url`，通常单独上传），且本次品牌素材只有横版 Lockup（2603×538），未擅自裁切/生成方形图标；如需更换 favicon 建议另出方形品牌图标再由管理员在后台设置。
+  - 历史快照 `forum-theme/live/**`、`forum-theme/preview/screenshots/**` 未改动（旧截图仅作历史记录）。
+- **验证（本机运行）**：
+  - `tests/verify-logo-assets.php`（新增，源码 20 PASS；包内 19 PASS + 1 项 theme/forum.css SKIP）：两份 Logo 的 PNG 签名/尺寸 2603×538/字节数/SHA-256、light≠dark、`extend.php` 仅引用这两个 logo 路径、`theme/forum.css` 与扩展 CSS 的 32px 规则、32px→155px 宽且在 52px 页头内、LESS 安全（5 处 `~"min(`、无裸 min/max/clamp）、`composer.json` 1.5.2、README 记录哈希与规则、扩展不含 favicon/admin logo 资产。
+  - 预览页无头 Chrome 核验（`w741-logo-preview/w741-probe.json` + 截图 `w741-header-{light,dark}-desktop.png`、`w741-home-{light,dark}-desktop.png`、`w741-header-{light,dark}-mobile.png`）：1440×900 下 header 52px 高、Logo 155×32 @ (168,10)、浅色激活 `logo-light.png`（natural 2603×538）/深色激活 `logo-dark.png`、另一版本隐藏、无横向溢出；24 / 32 / 36px 对比截图确认 32px 最平衡。
+  - 回归：`verify-wishes.php` **179 PASS**、`verify-daily-summary.php` **120 PASS**、`verify-username-cjk.php`、OIDC 邮箱守卫/注册闸门、包内默认头像均通过；前端无头 Chrome harness `verify-wishes-frontend.mjs` **71/71 PASS**（`js/forum.js` 与 v1.5.1 逐字节相同：68,080 B，SHA-256 `5287fc56df5823d7a5db344b0ad9043a03676ff8d0175349668856209fb95802`）。
+  - 构建包内 `assets/logo-light.png` / `assets/logo-dark.png` SHA-256 与上方新 PNG 完全一致；`assets/forum.css` 保持 v1.2.8 逐字节不变。
+- **部署（Server）**：上传 `werden-science-theme-1.5.2.zip` 核对 SHA → `composer require werden-science/theme:1.5.2` →（若线上仍为 v1.4.1，需按 v1.5.0 记录执行 1 个 `forum_wishes.source_url` 迁移；若已部署 1.5.0/1.5.1 则无需迁移）→ `php flarum cache:clear` → **`php flarum assets:publish`（必须）**：Flarum 会重新发布主题 Logo 资源（logoUrl 指向新指纹文件，预期从旧 `theme-logo-image-76c926cc.webp` 变为新的 `theme-logo-image-<新hash>.webp`）。验收：`/api` 的 `logoUrl`/`logoDarkModeUrl` 变化；直接请求新 logo 资源（或截图核对）为 2603×538 新图；线上首页浅色/深色 header Logo 显示为 155×32、图形标+单行字标清晰、无遮挡/溢出；`/admin`、`/admin/werden` 正常；强制刷新/清 CDN 后生效。回滚：重装旧主题包 → `cache:clear` → `assets:publish`（Logo 资源随旧包重新发布）。
+- **残留风险**：① 新 Logo 为横版 2603×538，页头高度从 24→32px 会使页头品牌区比旧版略高（仍居中于 52px 页头）；如希望更小/更大可改 `.Header-title .Header-logo` 高度一个值重出；② 深色字标（`logo-dark.png`）为浅蓝白渐变，浅色主题不会显示它（仅 `[data-theme^=dark]` 才显示）；③ 线上 Flarum 将 Logo 转成 `theme-logo-image-<hash>.webp` 缓存于 `assets` 目录，部署必须执行 `assets:publish` 才会更新，且浏览器/CDN 可能缓存旧图；④ favicon 未随本包更新（见上）；⑤ 未做真实线上部署（交 Server）。
+
 ## v1.5.1（W739，2026-12-28）：开发进度面板计数只统计叶子条目（大类父节点不再多算 1 项）
 
 **根因**：`js/wishes-progress.js` 的 `renderProgressBody()` 用 `state.progress.length` 与 `state.progress.filter(p => p.status === g.status).length` 统计 `total` / `counts`——带子项的父级「大类」节点（例如「UI美化（第一批）」+ 4 个子项，全为 `planned`）被当成 1 项计入「计划开发」与总数，导致线上「计划开发」显示 5（实际 4）、顶部汇总「共 8 项」而叶子实际 7 项。`pct`、subtitle、`done/total`、多色进度条（flex / `data-count` / `title`）、图例、`aria-label`、分组标题计数 `data-wp-progress-group-count` 均由这两个数派生，一并受影响。

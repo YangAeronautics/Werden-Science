@@ -965,3 +965,12 @@ html[data-wp-role="guest"] .item-notifications { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   #wp-root *, #wp-root *::before, #wp-root *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+
+/* ————————————————————————————————————————————————————————————————
+   W741（v1.5.2）：官方新 LOGO（蓝色渐变图形标 + 单行「Werden Science」横版 Lockup，2603×538）
+   论坛页头显示高度从 24px（旧 1774×201 Lockup → 宽 212px）调整为 32px（宽约 155px），
+   字标/图形标更清晰且仍在 52px 页头内垂直居中；延用浅色 logo-light.png / 深色 logo-dark.png
+   （Flarum 按 [data-theme^=dark] 自动切换，本扩展 Extend\Theme()->logo()/logoDarkMode() 注册）。
+   只影响论坛页头 .Header-title 内的 Lockup，不触碰后台 /admin（原生后台不使用论坛 Logo）。
+   ———————————————————————————————————————————————————————————————— */
+.Header-title .Header-logo { height: 32px; width: auto; max-height: none; }
