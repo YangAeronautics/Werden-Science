@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Illuminate\Database\Schema\Builder;
 
 /**
- * v1.3.0 — manager permission + initial progress items from the user-approved list (W722).
+ * v1.3.0 — initial development-progress items from the user-approved list (W722/W726).
  *
  * Only the items the user explicitly supplied are seeded:
  *   大类：UI美化（第一批）
@@ -14,28 +14,22 @@ use Illuminate\Database\Schema\Builder;
  *     - 论坛无需重复显示LOGO
  *     - LOGO需要换成最新的（参考文件在用户本机 E:\Download\Logo-WerdenAI-横版-浅色底用.html；这只是条目备注，原型不用改 LOGO）
  *   其他待开发问题：各个子智能体可以使用本机Agent，并且设计好菜单选择UI
- * Statuses are placeholders (计划开发 / 还没排期) and can be changed by a manager later.
+ * Statuses are placeholders (计划开发 / 还没排期) and can be changed by an admin later.
  * The W712/W718 prototype draft items (主题 v1.2.8 / 邮件周报 …) are intentionally NOT seeded.
  *
+ * No permission rows are seeded: W726 puts management in Flarum's native /admin
+ * ("Werden 管理" page) and restricts it to the Admin group via User::isAdmin().
+ *
  * Idempotent: rows are identified by seed_key and only inserted when missing.
- * Down removes only seed_key rows (plus the seeded permission) so admin-created data is untouched.
+ * Down removes only seed_key rows so admin-created data is untouched.
  */
 return [
     'up' => function (Builder $schema) {
-        $db = $schema->getConnection();
-
-        // —— manager permission: Flarum admin group = id 1. Admins already pass isAdmin() in the Gate;
-        //    the row also lets us grant the permission to other groups later via the admin UI. ——
-        $permission = ['group_id' => 1, 'permission' => 'werden.wishes.manage'];
-        if ($db->table('groups')->where('id', 1)->exists()
-            && $db->table('group_permission')->where($permission)->doesntExist()) {
-            $db->table('group_permission')->insert($permission);
-        }
-
         if (! $schema->hasTable('forum_progress_items')) {
             return;
         }
 
+        $db = $schema->getConnection();
         $now = gmdate('Y-m-d H:i:s');
 
         $insertIfMissing = function (string $seedKey, array $row) use ($db, $now): int {
@@ -87,16 +81,11 @@ return [
     },
 
     'down' => function (Builder $schema) {
-        $db = $schema->getConnection();
-
-        $db->table('group_permission')->where([
-            'group_id' => 1,
-            'permission' => 'werden.wishes.manage',
-        ])->delete();
-
         if (! $schema->hasTable('forum_progress_items')) {
             return;
         }
+
+        $db = $schema->getConnection();
 
         // Children first so the self-referencing FK is satisfied even without ON DELETE CASCADE.
         $db->table('forum_progress_items')

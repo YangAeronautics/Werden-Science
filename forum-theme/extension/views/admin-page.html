@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Werden 管理 · 愿望清单与开发进度</title>
+  <style>
+{{css}}
+  </style>
+  <style>
+{{adminCss}}
+  </style>
+</head>
+<body class="wp-ap-body">
+  <div id="wp-root" class="wp-ap" data-wp-layer="werden-admin">
+    <header class="wp-ap-bar">
+      <div class="wp-ap-bar-inner">
+        <a class="wp-ap-back" href="{{adminUrl}}">← 返回 Flarum 后台</a>
+        <span class="wp-ap-sep" aria-hidden="true">·</span>
+        <a class="wp-ap-back" href="{{forumUrl}}">返回论坛</a>
+      </div>
+    </header>
+    <main class="wp-ap-main" id="wp-admin-app" aria-live="polite">
+      <p class="wp-empty">正在加载…</p>
+    </main>
+    <div class="wp-toast" id="wp-toast" role="status" aria-live="polite"></div>
+  </div>
+  <script>window.__WERDEN_ADMIN__ = {{config}};</script>
+  <script>
+{{js}}
+  </script>
+</body>
+</html>

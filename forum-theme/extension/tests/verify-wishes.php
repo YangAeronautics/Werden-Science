@@ -524,15 +524,15 @@ namespace {
     check('pending: other members and guests cannot see pending', $publicGuest['mine'] === [] && $publicBob['mine'] !== [] && ! in_array($w1, array_column($publicBob['mine'], 'id'), true));
     check('pending: meta actor identity for member', $publicAlice['meta']['actor']['id'] === 10 && $publicAlice['meta']['actor']['name'] === '陈予安' && $publicAlice['meta']['actor']['can_manage'] === false && $publicAlice['meta']['today_count'] === 1, $publicAlice['meta']);
 
-    // Admin state requires manager permission (or admin).
+    // Admin state / all admin endpoints are Admin-group only (W726): non-admins are 403 even if a permission were granted.
     [$status, $err] = callHandler(AdminStateController::class, 'GET', [], [], $guest);
     check('admin: guest 401', $status === 401 && $err['error'] === 'AUTH_REQUIRED', [$status, $err]);
     [$status, $err] = callHandler(AdminStateController::class, 'GET', [], [], $alice);
     check('admin: member 403 FORBIDDEN', $status === 403 && $err['error'] === 'FORBIDDEN', [$status, $err]);
     [$status, $adminState] = callHandler(AdminStateController::class, 'GET', [], [], $admin);
     check('admin: admin sees pending queue', $status === 200 && count($adminState['pending']) === 3 && $adminState['meta']['actor']['can_manage'] === true && $adminState['meta']['actor']['is_admin'] === true, ['status' => $status, 'pending' => count($adminState['pending'] ?? [])]);
-    [$status, $modState] = callHandler(AdminStateController::class, 'GET', [], [], $moderator);
-    check('admin: explicit permission also grants manage', $status === 200 && count($modState['pending']) === 3, $status);
+    [$status, $err] = callHandler(AdminStateController::class, 'GET', [], [], $moderator);
+    check('admin: non-admin 403 even with explicit manage permission (Admin group only)', $status === 403 && $err['error'] === 'FORBIDDEN', [$status, $err]);
 
     // Daily limit: carol submits 3 today; 4th rejected; next Shanghai day allowed again.
     $carolWishIds = [];

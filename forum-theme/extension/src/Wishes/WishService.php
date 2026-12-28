@@ -13,8 +13,6 @@ namespace WerdenScience\Theme\Wishes;
  */
 final class WishService
 {
-    public const PERMISSION = WishRules::PERMISSION;
-
     /** Test hook: freeze "now" for deterministic day-boundary / timestamp tests. */
     private ?\DateTimeImmutable $clock = null;
 

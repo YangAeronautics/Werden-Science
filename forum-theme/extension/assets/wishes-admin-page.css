@@ -1,0 +1,83 @@
+/* Werden 管理（/admin/werden）：独立后台页布局。复用 wishes-progress.css 的 #wp-root 变量、
+   .wp-tabs / .wp-admin-* / .wp-btn / .wp-input / .wp-note 等组件样式。 */
+
+html, body.wp-ap-body { margin: 0; padding: 0; }
+body.wp-ap-body {
+  min-height: 100vh;
+  background: var(--ws-paper-2, #f7f4ec);
+  color: var(--ws-ink, #1a2332);
+  font-family: var(--ws-sans, "PingFang SC", "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif);
+  -webkit-font-smoothing: antialiased;
+}
+#wp-root.wp-ap {
+  --wp-panel-w: auto;
+  position: static;
+  z-index: auto;
+  min-height: 100vh;
+  display: block;
+  font-family: var(--ws-sans, "PingFang SC", "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif);
+}
+.wp-ap-bar {
+  background: var(--ws-ink, #1a2332);
+  color: var(--ws-on-accent, #fdfcf8);
+}
+.wp-ap-bar-inner {
+  max-width: 1080px; margin: 0 auto; padding: 11px 22px;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  font-size: 12.5px;
+}
+.wp-ap-back { color: var(--ws-on-accent, #fdfcf8); text-decoration: none; opacity: 0.92; }
+.wp-ap-back:hover { opacity: 1; text-decoration: underline; }
+.wp-ap-sep { opacity: 0.5; }
+.wp-ap-main {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 22px 22px 60px;
+}
+.wp-ap-head {
+  display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap;
+  margin: 4px 0 16px;
+}
+.wp-ap-title {
+  margin: 0;
+  font-family: var(--ws-serif, "Noto Serif SC", "SimSun", serif);
+  font-size: 24px; font-weight: 700; line-height: 1.2; color: var(--ws-ink, #1a2332);
+}
+.wp-ap-sub { margin: 3px 0 0; font-size: 12px; color: var(--ws-muted, #5d6678); }
+.wp-ap-card {
+  background: var(--ws-paper, #fdfcf8);
+  border: 1px solid var(--ws-card-border, #e7e1d4);
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(18, 26, 40, 0.05);
+  overflow: hidden;
+}
+.wp-ap-card .wp-tabs {
+  margin: 0;
+  padding: 4px 16px 0;
+  border-bottom: 1px solid var(--ws-line, #e8e4d9);
+  background: linear-gradient(180deg, var(--ws-paper-2, #f7f4ec) 0%, var(--ws-paper, #fdfcf8) 100%);
+}
+.wp-ap-panel { padding: 16px 18px 22px; }
+.wp-ap-panel .wp-admin-form {
+  margin-top: 0;
+  background: var(--ws-paper-2, #f7f4ec);
+}
+.wp-ap-panel .wp-admin-row {
+  background: var(--ws-paper, #fdfcf8);
+}
+.wp-ap-panel .wp-admin-row--child { background: transparent; }
+.wp-ap-panel .wp-modal-body,
+.wp-ap-panel .wp-admin-list { padding-bottom: 4px; }
+.wp-ap-loading { padding: 26px 18px; font-size: 13px; color: var(--ws-muted, #5d6678); }
+.wp-ap-error {
+  margin: 0 0 14px; padding: 12px 14px; border-radius: 10px;
+  background: var(--wp-danger-tint); border: 1px solid color-mix(in srgb, var(--wp-danger) 35%, transparent);
+  color: var(--wp-danger); font-size: 13px; line-height: 1.6;
+}
+.wp-ap-error button { margin-left: 8px; }
+@media (max-width: 640px) {
+  .wp-ap-main { padding: 14px 10px 44px; }
+  .wp-ap-title { font-size: 21px; }
+  .wp-ap-panel { padding: 12px 12px 18px; }
+  .wp-ap-card .wp-tabs { padding: 2px 8px 0; }
+}

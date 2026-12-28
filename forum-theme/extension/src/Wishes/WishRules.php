@@ -12,8 +12,6 @@ namespace WerdenScience\Theme\Wishes;
  */
 final class WishRules
 {
-    public const PERMISSION = 'werden.wishes.manage';
-
     public const DAY_LIMIT = 3;
     /** Site-local calendar day used for the "3 per day" rule (matches the prototype). */
     public const DAY_TIMEZONE = 'Asia/Shanghai';

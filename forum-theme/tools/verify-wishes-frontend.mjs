@@ -32,7 +32,7 @@ const ROLES = {
   admin: { id: 1, is_guest: false, can_manage: true, is_admin: true },
 }
 const csrf = 'harness-csrf'
-const stats = { writes: 0, csrfFailures: 0, lastBody: null }
+const stats = { writes: 0, csrfFailures: 0, lastBody: null, adminStateGets: 0 }
 let actorRole = 'member'
 let nextWishId = 100
 let nextProgressId = 20
@@ -135,6 +135,7 @@ function handleApi(req, res, pathname, body) {
     if (!r.can_manage) return json(res, 403, { error: 'FORBIDDEN', message: '需要管理员权限。' })
   }
   if (method === 'GET' && pathname === '/api/werden/admin/state') {
+    stats.adminStateGets++
     return json(res, 200, { ...meta(), pending: wishes.filter((w) => w.status === 'pending').map(wishDto), wishes: wishes.filter((w) => w.status !== 'pending').map(wishDto), progress: progress.map(progressDto) })
   }
   if ((m = pathname.match(/^\/api\/werden\/admin\/wishes\/(\d+)\/approve$/)) && method === 'POST') {
@@ -208,6 +209,21 @@ const server = createServer((req, res) => {
         try { body = raw ? JSON.parse(raw) : {} } catch (e) { return json(res, 400, { error: 'BAD_JSON', message: '请求格式错误' }) }
         try { handleApi(req, res, pathname, body) } catch (e) { json(res, 500, { error: 'MOCK_ERROR', message: String(e && e.message) }) }
       })
+      return
+    }
+    if (pathname === '/admin-harness.html') {
+      // Mirror AdminPageController::handle(): substitute the same placeholders with the real template + assets.
+      const read = (rel) => readFileSync(join(extDir, rel), 'utf8')
+      const config = JSON.stringify({ api: '/api/werden', csrf, forumUrl: '/', adminUrl: '/admin#/', pageUrl: '/admin/werden' }).replace(/</g, '\\u003c')
+      const html = read('views/admin-page.html')
+        .replace('{{css}}', () => read('assets/wishes-progress.css'))
+        .replace('{{adminCss}}', () => read('assets/wishes-admin-page.css'))
+        .replace('{{config}}', () => config)
+        .replace('{{js}}', () => read('js/wishes-admin-page.js'))
+        .replace(/\{\{forumUrl\}\}/g, '/')
+        .replace(/\{\{adminUrl\}\}/g, '/admin#/')
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
+      res.end(html)
       return
     }
     const map = {
@@ -383,31 +399,70 @@ check('live-guest-vote-blocked', /登录科研账号后才能投票/.test(await 
 await click('#wp-wish-panel [data-wp-action="open-submit"]'); await sleep(200)
 check('live-guest-submit-blocked', (await evaluate(`!document.querySelector('.wp-modal')`)) === true && /登录科研账号后才能提交愿望/.test(await text('#wp-toast')) === true)
 
-// ——— 7. admin console ———
+// ——— 7. forum admin shortcut + native /admin "Werden 管理" page (W726) ———
 await evaluate(`(async () => { await fetch('/api/test/actor', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ role: 'admin' }) }); await window.__werdenWishes.refresh(); return true })()`)
 await sleep(350)
-check('live-admin-entry-visible', (await evaluate(`!!document.querySelector('#wp-wish-panel [data-wp-action="admin-open"]')`)) === true)
-await click('#wp-wish-panel [data-wp-action="admin-open"]'); await sleep(450)
-const adminUi = await evaluate(`(() => { const rows = Array.from(document.querySelectorAll('[data-admin-pending-row]')).map(r => r.dataset.adminPendingRow); return { rows, tabs: Array.from(document.querySelectorAll('[data-admin-tab]')).map(t => t.dataset.adminTab), modal: !!document.querySelector('.wp-modal--wide') }; })()`)
-check('live-admin-modal-pending', adminUi.modal && adminUi.rows.length === 3 && JSON.stringify(adminUi.tabs) === JSON.stringify(['pending', 'wishes', 'progress']), adminUi)
-await click(`[data-admin-approve="${adminUi.rows[0]}"]`); await sleep(650)
-check('live-admin-approve', (await evaluate(`document.querySelectorAll('[data-admin-pending-row]').length`)) === 2)
-await click('[data-admin-tab="progress"]'); await sleep(300)
-const progAdmin = await evaluate(`({ rows: document.querySelectorAll('[data-admin-progress-row]').length, hasParentSelect: !!document.querySelector('[data-admin-prog-parent]'), hasAddChild: !!document.querySelector('[data-admin-add-child]'), treeRows: document.querySelectorAll('.wp-admin-row--child').length })`)
-check('live-admin-progress-tree-editor', progAdmin.rows >= 8 && progAdmin.hasParentSelect && progAdmin.hasAddChild && progAdmin.treeRows === 4, progAdmin)
+const forumAdmin = await evaluate(`(() => { const link = document.querySelector('#wp-wish-panel a.wp-admin-entry'); const p = document.querySelector('#wp-wish-panel'); return { link: !!link, href: link ? link.getAttribute('href') : null, text: link ? link.textContent.trim() : null, adminModals: document.querySelectorAll('.wp-modal--wide, [data-admin-tab], [data-admin-approve], [data-admin-progress-row]').length, pendingLabel: (p.querySelector('[data-wish-group="pending"] .wp-wish-group-label') || {}).textContent || null, stats: (p.querySelector('[data-wp-wish-stats]') || {}).textContent }; })()`)
+check('live-forum-admin-shortcut-only', forumAdmin.link && forumAdmin.href === '/admin/werden' && /Werden 管理/.test(forumAdmin.text || '') && forumAdmin.adminModals === 0 && forumAdmin.pendingLabel === null && forumAdmin.stats === '共 4 项 · 已投 0 项' && stats.adminStateGets === 0, { ...forumAdmin, adminStateGets: stats.adminStateGets })
+
+await S('Page.navigate', { url: origin + '/admin-harness.html' })
+await waitFor(`!!(window.__werdenAdminPage && window.__werdenAdminPage.state.loaded && document.querySelector('#wp-admin-app .wp-tabs'))`)
+await sleep(300)
+const apShell = await evaluate(`(() => ({ title: (document.querySelector('.wp-ap-title') || {}).textContent, tabs: Array.from(document.querySelectorAll('[data-ap-tab]')).map(t => t.dataset.apTab), pendingRows: Array.from(document.querySelectorAll('[data-ap-pending-row]')).map(r => r.dataset.apPendingRow), forumTabs: document.querySelectorAll('#wp-wish-tab, #wp-progress-tab').length, back: Array.from(document.querySelectorAll('.wp-ap-back')).map(a => a.getAttribute('href')), adminGets: 1 }))()`)
+check('live-admin-page-shell', apShell.title === 'Werden 管理' && JSON.stringify(apShell.tabs) === JSON.stringify(['pending', 'wishes', 'progress']) && apShell.pendingRows.length === 3 && apShell.forumTabs === 0 && JSON.stringify(apShell.back) === JSON.stringify(['/admin#/', '/']), apShell)
+await shot('live-05-desktop-admin-pending.png')
+await click('[data-ap-reject="15"]'); await sleep(250)
+check('live-admin-reject-requires-reason', /拒绝时必须写明理由/.test(await text('#wp-toast')) === true && (await evaluate(`document.querySelectorAll('[data-ap-pending-row]').length`)) === 3, { toast: await text('#wp-toast') })
+await fill('[data-ap-reject-reason="15"]', '与既有公告重复，暂不单独排期。'); await click('[data-ap-reject="15"]')
+await waitFor(`document.querySelectorAll('[data-ap-pending-row]').length === 2`)
+const rejected = await evaluate(`(() => { const w = window.__werdenAdminPage.state.wishes.find(x => String(x.id) === '15'); return w ? { status: w.status, reason: w.reject_reason } : null })()`)
+check('live-admin-reject-with-reason', rejected && rejected.status === 'rejected' && rejected.reason === '与既有公告重复，暂不单独排期。', rejected)
+await click('[data-ap-approve="16"]'); await waitFor(`document.querySelectorAll('[data-ap-pending-row]').length === 1`)
+const approved = await evaluate(`(() => { const w = window.__werdenAdminPage.state.wishes.find(x => String(x.id) === '16'); return w ? w.status : null })()`)
+check('live-admin-approve', approved === 'observing', { approved })
+
+await click('[data-ap-tab="wishes"]'); await sleep(250)
+const wishRows = await evaluate(`({ rows: document.querySelectorAll('[data-ap-wish-row]').length, hasStatus: !!document.querySelector('[data-ap-status="11"]'), hasMerge: !!document.querySelector('[data-ap-merge-open="12"]') })`)
+check('live-admin-wishes-tab', wishRows.rows === 6 && wishRows.hasStatus && wishRows.hasMerge, wishRows)
+await setSelect('[data-ap-status="11"]', 'planned'); await click('[data-ap-save-wish="11"]')
+await waitFor(`(() => { const s = window.__werdenAdminPage.state; const w = s.wishes.find(x => String(x.id) === '11'); return w && w.status === 'planned' && s.progress.some(p => String(p.wish_id) === '11'); })()`)
+const synced = await evaluate(`(() => { const s = window.__werdenAdminPage.state; return { wishStatus: s.wishes.find(x => String(x.id) === '11').status, linked: s.progress.filter(p => String(p.wish_id) === '11').map(p => p.status), progressCount: s.progress.length }; })()`)
+check('live-admin-status-syncs-progress', synced.wishStatus === 'planned' && synced.linked.length === 1 && synced.linked[0] === 'planned' && synced.progressCount === 9, synced)
+await click('[data-ap-merge-open="12"]'); await sleep(200)
+await click('[data-ap-merge-confirm="12"]')
+await waitFor(`(() => { const w = window.__werdenAdminPage.state.wishes.find(x => String(x.id) === '12'); return w && String(w.merged_into_id) === '11'; })()`)
+const mergedUi = await evaluate(`(() => { const r = document.querySelector('[data-ap-wish-row="12"]'); return { merged: r ? r.dataset.merged : null, chip: r ? r.querySelector('.wp-chip').textContent : null }; })()`)
+check('live-admin-merge', mergedUi.merged === 'true' && mergedUi.chip === '已合并', mergedUi)
+await click('[data-ap-unmerge="12"]'); await waitFor(`(() => { const w = window.__werdenAdminPage.state.wishes.find(x => String(x.id) === '12'); return w && w.merged_into_id == null; })()`)
+check('live-admin-unmerge', (await evaluate(`document.querySelector('[data-ap-wish-row="12"]').dataset.merged === 'false'`)) === true)
+
+await click('[data-ap-tab="progress"]'); await sleep(300)
+const progAdmin = await evaluate(`({ rows: document.querySelectorAll('[data-ap-progress-row]').length, hasParentSelect: !!document.querySelector('[data-ap-prog-parent]'), hasAddChild: !!document.querySelector('[data-ap-add-child]'), treeRows: document.querySelectorAll('.wp-admin-row--child').length, formParent: !!document.querySelector('#wp-new-prog-parent') })`)
+check('live-admin-progress-tree-editor', progAdmin.rows >= 9 && progAdmin.hasParentSelect && progAdmin.hasAddChild && progAdmin.treeRows === 4 && progAdmin.formParent, progAdmin)
 await setSelect('#wp-new-prog-parent', '2'); await fill('#wp-new-prog-title', '输入框聚焦态颜色统一'); await setSelect('#wp-new-prog-status', 'planned')
-await click('[data-admin-add-progress]'); await sleep(600)
-const addedChild = await evaluate(`(() => { const p = window.__werdenWishes.state.progress.find(x => x.title === '输入框聚焦态颜色统一'); return p ? { id: p.id, parentId: p.parentId } : null })()`)
+await click('[data-ap-add-progress]')
+await waitFor(`window.__werdenAdminPage.state.progress.some(p => p.title === '输入框聚焦态颜色统一')`)
+const addedChild = await evaluate(`(() => { const p = window.__werdenAdminPage.state.progress.find(x => x.title === '输入框聚焦态颜色统一'); return p ? { id: String(p.id), parentId: String(p.parent_id) } : null })()`)
 check('live-admin-add-child', Boolean(addedChild) && addedChild.parentId === '2', addedChild)
-const modalBody = await evaluate(`(() => { const b = document.querySelector('.wp-modal-body'); const r = document.querySelector('[data-admin-progress-row="2"]'); if (b && r) b.scrollTop = Math.max(0, b.scrollTop + r.getBoundingClientRect().top - b.getBoundingClientRect().top - 60); return true })()`)
-await sleep(250)
-await shot('live-03-desktop-admin-progress.png')
-await click('[data-wp-close-modal]'); await sleep(250)
-check('live-admin-modal-closes', (await evaluate(`!document.querySelector('.wp-modal')`)) === true)
+await fill(`[data-ap-prog-title="${addedChild.id}"]`, '输入框聚焦态颜色统一 v2'); await setSelect(`[data-ap-prog-status="${addedChild.id}"]`, 'done'); await click(`[data-ap-save-progress="${addedChild.id}"]`)
+await waitFor(`(() => { const p = window.__werdenAdminPage.state.progress.find(x => String(x.id) === '${addedChild.id}'); return p && p.status === 'done' && p.title === '输入框聚焦态颜色统一 v2'; })()`)
+check('live-admin-edit-progress', true, { id: addedChild.id, status: 'done' })
+await evaluate(`(() => { const el = document.querySelector('#wp-admin-app'); window.scrollTo(0, 0); return true })()`); await sleep(250)
+await shot('live-06-desktop-admin-progress.png')
+await click(`[data-ap-delete-progress="${addedChild.id}"]`)
+await waitFor(`!window.__werdenAdminPage.state.progress.some(x => String(x.id) === '${addedChild.id}')`)
+check('live-admin-delete-progress', true)
+
+// native /admin sidebar link injection (js/admin-nav.js, wrapped like Flarum's extension JS module)
+const navJsSource = readFileSync(join(extDir, 'js/admin-nav.js'), 'utf8')
+await evaluate(`(() => { const nav = document.createElement('div'); nav.id = 'admin-navigation'; const dd = document.createElement('div'); dd.className = 'Dropdown-menu'; nav.appendChild(dd); document.body.appendChild(nav); return true })()`)
+const navExpr = `(function () { var module = {}; ${navJsSource}\n; var a = document.getElementById('werden-admin-nav-link'); return { exists: !!a, href: a ? a.getAttribute('href') : null, text: a ? a.textContent.trim() : null, parentOk: !!(a && a.parentNode && a.parentNode.classList.contains('Dropdown-menu')), extend: Array.isArray(module.exports && module.exports.extend) }; })()`
+const navTest = await evaluate(navExpr)
+check('live-admin-nav-link-injected', navTest.exists && navTest.href === '/admin/werden' && /Werden 管理/.test(navTest.text || '') && navTest.parentOk && navTest.extend, navTest)
 
 // ——— 8. breakpoint: mobile drawer ———
 await setViewport(390, 844, true, 2)
-await S('Page.reload'); await waitFor(`!!(window.__werdenWishes && window.__werdenWishes.state.loaded && document.querySelector('#wp-progress-panel .wp-title'))`)
+await S('Page.navigate', { url: origin + '/harness.html' }); await waitFor(`!!(window.__werdenWishes && window.__werdenWishes.state.loaded && document.querySelector('#wp-progress-panel .wp-title'))`)
 await sleep(400)
 // emulate a logged-in member on mobile (reload resets mock actor? server actor is still admin; switch to member then refresh)
 await evaluate(`(async () => { await fetch('/api/test/actor', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ role: 'member' }) }); await window.__werdenWishes.refresh(); return true })()`)

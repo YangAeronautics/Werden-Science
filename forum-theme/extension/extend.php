@@ -8,6 +8,7 @@ use WerdenScience\Theme\Api\UserAvatarFields;
 use WerdenScience\Theme\Avatar\DefaultAvatarDriver;
 use WerdenScience\Theme\Oidc\GuardServiceProvider;
 use WerdenScience\Theme\Oidc\OidcRegistrationGate;
+use WerdenScience\Theme\Wishes\Api\AdminPageController;
 use WerdenScience\Theme\Wishes\Api\AdminStateController;
 use WerdenScience\Theme\Wishes\Api\ApproveWishController;
 use WerdenScience\Theme\Wishes\Api\CastVoteController;
@@ -53,8 +54,15 @@ return [
         ->css(__DIR__ . '/assets/wishes-progress.css')
         ->js(__DIR__ . '/js/forum.js'),
 
-    // v1.3.0（W722）：同源 /api/werden/... 自定义路由。认证、CSRF 校验与 actor 注入复用 Flarum API 中间件；
-    // 权限与输入校验在各 handler（WishService 负责业务规则）。所有写接口必须带 X-CSRF-Token。
+    // v1.3.0（W726）：管理台放进 Flarum 原生 /admin ——
+    //  · 页面：GET /admin/werden（AdminPageController 返回自包含 HTML，仅 Admin 组），
+    //  · 入口：admin 前端 JS 在原生 /admin 侧栏注入「Werden 管理」链接（跳转 /admin/werden）。
+    // admin 前端 JS 是独立 bundle，只有一个 js 槽位；js/admin-nav.js 末尾带 module.exports = { extend: [] }。
+    (new Extend\Frontend('admin'))
+        ->js(__DIR__ . '/js/admin-nav.js'),
+
+    // v1.3.0（W722/W726）：同源 /api/werden/... 自定义路由。认证、CSRF 校验与 actor 注入复用 Flarum API 中间件；
+    // 管理接口仅 Admin 组（isAdmin()），输入校验在各 handler（WishService 负责业务规则）。所有写接口必须带 X-CSRF-Token。
     (new Extend\Routes('api'))
         // 公开只读 + 本人待审（登录时附带）
         ->get('/werden/wishes', 'werden.wishes.index', ListWishesController::class)
@@ -63,7 +71,7 @@ return [
         ->post('/werden/wishes', 'werden.wishes.submit', SubmitWishController::class)
         ->post('/werden/wishes/{id}/vote', 'werden.wishes.vote.cast', CastVoteController::class)
         ->delete('/werden/wishes/{id}/vote', 'werden.wishes.vote.remove', RemoveVoteController::class)
-        // 管理员（werden.wishes.manage：admin 组 / 被授权组）
+        // 管理员（W726：仅 Admin 组，isAdmin()）
         ->get('/werden/admin/state', 'werden.admin.state', AdminStateController::class)
         ->post('/werden/admin/wishes/{id}/approve', 'werden.admin.wishes.approve', ApproveWishController::class)
         ->post('/werden/admin/wishes/{id}/reject', 'werden.admin.wishes.reject', RejectWishController::class)
@@ -73,6 +81,11 @@ return [
         ->post('/werden/admin/progress', 'werden.admin.progress.create', CreateProgressController::class)
         ->patch('/werden/admin/progress/{id}', 'werden.admin.progress.update', UpdateProgressController::class)
         ->delete('/werden/admin/progress/{id}', 'werden.admin.progress.delete', DeleteProgressController::class),
+
+    // v1.3.0（W726）：「Werden 管理」页面 —— 位于 Flarum 原生 /admin 下的服务器路由（/admin/werden）。
+    // 该集合的中间件包含 RequireAdministrateAbility、StartSession、CSRF 等；控制器内再强制 isAdmin()。
+    (new Extend\Routes('admin'))
+        ->get('/werden', 'werden.admin.page', AdminPageController::class),
 
     (new Extend\Theme())
         ->logo(__DIR__ . '/assets/logo-light.png')

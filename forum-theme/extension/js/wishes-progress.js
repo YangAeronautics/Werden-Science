@@ -83,10 +83,6 @@
     modal: null,
     submitDraft: { title: '', desc: '' },
     submitError: '',
-    rejectReasons: {},
-    mergeFor: null,
-    newProgress: { title: '', note: '', status: 'planned', parentId: '' },
-    resetModalScroll: false,
     modalOpener: null,
     busy: false,
   }
@@ -96,7 +92,7 @@
     return { id: a.is_guest || a.id == null ? null : String(a.id), name: a.name || '', role: a.is_guest ? 'guest' : (a.can_manage ? 'admin' : 'member'), avatar: a.avatar || null, isAdminFlag: !!a.is_admin }
   }
   const isGuest = () => Boolean(state.actor && state.actor.is_guest)
-  const isAdmin = () => Boolean(state.actor && state.actor.can_manage)
+  const isAdmin = () => Boolean(state.actor && (state.actor.is_admin || state.actor.can_manage))
   const todaySubmitted = () => state.todayCount
 
   const findWish = (id) => state.wishes.find((w) => w.id === String(id))
@@ -109,7 +105,6 @@
   const publicWishes = () => state.wishes.filter(isPublicWish)
   const pendingWishes = () => state.wishes.filter((w) => w.status === 'pending' && !w.mergedInto)
   const myPendingWishes = () => {
-    if (isAdmin()) return pendingWishes()
     const u = user()
     if (!u.id) return []
     return pendingWishes().filter((w) => w.submitterId === u.id)
@@ -125,6 +120,7 @@
       return typeof url === 'string' ? url.replace(/\/$/, '') : ''
     } catch (e) { return '' }
   }
+  function adminPageUrl() { return baseUrl() + '/admin/werden' }
   function csrfToken() {
     try {
       const app = flarumApp()
@@ -194,7 +190,7 @@
     }
   }
 
-  /** Load public wishes/progress (+ admin state for managers). Throws on network/HTTP failure. */
+  /** Load public wishes/progress (+ own pending wishes via meta.actor). Admin data is only loaded by /admin/werden. */
   async function refreshState() {
     const [w, p] = await Promise.all([api('GET', '/wishes'), api('GET', '/progress')])
     const meta = w.meta || {}
@@ -210,16 +206,7 @@
     state.todayCount = Number(meta.today_count) || 0
     state.dayLimit = Number(meta.day_limit) || DAY_LIMIT_DEFAULT
 
-    let wishes = [...(w.wishes || []), ...(w.mine || [])]
-    if (state.actor.can_manage) {
-      try {
-        const admin = await api('GET', '/admin/state')
-        wishes = [...(admin.pending || []), ...(admin.wishes || [])]
-      } catch (e) {
-        if (e.status === 403 || e.status === 401) state.actor.can_manage = false
-        else throw e
-      }
-    }
+    const wishes = [...(w.wishes || []), ...(w.mine || [])]
     const seen = new Map()
     for (const raw of wishes) seen.set(String(raw.id), mapWish(raw))
     state.wishes = Array.from(seen.values())
@@ -461,12 +448,12 @@
     const votedCount = publicAll.filter((w) => w.voted).length
     const totalVisible = publicAll.length + pendingAll.length
 
-    const pendingNote = `<p class="wp-note">${isAdmin() ? '待审核的愿望只对提交者本人与管理员可见。' : '只对提交者本人与管理员可见。'}审核只做合规检查，不做内容筛选；通过后公开展示为「观察期」。</p>`
+    const pendingNote = '<p class="wp-note">待审核的愿望只对提交者本人与管理员可见。审核只做合规检查，不做内容筛选；通过后公开展示为「观察期」；审核结果可在 Flarum 后台「Werden 管理」处理。</p>'
     const pendingBody = `${pending.length > 0
       ? `<ul class="wp-wish-list">${pending.map((w) => wishItemHtml(w, { noVote: true })).join('')}</ul>`
-      : `<p class="wp-empty">${state.loaded ? '没有匹配的待审愿望。' : '正在加载…'}</p>`}${isAdmin() ? `<button type="button" class="wp-btn wp-btn--small wp-admin-pending-link" data-wp-action="admin-pending">${ICON.sliders}打开审核台</button>` : ''}`
+      : `<p class="wp-empty">${state.loaded ? '没有匹配的待审愿望。' : '正在加载…'}</p>`}`
     const pendingSection = (state.loaded && pendingAll.length > 0 && (!query || pending.length > 0))
-      ? wishGroupHtml({ key: 'pending', label: isAdmin() ? '待审核' : '我的提交 · 待审核', icon: 'clock', tone: 'pending', count: pending.length, collapsed: ui.wishGroupCollapsed.has('pending'), note: pendingNote, bodyHtml: pendingBody })
+      ? wishGroupHtml({ key: 'pending', label: '我的提交 · 待审核', icon: 'clock', tone: 'pending', count: pending.length, collapsed: ui.wishGroupCollapsed.has('pending'), note: pendingNote, bodyHtml: pendingBody })
       : ''
 
     const groups = WISH_GROUPS.map((group) => {
@@ -488,7 +475,7 @@
     const hint = isGuest()
       ? '登录科研账号后才能提交愿望与投票。'
       : remain > 0
-        ? `今天还可以提交 ${remain} 条愿望。${isAdmin() ? '管理员可在审核台处理待审愿望。' : ''}`
+        ? `今天还可以提交 ${remain} 条愿望。`
         : '今天已提交 3 条愿望，明天再来。'
 
     elWishPanel.innerHTML = `
@@ -498,7 +485,7 @@
           <div class="wp-head-titles">
             <div class="wp-wish-head-line">
               <h2 class="wp-title" id="wp-wish-title">愿望清单</h2>
-              ${isAdmin() ? `<button type="button" class="wp-admin-entry" data-wp-action="admin-open" title="打开愿望管理台">${ICON.sliders}管理台${pendingAll.length > 0 ? `<span class="wp-count-pill">${pendingAll.length}</span>` : ''}</button>` : ''}
+              ${isAdmin() ? `<a class="wp-admin-entry" href="${esc(adminPageUrl())}" title="打开 Flarum 后台的「Werden 管理」页面" data-wp-admin-link>${ICON.sliders}<span>Werden 管理</span></a>` : ''}
             </div>
             <p class="wp-subtitle wp-wish-stats" data-wp-wish-stats>${state.loaded ? `共 ${totalVisible} 项 · 已投 ${votedCount} 项` : '正在加载…'}</p>
           </div>
@@ -567,164 +554,17 @@
       </div>`
   }
 
-  function adminPendingHtml() {
-    const pending = pendingWishes().sort((a, b) => a.createdAt - b.createdAt)
-    if (pending.length === 0) return `<p class="wp-empty">现在没有待审核的愿望。</p>`
-    return `<p class="wp-note">审核只做合规检查，不做内容筛选。通过后公开展示为「新提交（观察期）」；拒绝时请写明理由，条目会保留在「暂不采纳」并展示理由，不会悄悄删除。拒绝对提交者与管理员之外的访客不可见。</p>
-      <div class="wp-admin-list">${pending.map((w) => {
-        const reason = ui.rejectReasons[w.id] ?? ''
-        return `<div class="wp-admin-row" data-admin-pending-row="${esc(w.id)}">
-          <div class="wp-admin-row-top"><div class="wp-admin-row-title">${esc(w.title)}</div><span class="wp-chip wp-chip--pending">待审核</span></div>
-          <p class="wp-admin-row-meta">${esc(w.submitterName)} 提交于 ${fmtDay(w.createdAt)}</p>
-          <p class="wp-admin-row-desc">${esc(w.desc)}</p>
-          <div class="wp-admin-row-controls">
-            <button type="button" class="wp-btn wp-btn--primary wp-btn--small" data-admin-approve="${esc(w.id)}">通过 · 公开展示为观察期</button>
-          </div>
-          <div class="wp-admin-row-controls">
-            <input class="wp-input" type="text" maxlength="120" placeholder="拒绝理由（必填），会展示在「暂不采纳」条目下" data-admin-reject-reason="${esc(w.id)}" value="${esc(reason)}" aria-label="拒绝理由：${esc(w.title)}">
-            <button type="button" class="wp-btn wp-btn--danger wp-btn--small" data-admin-reject="${esc(w.id)}">拒绝</button>
-          </div>
-        </div>`
-      }).join('')}</div>`
-  }
-
-  function adminWishesHtml() {
-    const wishes = state.wishes.filter((w) => w.status !== 'pending').sort((a, b) => {
-      const am = isMerged(a) ? 1 : 0
-      const bm = isMerged(b) ? 1 : 0
-      if (am !== bm) return am - bm
-      return b.createdAt - a.createdAt
-    })
-    if (wishes.length === 0) return `<p class="wp-empty">还没有愿望。</p>`
-    const options = (current) => WISH_GROUPS.map((g) => `<option value="${g.status}" ${current === g.status ? 'selected' : ''}>${g.label}</option>`).join('')
-    return `<p class="wp-note">调整愿望状态会自动维护它的开发进度项：已采纳 → 计划开发、开发中 → 正在开发、已上线 → 已完成；改为观察期或暂不采纳会移除对应进度项。重复愿望可合并到另一条（合并后不再公开展示，票数不转移）。</p>
-      <div class="wp-admin-list">${wishes.map((w) => {
-        const merged = isMerged(w)
-        const target = merged ? findWish(w.mergedInto) : null
-        const linked = linkedProgress(w.id)
-        const rejectMode = w.status === 'rejected'
-        const mergeOpen = ui.mergeFor === w.id
-        const others = state.wishes.filter((o) => o.id !== w.id && !isMerged(o) && o.status !== 'pending')
-        return `<div class="wp-admin-row" data-admin-wish-row="${esc(w.id)}" data-merged="${merged ? 'true' : 'false'}">
-          <div class="wp-admin-row-top">
-            <div class="wp-admin-row-title">${esc(w.title)}</div>
-            <span class="wp-chip ${w.status === 'shipped' ? 'wp-chip--ok' : w.status === 'rejected' ? 'wp-chip--plain' : w.status === 'in_progress' ? 'wp-chip--go' : 'wp-chip--pending'}">${merged ? '已合并' : WISH_STATUS_LABEL[w.status]}</span>
-          </div>
-          <p class="wp-admin-row-meta">${esc(w.submitterName)} · ${w.votes.length} 票 · ${linked ? `关联进度项：${esc(linked.title)}` : '未关联进度项'}</p>
-          <p class="wp-admin-row-desc">${esc(w.desc)}</p>
-          ${merged ? `<p class="wp-merged-note">已合并至「${esc(target?.title || '')}」。该条目不再出现在公开清单中。</p>
-            <div class="wp-admin-row-controls"><button type="button" class="wp-btn wp-btn--small" data-admin-unmerge="${esc(w.id)}">取消合并</button></div>`
-            : `<div class="wp-admin-row-controls">
-              <select class="wp-select" data-admin-status="${esc(w.id)}" aria-label="愿望状态：${esc(w.title)}">${options(w.status)}</select>
-              <input class="wp-input" type="text" maxlength="120" placeholder="暂不采纳时必填理由" data-admin-wish-reason="${esc(w.id)}" value="${esc(w.reason || '')}" aria-label="未采纳理由：${esc(w.title)}" ${rejectMode ? '' : 'hidden'}>
-              <button type="button" class="wp-btn wp-btn--primary wp-btn--small" data-admin-save-wish="${esc(w.id)}">保存</button>
-              ${w.status !== 'rejected' && w.status !== 'observing' && !linked ? `<button type="button" class="wp-btn wp-btn--small" data-admin-gen-progress="${esc(w.id)}">生成进度项</button>` : ''}
-              <button type="button" class="wp-btn wp-btn--small" data-admin-merge-open="${esc(w.id)}" ${others.length === 0 ? 'disabled' : ''}>合并到…</button>
-            </div>
-            ${mergeOpen && others.length > 0 ? `<div class="wp-admin-row-controls">
-              <select class="wp-select" data-admin-merge-target="${esc(w.id)}" aria-label="合并目标">${others.map((o) => `<option value="${esc(o.id)}">${esc(o.title)}</option>`).join('')}</select>
-              <button type="button" class="wp-btn wp-btn--primary wp-btn--small" data-admin-merge-confirm="${esc(w.id)}">确认合并</button>
-              <button type="button" class="wp-btn wp-btn--small" data-admin-merge-cancel>取消</button>
-            </div>` : ''}`
-          }
-        </div>`
-      }).join('')}</div>`
-  }
-
-  function adminProgressHtml() {
-    const order = { done: 0, in_progress: 1, planned: 2, unscheduled: 3 }
-    const top = topProgress()
-    const shortTitle = (t, n = 20) => (t.length > n ? `${t.slice(0, n)}…` : t)
-    const parents = top.map((p) => `<option value="${esc(p.id)}" ${ui.newProgress.parentId === p.id ? 'selected' : ''}>${esc(shortTitle(p.title))}</option>`).join('')
-    const parentOptions = (currentParent, itemId) => `<option value="">顶级（无父项）</option>` + top.filter((t) => t.id !== itemId).map((t) => `<option value="${esc(t.id)}" ${currentParent === t.id ? 'selected' : ''}>${esc(shortTitle(t.title))}</option>`).join('')
-
-    const rowHtml = (p, depth) => {
-      const wish = p.wishId ? findWish(p.wishId) : null
-      const kids = progressChildren(p.id)
-      const parent = p.parentId ? findProgress(p.parentId) : null
-      const leaf = kids.length === 0
-      const chip = wish ? `来自愿望：${esc(wish.title)}`
-        : kids.length > 0 ? `大类 · ${kids.length} 个子项`
-          : parent ? `子项 · 父项：${esc(shortTitle(parent.title, 14))}` : '官方自定项'
-      return `<div class="wp-admin-row ${depth ? 'wp-admin-row--child' : ''}" data-admin-progress-row="${esc(p.id)}" data-depth="${depth}">
-          <div class="wp-admin-row-top"><div class="wp-admin-row-title">${depth ? '<span class="wp-tree-indent-mark" aria-hidden="true"></span>' : ''}${esc(p.title)}</div><span class="wp-chip ${p.wishId ? 'wp-chip--go' : kids.length ? 'wp-chip--pending' : 'wp-chip--plain'}">${chip}</span></div>
-          <div class="wp-admin-row-controls">
-            <input class="wp-input" type="text" maxlength="160" value="${esc(p.title)}" data-admin-prog-title="${esc(p.id)}" aria-label="进度标题">
-            <select class="wp-select" data-admin-prog-status="${esc(p.id)}" aria-label="进度状态">${PROGRESS_GROUPS.map((g) => `<option value="${g.status}" ${p.status === g.status ? 'selected' : ''}>${g.label}</option>`).join('')}</select>
-          </div>
-          <div class="wp-admin-row-controls">
-            <input class="wp-input" type="text" maxlength="120" value="${esc(p.note)}" placeholder="一句话说明（可选）" data-admin-prog-note="${esc(p.id)}" aria-label="进度说明">
-          </div>
-          <div class="wp-admin-row-controls">
-            ${leaf ? `<select class="wp-select" data-admin-prog-parent="${esc(p.id)}" aria-label="父项">${parentOptions(p.parentId || '', p.id)}</select>` : `<span class="wp-merged-note">父项（含子项，保持顶级）</span>`}
-            <button type="button" class="wp-btn wp-btn--primary wp-btn--small" data-admin-save-progress="${esc(p.id)}">保存</button>
-            ${!p.parentId ? `<button type="button" class="wp-btn wp-btn--small" data-admin-add-child="${esc(p.id)}">＋ 子项</button>` : ''}
-            <button type="button" class="wp-btn wp-btn--danger wp-btn--small" data-admin-delete-progress="${esc(p.id)}">删除</button>
-          </div>
-        </div>`
-    }
-    const rows = [...top].sort((a, b) => order[a.status] - order[b.status])
-      .flatMap((p) => [rowHtml(p, 0), ...progressChildren(p.id).map((c) => rowHtml(c, 1))]).join('')
-
-    return `<div class="wp-admin-form">
-        <p class="wp-admin-section-title">新增进度条目（官方计划 / 大类或子项）</p>
-        <div class="wp-form-row">
-          <div class="wp-field"><label class="wp-label" for="wp-new-prog-title">标题</label><input class="wp-input" id="wp-new-prog-title" data-wp-new-progress="title" type="text" maxlength="60" placeholder="例如：输入框UI美化" value="${esc(ui.newProgress.title)}"></div>
-          <div class="wp-field"><label class="wp-label" for="wp-new-prog-status">状态</label><select class="wp-select" id="wp-new-prog-status" data-wp-new-progress="status">${PROGRESS_GROUPS.map((g) => `<option value="${g.status}" ${ui.newProgress.status === g.status ? 'selected' : ''}>${g.label}</option>`).join('')}</select></div>
-        </div>
-        <div class="wp-form-row">
-          <div class="wp-field"><label class="wp-label" for="wp-new-prog-parent">父项<small>可选；选了就作为该大类的子项</small></label><select class="wp-select" id="wp-new-prog-parent" data-wp-new-progress="parentId"><option value="">顶级（无父项）</option>${parents}</select></div>
-          <div class="wp-field"><label class="wp-label" for="wp-new-prog-note">一句话说明<small>可选</small></label><input class="wp-input" id="wp-new-prog-note" data-wp-new-progress="note" type="text" maxlength="100" placeholder="做的是什么、解决什么问题" value="${esc(ui.newProgress.note)}"></div>
-        </div>
-        <button type="button" class="wp-btn wp-btn--primary wp-btn--small" data-admin-add-progress>${ICON.plus}添加进度条目</button>
-      </div>
-      <p class="wp-note">这里手动添加的是官方自定项；由愿望着生成的条目在「愿望管理」里随愿望状态自动维护。在「父项」里选一个大类可建为子项（也可点大类行的「＋ 子项」预选）；子项可改回顶级；删除大类会连同它的子项一起删除。</p>
-      <div class="wp-admin-list">${rows}</div>`
-  }
-
-  function adminModalHtml(tab) {
-    const pendingCount = pendingWishes().length
-    const tabs = [
-      { key: 'pending', label: '待审核', count: pendingCount },
-      { key: 'wishes', label: '愿望管理', count: null },
-      { key: 'progress', label: '开发进度条目', count: state.progress.length },
-    ]
-    const body = tab === 'wishes' ? adminWishesHtml() : tab === 'progress' ? adminProgressHtml() : adminPendingHtml()
-    return `<div class="wp-overlay" data-wp-overlay>
-      <div class="wp-modal wp-modal--wide" role="dialog" aria-modal="true" aria-labelledby="wp-admin-title">
-        <div class="wp-modal-head">
-          <div class="wp-head-titles">
-            <h2 class="wp-title" id="wp-admin-title">愿望管理台</h2>
-            <p class="wp-subtitle">审核待审愿望、调整状态与合并重复、维护开发进度条目。</p>
-          </div>
-          <div class="wp-head-actions"><button type="button" class="wp-iconbtn" data-wp-close-modal aria-label="关闭">${ICON.x}</button></div>
-        </div>
-        <div class="wp-tabs" role="tablist" aria-label="管理台分区">
-          ${tabs.map((t) => `<button type="button" class="wp-tab" role="tab" aria-selected="${tab === t.key ? 'true' : 'false'}" data-admin-tab="${t.key}">${t.label}${t.count !== null ? `<span class="wp-count-pill">${t.count}</span>` : ''}</button>`).join('')}
-        </div>
-        <div class="wp-modal-body">${body}</div>
-        <div class="wp-modal-foot"><span class="wp-foot-note">只处理愿望与开发进度，不涉及帖子。</span><button type="button" class="wp-btn" data-wp-close-modal>关闭</button></div>
-      </div>
-    </div>`
-  }
-
   function renderModal() {
     if (!elModalHost) return
-    if (ui.modal === null) { elModalHost.innerHTML = ''; return }
-    const prevBody = elModalHost.querySelector('.wp-modal-body')
-    const prevScroll = ui.resetModalScroll ? 0 : (prevBody ? prevBody.scrollTop : 0)
-    ui.resetModalScroll = false
+    if (ui.modal === null || ui.modal.type !== 'submit') { elModalHost.innerHTML = ''; return }
     const active = document.activeElement
     const activeId = active && elModalHost.contains(active) ? active.id : ''
-    if (ui.modal.type === 'submit') elModalHost.innerHTML = submitModalHtml()
-    else if (ui.modal.type === 'admin') elModalHost.innerHTML = adminModalHtml(ui.modal.tab)
-    const nextBody = elModalHost.querySelector('.wp-modal-body')
-    if (nextBody && prevScroll > 0) nextBody.scrollTop = prevScroll
+    elModalHost.innerHTML = submitModalHtml()
     if (activeId) {
       const again = elModalHost.querySelector(`#${CSS.escape(activeId)}`)
       if (again) { try { again.focus({ preventScroll: true }) } catch (e) { /* 忽略 */ } }
-    } else if (prevBody === null) {
-      const auto = elModalHost.querySelector('#wp-submit-name') || elModalHost.querySelector('.wp-modal input, .wp-modal textarea, .wp-modal button')
+    } else {
+      const auto = elModalHost.querySelector('#wp-submit-name')
       if (auto) { try { auto.focus({ preventScroll: true }) } catch (e) { /* 忽略 */ } }
     }
   }
@@ -836,142 +676,6 @@
       toast((e && e.message) || '投票失败，请稍后重试。')
       if (e && (e.status === 404 || e.status === 401)) refreshAll()
     }
-  }
-
-  async function openAdmin(tab = 'pending') {
-    if (!isAdmin()) return
-    ui.rejectReasons = {}
-    ui.mergeFor = null
-    ui.modalOpener = document.activeElement
-    ui.modal = { type: 'admin', tab }
-    document.documentElement.classList.add('wp-modal-open')
-    try { await refreshState() } catch (e) { toast((e && e.message) || '加载管理台失败'); }
-    renderAll()
-  }
-
-  async function afterAdminWrite(successMessage) {
-    try { await refreshState() } catch (e) { toast((e && e.message) || '刷新失败，请刷新页面。'); return }
-    renderAll()
-    if (successMessage) toast(successMessage)
-  }
-
-  async function adminApprove(wishId) {
-    if (ui.busy) return
-    ui.busy = true
-    try {
-      await api('POST', `/admin/wishes/${encodeURIComponent(wishId)}/approve`)
-      ui.busy = false
-      await afterAdminWrite('已通过，公开展示为「观察期」。')
-    } catch (e) { ui.busy = false; toast((e && e.message) || '操作失败') }
-  }
-  async function adminReject(wishId) {
-    if (ui.busy) return
-    const row = elModalHost.querySelector(`[data-admin-pending-row="${wishId}"]`)
-    const input = row ? row.querySelector(`[data-admin-reject-reason="${wishId}"]`) : null
-    const reason = (input ? input.value : (ui.rejectReasons[wishId] || '')).trim()
-    if (!reason) { toast('拒绝时必须写明理由'); return }
-    ui.busy = true
-    try {
-      await api('POST', `/admin/wishes/${encodeURIComponent(wishId)}/reject`, { reason })
-      ui.busy = false
-      delete ui.rejectReasons[wishId]
-      await afterAdminWrite('已拒绝，条目保留在「暂不采纳」并展示理由。')
-    } catch (e) { ui.busy = false; toast((e && e.message) || '操作失败') }
-  }
-  async function adminSaveWish(wishId) {
-    if (ui.busy) return
-    const row = elModalHost.querySelector(`[data-admin-wish-row="${wishId}"]`)
-    if (!row) return
-    const status = row.querySelector(`[data-admin-status="${wishId}"]`).value
-    const reasonInput = row.querySelector(`[data-admin-wish-reason="${wishId}"]`)
-    const reason = reasonInput ? reasonInput.value.trim() : ''
-    if (status === 'rejected' && !reason) { toast('拒绝时必须写明理由'); return }
-    ui.busy = true
-    try {
-      const body = { status }
-      if (status === 'rejected') body.reject_reason = reason
-      await api('PATCH', `/admin/wishes/${encodeURIComponent(wishId)}`, body)
-      ui.busy = false
-      await afterAdminWrite('已保存愿望状态。')
-    } catch (e) { ui.busy = false; toast((e && e.message) || '操作失败') }
-  }
-  async function adminGenerateProgress(wishId) {
-    if (ui.busy) return
-    const w = findWish(wishId)
-    if (!w) return
-    ui.busy = true
-    try {
-      await api('PATCH', `/admin/wishes/${encodeURIComponent(wishId)}`, { status: w.status })
-      ui.busy = false
-      await afterAdminWrite('已生成/同步关联的进度项。')
-    } catch (e) { ui.busy = false; toast((e && e.message) || '操作失败') }
-  }
-  async function adminMergeConfirm(sourceId) {
-    if (ui.busy) return
-    const row = elModalHost.querySelector(`[data-admin-wish-row="${sourceId}"]`)
-    const select = row ? row.querySelector(`[data-admin-merge-target="${sourceId}"]`) : null
-    const into = select ? Number(select.value) : 0
-    if (!into) { toast('请选择要合并到的愿望'); return }
-    ui.busy = true
-    try {
-      await api('POST', `/admin/wishes/${encodeURIComponent(sourceId)}/merge`, { into_id: into })
-      ui.busy = false
-      ui.mergeFor = null
-      await afterAdminWrite('已合并重复愿望；来源条目不再公开展示。')
-    } catch (e) { ui.busy = false; toast((e && e.message) || '合并失败') }
-  }
-  async function adminUnmerge(wishId) {
-    if (ui.busy) return
-    ui.busy = true
-    try {
-      await api('DELETE', `/admin/wishes/${encodeURIComponent(wishId)}/merge`)
-      ui.busy = false
-      await afterAdminWrite('已取消合并，愿望恢复公开展示。')
-    } catch (e) { ui.busy = false; toast((e && e.message) || '操作失败') }
-  }
-  async function adminAddProgress() {
-    if (ui.busy) return
-    const title = ui.newProgress.title.trim().replace(/\s+/g, ' ')
-    const note = ui.newProgress.note.trim().replace(/\s+/g, ' ')
-    if (charLen(title) < 2) { toast('请填写进度条目标题（至少 2 个字）'); return }
-    if (charLen(title) > 60) { toast('标题最多 60 个字'); return }
-    const parentId = ui.newProgress.parentId ? Number(ui.newProgress.parentId) : null
-    ui.busy = true
-    try {
-      await api('POST', '/admin/progress', { title, note, status: ui.newProgress.status, parent_id: parentId })
-      ui.busy = false
-      ui.newProgress = { title: '', note: '', status: 'planned', parentId: '' }
-      renderModal()
-      await afterAdminWrite(parentId ? '已添加进度子项。' : '已添加进度条目。')
-    } catch (e) { ui.busy = false; toast((e && e.message) || '添加失败') }
-  }
-  async function adminSaveProgress(progressId) {
-    if (ui.busy) return
-    const row = elModalHost.querySelector(`[data-admin-progress-row="${progressId}"]`)
-    if (!row) return
-    const title = row.querySelector(`[data-admin-prog-title="${progressId}"]`).value.trim().replace(/\s+/g, ' ')
-    const note = row.querySelector(`[data-admin-prog-note="${progressId}"]`).value.trim().replace(/\s+/g, ' ')
-    const status = row.querySelector(`[data-admin-prog-status="${progressId}"]`).value
-    if (charLen(title) < 2) { toast('标题至少 2 个字'); return }
-    const parentSelect = row.querySelector(`[data-admin-prog-parent="${progressId}"]`)
-    const body = { title, note, status }
-    if (parentSelect) body.parent_id = parentSelect.value ? Number(parentSelect.value) : null
-    ui.busy = true
-    try {
-      await api('PATCH', `/admin/progress/${encodeURIComponent(progressId)}`, body)
-      ui.busy = false
-      await afterAdminWrite('已保存进度项。')
-    } catch (e) { ui.busy = false; toast((e && e.message) || '保存失败') }
-  }
-  async function adminDeleteProgress(progressId) {
-    if (ui.busy) return
-    ui.busy = true
-    try {
-      const res = await api('DELETE', `/admin/progress/${encodeURIComponent(progressId)}`)
-      ui.busy = false
-      const extra = res && res.deleted > 1 ? `（含 ${res.deleted - 1} 个子项）` : ''
-      await afterAdminWrite(`已删除进度项${extra}${res && res.wishes_updated > 0 ? '，关联愿望退回「已采纳（计划中）」' : ''}。`)
-    } catch (e) { ui.busy = false; toast((e && e.message) || '删除失败') }
   }
 
   function openWishFromProgress(wishId) {
@@ -1132,41 +836,6 @@
       // 提交愿望
       if (target.closest('[data-wp-action="open-submit"]')) { openSubmitModal(); return }
       if (target.closest('[data-wp-action="submit-wish"]')) { submitWish(); return }
-      // 管理员入口
-      if (target.closest('[data-wp-action="admin-open"]')) { openAdmin('pending'); return }
-      if (target.closest('[data-wp-action="admin-pending"]')) { openAdmin('pending'); return }
-      const adminTab = target.closest('[data-admin-tab]')
-      if (adminTab) { ui.modal = { type: 'admin', tab: adminTab.dataset.adminTab }; ui.mergeFor = null; ui.resetModalScroll = true; renderModal(); return }
-      const approve = target.closest('[data-admin-approve]')
-      if (approve) { adminApprove(approve.dataset.adminApprove); return }
-      const reject = target.closest('[data-admin-reject]')
-      if (reject) { adminReject(reject.dataset.adminReject); return }
-      const saveWish = target.closest('[data-admin-save-wish]')
-      if (saveWish) { adminSaveWish(saveWish.dataset.adminSaveWish); return }
-      const genProgress = target.closest('[data-admin-gen-progress]')
-      if (genProgress) { adminGenerateProgress(genProgress.dataset.adminGenProgress); return }
-      const mergeOpen = target.closest('[data-admin-merge-open]')
-      if (mergeOpen) { ui.mergeFor = ui.mergeFor === mergeOpen.dataset.adminMergeOpen ? null : mergeOpen.dataset.adminMergeOpen; renderModal(); return }
-      const mergeConfirm = target.closest('[data-admin-merge-confirm]')
-      if (mergeConfirm) { adminMergeConfirm(mergeConfirm.dataset.adminMergeConfirm); return }
-      if (target.closest('[data-admin-merge-cancel]')) { ui.mergeFor = null; renderModal(); return }
-      const unmerge = target.closest('[data-admin-unmerge]')
-      if (unmerge) { adminUnmerge(unmerge.dataset.adminUnmerge); return }
-      const addChild = target.closest('[data-admin-add-child]')
-      if (addChild) {
-        ui.newProgress.parentId = addChild.dataset.adminAddChild
-        renderModal()
-        const form = elModalHost.querySelector('.wp-admin-form')
-        if (form) form.scrollIntoView({ block: 'start', behavior: 'smooth' })
-        const titleInput = elModalHost.querySelector('#wp-new-prog-title')
-        if (titleInput) { try { titleInput.focus({ preventScroll: true }) } catch (e) { /* 忽略 */ } }
-        return
-      }
-      if (target.closest('[data-admin-add-progress]')) { adminAddProgress(); return }
-      const saveProgress = target.closest('[data-admin-save-progress]')
-      if (saveProgress) { adminSaveProgress(saveProgress.dataset.adminSaveProgress); return }
-      const deleteProgress = target.closest('[data-admin-delete-progress]')
-      if (deleteProgress) { adminDeleteProgress(deleteProgress.dataset.adminDeleteProgress); return }
     })
 
     root.addEventListener('input', (event) => {
@@ -1182,10 +851,6 @@
         if (err) { err.hidden = true; err.textContent = '' }
         return
       }
-      if (target.dataset.adminRejectReason) {
-        ui.rejectReasons[target.dataset.adminRejectReason] = target.value
-        return
-      }
       if (target.id === 'wp-wish-search') {
         ui.wishQuery = target.value
         ui.wishFocusSearch = true
@@ -1194,23 +859,11 @@
         applyPanels()
         return
       }
-      if (target.dataset.wpNewProgress) {
-        ui.newProgress[target.dataset.wpNewProgress] = target.value
-      }
     })
     root.addEventListener('change', (event) => {
       const target = event.target
       if (!(target instanceof HTMLElement)) return
-      if (target.dataset.adminStatus) {
-        const row = target.closest('[data-admin-wish-row]')
-        const reasonInput = row ? row.querySelector(`[data-admin-wish-reason="${target.dataset.adminStatus}"]`) : null
-        if (reasonInput) reasonInput.hidden = target.value !== 'rejected'
-        return
-      }
-      if (target.dataset.wpNewProgress === 'status') { ui.newProgress.status = target.value }
-      if (target.dataset.wpNewProgress === 'parentId') { ui.newProgress.parentId = target.value }
     })
-
     document.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape') return
       if (ui.modal !== null) { closeModal(); return }

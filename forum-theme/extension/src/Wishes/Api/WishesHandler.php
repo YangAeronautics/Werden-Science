@@ -11,7 +11,6 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use WerdenScience\Theme\Wishes\WishException;
-use WerdenScience\Theme\Wishes\WishRules;
 use WerdenScience\Theme\Wishes\WishService;
 
 /**
@@ -70,9 +69,14 @@ abstract class WishesHandler implements RequestHandlerInterface
         return $actor;
     }
 
+    /**
+     * W726: management is Admin-group only. Non-admin accounts (even with other
+     * permissions) cannot use the management API; the /admin page is guarded by
+     * Flarum's admin middleware plus an explicit isAdmin() check.
+     */
     protected function canManage(User $actor): bool
     {
-        return $actor->isAdmin() || $actor->hasPermission(WishRules::PERMISSION);
+        return $actor->isAdmin();
     }
 
     /**

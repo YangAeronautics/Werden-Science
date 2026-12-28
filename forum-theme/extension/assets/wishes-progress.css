@@ -227,6 +227,8 @@ html[data-theme^="dark"] #wp-root {
   background: var(--ws-card, #fffdf9);
   transition: border-color 140ms ease, color 140ms ease;
 }
+a.wp-admin-entry { text-decoration: none; }
+a.wp-admin-entry:visited { color: var(--ws-ink-soft, #3a4556); }
 .wp-admin-entry:hover { border-color: var(--wp-go); color: var(--ws-accent-deep, #0c3c80); }
 .wp-admin-entry svg { width: 13px; height: 13px; }
 .wp-admin-entry .wp-count-pill { background: var(--wp-plan-tint); color: var(--ws-ink, #1a2332); border-radius: 999px; padding: 0 6px; font-size: 11px; line-height: 1.6; font-weight: 600; }
