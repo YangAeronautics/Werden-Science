@@ -36,7 +36,7 @@ const ROLES = {
   admin: { id: 1, is_guest: false, can_manage: true, is_admin: true },
 }
 const csrf = 'harness-csrf'
-const stats = { writes: 0, csrfFailures: 0, lastBody: null, adminStateGets: 0, lastAiSettings: null }
+const stats = { writes: 0, csrfFailures: 0, lastBody: null, adminStateGets: 0, lastAiSettings: null, dailyGets: 0, lastDailyRange: null, lastConvert: null }
 // W729 mock of /api/werden/admin/ai-review/* (contract mirrors AiReviewStateController / AiReviewService::state()).
 const AI_DEFAULT_PROMPT = '你是 Werden Science 科研社区的内容合规审查员。只输出 JSON：{"compliant": boolean, "category": string, "reason": string}。不要误拦正常学术讨论与科研用语。'
 const aiSettings = { enabled: true, prompt: null, daily_limit: 300, timeout: 8 }
@@ -65,6 +65,131 @@ let actorRole = 'member'
 let nextWishId = 100
 let nextProgressId = 20
 const ts = '2026-12-28T03:00:00Z'
+
+// W738 mock of /api/werden/admin/daily?range=... (contract mirrors DailySummaryService::summary()).
+const DAILY_DISCUSSIONS = {
+  24: {
+    id: 24, title: 'Windows 安装后 Desktop 插件页一直转圈：已定位代理设置问题', author_name: '陈予安', author: { id: 10, name: '陈予安' },
+    tags: ['问题求助'], reply_count: 1, created_at: '2026-12-28T01:12:00Z', created_at_local: '2026-12-28 09:12', url: '/d/24',
+    is_sticky: false, is_private: false, excerpt: '安装完成后插件页一直加载，重启也无效。',
+    suggest_title: 'Windows 安装后 Desktop 插件页一直转圈：已定位代理设置问题',
+    suggest_description: '安装完成后插件页一直加载，重启也无效。',
+  },
+  23: {
+    id: 23, title: '建议：帖子支持 PDF 附件直接预览', author_name: '林知远', author: { id: 11, name: '林知远' },
+    tags: ['产品建议'], reply_count: 0, created_at: '2026-12-28T02:20:00Z', created_at_local: '2026-12-28 10:20', url: '/d/23',
+    is_sticky: false, is_private: false, excerpt: '论文附件如果能直接在线翻页预览会方便很多。',
+    suggest_title: '建议：帖子支持 PDF 附件直接预览',
+    suggest_description: '论文附件如果能直接在线翻页预览会方便很多。',
+  },
+  22: {
+    id: 22, title: '如何配置文献库同步？', author_name: '林知远', author: { id: 11, name: '林知远' },
+    tags: ['使用经验'], reply_count: 0, created_at: '2026-12-27T02:00:00Z', created_at_local: '2026-12-27 10:00', url: '/d/22',
+    is_sticky: false, is_private: true, excerpt: '希望把本地 PDF 同步到文献库。',
+    suggest_title: '如何配置文献库同步？', suggest_description: '希望把本地 PDF 同步到文献库。',
+  },
+  21: {
+    id: 21, title: '旧帖：如何导出参考文献', author_name: '周以宁', author: { id: 12, name: '周以宁' },
+    tags: ['使用经验'], reply_count: 0, created_at: '2026-12-26T06:00:00Z', created_at_local: '2026-12-26 14:00', url: '/d/21',
+    is_sticky: false, is_private: false, excerpt: '导出参考文献的方法。',
+    suggest_title: '旧帖：如何导出参考文献', suggest_description: '导出参考文献的方法。',
+  },
+}
+const DAILY_REPLIES = {
+  today: [
+    { id: 101, discussion_id: 24, discussion_title: DAILY_DISCUSSIONS[24].title, number: 2, author_name: '周以宁', author: { id: 12, name: '周以宁' }, excerpt: '我也遇到了，切换代理后恢复。', created_at: '2026-12-28T03:10:00Z', created_at_local: '2026-12-28 11:10', url: '/d/24/2' },
+    { id: 102, discussion_id: 23, discussion_title: DAILY_DISCUSSIONS[23].title, number: 2, author_name: '陈予安', author: { id: 10, name: '陈予安' }, excerpt: '附议，PDF 预览很实用。', created_at: '2026-12-28T04:05:00Z', created_at_local: '2026-12-28 12:05', url: '/d/23/2' },
+  ],
+  yesterday: [
+    { id: 106, discussion_id: 21, discussion_title: DAILY_DISCUSSIONS[21].title, number: 2, author_name: '周以宁', author: { id: 12, name: '周以宁' }, excerpt: '在导出菜单里选择 BibTeX 即可。', created_at: '2026-12-27T02:00:00Z', created_at_local: '2026-12-27 10:00', url: '/d/21/2' },
+  ],
+  '7d': [],
+}
+DAILY_REPLIES['7d'] = [...DAILY_REPLIES.today, ...DAILY_REPLIES.yesterday]
+const DAILY_TREND_TODAY = [
+  { date: '2026-12-22', label: '12-22', new_discussions: 0, new_replies: 0, new_users: 0 },
+  { date: '2026-12-23', label: '12-23', new_discussions: 0, new_replies: 0, new_users: 0 },
+  { date: '2026-12-24', label: '12-24', new_discussions: 0, new_replies: 0, new_users: 0 },
+  { date: '2026-12-25', label: '12-25', new_discussions: 1, new_replies: 0, new_users: 0 },
+  { date: '2026-12-26', label: '12-26', new_discussions: 1, new_replies: 0, new_users: 0 },
+  { date: '2026-12-27', label: '12-27', new_discussions: 0, new_replies: 1, new_users: 0 },
+  { date: '2026-12-28', label: '12-28', new_discussions: 2, new_replies: 2, new_users: 3 },
+]
+function dailyPayload(range) {
+  const rng = ['today', 'yesterday', '7d'].includes(range) ? range : 'today'
+  const meta = {
+    today: { label: '今天', title: '今天（12 月 28 日）', date: '2026-12-28', from: '2026-12-27T16:00:00Z', to: '2026-12-28T16:00:00Z', from_local: '2026-12-28 00:00', to_local: '2026-12-29 00:00' },
+    yesterday: { label: '昨天', title: '昨天（12 月 27 日）', date: '2026-12-27', from: '2026-12-26T16:00:00Z', to: '2026-12-27T16:00:00Z', from_local: '2026-12-27 00:00', to_local: '2026-12-28 00:00' },
+    '7d': { label: '近 7 天', title: '近 7 天（12 月 22 日 – 12 月 28 日）', date: '2026-12-28', from: '2026-12-21T16:00:00Z', to: '2026-12-28T16:00:00Z', from_local: '2026-12-22 00:00', to_local: '2026-12-29 00:00' },
+  }[rng]
+  const overview = { today: { new_discussions: 2, new_replies: 2, new_users: 3, active_authors: 4 }, yesterday: { new_discussions: 1, new_replies: 1, new_users: 0, active_authors: 1 }, '7d': { new_discussions: 5, new_replies: 3, new_users: 3, active_authors: 5 } }[rng]
+  const discussions = { today: [DAILY_DISCUSSIONS[24], DAILY_DISCUSSIONS[23]], yesterday: [DAILY_DISCUSSIONS[22]], '7d': [DAILY_DISCUSSIONS[24], DAILY_DISCUSSIONS[23], DAILY_DISCUSSIONS[22]] }[rng]
+  const replies = DAILY_REPLIES[rng]
+  const tags = {
+    today: [
+      { id: 2, name: '问题求助', slug: 'help', new_discussions: 1, new_replies: 1 },
+      { id: 4, name: '产品建议', slug: 'suggest', new_discussions: 1, new_replies: 1 },
+      { id: 1, name: '官方公告', slug: 'official', new_discussions: 0, new_replies: 0 },
+      { id: 6, name: '成果展示', slug: 'showcase', new_discussions: 0, new_replies: 0 },
+    ],
+    yesterday: [
+      { id: 3, name: '使用经验', slug: 'usage', new_discussions: 1, new_replies: 1 },
+      { id: 1, name: '官方公告', slug: 'official', new_discussions: 0, new_replies: 0 },
+    ],
+    '7d': [
+      { id: 3, name: '使用经验', slug: 'usage', new_discussions: 2, new_replies: 2 },
+      { id: 2, name: '问题求助', slug: 'help', new_discussions: 1, new_replies: 1 },
+      { id: 4, name: '产品建议', slug: 'suggest', new_discussions: 1, new_replies: 1 },
+      { id: 6, name: '成果展示', slug: 'showcase', new_discussions: 0, new_replies: 0 },
+    ],
+  }[rng]
+  const trend = rng === 'yesterday'
+    ? [{ date: '2026-12-21', label: '12-21', new_discussions: 0, new_replies: 0, new_users: 0 }, ...DAILY_TREND_TODAY.slice(0, 6).map((r) => ({ ...r, date: r.date, label: r.label }))]
+    : DAILY_TREND_TODAY
+  const ws = wishes.filter((w) => !w.merged_into_id)
+  const count = (s) => ws.filter((w) => w.status === s).length
+  const wishCounts = { pending: count('pending'), observing: count('observing'), planned: count('planned'), in_progress: count('in_progress'), shipped: count('shipped'), rejected: count('rejected'), merged: wishes.filter((w) => w.merged_into_id).length, created_today: 4 }
+  const aiSummary = { today: { passed: 2, rejected: 1, error: 1, limit: 0, unconfigured: 0 }, yesterday: { passed: 1, rejected: 1, error: 0, limit: 0, unconfigured: 0 }, '7d': { passed: 3, rejected: 2, error: 1, limit: 0, unconfigured: 0 } }[rng]
+  const aiCalled = { today: 3, yesterday: 2, '7d': 5 }[rng]
+  const hidden = rng === 'yesterday'
+    ? { available: true, posts: 0, discussions: 0, items: [], deleted_trackable: false, note: '统计 hidden_at 落在时间窗内的隐藏帖子/主题；彻底删除的内容不保留记录，未计入。' }
+    : { available: true, posts: 1, discussions: 0, items: [{ kind: 'post', kind_label: '帖子', id: 104, discussion_id: 24, title: DAILY_DISCUSSIONS[24].title, excerpt: '被隐藏的回复', hidden_at: '2026-12-28T08:05:00Z', hidden_at_local: '2026-12-28 16:05', hidden_by: '管理员' }], deleted_trackable: false, note: '统计 hidden_at 落在时间窗内的隐藏帖子/主题；彻底删除的内容不保留记录，未计入。' }
+  const reminders = [
+    { key: 'pending_wishes', label: '待审核愿望', count: wishCounts.pending, target: 'pending', url: null, level: wishCounts.pending > 0 ? 'warn' : 'ok' },
+    { key: 'flags', label: '未处理举报', count: 1, target: 'url', url: '/flags', level: 'warn' },
+    { key: 'pending_posts', label: '待审帖子', count: 1, target: 'url', url: '/flags', level: 'warn' },
+    { key: 'ai_rejected', label: 'AI 审查驳回', count: aiSummary.rejected, target: 'ai', url: null, level: aiSummary.rejected > 0 ? 'warn' : 'ok' },
+    { key: 'ai_errors', label: 'AI 审查异常放行', count: aiSummary.error + aiSummary.limit + aiSummary.unconfigured, target: 'ai', url: null, level: (aiSummary.error + aiSummary.limit + aiSummary.unconfigured) > 0 ? 'warn' : 'ok' },
+    { key: 'zero_reply', label: '待关注无回复帖', count: 1, target: 'none', url: null, level: 'warn' },
+  ]
+  return {
+    range: rng, range_label: meta.label, range_title: meta.title, timezone: 'Asia/Shanghai', generated_at: '2026-12-28T12:43:00Z', generated_at_local: '2026-12-28 20:43',
+    window: { title: meta.title, date: meta.date, from: meta.from, to: meta.to, from_local: meta.from_local, to_local: meta.to_local, days: [{ date: meta.date, label: meta.date.slice(5), from: meta.from, to: meta.to }] },
+    overview, list_limit: 100, new_discussions: discussions, new_discussions_total: overview.new_discussions,
+    new_replies: replies, new_replies_total: overview.new_replies, tags, trend, reminders,
+    needs_attention: {
+      zero_reply: {
+        threads: [
+          { id: 22, title: DAILY_DISCUSSIONS[22].title, author_name: '林知远', tags: ['使用经验'], created_at: '2026-12-27T02:00:00Z', created_at_local: '2026-12-27 10:00', age_hours: 34.7, is_sticky: false, is_private: true, url: '/d/22', needs_attention: true, attention_reason: '超过 24 小时仍无回复' },
+          { id: 21, title: DAILY_DISCUSSIONS[21].title, author_name: '周以宁', tags: ['使用经验'], created_at: '2026-12-26T06:00:00Z', created_at_local: '2026-12-26 14:00', age_hours: 30.7, is_sticky: false, is_private: false, url: '/d/21', needs_attention: false, attention_reason: '置顶/官方公告不计入待关注' },
+        ],
+        total: 2, attention_count: 1,
+        note: '无回复 = comment_count ≤ 1；待关注 = 「问题求助」标签无回复，或非置顶、非「官方公告」且已超过约 24 小时（沿用论坛反馈日报口径）。',
+      },
+      flags: { available: true, count: 1, items: [{ id: 1, post_id: 101, discussion_id: 24, discussion_title: DAILY_DISCUSSIONS[24].title, post_number: 2, url: '/d/24/2', type: 'user', reason: '广告引流', reason_detail: '含站外联系方式', flagger: '陈予安', created_at: '2026-12-28T05:00:00Z', created_at_local: '2026-12-28 13:00' }], url: '/flags' },
+      pending_posts: { available: true, posts_count: 1, discussions_count: 1, posts: [{ id: 120, discussion_id: 24, discussion_title: DAILY_DISCUSSIONS[24].title, number: 2, author_name: '林知远', excerpt: '待审回复内容', url: '/d/24/2', created_at: '2026-12-28T08:50:00Z', created_at_local: '2026-12-28 16:50' }], discussions: [{ id: 34, title: '待审新主题', author_name: '周以宁', created_at: '2026-12-28T08:40:00Z', created_at_local: '2026-12-28 16:40', url: '/d/34' }], url: '/flags' },
+      hidden,
+      ai_review: {
+        available: true, summary: aiSummary,
+        labels: { passed: '通过', rejected: '驳回', error: '错误放行', limit: '超限放行', unconfigured: '未配置放行' },
+        called: aiCalled,
+        recent_rejected: aiSummary.rejected > 0 ? [{ id: 2, user_id: 10, username: '周以宁', discussion_id: null, kind: 'discussion', kind_label: '新主题', title: '低价代写论文与刷单兼职', excerpt: '加微信代写', result: 'rejected', result_label: '驳回', category: '广告引流', reason: '包含站外联系方式', error: null, created_at: '2026-12-28T05:00:00Z', created_at_local: '2026-12-28 13:00' }] : [],
+        recent_errors: aiSummary.error > 0 ? [{ id: 3, user_id: 11, username: '林知远', discussion_id: 24, kind: 'reply', kind_label: '回复', title: 'GPU 显存不够怎么办', excerpt: '显存不够', result: 'error', result_label: '错误放行', category: null, reason: null, error: 'cURL error 28: Operation timed out', created_at: '2026-12-28T06:00:00Z', created_at_local: '2026-12-28 14:00' }] : [],
+      },
+      wishes: wishCounts,
+    },
+  }
+}
 const progress = [
   { id: 1, title: '论坛主题「期刊目次」v1.2.8', note: '纸面卡片列表、纸底刊头、深色与高对比模式。', status: 'done', parent_id: null, wish_id: null, position: 1 },
   { id: 2, title: 'UI美化（第一批）', note: '', status: 'planned', parent_id: null, wish_id: null, position: 2 },
@@ -94,7 +219,8 @@ const wishDto = (w) => {
   const counts = Array.isArray(w.votes) ? w.votes.length : Number(w.votes) || 0
   return {
     id: w.id, title: w.title, description: w.description, status: w.status, reject_reason: w.reject_reason || null,
-    merged_into_id: w.merged_into_id || null, submitter_id: w.user_id, submitter_name: USERS[w.user_id]?.name || '用户',
+    merged_into_id: w.merged_into_id || null, source_url: w.source_url || null,
+    submitter_id: w.user_id, submitter_name: USERS[w.user_id]?.name || '用户',
     submitter_avatar: USERS[w.user_id]?.avatar || null, submitter_is_admin: !!USERS[w.user_id]?.admin,
     votes: counts, voted: r.id != null && Array.isArray(w.votes) && w.votes.includes(r.id), created_at: w.created_at || ts, updated_at: w.created_at || ts,
   }
@@ -211,6 +337,29 @@ function handleApi(req, res, pathname, body) {
       for (const id of ids) { const idx = progress.findIndex((x) => x.id === id); if (idx >= 0) progress.splice(idx, 1) }
       return json(res, 200, { deleted: ids.length, wishes_updated: 0, progress: progress.map(progressDto) })
     }
+  }
+  // W738 daily summary admin endpoints (admin guard above already enforced 401/403)
+  if (method === 'GET' && pathname === '/api/werden/admin/daily') {
+    const range = new URL(req.url, 'http://x').searchParams.get('range') || 'today'
+    stats.dailyGets++; stats.lastDailyRange = range
+    return json(res, 200, dailyPayload(range))
+  }
+  if (method === 'POST' && pathname === '/api/werden/admin/daily/convert') {
+    const disc = DAILY_DISCUSSIONS[Number(body.discussion_id)]
+    if (!disc) return json(res, 404, { error: 'DISCUSSION_NOT_FOUND', message: '来源帖子不存在或已隐藏。' })
+    const title = String(body.title == null ? disc.suggest_title : body.title).trim()
+    const description = String(body.description == null ? disc.suggest_description : body.description).trim()
+    const status = body.status == null ? 'observing' : body.status
+    if ([...title].length < 2) return json(res, 422, { error: 'INVALID_TITLE', message: '请填写愿望名（至少 2 个字）。' })
+    if ([...title].length > 40) return json(res, 422, { error: 'INVALID_TITLE', message: '愿望名最多 40 个字。' })
+    if ([...description].length < 4) return json(res, 422, { error: 'INVALID_DESCRIPTION', message: '请用一句话说明这个愿望（至少 4 个字）。' })
+    if ([...description].length > 80) return json(res, 422, { error: 'INVALID_DESCRIPTION', message: '一句话说明最多 80 个字。' })
+    if (!['observing', 'planned'].includes(status)) return json(res, 422, { error: 'INVALID_STATUS', message: '新愿望状态只能是「新提交（观察期）」或「已采纳（计划中）」。' })
+    const w = { id: nextWishId++, title, description, status, user_id: r.id, reject_reason: null, merged_into_id: null, votes: [], source_url: '/d/' + Number(body.discussion_id), created_at: new Date().toISOString() }
+    wishes.push(w)
+    if (status === 'planned') ensureLinked(w)
+    stats.lastConvert = { discussion_id: Number(body.discussion_id), title, description, status }
+    return json(res, 200, { wish: wishDto(w), source: { discussion_id: Number(body.discussion_id), title: disc.title, author_name: disc.author_name, url: '/d/' + Number(body.discussion_id) } })
   }
   // W729 AI review admin endpoints (admin guard above already enforced 401/403)
   if (method === 'GET' && pathname === '/api/werden/admin/ai-review/state') {
@@ -463,10 +612,16 @@ const forumAdmin = await evaluate(`(() => { const link = document.querySelector(
 check('live-forum-admin-shortcut-only', forumAdmin.link && forumAdmin.href === '/admin/werden' && /Werden 管理/.test(forumAdmin.text || '') && forumAdmin.adminModals === 0 && forumAdmin.pendingLabel === null && forumAdmin.stats === '共 4 项 · 已投 0 项' && stats.adminStateGets === 0, { ...forumAdmin, adminStateGets: stats.adminStateGets })
 
 await S('Page.navigate', { url: origin + '/admin-harness.html' })
-await waitFor(`!!(window.__werdenAdminPage && window.__werdenAdminPage.state.loaded && document.querySelector('#wp-admin-app .wp-tabs'))`)
+await waitFor(`!!(window.__werdenAdminPage && window.__werdenAdminPage.state.loaded && window.__werdenAdminPage.state.daily && document.querySelector('#wp-admin-app .wp-tabs') && document.querySelectorAll('[data-daily-discussion]').length === 2)`)
 await sleep(300)
-const apShell = await evaluate(`(() => ({ title: (document.querySelector('.wp-ap-title') || {}).textContent, tabs: Array.from(document.querySelectorAll('[data-ap-tab]')).map(t => t.dataset.apTab), pendingRows: Array.from(document.querySelectorAll('[data-ap-pending-row]')).map(r => r.dataset.apPendingRow), forumTabs: document.querySelectorAll('#wp-wish-tab, #wp-progress-tab').length, back: Array.from(document.querySelectorAll('.wp-ap-back')).map(a => a.getAttribute('href')), adminGets: 1 }))()`)
-check('live-admin-page-shell', apShell.title === 'Werden 管理' && JSON.stringify(apShell.tabs) === JSON.stringify(['pending', 'wishes', 'progress', 'ai']) && apShell.pendingRows.length === 3 && apShell.forumTabs === 0 && JSON.stringify(apShell.back) === JSON.stringify(['/admin#/', '/']), apShell)
+const apLanding = await evaluate(`(() => ({ title: (document.querySelector('.wp-ap-title') || {}).textContent, tabs: Array.from(document.querySelectorAll('[data-ap-tab]')).map(t => t.dataset.apTab), active: (document.querySelector('[data-ap-tab][aria-selected="true"]') || {}).dataset.apTab || null, stats: Array.from(document.querySelectorAll('[data-daily-stat]')).map(x => [x.dataset.dailyStat, x.querySelector('.wp-daily-stat-num').textContent]), dailyRows: Array.from(document.querySelectorAll('[data-daily-discussion]')).map(r => r.dataset.dailyDiscussion), replies: document.querySelectorAll('[data-daily-reply]').length, convertBtns: document.querySelectorAll('[data-ap-convert]').length, ranges: Array.from(document.querySelectorAll('[data-ap-daily-range]')).map(b => b.dataset.apDailyRange + ':' + b.getAttribute('aria-pressed')), reminders: Array.from(document.querySelectorAll('.wp-daily-reminders .wp-daily-reminder')).map(x => x.textContent.trim()), forumTabs: document.querySelectorAll('#wp-wish-tab, #wp-progress-tab').length, back: Array.from(document.querySelectorAll('.wp-ap-back')).map(a => a.getAttribute('href')), search: location.search, pendingRows: document.querySelectorAll('[data-ap-pending-row]').length }))()`)
+check('live-admin-page-shell-daily-default', apLanding.title === 'Werden 管理' && JSON.stringify(apLanding.tabs) === JSON.stringify(['daily', 'pending', 'wishes', 'progress', 'ai']) && apLanding.active === 'daily' && JSON.stringify(apLanding.stats) === JSON.stringify([['new_discussions', '2'], ['new_replies', '2'], ['new_users', '3'], ['active_authors', '4']]) && JSON.stringify(apLanding.dailyRows) === JSON.stringify(['24', '23']) && apLanding.replies === 2 && apLanding.convertBtns === 2 && JSON.stringify(apLanding.ranges) === JSON.stringify(['today:true', 'yesterday:false', '7d:false']) && apLanding.reminders.length >= 4 && apLanding.forumTabs === 0 && JSON.stringify(apLanding.back) === JSON.stringify(['/admin#/', '/']) && apLanding.search === '' && apLanding.pendingRows === 0, apLanding)
+await shot('live-12-desktop-admin-daily.png')
+await click('[data-ap-tab="pending"]')
+await waitFor(`window.__werdenAdminPage.ui.tab === 'pending' && document.querySelectorAll('[data-ap-pending-row]').length === 3`)
+await sleep(150)
+const apShell = await evaluate(`(() => ({ title: (document.querySelector('.wp-ap-title') || {}).textContent, tabs: Array.from(document.querySelectorAll('[data-ap-tab]')).map(t => t.dataset.apTab), selected: (document.querySelector('[data-ap-tab][aria-selected="true"]') || {}).dataset.apTab || null, pendingRows: Array.from(document.querySelectorAll('[data-ap-pending-row]')).map(r => r.dataset.apPendingRow), forumTabs: document.querySelectorAll('#wp-wish-tab, #wp-progress-tab').length, back: Array.from(document.querySelectorAll('.wp-ap-back')).map(a => a.getAttribute('href')), search: location.search, convertModal: !!document.querySelector('[data-daily-convert-modal]') }))()`)
+check('live-admin-page-shell', apShell.title === 'Werden 管理' && JSON.stringify(apShell.tabs) === JSON.stringify(['daily', 'pending', 'wishes', 'progress', 'ai']) && apShell.selected === 'pending' && apShell.pendingRows.length === 3 && apShell.forumTabs === 0 && JSON.stringify(apShell.back) === JSON.stringify(['/admin#/', '/']) && apShell.search === '?tab=pending' && apShell.convertModal === false, apShell)
 await shot('live-05-desktop-admin-pending.png')
 await click('[data-ap-reject="15"]'); await sleep(250)
 check('live-admin-reject-requires-reason', /拒绝时必须写明理由/.test(await text('#wp-toast')) === true && (await evaluate(`document.querySelectorAll('[data-ap-pending-row]').length`)) === 3, { toast: await text('#wp-toast') })
@@ -527,7 +682,7 @@ await click('[data-ap-tab="ai"]')
 await waitFor(`!!(window.__werdenAdminPage.state.ai && document.querySelector('#wp-ai-prompt') && document.querySelector('[data-ap-ai-save]'))`)
 await sleep(250)
 const aiUi = await evaluate(`(() => { const s = window.__werdenAdminPage.state.ai; const tabs = Array.from(document.querySelectorAll('[data-ap-tab]')).map(t => t.dataset.apTab); const panel = document.querySelector('.wp-ap-panel'); const txt = panel ? panel.textContent : ''; return { tabs, promptMatches: (document.querySelector('#wp-ai-prompt') || {}).value === s.settings.default_prompt, limit: (document.querySelector('#wp-ai-daily-limit') || {}).value, timeout: (document.querySelector('#wp-ai-timeout') || {}).value, logs: document.querySelectorAll('.wp-ai-logs:not(.wp-ai-logs--errors) .wp-ai-log').length, errorRows: document.querySelectorAll('.wp-ai-logs--errors .wp-ai-log').length, chipCount: document.querySelectorAll('.wp-ai-stat').length, hasConnectionsHint: /Connections/.test(txt) && /DeepSeek/.test(txt), hasOfficialLink: !!document.querySelector('.wp-ai-card a[href="/admin#/extension/flarum-ai"]'), errorsShown: /cURL error 28/.test(txt), hasExcerptDetails: !!(panel.querySelector('.wp-ai-logs:not(.wp-ai-logs--errors)') && panel.querySelector('.wp-ai-logs:not(.wp-ai-logs--errors) details.wp-ai-excerpt')), calls: s.today.calls, summary: s.today.summary, aiAvailable: s.ai.available }; })()`)
-check('live-admin-ai-tab-shell', JSON.stringify(aiUi.tabs) === JSON.stringify(['pending', 'wishes', 'progress', 'ai']) && aiUi.promptMatches && aiUi.limit === '300' && aiUi.timeout === '8' && aiUi.logs === 3 && aiUi.errorRows === 1 && aiUi.chipCount === 5 && aiUi.hasConnectionsHint && aiUi.hasOfficialLink && aiUi.errorsShown && aiUi.hasExcerptDetails && aiUi.calls === 3 && aiUi.summary.rejected === 1 && aiUi.summary.error === 1 && aiUi.summary.passed === 1 && aiUi.aiAvailable === false, aiUi)
+check('live-admin-ai-tab-shell', JSON.stringify(aiUi.tabs) === JSON.stringify(['daily', 'pending', 'wishes', 'progress', 'ai']) && aiUi.promptMatches && aiUi.limit === '300' && aiUi.timeout === '8' && aiUi.logs === 3 && aiUi.errorRows === 1 && aiUi.chipCount === 5 && aiUi.hasConnectionsHint && aiUi.hasOfficialLink && aiUi.errorsShown && aiUi.hasExcerptDetails && aiUi.calls === 3 && aiUi.summary.rejected === 1 && aiUi.summary.error === 1 && aiUi.summary.passed === 1 && aiUi.aiAvailable === false, aiUi)
 await evaluate(`window.scrollTo(0, 0); true`); await sleep(200)
 await shot('live-07-desktop-admin-ai-review.png')
 await fill('#wp-ai-daily-limit', '0'); await click('[data-ap-ai-save]'); await sleep(220)
@@ -550,6 +705,86 @@ await evaluate(`(() => { const el = document.getElementById('wp-ai-enabled'); el
 await click('[data-ap-ai-save]')
 await waitFor(`window.__werdenAdminPage.state.ai.settings.enabled === true`)
 check('live-admin-ai-toggle-on-and-csrf', (await evaluate(`window.__werdenAdminPage.state.ai.settings.enabled === true`)) === true && stats.csrfFailures === 0, { writes: stats.writes, csrfFailures: stats.csrfFailures })
+
+// ——— 7b2. W738: daily summary tab (default landing, sections, ranges, convert-to-wish, deep links) ———
+await click('[data-ap-tab="daily"]')
+await waitFor(`window.__werdenAdminPage.ui.tab === 'daily' && window.__werdenAdminPage.state.daily && document.querySelectorAll('[data-daily-discussion]').length === 2`)
+await sleep(200)
+await evaluate(`window.scrollTo(0, 0); true`)
+const dailyUi = await evaluate(`(() => { const d = window.__werdenAdminPage.state.daily, s = window.__werdenAdminPage.state; const panel = document.querySelector('.wp-ap-panel'), txt = panel ? panel.textContent : ''; const rem = Array.from(document.querySelectorAll('.wp-daily-reminders .wp-daily-reminder')).map(x => x.textContent.replace(/\\s+/g, ' ').trim()); const wishLine = (document.querySelector('[data-daily-wishes]') || {}).textContent || ''; return { range: d.range, windowText: (document.querySelector('[data-daily-window]') || {}).textContent, tags: Array.from(document.querySelectorAll('[data-daily-tag]')).map(r => r.dataset.dailyTag + ':' + r.children[1].textContent + '/' + r.children[2].textContent), zeroRows: Array.from(document.querySelectorAll('[data-daily-zero-reply]')).map(r => r.dataset.dailyZeroReply), attentionRow: (document.querySelector('[data-daily-zero-reply="22"]') || {}).className || '', flagRows: document.querySelectorAll('[data-daily-flag]').length, pendingRows: document.querySelectorAll('[data-daily-pending]').length, aiStats: Array.from(document.querySelectorAll('.wp-daily-attention .wp-ai-stat')).map(x => x.textContent.replace(/\\s+/g, '')), hiddenRows: document.querySelectorAll('[data-daily-hidden]').length, trendRows: document.querySelectorAll('[data-daily-trend]').length, rem, wishLine, pendingStateCount: s.pending.length, gotoPending: !!document.querySelector('[data-ap-goto-tab="pending"]'), gotoAi: !!document.querySelector('[data-ap-goto-tab="ai"]'), flagsLink: !!document.querySelector('.wp-daily-attention a[href="/flags"]'), hasNotes: /按 Asia\\/Shanghai 自然日/.test(txt) && /彻底删除/.test(txt) && /问题求助/.test(txt), replies: Array.from(document.querySelectorAll('[data-daily-reply]')).map(r => r.textContent.replace(/\\s+/g, ' ').trim()), adminName: window.__werdenAdminPage.state.actorName, overflow: document.documentElement.scrollWidth - window.innerWidth, dailyGets: 1 }; })()`)
+check('live-admin-daily-content', dailyUi.range === 'today' && /今天（12 月 28 日）/.test(dailyUi.windowText || '') && /Asia\/Shanghai/.test(dailyUi.windowText || '') && dailyUi.tags.includes('问题求助:1/1') && dailyUi.tags.includes('产品建议:1/1') && dailyUi.tags.includes('成果展示:0/0') && JSON.stringify(dailyUi.zeroRows) === JSON.stringify(['22', '21']) && /wp-daily-row--attention/.test(dailyUi.attentionRow) && dailyUi.flagRows === 1 && dailyUi.pendingRows === 1 && dailyUi.aiStats.includes('1驳回') && dailyUi.aiStats.includes('1错误放行') && dailyUi.hiddenRows === 1 && dailyUi.trendRows === 7 && dailyUi.rem.includes('待审核愿望 ' + dailyUi.pendingStateCount) && /待审核/.test(dailyUi.wishLine) && dailyUi.gotoPending && dailyUi.gotoAi && dailyUi.flagsLink && dailyUi.hasNotes && dailyUi.replies.length === 2 && /周以宁 回复了/.test(dailyUi.replies[0] || '') && dailyUi.adminName === 'Werden 团队' && dailyUi.overflow <= 0, dailyUi)
+await evaluate(`window.scrollTo(0, 0); true`); await sleep(150)
+await shot('live-13-desktop-admin-daily-full.png')
+// clickable reminder jumps to the pending tab
+await click('[data-ap-goto-tab="pending"]')
+await waitFor(`window.__werdenAdminPage.ui.tab === 'pending' && document.querySelectorAll('[data-ap-pending-row]').length === 1 && location.search === '?tab=pending'`)
+check('live-admin-daily-reminder-jumps-to-pending', (await evaluate(`location.search === '?tab=pending' && window.__werdenAdminPage.state.pending.length === 1 && !!document.querySelector('[data-ap-pending-row="100"]')`)) === true)
+await click('[data-ap-tab="daily"]')
+await waitFor(`window.__werdenAdminPage.ui.tab === 'daily' && document.querySelector('[data-daily-window]')`)
+await sleep(150)
+// range switch: 7d
+await click('[data-ap-daily-range="7d"]')
+await waitFor(`!!(window.__werdenAdminPage.state.daily && window.__werdenAdminPage.state.daily.range === '7d' && document.querySelector('[data-ap-daily-range="7d"]').getAttribute('aria-pressed') === 'true')`)
+await sleep(200)
+const weekUi = await evaluate(`(() => { const d = window.__werdenAdminPage.state.daily; return { range: d.range, windowText: (document.querySelector('[data-daily-window]') || {}).textContent, stat: document.querySelector('[data-daily-stat="new_discussions"] .wp-daily-stat-num').textContent, rows: Array.from(document.querySelectorAll('[data-daily-discussion]')).map(r => r.dataset.dailyDiscussion), tags: Array.from(document.querySelectorAll('[data-daily-tag]')).map(r => r.dataset.dailyTag + ':' + r.children[1].textContent + '/' + r.children[2].textContent), trendRows: document.querySelectorAll('[data-daily-trend]').length, ai: Array.from(document.querySelectorAll('.wp-daily-attention .wp-ai-stat')).map(x => x.textContent.replace(/\\s+/g, '')), ranges: Array.from(document.querySelectorAll('[data-ap-daily-range]')).map(b => b.dataset.apDailyRange + ':' + b.getAttribute('aria-pressed')) }; })()`)
+check('live-admin-daily-range-7d', weekUi.range === '7d' && /近 7 天（12 月 22 日 – 12 月 28 日）/.test(weekUi.windowText || '') && weekUi.stat === '5' && JSON.stringify(weekUi.rows) === JSON.stringify(['24', '23', '22']) && weekUi.tags.includes('使用经验:2/2') && weekUi.trendRows === 7 && weekUi.ai.includes('2驳回') && JSON.stringify(weekUi.ranges) === JSON.stringify(['today:false', 'yesterday:false', '7d:true']), weekUi)
+// range switch: yesterday
+await click('[data-ap-daily-range="yesterday"]')
+await waitFor(`!!(window.__werdenAdminPage.state.daily && window.__werdenAdminPage.state.daily.range === 'yesterday' && document.querySelector('[data-ap-daily-range="yesterday"]').getAttribute('aria-pressed') === 'true')`)
+await sleep(200)
+const yUi = await evaluate(`(() => { const d = window.__werdenAdminPage.state.daily; return { range: d.range, windowText: (document.querySelector('[data-daily-window]') || {}).textContent, stat: document.querySelector('[data-daily-stat="new_discussions"] .wp-daily-stat-num').textContent, rows: Array.from(document.querySelectorAll('[data-daily-discussion]')).map(r => r.dataset.dailyDiscussion), replies: Array.from(document.querySelectorAll('[data-daily-reply]')).map(r => r.dataset.dailyReply), hiddenRows: document.querySelectorAll('[data-daily-hidden]').length, trendRows: document.querySelectorAll('[data-daily-trend]').length }; })()`)
+check('live-admin-daily-range-yesterday', yUi.range === 'yesterday' && /昨天（12 月 27 日）/.test(yUi.windowText || '') && yUi.stat === '1' && JSON.stringify(yUi.rows) === JSON.stringify(['22']) && JSON.stringify(yUi.replies) === JSON.stringify(['106']) && yUi.hiddenRows === 0 && yUi.trendRows === 7, yUi)
+// back to today
+await click('[data-ap-daily-range="today"]')
+await waitFor(`!!(window.__werdenAdminPage.state.daily && window.__werdenAdminPage.state.daily.range === 'today' && document.querySelectorAll('[data-daily-discussion]').length === 2)`)
+await sleep(200)
+// convert-to-wish: open modal, verify prefill, cancel, reopen + edit + confirm (planned)
+await click('[data-ap-convert="24"]')
+await waitFor(`!!document.querySelector('[data-daily-convert-modal]')`)
+await sleep(150)
+const convModal = await evaluate(`(() => { const m = document.querySelector('[data-daily-convert-modal]'); return { title: (document.querySelector('#wp-daily-convert-title-input') || {}).value, desc: (document.querySelector('#wp-daily-convert-desc') || {}).value, status: (document.querySelector('#wp-daily-convert-status') || {}).value, sourceLink: (m.querySelector('.wp-note a') || {}).getAttribute('href'), text: m.textContent.replace(/\\s+/g, ' '), hiddenInputs: m.querySelectorAll('input[type="hidden"]').length }; })()`)
+check('live-admin-daily-convert-modal-prefill', convModal.title === 'Windows 安装后 Desktop 插件页一直转圈：已定位代理设置问题' && convModal.desc === '安装完成后插件页一直加载，重启也无效。' && convModal.status === 'observing' && convModal.sourceLink === '/d/24' && /管理员（Werden 团队）/.test(convModal.text) && /原帖作者 陈予安/.test(convModal.text) && /\/d\/24/.test(convModal.text) && convModal.hiddenInputs === 0, convModal)
+await evaluate(`window.scrollTo(0, 0); true`); await sleep(150)
+await shot('live-14-desktop-admin-convert-modal.png')
+await click('[data-daily-convert-modal] [data-ap-convert-cancel]')
+await waitFor(`!document.querySelector('[data-daily-convert-modal]')`)
+check('live-admin-daily-convert-cancel', (await evaluate(`window.__werdenAdminPage.ui.convert === null && !document.querySelector('[data-daily-convert-modal]')`)) === true && stats.lastConvert === null)
+await click('[data-ap-convert="24"]')
+await waitFor(`!!document.querySelector('[data-daily-convert-modal]')`)
+await fill('#wp-daily-convert-title-input', '帖子支持 PDF 附件直接预览')
+await fill('#wp-daily-convert-desc', '希望讨论帖支持 PDF 附件在线预览。')
+await setSelect('#wp-daily-convert-status', 'planned')
+await click('[data-daily-convert-modal] [data-ap-convert-confirm]')
+await waitFor(`window.__werdenAdminPage.state.wishes.some(w => w.source_url === '/d/24') && !document.querySelector('[data-daily-convert-modal]')`)
+await sleep(250)
+const convRes = await evaluate(`(() => { const s = window.__werdenAdminPage.state; const w = s.wishes.find(x => x.source_url === '/d/24'); return { wish: w ? { id: w.id, title: w.title, description: w.description, status: w.status, source_url: w.source_url, submitter_id: w.submitter_id, submitter_name: w.submitter_name, submitter_is_admin: w.submitter_is_admin, linked: s.progress.filter(p => String(p.wish_id) === String(w.id)).map(p => p.status + ':' + p.title) } : null, dailyRange: s.daily.range, planned: s.daily.needs_attention.wishes.planned, wishLine: (document.querySelector('[data-daily-wishes]') || {}).textContent || '', toast: (document.querySelector('#wp-toast') || {}).textContent, lastConvert: null }; })()`)
+check('live-admin-daily-convert-confirm', convRes.wish && convRes.wish.title === '帖子支持 PDF 附件直接预览' && convRes.wish.description === '希望讨论帖支持 PDF 附件在线预览。' && convRes.wish.status === 'planned' && convRes.wish.source_url === '/d/24' && convRes.wish.submitter_id === 1 && convRes.wish.submitter_name === 'Werden 团队' && convRes.wish.submitter_is_admin === true && convRes.wish.linked.length === 1 && convRes.wish.linked[0] === 'planned:帖子支持 PDF 附件直接预览' && convRes.dailyRange === 'today' && convRes.planned === 2 && /计划中\s*2/.test(convRes.wishLine) && /已创建愿望：帖子支持 PDF 附件直接预览/.test(convRes.toast || '') && stats.lastConvert && stats.lastConvert.discussion_id === 24 && stats.lastConvert.status === 'planned' && stats.csrfFailures === 0, { ...convRes, lastConvert: stats.lastConvert })
+// converted wish shows its 来源 link in the wishes tab
+await click('[data-ap-tab="wishes"]')
+await waitFor(`window.__werdenAdminPage.ui.tab === 'wishes' && document.querySelectorAll('[data-ap-wish-row]').length === 7`)
+const wishesSource = await evaluate(`(() => ({ rows: document.querySelectorAll('[data-ap-wish-row]').length, sourceLinks: Array.from(document.querySelectorAll('[data-ap-wish-row] a[href="/d/24"]')).map(a => a.textContent.trim()), hasNewWish: Array.from(document.querySelectorAll('.wp-admin-row-title')).some(x => x.textContent === '帖子支持 PDF 附件直接预览') }))()`)
+check('live-admin-wishes-shows-source-link', wishesSource.rows === 7 && wishesSource.sourceLinks.length === 1 && /原帖 \/d\/24/.test(wishesSource.sourceLinks[0] || '') && wishesSource.hasNewWish, wishesSource)
+// deep links: ?tab=wishes / #pending / ?tab=daily
+await S('Page.navigate', { url: origin + '/admin-harness.html#pending' })
+await waitFor(`!!(window.__werdenAdminPage && window.__werdenAdminPage.state.loaded && window.__werdenAdminPage.ui.tab === 'pending' && document.querySelectorAll('[data-ap-pending-row]').length >= 1)`)
+await sleep(150)
+const hashPending = await evaluate(`(() => ({ tab: window.__werdenAdminPage.ui.tab, selected: (document.querySelector('[data-ap-tab][aria-selected="true"]') || {}).dataset.apTab || null, rows: document.querySelectorAll('[data-ap-pending-row]').length, hash: location.hash }))()`)
+check('live-admin-deeplink-hash-pending', hashPending.tab === 'pending' && hashPending.selected === 'pending' && hashPending.rows >= 1 && hashPending.hash === '#pending', hashPending)
+await S('Page.navigate', { url: origin + '/admin-harness.html?tab=daily' })
+await waitFor(`!!(window.__werdenAdminPage && window.__werdenAdminPage.state.loaded && window.__werdenAdminPage.state.daily && window.__werdenAdminPage.ui.tab === 'daily' && document.querySelectorAll('[data-daily-discussion]').length === 2)`)
+await sleep(150)
+const queryDaily = await evaluate(`(() => ({ tab: window.__werdenAdminPage.ui.tab, selected: (document.querySelector('[data-ap-tab][aria-selected="true"]') || {}).dataset.apTab || null, windowText: (document.querySelector('[data-daily-window]') || {}).textContent, search: location.search }))()`)
+check('live-admin-deeplink-query-daily', queryDaily.tab === 'daily' && queryDaily.selected === 'daily' && /今天（12 月 28 日）/.test(queryDaily.windowText || '') && queryDaily.search === '?tab=daily', queryDaily)
+// mobile layout of the daily tab
+await setViewport(390, 844, true, 2)
+await S('Page.navigate', { url: origin + '/admin-harness.html' })
+await waitFor(`!!(window.__werdenAdminPage && window.__werdenAdminPage.state.loaded && window.__werdenAdminPage.state.daily && document.querySelectorAll('[data-daily-discussion]').length === 2)`)
+await sleep(300)
+const mobileDaily = await evaluate(`(() => { const stats = document.querySelector('.wp-daily-stats'), grid = document.querySelector('.wp-daily-grid'); return { tab: window.__werdenAdminPage.ui.tab, statCols: getComputedStyle(stats).gridTemplateColumns.split(' ').filter(Boolean).length, gridCols: getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length, overflow: document.documentElement.scrollWidth - window.innerWidth, convertVisible: (() => { const b = document.querySelector('[data-ap-convert="24"]'); if (!b) return false; const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.right <= window.innerWidth })(), width: window.innerWidth }; })()`)
+check('live-admin-daily-mobile-readable', mobileDaily.tab === 'daily' && mobileDaily.statCols === 2 && mobileDaily.gridCols === 1 && mobileDaily.overflow <= 0 && mobileDaily.convertVisible, mobileDaily)
+await evaluate(`window.scrollTo(0, 0); true`); await sleep(150)
+await shot('live-15-mobile-admin-daily.png')
+await setViewport(1440, 900, false, 1)
 
 // ——— 7c. W735: wishes/progress only on the forum homepage discussion list (SPA route changes) ———
 await setViewport(1440, 900, false, 1)

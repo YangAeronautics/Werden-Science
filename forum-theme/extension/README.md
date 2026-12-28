@@ -1,6 +1,35 @@
 # werden-science/theme
 
-Werden Science 社区 Flarum 2.1 主题扩展「期刊目次」+ 默认头像 + OIDC 邮箱冲突守卫 + 仅 OIDC 建号闸门 + **愿望清单 / 开发进度（v1.3.0）**。
+Werden Science 社区 Flarum 2.1 主题扩展「期刊目次」+ 默认头像 + OIDC 邮箱冲突守卫 + 仅 OIDC 建号闸门 + **愿望清单 / 开发进度（v1.3.0）** + **AI 自动审查（v1.4.0）** + **后台「每日汇总」（v1.5.0）**。
+
+## v1.5.0（W738，2026-12-28）：`/admin/werden` 新增首标签「每日汇总」+「一条线」帖子转愿望
+
+**背景**：用户要求把每日论坛汇总直接做进管理员后台 `/admin/werden`，让「每日帖子情况 → 愿望管理 → 开发进度」成为一条线。**仅 Admin 组可用；新增 1 个只读 GET 接口 + 1 个管理员 POST 转换接口；新增 1 个可回滚小迁移（`forum_wishes.source_url` 可空列，无数据回填）；其余四标签/权限/接口/数据不变。**
+
+- **入口与深链接**：`/admin/werden` 默认落在第一个标签「每日汇总」；支持 `/admin/werden?tab=daily`、`/admin/werden#daily`（`?tab=pending|wishes|progress|ai` 与 `#pending` 等同样直达）；切换标签用 `history.replaceState` 同步 `?tab=`（daily 省略 query），刷新/收藏保留当前标签；`hashchange` 监听同页切换。页头/导航/四标签原有功能不变（tabs 现为：每日汇总、待审核、愿望管理、开发进度条目、AI 审查）。
+- **时间范围（Asia/Shanghai 自然日）**：顶部分段切换「今天 / 昨天 / 近 7 天」。今天 = 本地 00:00–24:00（UTC 前一日 16:00–当日 16:00）；昨天同理；近 7 天 = 含今天的 7 个本地自然日。所有区间在 UTC 比较（`DailyRules::resolveRange`）；生成时间按本地展示。
+- **今日概览数字卡片**：新主题数（未隐藏 discussions.created_at）、新回复数（未隐藏、`type='comment'`、`number>1`，不含首帖/事件楼层）、新注册用户数（users.joined_at）、活跃作者数（新主题作者 + 评论作者去重）。
+- **新帖清单**：标题（可点开 `/d/<id>`）、作者（`User::display_name` 回退 username；缺失用户显示「用户 #id」）、标签、回复数（comment_count−1）、本地发布时间、置顶/仅登录可见徽章、正文摘要（前 160 字），每帖带「转为愿望」按钮。超 100 条只列最新 100 条并提示总数。
+- **新回复摘要**：谁在哪个帖子回复（作者 → 帖子链接）、本地时间、摘要。
+- **各标签动态**：读取 Flarum tags（`discussion_tag`），列出**全部标签**（含 0 变化，按新主题+新回复总数降序、名称升序），每条 = 新主题数 / 新回复数（回复按所属主题的标签分别计数）。
+- **需要关注**：
+  - **无回复帖**：当前未隐藏且 `comment_count ≤ 1`，按「待关注 + 最久优先」排序；判定沿用 `analysis/forum-daily/collect-daily.mjs`：`问题求助` 标签无回复 → 待关注；否则非置顶、非 `官方公告` 且 ≥ 24 小时 → 待关注；置顶/官方公告/未满 24 小时列出但不计入待关注。另附说明文字。
+  - **举报 / 待审**：`flarum/flags` 未处理举报（`flags` 表行数 + 最近 20 条，含举报人/原因/摘要/原帖链接）；`flarum/approval` 待审（`posts.is_approved=false` 未隐藏帖与 `discussions.is_approved=false` 未隐藏主题的计数 + 最近 20 条）；链接到论坛 `/flags`（Flarum 2.x FlagsPage）处理。扩展未启用/表列不存在时通过 `information_schema` 探测并显式返回 `available=false`（不报错）。
+  - **AI 审查**（时间窗内，`forum_ai_review_log`）：通过/驳回/错误放行/超限放行/未配置放行 5 类计数与实际调用次数、近期驳回与异常放行条目（标题/作者/分类/理由/错误/时间），可跳转「AI 审查」标签。
+  - **隐藏内容**（时间窗内）：`posts.hidden_at` / `discussions.hidden_at` 落在窗内的帖子/主题数 + 最近 20 条（操作人/时间/摘要）；**彻底删除的行不保留记录，未计入**（`deleted_trackable=false`，页面已注明；未接入 flarum/audit 日志）。
+  - **愿望**：当前待审核/观察期/计划中/开发中/已上线/暂不采纳/已合并计数 + 今日新增（今天 00:00 起全部新愿望）。
+  - **待处理提醒**：待审核愿望 → 跳「待审核」；未处理举报/待审帖子 → `/flags`；AI 驳回/异常放行 → 跳「AI 审查」；待关注无回复帖计数；全部为 0 时显示「当前没有待处理提醒」。
+- **近 7 天趋势**：7 行表格 + 横向条形：每天新主题/新回复/新用户（today 以今天为最后一天；yesterday 以昨天为最后一天；7d 与窗口相同）。
+- **转为愿望（一条线）**：
+  - 新帖行「转为愿望」打开管理页内弹窗：预填 标题（取帖子标题，超 40 字按 40 字截断加 `…`）、说明（取首帖正文纯文本摘要，缩到 ≤ 80 字）、来源帖子链接（`/d/<id>`，只读展示）、提交人说明（当前管理员，原帖作者另列）；可选状态：**默认「新提交（观察期）」（`observing`）**，或「已采纳（计划中）」（`planned`，同时生成关联开发进度项）。管理员可修改标题/说明后确认。
+  - `POST /api/werden/admin/daily/convert`（仅 Admin，CSRF 走 Flarum API 中间件）：`{ discussion_id, title?, description?, status? }`（缺省时服务端按来源帖子生成建议标题/说明；`status` 仅 `observing|planned`，默认 `observing`）。服务端校验：来源帖子存在且未隐藏（否则 404 `DISCUSSION_NOT_FOUND`）、标题 2–40、说明 4–80、来源链接 `/d/<id>` 服务端生成（白名单格式，拒绝 `javascript:`/外链等 → 422 `INVALID_SOURCE`）。提交人与审核人记为执行管理员，**不占成员每日 3 条限额**；不写 `forum_wish_votes`。
+  - 来源链接保存到新列 `forum_wishes.source_url`（varchar(500) 可空；迁移 `2026_12_28_000003_add_source_url_to_forum_wishes.php`，`up` 加列、`down` 删列，均有 `hasTable/hasColumn` 幂等保护；旧愿望保持 NULL）。愿望 DTO 新增 `source_url` 字段（公开/管理接口均返回；旧字段不变）；「愿望管理」标签行内显示「来源：原帖 /d/<id>」链接。后续状态流转仍由既有愿望管理/进度联动逻辑负责（观察期无进度项；改为计划中/开发中/已上线自动生成/同步进度项）。
+- **接口**：`GET /api/werden/admin/daily?range=today|yesterday|7d`（只读；`range` 缺省 `today`，非法值 422 `INVALID_RANGE`）；`POST /api/werden/admin/daily/convert`。**权限**：游客 401 `AUTH_REQUIRED`，登录非管理员 403 `FORBIDDEN`（控制器内再次 `isGuest()/isAdmin()` 校验）；`/admin/werden` 页面仍由 Flarum admin 中间件 + `isAdmin()` 守卫。业务错误 JSON `{error, message}`（中文），不泄露 SQL/堆栈。
+- **性能 / 兼容**：查询走 Illuminate 查询构建器（Flarum 连接自动加表前缀）；按 `posts(type, created_at)`、`forum_ai_review_log(created_at, result+created_at)`、`flags(created_at)` 等既有索引过滤；可选扩展（tags / sticky / flags / approval / forum_ai_review_log）通过 `information_schema.tables/columns`（`current_schemas(false)`）缓存探测，缺失时返回 `available=false` 而非 500。仪表盘 SQL 全部只读，无写库。新增 CSS 全部使用 flex/grid/固定宽度与 `calc(100vw - 24px)`，**不含裸 `min()/max()/clamp()`**，保持 LESS 兼容；桌面与 ≤860px / ≤520px 手机布局均可读。
+- **验证（本机运行）**：`tests/verify-daily-summary.php` **120 PASS**（纯规则/时区边界/三范围汇总/标签/趋势/无回复判定/三区块/空数据与扩展不可用/转愿望成功与全部错误分支/接口 401·403·404·422/静态接线与只读检查）；`verify-wishes.php` **179 PASS**；前端无头 Chrome `verify-wishes-frontend.mjs` **68/68 PASS**（原 56 项 + 12 项新增 daily 检查，另有 2 项既有 shell 断言更新为 5 标签；新增覆盖默认落地与数字卡/区块/标签/提醒/要点、提醒跳转、7d 与 yesterday 切范围、转为愿望弹窗预填/取消/确认（planned 生成进度项）/刷新/愿望管理来源链接、`#pending` 与 `?tab=daily` 深链接、手机 390px 两列卡片与无横向溢出，截图 `live-12…15`）；OIDC/用户名/头像等既有测试回归。
+- **部署（Server；需迁移）**：备份 → 上传 `werden-science-theme-1.5.0.zip` 核对 SHA-256 → `composer require werden-science/theme:1.5.0` → `php flarum migrate`（**执行 1 个新迁移：`forum_wishes.source_url` 可空列，幂等、无数据回填**）→ `php flarum cache:clear` → `php flarum assets:publish`。**线上当前为 v1.4.1（W737）**：本包同时包含 v1.4.2（W736 中文用户名主题侧）与 v1.4.0 AI 审查、v1.4.1 仅首页显示；若 forum-auth 仍为 0.1.0，应用内论坛壳中文首登仍需 forum-auth 0.1.1（与 W736 相同，不随本包）。回滚：重装 `werden-science-theme-1.4.1.zip`（或实际旧版）→ `cache:clear` → `assets:publish`；数据列可保留（旧代码不读）或按需执行该迁移 `down` 删除 `source_url` 列（已有来源链接会丢失）。回滚不删已转换的愿望/进度。
+- **注意**：`v1.5.0` 需执行上述迁移后才能使用「转为愿望」（否则插入 `source_url` 列会失败）；只读汇总本身可在不转换时工作。
+- **残留风险**：① 未接 `flarum/audit`，彻底删除内容无法统计（仅 hidden_at）；② 隐藏/私密内容在管理员汇总中计入（管理员可见），页面标记「仅登录可见」；③ 匿名/公开日报脚本口径与管理员后台口径略有差异（后台包含私密主题、且新回复按 comment 类型取数）；④ 活跃作者 = 新主题作者 + 评论作者（含首帖）去重，非独立注册活跃；⑤ 转为愿望的标题/说明受既有 40/80 字限制，超长自动截断，管理员可在弹窗修改；⑥ 转换时若原帖随后被删/隐藏，来源链接仍保留但打开 404；⑦ 本机未连真实 Flarum/PostgreSQL，`DbDailySummaryStore` 的 SQL 通过静态断言与接口契约 + 内存实现单测覆盖，需真机验收核对计数与标签/举报/待审实际数据。
 
 ## v1.4.2（W736，2026-12-28）：论坛用户名支持中文（与科研账号 Keycloak 对齐）
 

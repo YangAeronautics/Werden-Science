@@ -1,7 +1,7 @@
 {
   "name": "werden-science/theme",
   "description": "Werden Science 社区「期刊目次」Flarum 主题与默认头像",
-  "version": "1.4.2",
+  "version": "1.5.0",
   "type": "flarum-extension",
   "license": "proprietary",
   "require": {

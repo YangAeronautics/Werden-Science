@@ -11,6 +11,8 @@ use WerdenScience\Theme\AiReview\Api\AiReviewStateController;
 use WerdenScience\Theme\AiReview\Api\AiReviewUpdateSettingsController;
 use WerdenScience\Theme\AiReview\Listeners\ReviewPostOnSaving;
 use WerdenScience\Theme\Api\UserAvatarFields;
+use WerdenScience\Theme\Daily\Api\ConvertPostToWishController;
+use WerdenScience\Theme\Daily\Api\DailySummaryController;
 use WerdenScience\Theme\Avatar\DefaultAvatarDriver;
 use WerdenScience\Theme\Oidc\GuardServiceProvider;
 use WerdenScience\Theme\Oidc\OidcRegistrationGate;
@@ -102,6 +104,9 @@ return [
         ->post('/werden/admin/progress', 'werden.admin.progress.create', CreateProgressController::class)
         ->patch('/werden/admin/progress/{id}', 'werden.admin.progress.update', UpdateProgressController::class)
         ->delete('/werden/admin/progress/{id}', 'werden.admin.progress.delete', DeleteProgressController::class)
+        // v1.5.0（W738）：每日汇总（仅 Admin 组；只读查询 + 「转为愿望」管理员操作）
+        ->get('/werden/admin/daily', 'werden.admin.daily', DailySummaryController::class)
+        ->post('/werden/admin/daily/convert', 'werden.admin.daily.convert', ConvertPostToWishController::class)
         // v1.4.0（W729）：AI 审查（仅 Admin 组；控制器内 isAdmin() 再校验）
         ->get('/werden/admin/ai-review/state', 'werden.admin.ai-review.state', AiReviewStateController::class)
         ->patch('/werden/admin/ai-review/settings', 'werden.admin.ai-review.settings', AiReviewUpdateSettingsController::class)

@@ -150,6 +150,7 @@ final class WishService
                 'merged_into_id' => null,
                 'reviewed_by' => null,
                 'reviewed_at' => null,
+                'source_url' => null,
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
@@ -163,6 +164,51 @@ final class WishService
         });
 
         return $this->singleWishDto($wish);
+    }
+
+    /**
+     * W738 (v1.5.0): create a wish directly from a forum discussion (admin "转为愿望").
+     *
+     * The acting admin is recorded as submitter and reviewer; the member daily limit does
+     * not apply to this admin action. Default status is observing ("新提交（观察期）");
+     * planned also creates the linked progress item in the same transaction.
+     *
+     * @param array<string, mixed> $input title, description, status? (observing|planned)
+     * @return array{wish: array<string, mixed>}
+     */
+    public function createWishFromPost(int $managerId, array $input, ?string $sourceUrl = null): array
+    {
+        $data = WishRules::validateWishInput($input['title'] ?? null, $input['description'] ?? null);
+        $status = $input['status'] ?? 'observing';
+        if (! is_string($status) || ! in_array($status, ['observing', 'planned'], true)) {
+            throw WishException::validation('新愿望状态只能是「新提交（观察期）」或「已采纳（计划中）」。', 'INVALID_STATUS');
+        }
+        $sourceUrl = WishRules::validateSourceUrl($sourceUrl);
+        $now = $this->nowUtc();
+
+        $wish = $this->store->transaction(function () use ($managerId, $data, $status, $sourceUrl, $now): array {
+            $id = $this->store->insertWish([
+                'title' => $data['title'],
+                'description' => $data['description'],
+                'user_id' => $managerId,
+                'status' => $status,
+                'reject_reason' => null,
+                'merged_into_id' => null,
+                'reviewed_by' => $managerId,
+                'reviewed_at' => $now,
+                'source_url' => $sourceUrl,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            $row = $this->requireWish($id);
+            if (WishRules::progressStatusForWish($status) !== null) {
+                $this->ensureProgressForWish($row);
+            }
+
+            return $this->requireWish($id);
+        });
+
+        return ['wish' => $this->singleWishDto($wish)];
     }
 
     /**
@@ -682,6 +728,7 @@ final class WishService
             'status' => $w['status'],
             'reject_reason' => $w['reject_reason'],
             'merged_into_id' => $w['merged_into_id'],
+            'source_url' => $w['source_url'] ?? null,
             'submitter_id' => $w['user_id'],
             'submitter_name' => $user['name'],
             'submitter_avatar' => $user['avatar'],
@@ -746,6 +793,7 @@ final class WishService
             'merged_into_id' => ($r['merged_into_id'] ?? null) !== null ? (int) $r['merged_into_id'] : null,
             'reviewed_by' => ($r['reviewed_by'] ?? null) !== null ? (int) $r['reviewed_by'] : null,
             'reviewed_at' => ($r['reviewed_at'] ?? null) !== null ? (string) $r['reviewed_at'] : null,
+            'source_url' => ($r['source_url'] ?? null) !== null && $r['source_url'] !== '' ? (string) $r['source_url'] : null,
             'created_at' => (string) $r['created_at'],
             'updated_at' => (string) ($r['updated_at'] ?? $r['created_at']),
         ];

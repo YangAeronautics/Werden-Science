@@ -60,6 +60,8 @@ final class WishRules
     public const PROGRESS_TITLE_MIN = 2;
     public const PROGRESS_TITLE_MAX = 160;
     public const PROGRESS_NOTE_MAX = 200;
+    /** v1.5.0 (W738): wish converted from a forum post keeps the source link (relative /d/<id>[/<number>]). */
+    public const SOURCE_URL_MAX = 500;
 
     /** UTF-8 character length; works with or without mbstring. */
     public static function charLength(string $value): int
@@ -131,6 +133,30 @@ final class WishRules
         }
 
         return $reason;
+    }
+
+    /**
+     * Optional source forum link for a wish (v1.5.0 / W738 "转为愿望").
+     * Only site-relative discussion links are accepted: /d/<id> or /d/<id>/<postNumber>.
+     * Anything else (javascript:, external URLs, junk) is rejected with 422.
+     */
+    public static function validateSourceUrl(mixed $url): ?string
+    {
+        if ($url === null || $url === '') {
+            return null;
+        }
+        if (! is_string($url)) {
+            throw WishException::validation('来源帖子链接无效。', 'INVALID_SOURCE');
+        }
+        $url = trim($url);
+        if ($url === '') {
+            return null;
+        }
+        if (strlen($url) > self::SOURCE_URL_MAX || preg_match('#^/d/([1-9]\d{0,9})(?:/([1-9]\d{0,9}))?$#', $url) !== 1) {
+            throw WishException::validation('来源帖子链接无效。', 'INVALID_SOURCE');
+        }
+
+        return $url;
     }
 
     public static function assertWishStatus(string $status): string
