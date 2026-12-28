@@ -3,11 +3,13 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { EXPECTED_PUBLIC_PACKAGES } from '../npm-publish-plan.mjs'
 import {
   checkDshCompatibility,
   checkReleaseReadiness,
   inspectReleaseArchive,
   packRelease,
+  tarCommand,
   validatePackedPackage,
 } from '../release-preflight.mjs'
 import {
@@ -171,7 +173,17 @@ describe('release preflight', () => {
     }
   })
 
-  it('requires the 25-package release size and exact project MIT copies beside third-party licenses', () => {
+  it('reads tarballs with the System32 bsdtar on Windows and PATH tar elsewhere', () => {
+    // GNU tar from Git Bash parses `C:\\...` as a remote host, so Windows must not fall back to it.
+    const root = makeDir('werden-tar-command-')
+    mkdirSync(join(root, 'System32'))
+    writeFileSync(join(root, 'System32', 'tar.exe'), '')
+    expect(tarCommand({ SystemRoot: root }, 'win32')).toBe(join(root, 'System32', 'tar.exe'))
+    expect(tarCommand({ SystemRoot: join(root, 'missing') }, 'win32')).toBe('tar')
+    expect(tarCommand({ SystemRoot: root }, 'linux')).toBe('tar')
+  })
+
+  it('requires the full public-package release size and exact project MIT copies beside third-party licenses', () => {
     const repo = join(import.meta.dirname, '../..')
     const license = readFileSync(join(repo, 'LICENSE'))
     expect(license.toString()).toContain('Copyright (c) 2026 Werden Science Contributors')
@@ -181,7 +193,7 @@ describe('release preflight', () => {
     const root = makeReleaseWorkspace()
     const meta = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
     writeJson(join(root, 'package.json'), { ...meta, name: 'werden-science' })
-    expect(checkReleaseReadiness(root)).toContainEqual(expect.stringContaining('exactly 25 public packages'))
+    expect(checkReleaseReadiness(root)).toContainEqual(expect.stringContaining(`exactly ${EXPECTED_PUBLIC_PACKAGES} public packages`))
   })
 
   it('reads actual tar members: nested licenses cannot replace project MIT; reject wrong text, caches and lost attribution', () => {
@@ -199,7 +211,7 @@ describe('release preflight', () => {
       writeFileSync(join(dir, 'python/institutional/NOTICE'), 'Third-party attribution')
     }
     function check() {
-      const result = spawnSync('tar', ['-czf', tarball, '-C', root, 'package'], { encoding: 'utf8' })
+      const result = spawnSync(tarCommand(), ['-czf', tarball, '-C', root, 'package'], { encoding: 'utf8' })
       expect(result.status, result.stderr).toBe(0)
       return inspectReleaseArchive(tarball, root, entry).errors
     }

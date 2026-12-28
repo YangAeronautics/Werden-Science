@@ -184,7 +184,7 @@ describe('domain knowledge chip state', () => {
         followsDefault: true,
         insightCount: 7,
       }),
-    ).toBe('领域知识 · 开（7 洞察）')
+    ).toBe('领域知识 · 已开启（已积累 7 条知识要点）')
   })
 
   it('surfaces live background distillation progress on the outer chip and immediate click feedback', () => {

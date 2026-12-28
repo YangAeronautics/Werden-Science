@@ -22,7 +22,6 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "../../../ui/empty.tsx"
-import { Switch } from "../../../ui/switch.tsx"
 
 import type {
   Readiness,
@@ -63,7 +62,7 @@ function SkillGlyph({ item }: { item: ResearchSkillEntry }) {
 function kindBadge(kind: ResearchSkillEntry["kind"]): string {
   switch (kind) {
     case "skill":
-      return "Skill"
+      return "技能"
     case "mcp":
       return "MCP"
     case "connector":
@@ -78,7 +77,7 @@ function kindBadge(kind: ResearchSkillEntry["kind"]): string {
 function statusMeta(status: Readiness): { label: string; dot: string } {
   switch (status) {
     case "ready":
-      return { label: "就绪", dot: "bg-success" }
+      return { label: "随包内置", dot: "bg-success" }
     case "missing":
       return { label: "待配置", dot: "bg-warning" }
     case "failed":
@@ -97,7 +96,6 @@ function ResearchSkillHub({
   view: controlledView,
   onViewChange,
   hideHeader = false,
-  onToggleSkill,
   onOpenSkill,
   onOpenCapabilities,
   className,
@@ -110,7 +108,6 @@ function ResearchSkillHub({
   }
   const [category, setCategory] = React.useState<(typeof CATEGORIES)[number]>("全部")
   const [query, setQuery] = React.useState("")
-  const [localEnabled, setLocalEnabled] = React.useState<Record<string, boolean>>({})
 
   const needle = query.trim().toLowerCase()
   const visible = skills.filter((item) => {
@@ -124,15 +121,6 @@ function ResearchSkillHub({
 
   const categoryCount = (cat: (typeof CATEGORIES)[number]) =>
     cat === "全部" ? skills.length : skills.filter((item) => item.category === cat).length
-
-  function isEnabled(item: ResearchSkillEntry) {
-    return localEnabled[item.id] ?? item.enabled
-  }
-
-  function toggle(item: ResearchSkillEntry, next: boolean) {
-    setLocalEnabled((prev) => ({ ...prev, [item.id]: next }))
-    onToggleSkill?.(item.id, next)
-  }
 
   return (
     <div
@@ -203,7 +191,7 @@ function ResearchSkillHub({
             <div
               role="tablist"
               aria-label="能力分类"
-              className="flex min-w-0 flex-wrap items-center gap-1"
+              className="inline-flex min-w-0 flex-wrap items-center gap-0.5 rounded-lg bg-foreground/[0.06] p-0.5 ring-1 ring-border/50"
             >
               {CATEGORIES.map((item) => {
                 const selected = category === item
@@ -215,10 +203,10 @@ function ResearchSkillHub({
                     aria-selected={selected}
                     onClick={() => setCategory(item)}
                     className={cn(
-                      "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 motion-reduce:transition-none",
+                      "inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 motion-reduce:transition-none",
                       selected
-                        ? "border-border/80 bg-card font-medium text-card-foreground shadow-2xs"
-                        : "border-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+                        ? "bg-card font-medium text-card-foreground shadow-2xs ring-1 ring-border/30"
+                        : "text-muted-foreground hover:bg-card/50 hover:text-foreground"
                     )}
                   >
                     <span>{item}</span>
@@ -237,7 +225,7 @@ function ResearchSkillHub({
                 type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="搜索 Skill、MCP 或连接器…"
+                placeholder="搜索技能名称或功能描述…"
                 className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
               />
             </label>
@@ -252,9 +240,8 @@ function ResearchSkillHub({
                 </EmptyHeader>
               </Empty>
             ) : (
-              <ul className="grid grid-cols-1 gap-3 @xl/skills:grid-cols-2 @4xl/skills:grid-cols-3">
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4">
                 {visible.map((item) => {
-                  const enabled = isEnabled(item)
                   const meta = statusMeta(item.status)
                   return (
                     <li
@@ -298,24 +285,18 @@ function ResearchSkillHub({
                           <div className="min-w-0">
                             <p className="truncate text-sm font-medium">{item.name}</p>
                             <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                              <span className="rounded-sm bg-muted px-1.5 py-0.5 text-2xs font-medium text-foreground/80">
-                                {kindBadge(item.kind)}
-                              </span>
+                              {item.kind !== "skill" ? (
+                                <span className="rounded-sm bg-muted px-1.5 py-0.5 text-2xs font-medium text-foreground/80">
+                                  {kindBadge(item.kind)}
+                                </span>
+                              ) : null}
                               <span className="truncate">{item.category}</span>
                             </div>
                           </div>
                         </div>
-                        <span onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
-                          <Switch
-                            size="sm"
-                            tone={item.status === "failed" ? "destructive" : "accent"}
-                            checked={enabled}
-                            onCheckedChange={(checked) => toggle(item, checked)}
-                            aria-label={`启用或停用 ${item.name}`}
-                          />
-                        </span>
+
                       </div>
-                      <p className="line-clamp-2 text-xs/relaxed text-muted-foreground">
+                      <p className="line-clamp-3 text-xs/relaxed text-muted-foreground" title={item.summary}>
                         {item.summary}
                       </p>
                       <div className="mt-auto flex items-center justify-between border-t border-border/50 pt-2.5 text-xs text-muted-foreground">
@@ -324,12 +305,20 @@ function ResearchSkillHub({
                           {meta.label}
                         </span>
                         {item.status === "failed" ? (
-                          <span className="font-medium text-destructive">排查异常 →</span>
+                          <span className="font-medium text-destructive">{onOpenSkill ? "排查异常 →" : "环境异常"}</span>
                         ) : item.status === "missing" ? (
-                          <span className="font-medium text-warning">去配置 →</span>
-                        ) : (
-                          <span>{enabled ? "已装配" : "未启用"}</span>
-                        )}
+                          <span className="font-medium text-warning">{onOpenSkill ? "去配置 →" : "缺少依赖"}</span>
+                        ) : onOpenCapabilities ? (
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            onClick={(event) => { event.stopPropagation(); onOpenCapabilities() }}
+                            title="前往「智能体 → 团队配置」将此技能分配给具体分身"
+                          >
+                            分配给智能体
+                          </Button>
+                        ) : null}
                       </div>
                     </li>
                   )
@@ -339,8 +328,8 @@ function ResearchSkillHub({
           </div>
         </>
       ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto p-5">
-          <div className="mx-auto w-full max-w-4xl">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          <div className="w-full">
             {catalogImport ?? (
               <Empty>
                 <EmptyHeader>
@@ -356,4 +345,73 @@ function ResearchSkillHub({
   )
 }
 
-export { ResearchSkillHub }
+
+export interface UnifiedSkillMarketProps {
+  catalogImport?: React.ReactNode
+  views?: ReadonlyArray<{ id: string; label: string; content: React.ReactNode }>
+  className?: string
+}
+
+/**
+ * 统一「能力市场」容器：顶层只保留一个能力市场入口，
+ * 将社区市场（capability.module 贡献点）、科研包/数据集仓库及其他扩展模块收进内部分区页签。
+ */
+function UnifiedSkillMarket({ catalogImport, views = [], className }: UnifiedSkillMarketProps) {
+  const isCommunityView = (item: { id: string }) =>
+    item.id === "community-market" || item.id === "contribution:community-market"
+  const community = views.find(isCommunityView)
+  const others = views.filter(item => !isCommunityView(item))
+  const tabs: Array<{ id: string; label: string; content: React.ReactNode }> = [
+    ...(community ? [{ id: "community", label: "社区与插件", content: community.content }] : []),
+    ...(catalogImport != null ? [{ id: "packs", label: "科研包与数据集", content: catalogImport }] : []),
+    ...others.map(item => ({ id: item.id, label: item.label, content: item.content })),
+  ]
+  const [activeId, setActiveId] = React.useState<string>(tabs[0]?.id ?? "")
+  const active = tabs.find(item => item.id === activeId) ?? tabs[0]
+
+  if (!active) {
+    return (
+      <Empty className="flex-1">
+        <EmptyHeader>
+          <EmptyTitle>暂无可用市场分区</EmptyTitle>
+          <EmptyDescription>能力市场面板尚未挂载。</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    )
+  }
+
+  return (
+    <section
+      data-slot="unified-skill-market"
+      aria-label="能力市场"
+      className={cn("flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background text-foreground", className)}
+    >
+      {tabs.length > 1 ? (
+        <div className="flex h-10 shrink-0 items-center border-b border-border/50 px-4">
+          <div role="tablist" aria-label="能力市场分区" className="inline-flex h-8 items-center gap-0.5 rounded-lg bg-foreground/[0.06] p-0.5 ring-1 ring-border/50">
+            {tabs.map(tab => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active.id === tab.id}
+                onClick={() => setActiveId(tab.id)}
+                className={cn(
+                  "inline-flex h-7 cursor-pointer items-center rounded-md px-3 text-xs whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/50",
+                  active.id === tab.id ? "bg-card font-medium text-card-foreground shadow-2xs ring-1 ring-border/30" : "text-muted-foreground hover:bg-card/50 hover:text-foreground",
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      <div key={active.id} className="min-h-0 min-w-0 flex-1 overflow-hidden">
+        {active.content}
+      </div>
+    </section>
+  )
+}
+
+export { ResearchSkillHub, UnifiedSkillMarket }

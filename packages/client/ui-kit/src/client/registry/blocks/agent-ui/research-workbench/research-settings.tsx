@@ -28,6 +28,7 @@ import {
 import { OidcAccountCard } from "../auth-card.tsx"
 import { EngineSettings, ModelRoutingSettings } from "./model-settings.tsx"
 import { cn } from "../../../lib/utils.ts"
+import { RESEARCH_SKIN_META, skinPalette } from "../../../../research-theme.ts"
 import { Alert, AlertDescription, AlertTitle } from "../../../ui/alert.tsx"
 import { Badge } from "../../../ui/badge.tsx"
 import { Button } from "../../../ui/button.tsx"
@@ -114,7 +115,7 @@ const NAV_GROUPS: Array<{
 
 const PAGE_TITLES: Record<ResearchSettingsTab, string> = {
   account: "科研账号",
-  profile: "研究者画像与 AI 贡献档案",
+  profile: "研究者档案",
   appearance: "外观与阅读",
   workflow: "科研偏好与严谨度",
   models: "模型路由",
@@ -123,7 +124,7 @@ const PAGE_TITLES: Record<ResearchSettingsTab, string> = {
 }
 
 const TAB_HINTS: Partial<Record<ResearchSettingsTab, string>> = {
-  account: "科研账号登录（OIDC）与账号信息",
+  account: "登录与账户信息",
   profile: "统计自科研事实库与智能体运行账本",
   appearance: "皮肤、明暗与动效",
   workflow: "证据纪律、协作策略与写作体例",
@@ -194,30 +195,25 @@ const READING_SCALES: Array<{ id: ResearchReadingScale; label: string }> = [
   { id: "large", label: "大" },
 ]
 
-/** 三套皮肤的微缩骨架样本（OKLCH 静态样本，明暗各自一套，不跟随外层翻转）。 */
-const SKIN_SAMPLE: Record<
-  ResearchSkin,
-  Record<"light" | "dark", { frame: string; stage: string; card: string; line: string; accent: string }>
-> = {
-  studio: {
-    light: { frame: "oklch(0.94 0.004 260)", stage: "oklch(0.978 0.002 260)", card: "oklch(1 0 0)", line: "oklch(0.24 0.006 260)", accent: "oklch(0.55 0.22 263)" },
-    dark: { frame: "oklch(0.165 0.004 260)", stage: "oklch(0.235 0.005 260)", card: "oklch(0.285 0.006 260)", line: "oklch(0.95 0.002 260)", accent: "oklch(0.62 0.21 260)" },
-  },
-  caffeine: {
-    light: { frame: "oklch(0.932 0.010 72)", stage: "oklch(0.974 0.005 75)", card: "oklch(0.996 0.002 75)", line: "oklch(0.25 0.012 50)", accent: "oklch(0.4341 0.0392 41.99)" },
-    dark: { frame: "oklch(0.20 0.008 55)", stage: "oklch(0.228 0.008 55)", card: "oklch(0.268 0.010 55)", line: "oklch(0.949 0.006 75)", accent: "oklch(0.76 0.14 72)" },
-  },
-  mono: {
-    light: { frame: "oklch(0.90 0 0)", stage: "oklch(0.965 0 0)", card: "oklch(1 0 0)", line: "oklch(0.18 0 0)", accent: "oklch(0.36 0 0)" },
-    dark: { frame: "oklch(0.15 0 0)", stage: "oklch(0.22 0 0)", card: "oklch(0.27 0 0)", line: "oklch(0.92 0 0)", accent: "oklch(0.75 0 0)" },
-  },
+interface SkinSamplePalette {
+  readonly frame: string
+  readonly stage: string
+  readonly card: string
+  readonly line: string
+  readonly accent: string
 }
 
-const SKIN_META: Array<{ id: ResearchSkin; title: string; hint: string }> = [
-  { id: "studio", title: "Studio", hint: "理性科研蓝，层次清晰" },
-  { id: "caffeine", title: "Caffeine", hint: "暖纸护眼，适合长文精读" },
-  { id: "mono", title: "Mono", hint: "等宽线框，高对比无阴影" },
-]
+/** 皮肤预览色块：直接取生成的 Agent-UI 令牌，预览与真实界面同源，不另画示意色。 */
+function skinSample(skin: ResearchSkin, mode: "light" | "dark"): SkinSamplePalette {
+  const vars = skinPalette(skin, mode)
+  return {
+    frame: vars["sidebar"] ?? "oklch(0.94 0 0)",
+    stage: vars["background"] ?? "oklch(0.98 0 0)",
+    card: vars["card"] ?? "oklch(1 0 0)",
+    line: vars["foreground"] ?? "oklch(0.2 0 0)",
+    accent: vars["primary"] ?? "oklch(0.55 0.15 260)",
+  }
+}
 
 function SkinPreviewTile({
   skin,
@@ -234,42 +230,41 @@ function SkinPreviewTile({
   selected: boolean
   onClick: () => void
 }) {
-  const palette = SKIN_SAMPLE[skin][mode]
+  const palette = skinSample(skin, mode)
   return (
     <button
       type="button"
       aria-pressed={selected}
+      data-slot="research-skin-tile"
+      data-skin={skin}
       onClick={onClick}
       className={cn(
-        "flex cursor-pointer flex-col gap-2 rounded-xl border p-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 motion-reduce:transition-none",
+        "flex cursor-pointer flex-col gap-2 rounded-lg border p-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 motion-reduce:transition-none",
         selected
           ? "border-primary bg-card ring-2 ring-primary/20"
-          : "border-border/80 bg-card/60 hover:bg-accent/40"
+          : "border-border/80 bg-card/70 hover:bg-accent/40"
       )}
     >
       <span
-        className="flex h-16 overflow-hidden rounded-lg border border-border/70 p-1 pl-0"
-        style={{ background: palette.frame }}
+        className="flex h-20 flex-col overflow-hidden rounded-md border border-border/70"
+        style={{ background: palette.stage }}
+        aria-hidden="true"
       >
-        <span className="w-5 shrink-0" style={{ background: palette.frame }} />
-        <span
-          className="flex flex-1 flex-col gap-1.5 rounded-md p-1.5"
-          style={{ background: palette.stage }}
-        >
-          <span className="h-1.5 w-8 rounded-full opacity-85" style={{ background: palette.line }} />
-          <span className="h-1.5 w-12 rounded-full opacity-40" style={{ background: palette.line }} />
-          <span
-            className="mt-auto flex h-4 items-center rounded-sm px-1.5"
-            style={{ background: palette.card }}
-          >
-            <span className="h-1.5 w-6 rounded-full opacity-75" style={{ background: palette.accent }} />
+        <span className="h-3 w-full shrink-0" style={{ background: palette.frame }} />
+        <span className="flex min-h-0 flex-1">
+          <span className="w-4 shrink-0" style={{ background: palette.frame }} />
+          <span className="flex min-w-0 flex-1 flex-col gap-1.5 p-2" style={{ background: palette.stage }}>
+            <span className="h-1.5 w-12 rounded-full opacity-75" style={{ background: palette.line }} />
+            <span className="flex min-h-0 flex-1 items-center rounded-sm px-1.5" style={{ background: palette.card }}>
+              <span className="h-1.5 w-8 rounded-full" style={{ background: palette.accent }} />
+            </span>
           </span>
         </span>
       </span>
       <span className="flex items-start justify-between gap-1 px-0.5">
-        <span className="flex min-w-0 flex-col">
-          <span className="text-xs font-medium text-foreground">{title}</span>
-          <span className="truncate text-xs text-muted-foreground">{hint}</span>
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate text-xs font-medium text-foreground">{title}</span>
+          <span className="line-clamp-2 text-2xs leading-snug text-muted-foreground">{hint}</span>
         </span>
         {selected ? <CheckIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-primary" /> : null}
       </span>
@@ -402,8 +397,10 @@ function ResearcherProfileSection({
           </span>
           <div className="min-w-0 flex-[1_1_12rem] [overflow-wrap:anywhere]">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <h3 className="text-base font-semibold">{profile.userName || "未填写称呼"}</h3>
-              <Badge variant="outline">{profile.academicStage}</Badge>
+              <h3 className="text-base font-semibold">{profile.userName || "尚未填写称呼"}</h3>
+              {profile.academicStage && profile.academicStage !== "未填写" ? (
+                <Badge variant="outline">{profile.academicStage}</Badge>
+              ) : null}
               {profile.institution ? <span className="text-xs text-muted-foreground">{profile.institution}</span> : null}
               <span className="text-xs text-muted-foreground">
                 {topics.length} 个在研课题{profile.revision !== undefined ? ` · 画像修订 v${profile.revision}` : ""}
@@ -570,14 +567,23 @@ function ResearcherProfileSection({
   )
 }
 
+function friendlyHealthSummary(summary: string): string {
+  if (/^Sidecar stopped$/i.test(summary)) return "后台服务未运行（按需自动启动，属正常休眠）"
+  if (/^Sidecar running$/i.test(summary)) return "后台服务运行中"
+  if (/^Schema v\d+/.test(summary)) return "数据存储结构正常"
+  if (/^Tier 3/.test(summary)) return summary.replace(/^Tier 3/, "形式化验证环境")
+  return summary
+}
+
+
 function AppearanceSection({
   skin,
   colorMode,
   resolvedColorMode,
-  density,
   preferences,
   onSkinChange,
   onColorModeChange,
+  density,
   onDensityChange,
   onPreferencesChange,
 }: {
@@ -591,17 +597,34 @@ function AppearanceSection({
   onDensityChange: (density: ResearchDensity) => void | Promise<void>
   onPreferencesChange: (patch: Partial<ResearchPreferences>) => void | Promise<void>
 }) {
+  const colorModeHint =
+    colorMode === "system"
+      ? `跟随 DSH 宿主，当前为${resolvedColorMode === "dark" ? "深色" : "浅色"}。左栏底部的月亮/太阳键也可随时切换。`
+      : "每套皮肤都有对应的浅色与深色版本。左栏底部的月亮/太阳键也可随时切换。"
   return (
     <div className="flex flex-col gap-4" data-slot="research-settings-appearance">
-      <div className="flex flex-col gap-2">
-        <SectionLabel>主题皮肤（随当前明暗同步预览）</SectionLabel>
-        <div className="grid grid-cols-1 gap-3 @md/settings-body:grid-cols-3">
-          {SKIN_META.map((item) => (
+      <div className="flex flex-col gap-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <SectionLabel>主题皮肤（9 套，决定强调色与微冷暖）</SectionLabel>
+          <button
+            type="button"
+            data-slot="research-settings-reset-appearance"
+            className="inline-flex min-h-6 cursor-pointer items-center text-xs text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline"
+            onClick={() => {
+              void Promise.resolve().then(() => onSkinChange("studio")).catch(() => undefined)
+              void Promise.resolve().then(() => onColorModeChange("system")).catch(() => undefined)
+            }}
+          >
+            恢复默认（Studio · 跟随宿主）
+          </button>
+        </div>
+        <div className="grid grid-cols-2 gap-2.5 @md/settings-body:grid-cols-3 @md/settings-body:gap-3" data-slot="research-skin-grid">
+          {RESEARCH_SKIN_META.map((item) => (
             <SkinPreviewTile
               key={item.id}
               skin={item.id}
               mode={resolvedColorMode}
-              title={item.title}
+              title={`${item.title} · ${item.name}`}
               hint={item.hint}
               selected={skin === item.id}
               onClick={() => {
@@ -613,14 +636,7 @@ function AppearanceSection({
       </div>
 
       <SettingsCard>
-        <SettingsRow
-          label="明暗外观"
-          description={
-            colorMode === "system"
-              ? `当前跟随宿主：${resolvedColorMode === "dark" ? "深色" : "浅色"}`
-              : "已手动覆盖，可随时改回跟随宿主"
-          }
-        >
+        <SettingsRow label="明暗外观" description={colorModeHint}>
           <SegmentedSetting
             ariaLabel="明暗外观"
             value={colorMode}
@@ -901,7 +917,7 @@ function DiagnosticRow({
     <ServiceAccordionCard
       icon={icon}
       title={check.label}
-      summary={check.summary}
+      summary={friendlyHealthSummary(check.summary)}
       status={check.status}
       defaultOpen={check.status === "failed"}
       {...(check.action && onAction && actionAvailable
@@ -1048,12 +1064,16 @@ function StorageSection({
   return (
     <div className="flex flex-col gap-5" data-slot="research-settings-storage">
       <div className="flex flex-col gap-2">
-        <SectionLabel>单一科研数据仓（&lt;UserScienceRoot&gt;）</SectionLabel>
+        <SectionLabel>数据存放位置</SectionLabel>
         <SettingsCard>
-          <SettingsRow stacked label="数据仓根路径" description="所有课题共用同一个数据根，切换课题绝不切换操作系统目录。">
+          <SettingsRow stacked label="数据仓根路径" description="所有课题共用同一个数据目录，切换课题时不会把文件散落到别的目录。">
             <div className="pt-1">
               {hasStorageRoot ? (
-                <PathCopyChip label="数据仓根路径" value={resolvedRoot} onCopyResult={flashCopy("数据仓根路径")} />
+                resolvedRoot.includes('$DATA_ROOT') ? (
+                  <code className="inline-block rounded-lg bg-muted/50 px-3 py-1.5 font-mono text-xs text-muted-foreground">数据根目录（由系统统一管理）</code>
+                ) : (
+                  <PathCopyChip label="数据仓根路径" value={resolvedRoot} onCopyResult={flashCopy("数据仓根路径")} />
+                )
               ) : (
                 <div className="inline-flex items-center gap-2 rounded-lg border border-warning/35 bg-warning/8 px-3 py-1.5 text-xs text-foreground">
                   <AlertTriangleIcon aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0 text-warning" />
@@ -1062,23 +1082,23 @@ function StorageSection({
               )}
             </div>
           </SettingsRow>
-          <SettingsRow label="科研对象真身" description="8 类科研对象的版本化唯一真身（草稿、冻结版本与附件）。">
-            <PathCopyChip label="对象目录" value="objects/<objectId>/" onCopyResult={flashCopy("对象目录路径")} />
+          <SettingsRow label="科研产物与版本（相对位置示意）" description="各类科研产物的草稿与历史版本统一存放在数据目录下（下行为目录结构示意，非可直接复制的真实路径）。">
+            <PathCopyChip copyable={false} label="产物子目录" value="objects/…/" onCopyResult={flashCopy("产物目录")} />
           </SettingsRow>
-          <SettingsRow label="跨课题文献与素材库" description="跨课题哈希去重共享的论文 PDF、不可变解析产物与素材池。">
-            <PathCopyChip label="共享库目录" value="library/{papers,materials}/" onCopyResult={flashCopy("共享库路径")} />
+          <SettingsRow label="共享文献与素材（相对位置示意）" description="论文 PDF 与解析出的文本、图片素材跨课题共享，避免重复下载。">
+            <PathCopyChip copyable={false} label="素材库子目录" value="library/…/" onCopyResult={flashCopy("共享库路径")} />
           </SettingsRow>
-          <SettingsRow label="课题交付包导出" description="按需导出的人类可读课题交付包，平时不双写。">
-            <PathCopyChip label="课题目录" value="topics/<topic-slug>/" onCopyResult={flashCopy("课题目录路径")} />
+          <SettingsRow label="课题交付包导出" description="导出的文件夹包含文稿、图表和表格，可直接打开阅读。">
+            <PathCopyChip copyable={false} label="导出子目录" value="topics/…/" onCopyResult={flashCopy("课题目录路径")} />
           </SettingsRow>
-          <SettingsRow label="工作台控制面与索引" description="SQLite 事实账本、证据锚点、会话绑定、画像与可重建索引。">
-            <PathCopyChip label="控制面目录" value=".werden/" onCopyResult={flashCopy("控制面目录路径")} />
+          <SettingsRow label="工作台配置与索引" description="保存课题配置、任务记录和搜索索引的内部工作目录，一般无需手动改动。">
+            <PathCopyChip copyable={false} label="配置子目录" value=".werden/" onCopyResult={flashCopy("配置目录路径")} />
           </SettingsRow>
-          <SettingsRow label="导出当前课题交付包" description="把当前课题的文稿、表格与图表复制成人类可读目录。">
+          <SettingsRow label="导出当前课题交付包" description="将本课题的文稿、表格和图表整理导出到一个文件夹。">
             {onExportTopic ? (
               <Button type="button" size="xs" variant="outline" onClick={onExportTopic}>
                 <FolderTreeIcon aria-hidden />
-                导出交付包
+                导出课题交付包
               </Button>
             ) : (
               <span className="text-xs text-muted-foreground">先在左栏选中一个课题</span>
@@ -1434,11 +1454,13 @@ function ResearchSettings({
     >
       <nav
         aria-label="设置分区"
-        className="hidden w-56 shrink-0 flex-col gap-4 overflow-y-auto border-r border-border/70 bg-sidebar p-3 text-sidebar-foreground @2xl/settings:flex"
+        className="hidden w-56 shrink-0 flex-col gap-4 overflow-y-auto border-r border-border/70 bg-muted/50 p-3 text-foreground @2xl/settings:flex"
       >
         {visibleNavGroups.map((group) => (
           <div key={group.label} className="flex flex-col gap-1">
-            <span className="px-2 pt-1 text-xs font-medium text-muted-foreground">{group.label}</span>
+            {!(group.items.length === 1 && group.items[0]?.label === group.label) ? (
+              <span className="px-2 pt-1 text-xs font-medium text-muted-foreground">{group.label}</span>
+            ) : null}
             {group.items.map((item) => {
               const Icon = item.icon
               const selected = activeTabKey === item.id
@@ -1455,8 +1477,8 @@ function ResearchSettings({
                   className={cn(
                     "flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 motion-reduce:transition-none",
                     selected
-                      ? "bg-card font-medium text-card-foreground shadow-2xs"
-                      : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                      ? "bg-card font-medium text-card-foreground shadow-2xs ring-1 ring-border/60"
+                      : "text-foreground/80 hover:bg-muted hover:text-foreground"
                   )}
                 >
                   <Icon aria-hidden className="size-4 shrink-0" />
@@ -1471,7 +1493,7 @@ function ResearchSettings({
           <span className="px-2">
             已启用 {diagnostics?.components.length ?? 0} 个科研子组件
           </span>
-          <span className="px-2">宿主凭据与插件由 DSH 管理</span>
+          <span className="px-2">账号密钥与插件由底层宿主统一管理</span>
         </div>
       </nav>
 
@@ -1530,7 +1552,7 @@ function ResearchSettings({
 
         <div
           data-hide-scrollbar=""
-          className="min-h-0 flex-1 overflow-y-auto bg-background px-6 py-5"
+          className="min-h-0 flex-1 overflow-y-auto bg-background px-6 pt-5 pb-12"
         >
           {hostDrawerNotice ? (
             <Alert data-slot="research-settings-drawer-notice" className="mb-4">
@@ -1561,7 +1583,7 @@ function ResearchSettings({
                 <SettingsCard>
                   <SettingsRow
                     label="科研账号插件未启用"
-                    description="未提供科研账号（OIDC）能力；对话与模型仍由 DSH 宿主提供。"
+                    description="未提供科研账号能力；对话与模型仍由 DSH 宿主提供。"
                   />
                 </SettingsCard>
               ) : (
@@ -1781,7 +1803,7 @@ function ResearchSettings({
     >
       <button
         type="button"
-        aria-label="关闭设置窗"
+        aria-label="点击遮罩关闭设置"
         onClick={() => onOpenChange?.(false)}
         className="absolute inset-0 bg-foreground/35 backdrop-blur-xs"
       />

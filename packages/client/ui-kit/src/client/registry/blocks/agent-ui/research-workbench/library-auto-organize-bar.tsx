@@ -146,7 +146,7 @@ export function LibraryAutoOrganizeBar({
                 ? `共 ${total} 篇 · 图表、文字原句与实验指标已就绪`
                 : total === 0
                   ? "全局库下载 PDF 后将自动整理图表、精选原句与实验指标"
-                  : `已完成 ${done}/${total} 篇${effective.queuedPapers > 0 ? ` · 队列 ${effective.queuedPapers} 篇` : ""}`}
+                  : `剩余 ${Math.max(0, total - done)} 篇待整理${effective.queuedPapers > 0 ? ` · 队列 ${effective.queuedPapers} 篇` : ""}`}
           </span>
           {effective.failedPapers > 0 ? (
             <span
@@ -176,9 +176,10 @@ export function LibraryAutoOrganizeBar({
                 style={{ width: `${percent}%` }}
               />
             </div>
-            <span className="text-muted-foreground tabular-nums">
+            <span className="text-muted-foreground tabular-nums" title={`已完成 ${done}/${total} 篇`}>
               {done}/{total}
             </span>
+
           </div>
         ) : null}
 

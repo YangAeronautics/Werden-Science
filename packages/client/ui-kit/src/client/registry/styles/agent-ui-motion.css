@@ -98,7 +98,7 @@
   .fx-thinking-comet,
   .fx-thinking-shimmer,
   .fx-mic-bar {
-    animation: none !important;
+    animation: none;
   }
 
   .fx-star-border-light {

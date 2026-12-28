@@ -567,8 +567,8 @@ it('shows the installed record on settings instead of a newer catalog preview', 
   expect(host!.textContent).toContain('钉扎来源：@lab/calc@1.0.0')
   expect(host!.textContent).not.toContain('@lab/calc@2.0.0')
   expect(host!.textContent).not.toContain('https://example.test/new-calc')
-  expect(host!.textContent).toContain('网络 none')
-  expect(host!.textContent).not.toContain('网络 outbound')
+  expect(host!.textContent).toContain('网络访问：不允许')
+  expect(host!.textContent).not.toContain('outbound')
 })
 
 it('does not restore stale plugin records from a settings status refresh', async () => {

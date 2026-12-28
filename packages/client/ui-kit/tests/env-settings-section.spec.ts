@@ -224,7 +224,7 @@ it('requires two complete verified local packages before reporting import and ne
   expect(button().disabled).toBe(true)
   await type(field(host, 'DigUp 本地权重目录'), ' /models ')
   await act(async () => button().click())
-  expect(host.textContent).toContain('SHA-256 校验未通过')
+  expect(host.textContent).toContain('完整性校验未通过')
   await act(async () => button().click())
   expect(host.textContent).toContain('未确认本地权重已导入')
   expect(onSaved).not.toHaveBeenCalled()

@@ -62,7 +62,6 @@ function SessionReader({ source, fragments }: { source: SourceRef; fragments: In
     </nav>
     <div className="wi-reader-body" ref={body}>
       {turns.map(turn => <section className="wi-reader-turn" key={turn.id} data-turn={turn.id}>
-        <header>{turn.label}</header>
         {turn.parts.map(part => <article className="wi-reader-msg" key={part.id} data-role={part.role ?? 'user'}>
           <span className="wi-reader-role">{part.role === 'assistant' ? '助手' : part.role === 'user' ? '用户' : '原文'}</span>
           <pre>{part.text}</pre>

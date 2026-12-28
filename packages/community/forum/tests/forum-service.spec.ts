@@ -310,6 +310,41 @@ describe('@werden-science/dsh-forum host service', () => {
     expect(after.items).toHaveLength(1)
   })
 
+
+  it('lets anonymous guests read public discussions and details while writes still require login', async () => {
+    const { store } = makeStore({})
+    const seenAuth: Array<string | null> = []
+    const fetchImpl: ForumFetch = async (input, init) => {
+      const url = new URL(String(input))
+      seenAuth.push(new Headers(init?.headers).get('authorization'))
+      const method = init?.method ?? 'GET'
+      const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+      if (method === 'GET' && url.pathname === '/api/discussions') {
+        return json(200, { data: [{ type: 'discussions', id: '11', attributes: { title: '公开讨论', commentCount: 1 } }], links: {} })
+      }
+      if (method === 'GET' && url.pathname === '/api/discussions/11') {
+        return json(200, { data: { type: 'discussions', id: '11', attributes: { title: '公开讨论' } } })
+      }
+      if (method === 'GET' && url.pathname === '/api/posts') {
+        return json(200, { data: [{ type: 'posts', id: '101', attributes: { number: 1, contentHtml: '<p>正文</p>' } }] })
+      }
+      return json(403, { errors: [{ status: '403' }] })
+    }
+    const service = new ForumService({
+      flarumBaseUrl: 'https://forum.test',
+      credentials: store,
+      fetchImpl,
+      now: () => 1_000_000,
+      defaultWriteCooldownMs: 10_000,
+    })
+    const list = await service.listDiscussions({ subscription: 'following' })
+    expect(list.items[0]?.title).toBe('公开讨论')
+    const detail = await service.getDiscussion(11)
+    expect(detail.posts.length).toBeGreaterThanOrEqual(1)
+    expect(seenAuth.every(a => a === null)).toBe(true)
+    await expect(service.reply(11, '匿名回复')).rejects.toMatchObject({ status: 401, code: 'FORUM_NOT_AUTHENTICATED' })
+  })
+
   it('never exposes tokens through bootstrap/me/list responses', async () => {
     const { service, map } = makeService()
     await service.startSession()

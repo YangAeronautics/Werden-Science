@@ -123,7 +123,7 @@ function ResearchCanvasView({
           {canWrite ? (
             <>
               {onCreateObject ? <Button type="button" size="sm" variant="outline" aria-expanded={createOpen} onClick={() => setCreateOpen(!createOpen)}>+ 新建对象</Button> : null}
-              {onExportTopic ? <Button type="button" size="sm" variant="outline" disabled={pending !== undefined} onClick={() => void runAction("export", () => onExportTopic(activeTopic.id))}>{pending === "export" ? "正在导出…" : "导出课题交付物"}</Button> : null}
+              {onExportTopic ? <Button type="button" size="sm" variant="outline" disabled={pending !== undefined} onClick={() => void runAction("export", () => onExportTopic(activeTopic.id))}>{pending === "export" ? "正在导出…" : "导出课题交付包"}</Button> : null}
             </>
           ) : null}
           {scope === "global" && selected && nodeMap.has(selected) && onEnterTopic ? (

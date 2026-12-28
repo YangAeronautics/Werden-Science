@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { EXPECTED_PUBLIC_PACKAGES } from '../npm-publish-plan.mjs'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   applyVersionBump,
@@ -143,16 +144,18 @@ describe('release version policy', () => {
     const forum = workspace.packages.find(pkg => pkg.name === '@werden-science/dsh-forum')
     expect(forum).toMatchObject({ dir: 'packages/community/forum', private: false, version: workspace.rootVersion })
     expect(workspace.publicPackages.some(pkg => pkg.name === '@werden-science/dsh-forum')).toBe(true)
-    expect(workspace.publicPackages).toHaveLength(25)
+    expect(workspace.publicPackages).toHaveLength(EXPECTED_PUBLIC_PACKAGES)
+    expect(workspace.publicPackages.some(pkg => pkg.name === '@werden-science/dsh-plugin-market')).toBe(true)
   })
 
-  it('requires the real entry bundle to depend on all 24 internal packages including forum', () => {
+  it('requires the real entry bundle to depend on every other public package, including forum and plugin-market', () => {
     const science = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../packages/bundle/science/package.json'), 'utf8')) as {
       dependencies?: Record<string, string>
     }
     const internal = Object.keys(science.dependencies ?? {}).filter(name => name.startsWith('@werden-science/'))
-    expect(internal).toHaveLength(24)
+    expect(internal).toHaveLength(EXPECTED_PUBLIC_PACKAGES - 1)
     expect(internal).toContain('@werden-science/dsh-forum')
+    expect(internal).toContain('@werden-science/dsh-plugin-market')
   })
 
   it('rejects lower targets, legacy versions and inconsistent workspaces', () => {

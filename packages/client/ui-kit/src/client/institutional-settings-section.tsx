@@ -486,7 +486,7 @@ export function InstitutionalSettingsSection({
             使用方式：切到「文献情报分身」，检索入库目标论文后说“通过学校授权交互下载这篇论文”，在弹出的可见浏览器中完成登录并确认 PDF 即可自动入库。运行所需的 Python 3.11+ 环境默认由系统自动扫描本机 Conda / PATH 与 DSH 内置运行时，无需手动配置。
           </p>
           <details className="py-2.5 pe-5" open={Boolean(prefs.pythonCommand) || undefined}>
-            <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">
+            <summary className="min-h-6 cursor-pointer py-1 text-xs font-medium text-muted-foreground hover:text-foreground">
               高级：手动指定 Python 解释器（留空即自动扫描）
             </summary>
             <div className="mt-2.5 flex flex-col gap-1.5">

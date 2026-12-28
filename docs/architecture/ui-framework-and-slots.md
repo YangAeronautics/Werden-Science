@@ -97,7 +97,7 @@ Kimi 式左右独立分栏：左栏与舞台顶部的 `--sidebar` 外框条拼�
 - **素材库**：材料瀑布流（`Masonry`，图、表、方法三种卡片，按画幅自然错落）与论文清单。有空态。演示数据带一条降级说明：「语义检索不可用，当前是关键词结果」。可并排打开详情栏。
 - **智能体**：一架可点的模块装配图。舱段是人格，机翼是写作，挂架是 Skill 与 MCP。点一个模块，旁边打开说明与一个标明「演示，尚未写回预设」的编辑区。
 - **科研能力库**：Skill / MCP / 连接器的分组清单，带启用开关与就绪状态；可跳到智能体蓝图。
-- **设置弹窗**：由 user-menu 打开，域内模态（`absolute inset-0`，不锁宿主滚动）。含个人档案、通用、外观（皮肤 studio / caffeine / mono、明暗、密度 compact / default / comfortable）、存储、智能体。改动只作用在 `[data-werden-ui]` 根上。个人画像与科研档案是其中的分页。
+- **设置弹窗**：由 user-menu 打开，域内模态（`absolute inset-0`，不锁宿主滚动）。含个人档案、通用、外观（9 套皮肤、明暗 跟随宿主 / 浅色 / 深色、密度 compact / default / comfortable；不设框架模式）、存储、智能体。改动只作用在 `[data-werden-ui]` 根上。个人画像与科研档案是其中的分页。
 - **引导**：环境清单。演示数据里工作区已就绪、模型凭据未配置、解析服务不可用。未就绪的项写明缺什么，不显示成已完成。
 
 ---
@@ -140,7 +140,7 @@ Kimi 式左右独立分栏：左栏与舞台顶部的 `--sidebar` 外框条拼�
 - 没有作用于 `html`、`body` 或裸 `*` 的规则。
 - `@keyframes` 名称带 `werden-` 前缀。
 - 与预览站同一套图层顺序：Tailwind theme → preflight → utilities → `tw-animate-css` → 生成的令牌表 → Werden 基础层 → 动效表。preflight 会编译进来，但每条规则都已被改写到作用域内，宿主页面收到的仍是零规则；预览站 `globals.css` 的基础层（中文字体栈、标题行高、阅读行距、`border-border` 默认边框色、列表去标记）以作用域化写法补在 `werden-tokens.css` 里。
-- 语义令牌映射与三套皮肤色板由 `pnpm run ui:sync -- --themes` 从锁定提交生成：`@theme inline` 取自 `app/globals.css` §1，色值取自 `registry.json` 的 `registry:theme` 条目，输出到 `registry/styles/agent-ui-themes.css` 与类型化模块 `theme-vars.generated.ts`。两者都不手抄、不手改；`--check` 会校验哈希。
+- 外观只有「皮肤 × 明暗」两个维度。语义令牌映射与 9 套皮肤的浅色、深色色板由 `pnpm run ui:sync -- --themes` 从锁定提交生成：`@theme inline` 取自 `app/globals.css` §1，色值取自 `registry.json` 的 `registry:theme` 条目，输出到 `registry/styles/agent-ui-themes.css` 与类型化模块 `theme-vars.generated.ts`。两者都不手抄、不手改；`--check` 会校验哈希。跨壳样式 `registry/styles/research-cross-shell.css` 只引用语义令牌，不再声明任何皮肤色板；社区论坛壳的 `--forum-*` 令牌同样别名到当前皮肤（`werden-tokens.css`），随皮肤与明暗切换。首启引导层固定 Carbon 深色，属有意例外。
 - 动效类（`fx-thinking-*`、`fx-mic-bar`）与 `[data-werden-ui]` 域内细滚动条、`[data-hide-scrollbar]` 规则由 `pnpm run ui:sync` 从 Agent-UI `registry-web/app/globals.css` §5 及其后的区间按锁定提交切片同步到 `registry/styles/agent-ui-motion.css`，不手抄。滚动条规则只用 `color-mix(...)` 与 `var(--border)` / `var(--muted-foreground)`，编译后仍是 `[data-werden-ui]` 后代选择器。
 - 浮层挂到工作台内的浮层根（`data-werden-portal`），不挂到 `document.body`。
 

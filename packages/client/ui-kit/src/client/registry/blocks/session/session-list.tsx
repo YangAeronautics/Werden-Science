@@ -78,7 +78,7 @@ const STATE: Record<SessionListState, { dot: string; text: string; pill: string;
   running: {
     dot: "bg-success",
     text: "运行中",
-    pill: "border-success/25 bg-success/10 text-success",
+    pill: "border-success/25 bg-success/10 text-foreground",
     showPill: true,
   },
   waiting: {
@@ -196,6 +196,7 @@ function SessionListRow({
   const brand = resolveItemBrand(item.agent, item.client)
   const agentName = item.agentLabel ?? brand?.name ?? (item.agentLogo ? item.client : undefined)
   const hasAgentIdentity = Boolean(item.agentLogo || brand || item.agentLabel)
+  const showAgentName = Boolean(agentName) && item.title.trim() !== (agentName ?? "").trim()
   const extraClient =
     item.client &&
     (!hasAgentIdentity ||
@@ -237,7 +238,7 @@ function SessionListRow({
           : undefined
       }
       className={cn(
-        "group/row relative flex w-full min-w-0 items-center gap-3 border-b border-border/40 px-4 py-2.5 text-left transition-colors duration-150 last:border-b-0 motion-reduce:transition-none",
+        "group/row relative flex h-14 w-full shrink-0 min-w-0 items-center gap-3 border-b border-border/40 px-4 text-left transition-colors duration-150 last:border-b-0 motion-reduce:transition-none",
         interactive &&
           "cursor-pointer hover:bg-muted/45 focus-visible:bg-muted/45 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset focus-visible:outline-none",
         selected &&
@@ -249,10 +250,10 @@ function SessionListRow({
         <div
           aria-hidden="true"
           data-slot={!agentName && hasAgentIdentity ? "block-session-list-agent" : undefined}
-          className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted/50 transition-colors group-hover/row:bg-muted/80"
+          className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted/40 transition-colors group-hover/row:bg-muted/70"
         >
           {item.agentLogo ? (
-            <span className="inline-flex size-5 items-center justify-center [&>svg]:size-4">
+            <span className="flex size-full items-center justify-center">
               {item.agentLogo}
             </span>
           ) : brand ? (
@@ -293,8 +294,8 @@ function SessionListRow({
         </div>
 
         {showMetaRow ? (
-          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
-            {agentName ? (
+          <div className="flex min-w-0 flex-nowrap items-center gap-x-1.5 overflow-hidden text-xs text-muted-foreground">
+            {showAgentName ? (
               <span
                 data-slot="block-session-list-agent"
                 className="max-w-32 shrink-0 truncate font-medium text-foreground/75"
@@ -304,7 +305,7 @@ function SessionListRow({
             ) : null}
             {metaParts.map((part, index) => (
               <React.Fragment key={part.key}>
-                {agentName || index > 0 ? (
+                {showAgentName || index > 0 ? (
                   <span aria-hidden="true" className="text-muted-foreground/45">
                     ·
                   </span>
@@ -491,7 +492,7 @@ export function SessionList({
                   <span aria-hidden="true" className="text-muted-foreground/45">
                     ·
                   </span>
-                  <span className="shrink-0 text-xs text-muted-foreground/75 tabular-nums">
+                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                     {group.items.length}
                   </span>
                 </div>

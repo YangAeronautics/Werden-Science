@@ -1,0 +1,19 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "incremental": false,
+    "declaration": false,
+    "declarationMap": false,
+    "noEmit": true,
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "paths": {
+      "react": ["../../../packages/client/ui-kit/node_modules/@types/react"],
+      "react/*": ["../../../packages/client/ui-kit/node_modules/@types/react/*"],
+      "react-dom/*": ["../../../packages/client/ui-kit/node_modules/@types/react-dom/*"],
+      "lucide-react": ["../../../packages/client/ui-kit/node_modules/lucide-react"]
+    }
+  },
+  "include": ["*.tsx", "*.ts"]
+}

@@ -14,7 +14,6 @@ import {
   MessageSquareIcon,
   MoonIcon,
   PanelLeftCloseIcon,
-  PanelLeftOpenIcon,
   PlusIcon,
   SettingsIcon,
   SparklesIcon,
@@ -34,14 +33,14 @@ import type {
   ResearchSidebarProps,
 } from "./research-types.ts"
 
-interface NavEntry {
+export interface NavEntry {
   screen: ResearchScreen
   label: string
   icon: LucideIcon
 }
 
 /** 左侧栏六个全局入口（对齐工作台导航层级：对话、智能体、素材库、科研能力库、工坊、论坛）。 */
-const MAIN_ENTRIES: NavEntry[] = [
+export const MAIN_ENTRIES: NavEntry[] = [
   { screen: "home", label: "对话", icon: MessageSquareIcon },
   { screen: "capabilities", label: "智能体", icon: BotIcon },
   { screen: "library", label: "素材库", icon: ImagesIcon },
@@ -63,6 +62,7 @@ function NavigationItem({
   active,
   onOpen,
   ingest,
+  subtle = false,
 }: {
   label: string
   icon: LucideIcon
@@ -70,6 +70,7 @@ function NavigationItem({
   active: boolean
   onOpen: () => void
   ingest?: ResearchSidebarProps["ingest"]
+  subtle?: boolean
 }) {
   const progress =
     screen === "library" && ingest?.running ? `${ingest.done}/${ingest.total}` : null
@@ -86,6 +87,7 @@ function NavigationItem({
         onClick={onOpen}
         className={cn(
           "flex h-7 w-full min-w-0 cursor-pointer items-center gap-2 overflow-hidden rounded-md p-2 text-left text-xs text-sidebar-foreground ring-sidebar-ring outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground motion-reduce:transition-none [&>svg]:size-3.5 [&>svg]:shrink-0",
+          subtle && "pl-7 text-sidebar-foreground/80",
           active && "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
         )}
       >
@@ -122,7 +124,7 @@ function ResearchSidebar({
   activeTopicId,
   screen,
   userName,
-  userRole = "Werden Science",
+  userRole = "科研工作台",
   colorMode = "system",
   resolvedColorMode,
   diagnosticsDegraded = false,
@@ -163,104 +165,9 @@ function ResearchSidebar({
     }
   }
 
-  if (collapsed && hostSplit) {
-    return (
-      <nav
-        data-slot="research-sidebar"
-        data-collapsed="true"
-        aria-label="科研工作台导航"
-        className={cn(
-          "flex h-full min-h-0 w-full min-w-0 flex-col items-center bg-sidebar text-sidebar-foreground select-none",
-          className
-        )}
-      >
-        <div className="flex h-10 w-full shrink-0 items-center justify-center px-1.5">
-          {!hideCollapseButton && onToggleSidebar ? (
-            <button
-              type="button"
-              aria-label="展开左栏"
-              title="展开左栏"
-              data-slot="research-sidebar-expand"
-              onClick={onToggleSidebar}
-              className="flex size-7 cursor-pointer items-center justify-center rounded-md text-sidebar-foreground/80 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring/50"
-            >
-              <PanelLeftOpenIcon aria-hidden strokeWidth={1.5} className="size-4" />
-            </button>
-          ) : (
-            <WerdenLogo className="size-5" />
-          )}
-        </div>
-        <ul className="flex flex-1 flex-col items-center gap-1 overflow-y-auto px-1.5 pt-1">
-          {MAIN_ENTRIES.map((entry) => {
-            const Icon = entry.icon
-            const active =
-              !topicSessionLibrary?.active &&
-              (entry.screen === "home" ? isChatScreen(screen) : entry.screen === screen)
-            return (
-              <li key={entry.screen} className="list-none">
-                <button
-                  type="button"
-                  aria-label={entry.label}
-                  aria-current={active ? "page" : undefined}
-                  title={entry.label}
-                  data-slot="research-sidebar-item"
-                  data-screen={entry.screen}
-                  data-active={active ? "true" : undefined}
-                  onClick={() => onScreenChange(entry.screen)}
-                  className={cn(
-                    "flex size-8 cursor-pointer items-center justify-center rounded-md text-sidebar-foreground outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring/50",
-                    active && "bg-sidebar-accent text-sidebar-accent-foreground"
-                  )}
-                >
-                  <Icon aria-hidden strokeWidth={1.5} className="size-4" />
-                </button>
-              </li>
-            )
-          })}
-          {topicSearchSlot ? (
-            <li className="list-none border-t border-sidebar-border/70 pt-1.5">{topicSearchSlot}</li>
-          ) : null}
-        </ul>
-        <div className="flex shrink-0 flex-col items-center gap-1 px-1.5 pb-2">
-          {onColorModeChange ? (
-            <button
-              type="button"
-              data-slot="research-user-menu-mode"
-              aria-label={effectiveMode === "dark" ? "切换到浅色模式" : "切换到深色模式"}
-              title={effectiveMode === "dark" ? "切换到浅色模式" : "切换到深色模式"}
-              onClick={() => onColorModeChange(effectiveMode === "dark" ? "light" : "dark")}
-              className="flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring/50"
-            >
-              {effectiveMode === "dark" ? (
-                <SunIcon strokeWidth={1.5} className="size-3.5" aria-hidden />
-              ) : (
-                <MoonIcon strokeWidth={1.5} className="size-3.5" aria-hidden />
-              )}
-            </button>
-          ) : null}
-          <button
-            type="button"
-            data-slot="research-user-menu-settings"
-            aria-label="设置"
-            title="设置"
-            onClick={() => openSettingsTab("workflow")}
-            className="flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring/50"
-          >
-            <SettingsIcon strokeWidth={1.5} className="size-3.5" aria-hidden />
-          </button>
-          <button
-            type="button"
-            data-slot="research-user-menu-exit"
-            aria-label="返回 DSH 对话"
-            title="返回 DSH 对话"
-            onClick={onExit}
-            className="flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring/50"
-          >
-            <LogOutIcon strokeWidth={1.5} className="size-3.5" aria-hidden />
-          </button>
-        </div>
-      </nav>
-    )
+  if (collapsed) {
+    // Collapsed hides the entire sidebar (including icon rail); topbar toggle reopens it.
+    return null
   }
 
   const showTopicsSection =
@@ -335,6 +242,7 @@ function ResearchSidebar({
                   icon={MessagesSquareIcon}
                   active={topicSessionLibrary.active}
                   onOpen={topicSessionLibrary.onOpen}
+                  subtle
                 />
               )}
             </React.Fragment>
@@ -524,7 +432,7 @@ function ResearchSidebar({
                           <span className="shrink-0 text-xs text-muted-foreground">已登录</span>
                         </div>
                         <p className="text-muted-foreground">
-                          使用统一科研账号（OIDC）登录；模型与 API Key 只在 DSH 设置中配置。
+                          使用统一科研账号登录；模型与 API Key 只在 DSH 设置中配置。
                         </p>
                       </>
                     ) : (

@@ -139,7 +139,7 @@
       "files": {
         "registry/blocks/agent-ui/composer-panel.tsx": {
           "sha256": "5778730383098170e886af97096c937707b8df8dc6b9a547ce966e36e0d5e8db",
-          "synced": "cd3facdbe1e673ac290e9205707be21abd19f45a6833be266e884cd85a0cb6eb",
+          "synced": "062f05b895e2d501681523d70d4f21a76f90563bdad47aee1f900e995b7bf65d",
           "upstreamBase": "947ffd7f0862dfc6eb14ba5fa8abb15cb54bd3cd",
           "upstreamCommit": "6d8d4385b17cc798e1f247b3d1b26f4df84fa983"
         }
@@ -149,7 +149,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/derived-library.tsx": {
           "sha256": "8e5ac4a11a494a111e26f5e2ff548095e1aa6540e839c7201ca9bb7730a63bf1",
-          "synced": "7b50eaf8b6ae9740de8c499de6306ec0cb905f2ab1bda551f0a3d815cdd48ef1"
+          "synced": "8700d1216161cce0df2a8da6d4c48360bbacce0565d3132ced0649d5445a2e1a"
         }
       }
     },
@@ -189,7 +189,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/experiment-library-helpers.ts": {
           "sha256": "320a0e0669d9e26b76366c773a87afcfd00dbbeb74c0323f7857139bf08678ea",
-          "synced": "d7f18cbcde932a5806ff806154ad058df6b868f36122cd629e0c313195a6003b"
+          "synced": "1e54a169e0d3239ca6217f40e5eb3bfd8b20828849b456532551e379c919860b"
         }
       }
     },
@@ -197,7 +197,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/experiment-library-panel.tsx": {
           "sha256": "1cb1572918994e333bef14d808628470889c9b8bde1a0fe24364a159eda0b09b",
-          "synced": "6e6f4d7664f9784c1b7a11e01fe3fc8286e4db33002353b5bdcb26e5ae30fef4"
+          "synced": "ba10341f38b8ea6d9f1d0e98c55a8a975483abbbf47f88b584f4359725648854"
         }
       }
     },
@@ -223,7 +223,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/figure-lightbox.tsx": {
           "sha256": "29fc5afe3d6c3e06f35743658e97e7455a7f261459a594947d335713d97a2027",
-          "synced": "37eab81244c5989a75b80f8cc557fa0a8be7451de2d5ab939cb47b5488328a7c",
+          "synced": "23c593d842493e18550120e528cac15590ca310b7509417c88085591a10784eb",
           "upstreamBase": "6e4135ef913497a6274bc6fce40f9f29c105e9de",
           "upstreamCommit": "a00d808dd1eaba6a9fe226186a99243c57e9a317"
         }
@@ -269,7 +269,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/ingest-queue.tsx": {
           "sha256": "870d92fab6ce14d4cfe328a261389af39a17196e1ad204388ff610854fd63820",
-          "synced": "786e8f984ce2cca6d5d9e19209b955623a9bfb15533d7391dd8b991da68a6bcd",
+          "synced": "966a8837ba2a78dae40192585eee942829557fe62fb1a2e71891b22267dfcd40",
           "upstreamBase": "6e4135ef913497a6274bc6fce40f9f29c105e9de",
           "upstreamCommit": "a00d808dd1eaba6a9fe226186a99243c57e9a317"
         }
@@ -287,7 +287,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/library-auto-organize-bar.tsx": {
           "sha256": "2565f2f0047b7de2dc45f40c4a32ad00af03eed0c8df9316d2d95e0504151ee5",
-          "synced": "e229a13986b0be9c92d7076f58eb3e5e54428fa99a14677a5fa1447621b778d0",
+          "synced": "e0d57be91cd151061de7482491ea084620634175e63b695247fa8f43dba36829",
           "upstreamBase": "6e4135ef913497a6274bc6fce40f9f29c105e9de",
           "upstreamCommit": "a00d808dd1eaba6a9fe226186a99243c57e9a317"
         }
@@ -297,7 +297,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/library-contract.ts": {
           "sha256": "86e05782010e3f2ab19aad5d24a26acf3cdc5b49bface009595e1942fa20bc8e",
-          "synced": "86e05782010e3f2ab19aad5d24a26acf3cdc5b49bface009595e1942fa20bc8e",
+          "synced": "e94a363198f1eb499a258eb08c80fa630f12d5cc4bdf69acb9278434d16c34c6",
           "upstreamBase": "a16e5174aded7d787aeb49d485dcddb29c875a6d",
           "upstreamCommit": "2ebc44ae66056133f6484e12470353f4a39bdbfb"
         }
@@ -307,7 +307,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/library-filters.ts": {
           "sha256": "e84e2af2dc8268234cdfcde58c4bc9d218cd34a49a2ee011ec9725c78c24dba2",
-          "synced": "267b132a81790609248f1fd2f3141383c1fdd0a0e870fed7b4aeb1a5e7c7d6b2"
+          "synced": "742151f8f70689dbb615634b9b413ef61295aa83efe813c8688fa1bb73c8fc5c"
         }
       }
     },
@@ -315,7 +315,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/model-settings.tsx": {
           "sha256": "5c243cd4523405ee93b68306d336c81f570590bb4be6c8c042abe3386665835c",
-          "synced": "2bce864aaad21eddcb72ade5a252baa2cb553df41c43afc0adb6c5bbe98fc7fc",
+          "synced": "c3cb91c9dcfa421c2eb386c5a42143bc9dcd512d9af5fa1c6d3a4e28ed7d5936",
           "upstreamBase": "2ebc44ae66056133f6484e12470353f4a39bdbfb",
           "upstreamCommit": "57c0fbef8f4738000bb6089cf91a8073795a63fb"
         }
@@ -335,7 +335,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/paper-reader-panel.tsx": {
           "sha256": "58fe2b83bb2f0769499684108d77586d18fa77b2fed1a97982a414613b281816",
-          "synced": "c11fb28e13a6b11d51c7de5acf2630139b346d32aecda92a2fb43e2a0c217159"
+          "synced": "be7e77bc45ad95ea5b142a249d312945f836549a6140eeebda76f14475f2eaf6"
         }
       }
     },
@@ -361,7 +361,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-agent-hub.tsx": {
           "sha256": "741f3e0343ccfd17a0070a5f832cf3958432f15c6c6cadd0a4b2f4d6eac334e3",
-          "synced": "f02a6e4343749b8e841b2c00405c4cf45de5614dc23f51d8d55b1f7d733d9d57"
+          "synced": "36c02ed9709fea8da288a1ec1088e7127d004125e47f415a99149237e63c8ceb"
         }
       }
     },
@@ -379,7 +379,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-canvas-view.tsx": {
           "sha256": "6bc244609c9c86800f630b084dc285932cc6196803c35f631311987ad1fcdc60",
-          "synced": "80deee834810a02d147de38b711d549c2260670b49a9cce9acacf55f494f988c"
+          "synced": "2a4b7943fcf1929f63d360849119a17f5b3439d95101e11870b29bde6cfe4909"
         }
       }
     },
@@ -395,7 +395,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-detail.tsx": {
           "sha256": "6fddd7d5745ab229dec07bc74c7ba6b5ab32da2c824f35c1eeac21d2a2a453b1",
-          "synced": "af8b2ad47fdcaf4ff1134fef0088953f79adfed383fc62212d5a97f787e4ce7c"
+          "synced": "50f3aeaa2c9d0820e49882dbff512c6b4adecf9c86c84dc78de73c5e4b601b0e"
         }
       }
     },
@@ -427,7 +427,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-first-run-data.ts": {
           "sha256": "2b5033769374067576a64e8cab422cc4b2d7b7435974a32da07d46c28bb6abac",
-          "synced": "2b5033769374067576a64e8cab422cc4b2d7b7435974a32da07d46c28bb6abac",
+          "synced": "d4845c4c2e4d00bdd572ed18f7913a67cc60c9894e76017b1b469ef2125c7d32",
           "upstreamBase": "a16e5174aded7d787aeb49d485dcddb29c875a6d",
           "upstreamCommit": "2ebc44ae66056133f6484e12470353f4a39bdbfb"
         }
@@ -437,7 +437,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-first-run-flow.tsx": {
           "sha256": "b2d9bc069f8a067cca0689c9ac18562cae1d2d7037fd26bbdbcff78161a41215",
-          "synced": "b205c1fb9c4d656e3fdff765580f675019f5f36ea196f1fc679d54b1fdde33f1",
+          "synced": "ac1cf5fbd063dc5e2bd09d71d3eb7e2f3351f0ee88334c6306ad76e2659e0e35",
           "upstreamBase": "cc58f70c4cfb9716539d5adf1a37e6281492c0e8",
           "upstreamCommit": "64d5229cfdb42b26a092813ccad8f7719a04b185"
         }
@@ -447,7 +447,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-home.tsx": {
           "sha256": "a59986db47ee980b5005690450f442ada3324c058360a5a47d18fe0b031ae86d",
-          "synced": "1ebc950d8219481734670387ba0572e91837a7ec90ce9a2678c6f2a82f9c75cd"
+          "synced": "138b275c201e50b9cb400bdca4c9b46c352e7602dbe11933b7fa2263aa320e08"
         }
       }
     },
@@ -463,7 +463,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-ledger.tsx": {
           "sha256": "9bc69bf46614bf762b9eef0d6bd8ee848583ec87aeb4269b7d37ad885b10953e",
-          "synced": "a99501cc5d61fdc1b9b432d8642da96f87cab728716390051452e24d5426ea7c"
+          "synced": "00b4604a0ec8f869b2744646b9eb2ad7a65090f0964f0c19606d1baa7cde9dc5"
         }
       }
     },
@@ -471,7 +471,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-ledger-model.ts": {
           "sha256": "40f23a388ab316aad0e7da9f6684f6c149c2a308cc23ad05260d84228f629a3e",
-          "synced": "eedfd97f7e2f3ce49d9b890efd88dc266579df257b97af661797b5d7b98ba159"
+          "synced": "1ef1230d99c6a574acbcdccdad701ba75a7159944ad0efe10d892b036809e97a"
         }
       }
     },
@@ -479,7 +479,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-library.tsx": {
           "sha256": "8a2fbc4fec76e9f889952914c55c26c194a1542692ce924ae61bf695fd8ff45b",
-          "synced": "96ff6e9224612cdba3842ff8ceea6422a0b11639edb8aefb1990269c5aecd82b",
+          "synced": "f91bec491995a3f0b4e1b663c8a5814b9b294b45fed8391181cc4e8b4a336afa",
           "upstreamBase": "6e4135ef913497a6274bc6fce40f9f29c105e9de",
           "upstreamCommit": "a00d808dd1eaba6a9fe226186a99243c57e9a317"
         }
@@ -497,7 +497,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-mini-composer.tsx": {
           "sha256": "1bbd9a63ca51f7199fb3419ee967abeda60fb86cca27fe43748cb7b4833787ad",
-          "synced": "ecf952141d6b849b8edbd8f555c41826fc9896ca3fb81299823b66942890b434"
+          "synced": "27923fe608d3728e39eb1fe33401c8929ea4496c72be42c02e2719bfc2b84c38"
         }
       }
     },
@@ -505,7 +505,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-office.tsx": {
           "sha256": "4e71a594ef29e5ba888491af656a7d817cb8d7e77bfffc84b1f148473175113d",
-          "synced": "a7a50ccf0a719aae7d925aeb9c8acf3915fbe183111b9a37ad53b4f7ad198596"
+          "synced": "1b3dacac13131c5687cf445a9098fbc358db1b9cd558a7b202b79e2d077c252e"
         }
       }
     },
@@ -513,7 +513,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-paper-detail.tsx": {
           "sha256": "79b1da62ef84052435c2d4406ac9b8a58a7c5479a26970d79663893a08c583ca",
-          "synced": "ac29077d81cad88e551069d1c43ded7103dd7ba6e1b531a07d044f02d187396d"
+          "synced": "b47e514836aa73b379036670c46ce157fd7152863c598870189b916cc8d46ee0"
         }
       }
     },
@@ -553,7 +553,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-settings.tsx": {
           "sha256": "beeff208e893f4b2c6486e0ade0e0daed787e5968fd1c23bedc4a655bd9059b9",
-          "synced": "2478c65573734cfcb848b3cfdc842436adee58e6363da75b64f277a59e173c2b",
+          "synced": "1b9cb3cbc633f115535d50240a3d2d28f917787321ef300822c4b23b6a83117e",
           "upstreamBase": "cc58f70c4cfb9716539d5adf1a37e6281492c0e8",
           "upstreamCommit": "64d5229cfdb42b26a092813ccad8f7719a04b185"
         }
@@ -563,7 +563,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-sidebar.tsx": {
           "sha256": "023ffebc455845b53fce229eafaa7cb8b078b1e0f582c5e1abf3605556e82d09",
-          "synced": "22201a040cda5e34f942a1796d9cde8ef3e2753bf91ff3081459d0c1f4dc5d94",
+          "synced": "96cb1d5a0ca3095fb94725466c58740158013807478eb35aa0c4be5e94d5c4c3",
           "upstreamBase": "2ebc44ae66056133f6484e12470353f4a39bdbfb",
           "upstreamCommit": "16ad2cbaca1a4c3243110c2249869494a188db81"
         }
@@ -573,7 +573,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-skill-hub.tsx": {
           "sha256": "8c666572195934b98d47e4e7dfd27b7600da3aec0299958be920fb7e362487fb",
-          "synced": "ca5bfc36cf2ed07b7218a5de5ba6a274db26aeabe4f5adf8ba88cd357db5ef45",
+          "synced": "7bb1ea897c345c096fea6ffaccbf07534dbb82b5aef1b492733bd823ea8c2b38",
           "upstreamBase": "b1db4cca7f1a2b6bc10cd24919ca2cb6980415a0",
           "upstreamCommit": "15a3f67cf428d1fc2915e36d38fc8154329f0dfd"
         }
@@ -583,7 +583,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-structured.tsx": {
           "sha256": "9cbb9e52db8595a38a983e30449c2264b7069221ab313656668a73e6b52d060f",
-          "synced": "2d5802c0994da08237cff6e281d637d45f783a5f3c7a1e80d452ba5030643b31"
+          "synced": "efdbbdb7e00afb1d6beb8f95b7db34943833e2396fcb70a61a91f993658c601b"
         }
       }
     },
@@ -607,7 +607,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-topbar.tsx": {
           "sha256": "9ea5376a1aae163882f674e6a1fa10c372d8391b019f48b45445fdb0e90afa96",
-          "synced": "3599f06582f8487abe35780e234b6336762df90e4a67f98cb81e743a988c7d8a",
+          "synced": "c585a9ffe1e4c357720eaa728687fddaaf99ebfd0304e3a07a5355eda33c37cb",
           "upstreamBase": "09cf5d5fc3a2479e577554dd8c339e39f4c9381b",
           "upstreamCommit": "5ca0acfb2d7c329ecdc30380c92b86e4e2403b9b"
         }
@@ -617,7 +617,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-types.ts": {
           "sha256": "92d35890dbdd7ffab7e2bb82145261bf841c36fd18c518d92bd233def4fbf420",
-          "synced": "94626d8b5d77d78415b36795c2a4dab0a33497b7462303841c22530b5e21d3ba",
+          "synced": "ecbf825f30828fc1d40d372c2d6aef195a6b56523b4338ee5fe41d605ae0249f",
           "upstreamBase": "cc58f70c4cfb9716539d5adf1a37e6281492c0e8",
           "upstreamCommit": "64d5229cfdb42b26a092813ccad8f7719a04b185"
         }
@@ -627,7 +627,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-workbench.tsx": {
           "sha256": "e46239b28d2905e74250707a6cebae86a09e82481e8c6e11e7ebb435d085ee40",
-          "synced": "858e96ac13e85690c6c88fa5979d81ce346bc5e76a9712e38318667363d1d2d0",
+          "synced": "ab1580c6f5ef60835d7eaf0c64f693016d55e97012e126c2afb24554db147661",
           "upstreamBase": "2ebc44ae66056133f6484e12470353f4a39bdbfb",
           "upstreamCommit": "16ad2cbaca1a4c3243110c2249869494a188db81"
         }
@@ -645,7 +645,7 @@
       "files": {
         "registry/blocks/session/session-list.tsx": {
           "sha256": "7709b800612e63c8cb913cc429059c07b870a50a0f1f7319dbf1a9e5f0e6a23a",
-          "synced": "7998c79c3f244b403fd054a99cd11b2fefd4449b8d7dd896ef320ed71871214f"
+          "synced": "1fc2f144da6c026af576377b826de342f8de7e6d7fc2209d3beada028a5f6177"
         }
       }
     },
@@ -653,7 +653,7 @@
       "files": {
         "registry/blocks/agent-ui/research-workbench/settings-primitives.tsx": {
           "sha256": "590d279dde43279582d7d7218349afa38cbe583d5505aa57b82ae1ef9287d9f7",
-          "synced": "eb9b26dea2a78bb479f015c77d542c46a580aef6859690e698f8e6dd36a393e6"
+          "synced": "c5649902c214d445dd470a6dbbca01d5ae5f11f1d310cf51670f8b6febbf46ee"
         }
       }
     },
@@ -781,7 +781,7 @@
       "files": {
         "registry/ui/code-block.tsx": {
           "sha256": "941928243feffcd7b09bbe3f948cc0b082437baa9835b85b01727500518d4f3b",
-          "synced": "860a90c010b560162b8dec0f418b620606cf0b96811e221493ea800fb24ca9fb"
+          "synced": "b40ea236833960fc29bb6887c9a1a50380ac36b9637459b9012d7bb475389b9f"
         }
       }
     },
@@ -885,7 +885,7 @@
       "files": {
         "registry/motion/text/agent-thinking.tsx": {
           "sha256": "c5fd7049383b4e615e90a55ff006311818b64b7558f4255db456109e6a46402c",
-          "synced": "3a4836846f77ec19e2c56b06a5e6c7e2d088df741ef89fa24d5b15d13196c487"
+          "synced": "4f1f408c0bc6e901284f9caa681dfaf9b586bd44e18d49f6016499a02fcd2f18"
         }
       }
     },
@@ -1077,7 +1077,7 @@
       "files": {
         "registry/ui/paper-table.tsx": {
           "sha256": "1b590b0f6694fba71051cefc4b72b751d8ce8727d7d83fba15488a74801693ca",
-          "synced": "7aa88654de070b8cdd3ed07827206b47f2d0f8c5ec8f33df9edc211b0ac1095f"
+          "synced": "8b6891d9cb17c0719c1dc715c1d763fef9b0f86fbfc3a602b21a8132e93abe29"
         }
       }
     },
@@ -1149,7 +1149,7 @@
       "files": {
         "registry/ui/research-agent-avatar.tsx": {
           "sha256": "f839ab0740ec2c84cda7535f5a0cf38dc5ff4b99645f73bd01d6711a8dcde11a",
-          "synced": "912255fa49556a59ff9c8dbde597ff1c5b3956414050524f990c08ff12fd8bf0"
+          "synced": "ff2bd9438505bdfc428ea55828831a5d17a6e00700cba208e860e3a478aa5b79"
         }
       }
     },
@@ -1211,7 +1211,7 @@
       "files": {
         "registry/ui/segmented-control.tsx": {
           "sha256": "fc6723c5ddffc1cdef52a9421ee14c28caf1185fea3ac1f0252cae043862a20d",
-          "synced": "0b5a4d93123e76cdfc9a277f0621426a47b7df1761a7727835a6615ba266a07f"
+          "synced": "ec8364ac81111a09d75364bb96031439afaad1b8164a2e80cf22f3ae64caa413"
         }
       }
     },
@@ -1492,7 +1492,7 @@
     "source": "app/globals.css",
     "revision": "2b2dfbef79728daf26bf99147a913a6f88b56d90",
     "sha256": "2c6c1a4417b197220ce774f9a5f0dd847a92f73fca3127dd9470106bce039fdf",
-    "synced": "8e37b16cb92ac82c210a85081049df5b830f980cb7539f2287cf7c75c26cc25a"
+    "synced": "dc2eb11cc81b61c503a0155d7977f4a5bb4b0f960e15321d5b52085a599b1a9f"
   },
   "themes": {
     "source": "registry.json",

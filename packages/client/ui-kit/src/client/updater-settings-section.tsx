@@ -290,7 +290,7 @@ export function UpdaterSettingsSection({ real = true, onChanged }: UpdaterSettin
     <div data-slot="updater-settings" data-phase={status.phase} className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <SectionLabel>关于与更新</SectionLabel>
+          <SectionLabel>版本与更新通道</SectionLabel>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             从官方 GitHub Releases 检查 Stable 与 Next 通道。只有你点击更新后才会安装，不会自动安装或静默更新；更新完成后需要重启 DSH 生效。
           </p>
@@ -319,10 +319,10 @@ export function UpdaterSettingsSection({ real = true, onChanged }: UpdaterSettin
           label="当前版本"
           description={
             status.currentSource
-              ? `安装来源：${status.currentSource}${status.profileName ? `；profile：${status.profileName}` : ''}`
-              : status.profileName
-                ? `profile：${status.profileName}`
-                : '尚未读取到安装来源'
+              ? status.currentSource.startsWith('link:')
+                ? '本地开发预览（直接链接工作区代码，改动后需重新构建并重启生效）'
+                : `安装来源：${status.currentSource.replace(/^link:/, '')}`
+              : '尚未读取到安装来源'
           }
         >
           <span data-slot="updater-current-version">
@@ -331,23 +331,28 @@ export function UpdaterSettingsSection({ real = true, onChanged }: UpdaterSettin
         </SettingsRow>
         <SettingsRow
           label="更新通道"
-          description={`当前：${channelLabel(status.channel)}；默认通道：${channelLabel(status.defaultChannel)}。切换通道会重新检查，不会自动安装。`}
+          description={channelSwitchable
+            ? `当前：${channelLabel(status.channel)}；默认通道：${channelLabel(status.defaultChannel)}。切换通道会重新检查，不会自动安装。`
+            : `当前：${channelLabel(status.channel)}。本地链接开发安装模式下固定使用当前更新通道，打包安装后可切换。`}
         >
-          <div className="flex items-center gap-1" role="group" aria-label="更新通道">
-            {(['stable', 'next'] as const).map(channel => (
-              <Button
-                key={channel}
-                type="button"
-                size="xs"
-                variant={status.channel === channel ? 'default' : 'outline'}
-                aria-pressed={status.channel === channel}
-                data-slot={`updater-channel-${channel}`}
-                disabled={disableControls || !channelSwitchable}
-                onClick={() => void changeChannel(channel)}
-              >
-                {channel === 'stable' ? 'Stable' : 'Next'}
-              </Button>
-            ))}
+          <div className="flex flex-col items-end gap-1">
+            <div className="flex items-center gap-1" role="group" aria-label="更新通道">
+              {(['stable', 'next'] as const).map(channel => (
+                <Button
+                  key={channel}
+                  type="button"
+                  size="xs"
+                  variant={status.channel === channel ? 'default' : 'outline'}
+                  aria-pressed={status.channel === channel}
+                  data-slot={`updater-channel-${channel}`}
+                  title={!channelSwitchable ? '本地开发链接安装不支持在界面内切换更新通道' : '切换更新通道（不会自动安装）'}
+                  disabled={disableControls || !channelSwitchable}
+                  onClick={() => void changeChannel(channel)}
+                >
+                  {channel === 'stable' ? '稳定版' : '预览版'}
+                </Button>
+              ))}
+            </div>
           </div>
         </SettingsRow>
         <SettingsRow
@@ -703,7 +708,7 @@ export function UpdaterSettingsSection({ real = true, onChanged }: UpdaterSettin
       ) : null}
 
       <details className="text-xs text-muted-foreground">
-        <summary className="flex cursor-pointer items-center gap-1.5">
+        <summary className="flex min-h-6 cursor-pointer items-center gap-1.5">
           <ShieldCheckIcon aria-hidden className="size-3.5" />
           更新安全边界与手动恢复
         </summary>

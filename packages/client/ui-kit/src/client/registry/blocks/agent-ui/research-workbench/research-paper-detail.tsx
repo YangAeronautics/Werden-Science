@@ -271,7 +271,7 @@ function Reader({
                             : "hover:bg-muted/35"
                         )}
                       >
-                        <span className="text-right font-mono text-2xs text-muted-foreground/35 transition-colors tabular-nums group-hover/line:text-muted-foreground">
+                        <span className="text-right font-mono text-2xs text-muted-foreground transition-colors tabular-nums group-hover/line:text-muted-foreground">
                           {number}
                         </span>
                         <span

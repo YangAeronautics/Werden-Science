@@ -39,7 +39,7 @@
 [data-werden-ui] .wi-topic-manage { position: absolute; inset-inline-end: 12px; top: 50%; transform: translateY(-50%); color: var(--muted-foreground); }
 [data-werden-ui] .wi-topic-manage:is(:hover, :focus-visible) { color: var(--accent-foreground); }
 [data-werden-ui] .wi-topic-open, [data-werden-ui] .wi-box {
-  background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
+  background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px;
 }
 [data-werden-ui] .wi-topic-open {
   width: 100%; height: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; padding: 14px 16px; padding-inline-end: 5rem; text-align: left;
@@ -55,7 +55,7 @@
 [data-werden-ui] .wi-sources p { padding-block: 7px; }
 [data-werden-ui] .wi-error, [data-werden-ui] .wi-stack [role="alert"] { font-size: 13px; color: var(--destructive); }
 [data-werden-ui] .wi-browser { min-width: 0; container: archive / inline-size; }
-[data-werden-ui] .wi-columns { display: grid; grid-template-columns: minmax(0, 45%) minmax(0, 1fr); gap: 16px; align-items: start; }
+[data-werden-ui] .wi-columns { display: grid; grid-template-columns: minmax(340px, 1fr) minmax(0, 1.2fr); gap: 16px; align-items: start; }
 [data-werden-ui] .wi-list { max-height: min(70dvh, 820px); overflow-y: auto; overscroll-behavior: contain; padding: 0; gap: 12px; }
 [data-werden-ui] .wi-list form input { flex: 1 1 130px; }
 [data-werden-ui] .wi-filters summary { list-style: none; border: 0; padding: 0; cursor: pointer; }
@@ -63,7 +63,7 @@
 [data-werden-ui] .wi-filters[open] summary { margin-bottom: 8px; }
 [data-werden-ui] .wi-check { font-size: 13px; font-weight: 500; }
 [data-werden-ui] .wi-check input, [data-werden-ui] .wi-preview input[type="checkbox"] { accent-color: var(--primary); width: 16px; height: 16px; }
-[data-werden-ui] .wi-empty { display: grid; place-content: center; justify-items: center; gap: 8px; min-height: 190px; text-align: center; color: var(--muted-foreground); border: 1px dashed color-mix(in oklch, var(--border) 82%, transparent); border-radius: 14px; background: color-mix(in oklch, var(--card) 55%, transparent); }
+[data-werden-ui] .wi-empty { display: grid; place-content: center; justify-items: center; gap: 8px; min-height: 190px; text-align: center; color: var(--muted-foreground); border: 1px dashed color-mix(in oklch, var(--border) 82%, transparent); border-radius: var(--radius); background: transparent; }
 [data-werden-ui] .wi-empty strong { font-size: 14px; font-weight: 550; color: var(--foreground); }
 [data-werden-ui] .wi-empty span { font-size: 12.5px; }
 [data-werden-ui] .wi-preview pre { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 5px; font-size: 13px; }
@@ -101,7 +101,7 @@
 [data-werden-ui] .wi-field select { min-width: 0; padding: 8px; border: 1px solid var(--input); border-radius: 8px; }
 [data-werden-ui] .wi-fieldset { gap: 5px; }
 [data-werden-ui] .wi-fieldset > .wi-line { font-size: 13px; }
-[data-werden-ui] .wi-storage summary { font-size: 14px; font-weight: 550; }
+[data-werden-ui] .wi-storage summary { min-height: 24px; padding-block: 2px; font-size: 14px; font-weight: 550; }
 [data-werden-ui] .wi-storage code { white-space: pre-wrap; overflow-wrap: anywhere; padding: 8px; background: var(--muted); font-size: 12px; border-radius: 8px; }
 @container archive (max-width: 780px) {
   [data-werden-ui] .wi-columns { grid-template-columns: minmax(0, 1fr); }
@@ -256,7 +256,7 @@
 
 /* Split workspace: single hairline divider between list and preview, zero nested card frames. */
 [data-werden-ui] .wi-columns {
-  display: grid; grid-template-columns: minmax(0, 44%) minmax(0, 1fr); gap: 0; align-items: stretch;
+  display: grid; grid-template-columns: minmax(340px, 1fr) minmax(0, 1.2fr); gap: 0; align-items: stretch;
   border-top: 1px solid color-mix(in oklch, var(--border) 75%, transparent);
 }
 [data-werden-ui] .wi-list {
@@ -285,10 +285,10 @@
   position: sticky; top: 0; z-index: 2;
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 6px 6px 5px; border-bottom: 1px solid color-mix(in oklch, var(--border) 65%, transparent);
-  background: var(--card);
+  background: var(--background);
   font-size: 11.5px; font-weight: 500; color: var(--muted-foreground);
 }
-[data-werden-ui] .wi-history-count { font-variant-numeric: tabular-nums; opacity: .75; }
+[data-werden-ui] .wi-history-count { font-variant-numeric: tabular-nums; }
 [data-werden-ui] .wi-history-row {
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
   border-radius: 8px; transition: background-color .12s ease;
@@ -337,7 +337,7 @@
   font-variant-numeric: tabular-nums;
 }
 [data-werden-ui] .wi-history-ago { font-size: 11.5px; color: var(--muted-foreground); white-space: nowrap; }
-[data-werden-ui] .wi-history-time { font-size: 10.5px; color: var(--muted-foreground); opacity: .68; white-space: nowrap; }
+[data-werden-ui] .wi-history-time { font-size: 11px; color: var(--muted-foreground); white-space: nowrap; }
 [data-werden-ui] .wi-history-flag {
   flex: none; padding: 0 5px; border-radius: 999px; font-size: 10px; line-height: 16px;
   background: color-mix(in oklch, var(--warning, var(--muted-foreground)) 14%, transparent);
@@ -364,7 +364,7 @@
 [data-werden-ui] .wi-reader-rail {
   display: grid; align-content: start; gap: 2px; padding-inline-end: 8px;
   border-inline-end: 1px solid color-mix(in oklch, var(--border) 65%, transparent);
-  max-height: min(46dvh, 490px); overflow-y: auto;
+  max-height: min(58dvh, 680px); overflow-y: auto;
 }
 [data-werden-ui] .wi-reader-tab {
   height: 26px; padding-inline: 7px; border: 0; border-radius: 6px; background: transparent;
@@ -374,7 +374,7 @@
 [data-werden-ui] .wi-reader-tab:hover { background: color-mix(in oklch, var(--accent) 45%, transparent); color: var(--accent-foreground); }
 [data-werden-ui] .wi-reader-tab[data-on] { background: color-mix(in oklch, var(--accent) 75%, transparent); color: var(--foreground); font-weight: 500; }
 [data-werden-ui] .wi-reader-body {
-  min-width: 0; max-height: min(46dvh, 490px); overflow-y: auto; overscroll-behavior: contain;
+  min-width: 0; max-height: min(58dvh, 680px); overflow-y: auto; overscroll-behavior: contain;
   padding-inline-end: 4px; display: grid; gap: 14px; align-content: start;
 }
 [data-werden-ui] .wi-reader-turn { display: grid; gap: 8px; scroll-margin-top: 6px; }
@@ -393,7 +393,7 @@
   margin: 0; font-family: inherit; font-size: 13px; line-height: 1.65;
   white-space: pre-wrap; overflow-wrap: anywhere; color: var(--foreground);
 }
-[data-werden-ui] .wi-reader-note { font-size: 11px; color: var(--muted-foreground); padding-top: 4px; }
+[data-werden-ui] .wi-reader-note { font-size: 12px; color: var(--muted-foreground); padding-top: 4px; }
 [data-werden-ui] .wi-reader-more { justify-self: start; }
 
 /* Single pinned bottom bar: pager on left, modal confirm/cancel on right. */
@@ -434,3 +434,22 @@
 [data-werden-ui] [data-tone="3"] { --brand-tone: var(--chart-3); }
 [data-werden-ui] [data-tone="4"] { --brand-tone: var(--chart-4); }
 [data-werden-ui] [data-tone="5"] { --brand-tone: var(--chart-5); }
+
+/* Compact session-library chrome: one header row + one filter row, semantic radius. */
+[data-werden-ui] .wi-library { gap: 10px; }
+[data-werden-ui] .wi-heading.wi-library-header { margin-bottom: 2px; padding: 2px 0; gap: 12px; }
+[data-werden-ui] .wi-library-header .wi-library-title { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; letter-spacing: -0.01em; }
+[data-werden-ui] .wi-library-back { border-radius: var(--radius); }
+[data-werden-ui] .wi-segmented {
+  display: inline-flex; flex: none; align-items: center; gap: 2px; height: 28px; padding: 2px;
+  border: 1px solid color-mix(in oklch, var(--border) 70%, transparent); border-radius: var(--radius); background: color-mix(in oklch, var(--foreground) 6%, transparent);
+}
+[data-werden-ui] .wi-segmented > button {
+  height: 22px; padding-inline: 9px; border: 0; border-radius: calc(var(--radius) - 2px); background: transparent;
+  font-size: 12px; font-weight: 500; color: var(--muted-foreground); white-space: nowrap;
+}
+[data-werden-ui] .wi-segmented > button:hover { color: var(--foreground); }
+[data-werden-ui] .wi-segmented > button[aria-pressed="true"] { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px color-mix(in oklch, var(--foreground) 10%, transparent); }
+[data-werden-ui] .wi-toolbar-count { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+[data-werden-ui] .wi-library .wi-list, [data-werden-ui] .wi-library .wi-right { max-height: min(66dvh, 720px); }
+[data-werden-ui] .wi-frame[data-screen="library"] > main.wi-wide { max-width: none; width: 100%; padding: 10px 16px 16px; }

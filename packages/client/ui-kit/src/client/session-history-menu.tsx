@@ -21,6 +21,7 @@ export function SessionHistoryMenu({
   onOpen,
   onOpenSupervisor,
   onCreate,
+  compact = false,
 }: {
   sessions: readonly SessionHistoryRow[]
   activeSessionId?: string | undefined
@@ -28,6 +29,8 @@ export function SessionHistoryMenu({
   onOpen: (sessionId: string) => void
   onOpenSupervisor?: (() => void) | undefined
   onCreate: () => void
+  /** 顶栏紧凑模式：仅图标 + 无障碍标签，避免与正文「会话历史」标题重复及窄屏压字。 */
+  compact?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const supervisorRow = sessions.find(row => row.presetId === SUPERVISOR_PRESET_ID)
@@ -40,14 +43,15 @@ export function SessionHistoryMenu({
         <Button
           type="button"
           variant="ghost"
-          size="sm"
+          size={compact ? 'icon-sm' : 'sm'}
+          className={compact ? 'size-7 text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground' : undefined}
           data-slot="research-session-history"
           data-active-session={activeSessionId ?? ''}
           aria-label="会话历史"
           title="会话历史"
         >
           <HistoryIcon aria-hidden />
-          会话历史
+          {compact ? <span className="sr-only">会话历史</span> : '会话历史'}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" sideOffset={8} className="w-72 rounded-2xl p-1.5">

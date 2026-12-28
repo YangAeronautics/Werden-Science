@@ -73,6 +73,35 @@ describe('PreferencesStore & topic-to-node binding upgrade', () => {
     }
   })
 
+  it('keeps appearance to nine skins × light/dark and retires the frame-mode field', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'werden-prefs-appearance-'))
+    try {
+      const prefsPath = join(dir, 'preferences.json')
+      const profilePath = join(dir, 'profile.json')
+      const store = new PreferencesStore(prefsPath, profilePath)
+
+      expect(store.getPreferences()).toMatchObject({ skin: 'studio', colorMode: 'system' })
+      expect(store.getPreferences()).not.toHaveProperty('frameMode')
+
+      // A file saved by a release that still had frame modes stays readable; the retired key is dropped
+      // on read and the next save rewrites the document without it.
+      writeFileSync(prefsPath, JSON.stringify({ skin: 'caffeine', colorMode: 'dark', frameMode: 'charcoal' }), 'utf8')
+      expect(store.getPreferences()).toMatchObject({ skin: 'caffeine', colorMode: 'dark' })
+      expect(store.getPreferences()).not.toHaveProperty('frameMode')
+      const next = store.putPreferences({ skin: 'ocean', colorMode: 'light' })
+      expect(next).toMatchObject({ skin: 'ocean', colorMode: 'light' })
+      expect(JSON.parse(readFileSync(prefsPath, 'utf8'))).not.toHaveProperty('frameMode')
+      expect(new PreferencesStore(prefsPath, profilePath).getPreferences().skin).toBe('ocean')
+
+      expect(() => store.putPreferences({ skin: 'neon' })).toThrowError(/无效字段/)
+      expect(() => store.putPreferences({ colorMode: 'sepia' })).toThrowError(/无效字段/)
+      // Writers may no longer set the retired axis.
+      expect(() => store.putPreferences({ frameMode: 'deep-frame' })).toThrowError(/无效字段/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('validates the extended research control panel fields and persists the profile institution', () => {
     const dir = mkdtempSync(join(tmpdir(), 'werden-prefs-extended-'))
     try {

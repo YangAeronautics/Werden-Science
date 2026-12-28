@@ -333,14 +333,21 @@ function PackageDownloadRow({ id, data }: { id: PackageId; data: ModelSettingsDa
           {PACKAGE_LABEL[id].title}
           <span className="text-xs text-muted-foreground">{PACKAGE_LABEL[id].size}</span>
           {pkg ? <Badge variant="outline">{PACKAGE_STATE_TEXT[pkg.status]}</Badge> : null}
-          {pkg?.verified ? <Badge variant="secondary">SHA-256 已校验</Badge> : null}
+          {pkg?.verified ? <Badge variant="secondary">完整性已校验</Badge> : null}
         </span>
       }
       description={
-        pkg
+        pkg?.status === "ready"
+          ? pkg.reason ?? "模型文件已就绪，可直接使用"
+          : pkg
           ? [
-              pkg.received !== undefined ? mb(pkg.received) : undefined,
-              pkg.total !== undefined ? `/ ${mb(pkg.total)}` : undefined,
+              pkg.received !== undefined && pkg.total !== undefined
+                ? `已下载 ${mb(pkg.received)} / 共 ${mb(pkg.total)}`
+                : pkg.received !== undefined
+                  ? `已下载 ${mb(pkg.received)}`
+                  : pkg.total !== undefined
+                    ? `共 ${mb(pkg.total)}`
+                    : undefined,
               pkg.bytesPerSecond !== undefined ? `${mb(pkg.bytesPerSecond)}/s` : undefined,
               pkg.reason,
             ]
@@ -433,7 +440,7 @@ export function ModelRoutingSettings({
       )}
 
       <div className="flex flex-col gap-2">
-        <SectionLabel>对话与任务模型路由</SectionLabel>
+        <SectionLabel>默认模型与推理档位</SectionLabel>
         <SettingsCard>
           <SettingsRow
             label="默认对话模型"
@@ -461,7 +468,7 @@ export function ModelRoutingSettings({
               <SegmentedSetting
                 ariaLabel="推理深度"
                 value={data.reasoningEffort ?? data.reasoningEfforts[0]?.id}
-                options={data.reasoningEfforts.map((effort) => ({ id: effort.id, label: effort.name }))}
+                options={data.reasoningEfforts.map((effort) => ({ id: effort.id, label: ({ Off: '关闭', Low: '低', Medium: '中', High: '高', Max: '极高', Xhigh: '极高', XHigh: '极高' } as Record<string, string>)[effort.name] ?? effort.name }))}
                 disabled={!data.onReasoningEffort}
                 onChange={(effort) => {
                   // 乐观回填与失败回滚都在宿主写入器里；这里只收口 Promise，避免未处理的 rejection。
@@ -472,24 +479,24 @@ export function ModelRoutingSettings({
           ) : null}
           <SettingsRow
             label="深度推演与审计模型（暂未启用）"
-            description="这些设置尚未接入任务执行路由。"
+            description="这些设置尚未接入任务执行路由，当前统一使用上方默认对话模型。"
           >
             <ModelPicker
               models={models}
               value=""
-              placeholder="暂不可配置"
+              placeholder="暂未接入路由"
               disabled
               onSelect={() => undefined}
             />
           </SettingsRow>
           <SettingsRow
             label="快速后台整理模型（暂未启用）"
-            description="这些设置尚未接入任务执行路由。"
+            description="这些设置尚未接入任务执行路由，当前统一使用上方默认对话模型。"
           >
             <ModelPicker
               models={models}
               value=""
-              placeholder="暂不可配置"
+              placeholder="暂未接入路由"
               disabled
               onSelect={() => undefined}
             />
@@ -792,11 +799,17 @@ export function EngineSettings({
               </CollapsibleContent>
             </SettingsRow>
           </Collapsible>
-          <p className="py-2 pe-5 text-xs/relaxed text-muted-foreground">
-            主通道是 MinerU 云端。缺凭据、401、429、超时或云端不可用时，降级为 PDF.js 纯文本
-            （pdfjs-basic · quality=text-only · 精度 page），作业进入 degraded 而不是 failed，
-            稳定原因为 MINERU_NOT_CONFIGURED / MINERU_AUTH / MINERU_QUOTA / MINERU_TIMEOUT。
-          </p>
+          <div className="space-y-1.5 py-2 pe-5 text-xs/relaxed text-muted-foreground">
+            <p>优先使用 MinerU 云端解析；未配置密钥或云端不可用（超时、额度用完等）时，会自动改用本地纯文本解析，此时解析精度会降低，任务不会直接判为失败，导入队列里会标出具体原因。</p>
+            <details className="text-2xs">
+              <summary className="min-h-6 cursor-pointer py-1">技术细节与降级原因码</summary>
+              <p>
+                解析会降级为 PDF.js 纯文本，降级原因写入入库队列。主通道是 MinerU 云端。缺凭据、401、429、超时或云端不可用时，降级为 PDF.js 纯文本
+                （pdfjs-basic · quality=text-only · 精度 page），作业进入 degraded 而不是 failed，
+                稳定原因为 MINERU_NOT_CONFIGURED / MINERU_AUTH / MINERU_QUOTA / MINERU_TIMEOUT。
+              </p>
+            </details>
+          </div>
         </SettingsCard>
       </div>
 

@@ -27,6 +27,8 @@ const UI_KIT_TOKENS_REL = 'packages/client/ui-kit/src/client/werden-tokens.css'
 const UI_KIT_THEMES_REL = 'packages/client/ui-kit/src/client/registry/styles/agent-ui-themes.css'
 /** Motion classes synced from the Agent-UI preview page (`registry-web/app/globals.css` §5). */
 const UI_KIT_MOTION_REL = 'packages/client/ui-kit/src/client/registry/styles/agent-ui-motion.css'
+/** Cross-shell token harmony (forum mapping, stage surface, icon stroke) (appended last so they win specificity ties). */
+const UI_KIT_CROSS_SHELL_REL = 'packages/client/ui-kit/src/client/registry/styles/research-cross-shell.css'
 
 /** Host-provided modules the shell has historically exposed beyond the gate's seed list. */
 const EXTRA_PLATFORM_EXTERNALS = [
@@ -241,9 +243,13 @@ export async function buildClientBundles(rootDir = ROOT_DIR) {
     }
 
     const classNames = collectClassNames(pkgDir)
-    const tokenCss = [readThemesCss(rootDir, pkgDir), readTokenCss(rootDir, pkgDir), readMotionCss(rootDir, pkgDir)]
-      .filter(Boolean)
-      .join('\n')
+    const crossShellCss = join(rootDir, UI_KIT_CROSS_SHELL_REL)
+    const tokenCss = [
+      readThemesCss(rootDir, pkgDir),
+      readTokenCss(rootDir, pkgDir),
+      readMotionCss(rootDir, pkgDir),
+      existsSync(crossShellCss) ? readFileSync(crossShellCss, 'utf8') : '',
+    ].filter(Boolean).join('\n')
     const scoped =
       classNames.length > 0
         ? await compileScopedUtilities({ classNames, tokenCss })

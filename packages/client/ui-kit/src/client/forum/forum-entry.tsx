@@ -31,6 +31,7 @@ export function ForumEntry({ onLogin, onLogout, registrationEnabled, onRegister,
   const replay = fixture !== undefined && fixture !== null
   const [probe, setProbe] = useState<'loading' | 'ready' | 'unavailable'>(replay ? 'ready' : 'loading')
   const [tick, setTick] = useState(0)
+  const [retried, setRetried] = useState(false)
 
   useEffect(() => {
     if (replay) {
@@ -51,16 +52,28 @@ export function ForumEntry({ onLogin, onLogout, registrationEnabled, onRegister,
 
   if (probe === 'loading') {
     return (
-      <div data-werden-ui="" data-slot="forum-shell" data-forum-state="loading" className="forum-shell-unavailable">
+      <div data-slot="forum-shell" data-forum-state="loading" className="forum-shell-unavailable">
         <ForumSkeleton kind="list" />
       </div>
     )
   }
   if (probe === 'unavailable') {
-    return <ForumUnavailable onRetry={() => setTick(value => value + 1)} />
+    return (
+      <div className="flex h-full min-h-full w-full flex-col bg-background text-foreground">
+        <div className="min-h-0 flex-1">
+          <ForumUnavailable onRetry={() => { setRetried(true); setTick(value => value + 1) }} />
+        </div>
+        {retried ? (
+          <p role="status" className="mx-auto mb-6 max-w-lg rounded-lg border border-warning/40 bg-warning/10 px-4 py-2.5 text-center text-xs text-foreground">
+            刚才重新检测后仍不可用：通常是社区服务插件尚未在宿主中启用，可在 DSH 插件管理页开启后再试。
+          </p>
+        ) : null}
+      </div>
+    )
   }
   return (
     <ForumShell
+      embedded
       now={now}
       fixture={fixture}
       onLogin={onLogin}

@@ -173,7 +173,7 @@ function CodeBlockContent({
 }
 
 const codeBlockLineVariants = cva(
-  "relative -mx-4 block min-h-[1.5em] px-4 group-data-[size=sm]/code-block:-mx-3 group-data-[size=sm]/code-block:px-3 in-data-[numbered]:col-span-2 in-data-[numbered]:grid in-data-[numbered]:grid-cols-subgrid in-data-[numbered]:gap-x-3 in-data-[numbered]:[counter-increment:line] in-data-[numbered]:before:min-w-6 in-data-[numbered]:before:text-end in-data-[numbered]:before:text-muted-foreground/60 in-data-[numbered]:before:content-[counter(line)] in-data-[numbered]:before:select-none",
+  "relative -mx-4 block min-h-[1.5em] px-4 group-data-[size=sm]/code-block:-mx-3 group-data-[size=sm]/code-block:px-3 in-data-[numbered]:col-span-2 in-data-[numbered]:grid in-data-[numbered]:grid-cols-subgrid in-data-[numbered]:gap-x-3 in-data-[numbered]:[counter-increment:line] in-data-[numbered]:before:min-w-6 in-data-[numbered]:before:text-end in-data-[numbered]:before:text-muted-foreground in-data-[numbered]:before:content-[counter(line)] in-data-[numbered]:before:select-none",
   {
     variants: {
       variant: {

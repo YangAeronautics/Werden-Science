@@ -233,7 +233,7 @@ function Trend({ data, series, metric, chart, onSelect }: {
   )
 }
 
-const columns = { runs: "运行", tokens: "Token", cost: "费用", duration: "平均耗时", ttft: "首字", speed: "速度" }
+const columns = { runs: "运行", tokens: "Token", cost: "费用", duration: "平均耗时", ttft: "首字耗时", speed: "生成速度" }
 type Column = keyof typeof columns
 const columnKeys = Object.keys(columns) as Column[]
 const tableGroups = { agent: "按智能体", model: "按模型" }

@@ -246,7 +246,7 @@ describe('课题整理', () => {
     await click('允许本机只读访问')
     await type('搜索会话', '仅在请求体'); await click('搜索')
     expect(calls.some(call => call.route.includes('仅在请求体'))).toBe(false)
-    expect(calls.at(-1)?.body).toMatchObject({ query: '仅在请求体' })
+    expect(calls.filter(call => call.route === 'source-catalog/search').at(-1)?.body).toMatchObject({ query: '仅在请求体' })
     await click(source.title)
     expect(host.textContent).toContain('现场记录')
     await click(`选择 ${source.title}`); await click('下一页'); await click(other.title); await click(`选择 ${other.title}`)
@@ -321,7 +321,7 @@ describe('课题整理', () => {
       expect(option).toBeDefined()
       option!.click()
     })
-    expect(calls.at(-1)?.body).toMatchObject({ source: 'codex' })
+    expect(calls.filter(call => call.route === 'source-catalog/search').at(-1)?.body).toMatchObject({ source: 'codex' })
     expect(host.querySelector('[role="listbox"]')).toBeNull()
     // SessionReader renders plain literal text inside <pre> without Markdown backslash escaping.
     await click(dshSource.title)

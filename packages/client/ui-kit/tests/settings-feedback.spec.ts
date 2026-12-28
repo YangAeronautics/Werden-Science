@@ -86,7 +86,7 @@ describe('settings copy + recheck feedback', () => {
     )
 
     const chips = [...view.host.querySelectorAll<HTMLButtonElement>('button[aria-label^="复制"]')]
-    expect(chips).toHaveLength(5)
+    expect(chips).toHaveLength(1)
 
     for (const chip of chips) {
       const label = chip.getAttribute('aria-label') ?? ''
@@ -99,7 +99,8 @@ describe('settings copy + recheck feedback', () => {
       expect(region!.textContent, label).toContain('已复制')
       expect(region!.textContent).not.toContain('无法复制')
     }
-    expect(writeText).toHaveBeenCalledTimes(5)
+    expect(writeText).toHaveBeenCalledTimes(1)
+    expect(writeText).toHaveBeenCalledWith('/tmp/werden-science-root')
 
     await view.unmount()
     expect(document.querySelector('[data-slot="research-settings-flash"]')).toBeNull()

@@ -113,6 +113,13 @@ function chat(route: string, init: RequestInit | undefined, artifacts: { address
   if (route === 'models') return Response.json({ groups: [], routableProviders: [], default: null })
 }
 const card = (name: string) => [...stage.querySelectorAll('button')].find(b => b.textContent?.includes(name))
+async function selectPreset(name: string) {
+  await act(async () => {
+    const trigger = stage.querySelector<HTMLButtonElement>('[data-slot="research-agent-select-trigger"]')
+    if (trigger && trigger.getAttribute('data-state') !== 'open') trigger.click()
+  })
+  await click(card(name))
+}
 
 describe('scoped Object right panel', () => {
   it.each([true, false])('moves only secondary file notices below a rendered preview (preview=%s)', async available => {
@@ -213,7 +220,7 @@ describe('scoped Object right panel', () => {
         { id: 'werden-experiment', name: '实验分身', role: '实验', kind: 'specialist', description: '实验' },
       ],
     })
-    await click(card('实验分身'))
+    await selectPreset('实验分身')
     await startChat()
     await click(card('实验稿'))
     expect(scope()?.textContent).toContain('真实稿 1')
@@ -304,7 +311,7 @@ describe('scoped Object right panel', () => {
         { id: 'werden-experiment', name: '实验分身', role: '实验', kind: 'specialist', description: '实验' },
       ],
     })
-    await click(card('实验分身'))
+    await selectPreset('实验分身')
     await startChat()
     await click(card('查看实验一'))
     expect(scope()?.textContent).toContain('等待在对话中确认')

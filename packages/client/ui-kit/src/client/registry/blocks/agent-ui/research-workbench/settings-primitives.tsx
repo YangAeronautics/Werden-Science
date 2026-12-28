@@ -145,7 +145,7 @@ export function SegmentedSetting<T extends string>({
   return (
     <span
       className={cn(
-        "inline-flex w-fit rounded-lg bg-background p-0.5",
+        "inline-flex w-fit",
         disabled && "pointer-events-none opacity-60"
       )}
     >
@@ -247,11 +247,14 @@ export function PathCopyChip({
   value,
   label,
   onCopyResult,
+  copyable = true,
 }: {
   value: string
   label: string
   /** Reports the clipboard outcome so the surrounding page can show an aria-live message. */
   onCopyResult?: ((copied: boolean) => void) | undefined
+  /** False renders a plain read-only structure label without copying placeholder text. */
+  copyable?: boolean
 }) {
   const [copyFeedback, setCopyFeedback] = React.useState<"copied" | "unavailable" | null>(null)
   React.useEffect(() => {
@@ -278,16 +281,18 @@ export function PathCopyChip({
   return (
     <span className="inline-flex max-w-full items-center gap-1 rounded-lg border border-border/80 bg-background py-1 ps-2.5 pe-1">
       <code className="min-w-0 truncate font-mono text-xs text-foreground">{value}</code>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
-        aria-label={`复制${label}`}
-        title={copyFeedback === "unavailable" ? "无法写入剪贴板，请手动复制" : `复制${label}`}
-        onClick={() => void copy()}
-      >
-        {copyFeedback === "copied" ? <CheckIcon aria-hidden className="text-success" /> : <CopyIcon aria-hidden />}
-      </Button>
+      {copyable ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label={`复制${label}`}
+          title={copyFeedback === "unavailable" ? "无法写入剪贴板，请手动复制" : `复制${label}`}
+          onClick={() => void copy()}
+        >
+          {copyFeedback === "copied" ? <CheckIcon aria-hidden className="text-success" /> : <CopyIcon aria-hidden />}
+        </Button>
+      ) : null}
       <span role="status" className="sr-only">
         {copyFeedback === "copied" ? `已复制${label}` : null}
         {copyFeedback === "unavailable" ? "无法写入剪贴板，请手动复制" : null}

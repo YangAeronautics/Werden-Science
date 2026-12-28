@@ -8,6 +8,7 @@ import { build } from 'esbuild'
 import { load } from 'js-yaml'
 import { resolveExternals } from './build-client-bundles.mjs'
 import { FORBIDDEN_SHIPPED_MARKERS, cleanRoomClientPlugins } from './ui-clean-room.mjs'
+import { tarCommand } from './release-preflight.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
 const UI = 'packages/client/ui-kit'
@@ -177,7 +178,7 @@ async function main(args) {
   if (mode === '--write') writeFileSync(join(DIR, NOTICES), inv.notices, 'utf8')
   checkNotices(inv.notices, text(join(DIR, NOTICES)))
   if (mode === '--tarball') {
-    const read = member => execFileSync('tar', ['-xOf', resolve(file), `package/${member}`], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+    const read = member => execFileSync(tarCommand(), ['-xOf', resolve(file), `package/${member}`], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
     checkArchive(read, { ...inv, derivations, assetLicenses })
   }
   console.error(`ui-kit ${mode}: ${inv.rows.length} embedded packages; ${inv.rows.reduce((n, row) => n + row.documents.length, 0)} documents; notices sha256=${sha(inv.notices)}. Not a rights clearance.`)

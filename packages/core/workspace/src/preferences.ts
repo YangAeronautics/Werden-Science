@@ -22,7 +22,7 @@ const oneOf = (...values: string[]) => (v: unknown) => typeof v === 'string' && 
 const modelSelection = (v: unknown) => normalizeKnowledgeModelSelection(v) !== undefined
 type Rules<T> = { [K in keyof T]-?: (v: unknown) => boolean }
 const preferences: Rules<BridgePreferences> = {
-  skin: oneOf('studio', 'caffeine', 'mono'), colorMode: oneOf('system', 'light', 'dark'), density: oneOf('default', 'compact', 'comfortable'),
+  skin: oneOf('studio', 'caffeine', 'mono', 'aurora', 'carbon', 'ember', 'forest', 'ocean', 'sakura'), colorMode: oneOf('system', 'light', 'dark'), density: oneOf('default', 'compact', 'comfortable'),
   autoIngest: bool, allowCloudUpload: bool, mineruChannel: oneOf('auto', 'local', 'cloud', 'text-only'),
   digupDownloadSource: oneOf('huggingface', 'hf-mirror', 'local'),
   localMineruCommand: text, pythonCommand: text, scholarMailto: text,

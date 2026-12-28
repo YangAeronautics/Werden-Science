@@ -14,6 +14,7 @@ import type {
   PackageStatus,
 } from './registry/blocks/agent-ui/research-workbench/library-contract.ts'
 import type { ResearchExperimentEntry, ResearchTextMaterialEntry } from './registry/blocks/agent-ui/research-workbench/research-types.ts'
+import { cleanQuoteText } from './text-cleaning.ts'
 
 type KnowledgeState = {
   domainKnowledgeAutoExtract?: boolean
@@ -554,8 +555,18 @@ export function useLibraryEngines(options: Options) {
   } : undefined
   const libraryData = {
     loading, feedback: queueError || (!ingest && queue ? '入库服务未启用。' : ''), ...(ingest ? { ingest } : {}),
-    sentences: (options.textMaterials ?? []).map(entry => ({ id: entry.entryId, text: entry.zhTranslation?.trim() && entry.zhTranslation.trim() !== entry.originalText.trim() && !entry.zhTranslation.includes('未配置翻译模型')
-      ? `${entry.zhTranslation.trim()} ｜ 原文：${entry.originalText}` : entry.originalText, source: entry.paperTitle || entry.paperId, section: entry.sectionTag, intent: entry.intentTag })),
+    sentences: (options.textMaterials ?? []).map(entry => {
+      const translation = entry.zhTranslation?.trim()
+      const hasTranslation = Boolean(translation) && translation !== entry.originalText.trim() && !translation!.includes('未配置翻译模型')
+      return {
+        id: entry.entryId,
+        text: cleanQuoteText(entry.originalText),
+        ...(hasTranslation ? { translation: cleanQuoteText(translation!) } : {}),
+        source: entry.paperTitle || entry.paperId,
+        section: entry.sectionTag,
+        intent: entry.intentTag,
+      }
+    }),
     experiments: (options.experiments ?? []).map(entry => ({ id: entry.entryId, title: entry.methodName || entry.taskDomain, source: entry.paperTitle || entry.paperId,
       value: entry.metrics.map(metric => `${metric.metricName} ${metric.value}${metric.unit ?? ''}`).join(' · ') })),
     ...(options.onOpenSentence ? { onOpenSentence: options.onOpenSentence } : {}),

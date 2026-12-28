@@ -1,6 +1,7 @@
 import type { SourceRef } from '@werden-science/dsh-contracts'
 import { AgentMark } from '../registry/ui/agent-mark.tsx'
 import { brandIdFor, clientLabel } from './shared.tsx'
+import { cleanSessionTitle } from '../text-cleaning.ts'
 
 /** Deterministic, dependency-free relative time for an archived record. */
 function relative(at: number | undefined, now: number) {
@@ -85,7 +86,7 @@ export function HistoryList({ items, activeId, picked, linked, onActivate, onTog
               <AgentMark brand={brandIdFor(item.source)} size="xs" decorative />
             </span>
             <span className="wi-history-body">
-              <span className="wi-history-title">{item.title}</span>
+              <span className="wi-history-title" title={item.title}>{cleanSessionTitle(item.title)}</span>
               <span className="wi-history-meta">
                 <span className="wi-history-client">{name}</span>
                 {item.directory && <>
@@ -96,11 +97,10 @@ export function HistoryList({ items, activeId, picked, linked, onActivate, onTog
               </span>
             </span>
             <span className="wi-history-when" title={time ? `${section.label} ${time}` : undefined}>
-              <span className="wi-history-ago">{ago || time}</span>
-              {ago && time && <span className="wi-history-time">{time}</span>}
+              <span className="wi-history-time">{time || ago}</span>
             </span>
           </button>
-          <label className="wi-history-pick" title={fixed ? '已关联' : chosen ? '已选择' : '加入选择'}>
+          <label className="wi-history-pick" title={fixed ? '已关联' : chosen ? '已选择' : '勾选以加入本次资料整理'}>
             <input type="checkbox" disabled={fixed || (!item.readable && !chosen)} checked={fixed || chosen}
               aria-label={`选择 ${item.title}`} onChange={() => onToggle(item)} />
           </label>

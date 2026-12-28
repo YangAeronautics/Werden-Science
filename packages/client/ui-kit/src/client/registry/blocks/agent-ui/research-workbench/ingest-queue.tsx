@@ -184,8 +184,8 @@ export function IngestStatusPill({
       ? `整理 ${ingest.done}/${ingest.total}`
       : ingest.paused
         ? `已暂停 ${ingest.done}/${ingest.total}`
-        : modeShort
-    : modeShort
+        : `解析与检索`
+    : `解析与检索`
 
   return (
     <Popover>
@@ -193,7 +193,7 @@ export function IngestStatusPill({
         <button
           type="button"
           data-slot="ingest-status-pill"
-          title={retrieval.degraded ? retrieval.reason : "查看后台解析队列与检索状态"}
+          title={retrieval.degraded ? retrieval.reason : `当前检索方式：${modeShort} · 点击查看后台解析队列与检索状态`}
           className={cn(
             "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
             retrieval.degraded

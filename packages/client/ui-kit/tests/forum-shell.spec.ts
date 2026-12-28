@@ -68,7 +68,7 @@ describe('ForumShell (fixture replay) — F1 read-only shell', () => {
     expect(shell!.getAttribute('data-werden-ui')).toBe('')
     expect(shell!.getAttribute('data-forum-state')).toBe('ready')
     expect(shell!.getAttribute('data-forum-fixture')).toBe('fixture-20261227')
-    expect(shell!.getAttribute('data-forum-theme')).toBe('paper')
+    expect(shell!.getAttribute('data-forum-theme')).toBe('workbench')
 
     expect(q('[data-slot="forum-screen"]')!.getAttribute('data-screen')).toBe('list')
     for (const slot of ['forum-header', 'forum-header-brand', 'forum-header-search', 'forum-header-actions', 'forum-header-user', 'forum-welcome', 'forum-toolbar', 'forum-sort', 'forum-mark-all-read', 'forum-sidebar', 'forum-new-discussion', 'forum-tag-nav', 'forum-discussion-list', 'forum-discussion-card', 'forum-load-more']) {
@@ -318,8 +318,7 @@ describe('ForumShell (fixture replay) — F1 read-only shell', () => {
 
     await mount(React.createElement(ForumUnavailable))
     expect(q('[data-slot="forum-unavailable"]')).not.toBeNull()
-    expect(container.textContent).toContain('社区论坛组件未启用')
-    expect(container.textContent).toContain('werden-forum')
+    expect(container.textContent).toContain('社区论坛暂未开放')
   })
 
   it('forwards shell navigation into the social slots (notification → discussion, UserCard → profile)', async () => {
@@ -377,6 +376,8 @@ describe('ForumEntry — workbench forumView adapter', () => {
     })
     expect(q('[data-slot="forum-shell"]')).not.toBeNull()
     expect(q('[data-slot="forum-shell"]')?.getAttribute('data-forum-state')).toBe('empty')
+    // Embedded inside workbench root: inherit workbench [data-werden-ui] tokens instead of nesting a duplicate root.
+    expect(q('[data-slot="forum-shell"]')?.hasAttribute('data-werden-ui')).toBe(false)
     expect(q('[data-slot="forum-header-login"]')).not.toBeNull()
     expect(fetchStub.mock.calls.filter(call => String(call[0]).endsWith('/forum/bootstrap'))).toHaveLength(2)
   })
@@ -426,7 +427,7 @@ describe('ForumEntry — workbench forumView adapter', () => {
       await new Promise(resolve => setTimeout(resolve, 20))
     })
     expect(q('[data-slot="forum-unavailable"]')).not.toBeNull()
-    expect(container.textContent).toContain('社区论坛组件未启用')
+    expect(container.textContent).toContain('社区论坛暂未开放')
     expect(fetchStub).toHaveBeenCalledTimes(1)
     // Retry re-probes once (and still fails quietly).
     await click(all('[data-slot="forum-unavailable"] button')[0] ?? null)

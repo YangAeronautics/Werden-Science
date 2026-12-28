@@ -83,7 +83,7 @@
 
 - 同一组件两种形态：`embedded` 为内联屏；否则是域内模态（`open` / `onOpenChange`，Esc 与背板关闭，`absolute inset-0`）。
 - 三组六页签：`profile`（研究者档案）、`appearance`（外观与阅读）｜`workflow`（科研偏好与严谨度）、`models`（只列 DSH 当前可用模型；无可用模型时引导至 DSH 设置页）、`engines`（文献解析与检索）｜`storage`（数据仓与环境诊断）。插件可经 `settingsSections` 追加「扩展设置」页签。
-- 皮肤（Studio / Caffeine / Mono）与明暗（跟随宿主 / 浅色 / 深色）是两个维度；`colorMode: 'system'` 由工作台按宿主色板解析。
+- 外观只有两个维度：皮肤（9 套，`ResearchSkin`）与明暗（跟随宿主 / 浅色 / 深色，`ResearchColorMode`）；`colorMode: 'system'` 由工作台按宿主色板解析（`resolveColorMode`）。已下线的框架模式（`frameMode` / `data-frame-mode`）不得恢复，旧偏好文件中的该字段读取时丢弃。
 - `storage` 页签消费真实 `diagnostics`：只有后端能修的动作才画按钮，未启用的子组件不出现对应行；**不再有只读的「智能体与预设」页签**，默认起步分身归 `workflow`。
 - **不调用 `useThemeConfig`**；**不写 `document.body`**，**不锁宿主滚动**。改动只经回调交给宿主桥。
 - `data-slot="research-settings"`；模态背板 `research-settings-backdrop`；共享组合件见 `settings-primitives.tsx`。

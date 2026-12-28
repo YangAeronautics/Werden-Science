@@ -58,6 +58,8 @@ export interface ForumShellProps {
   /** F3 slots (social & notifications). */
   readonly social?: ForumSocialSlots | undefined
   readonly initialScreen?: ForumScreen | undefined
+  /** Mounted inside an existing workbench `[data-werden-ui]` root; omit duplicate root to inherit workbench theme tokens. */
+  readonly embedded?: boolean | undefined
 }
 
 interface BootstrapState {
@@ -134,7 +136,7 @@ function fixtureList(fixture: ForumFixture, screen: ForumScreen, limit: number):
  * it owns its scrolling and screens; all data comes from the owner-only bridge
  * (`forumHttp`) or a frozen fixture. No token ever reaches this component.
  */
-export function ForumShell({ now, fixture, onLogin, onLogout, registrationEnabled, onRegister, phoneVerificationEnabled, social, initialScreen }: ForumShellProps) {
+export function ForumShell({ now, fixture, onLogin, onLogout, registrationEnabled, onRegister, phoneVerificationEnabled, social, initialScreen, embedded = false }: ForumShellProps) {
   const live = fixture === undefined || fixture === null
   const [screen, setScreen] = useState<ForumScreen>(initialScreen ?? { name: 'list' })
   const [boot, setBoot] = useState<BootstrapState>(live ? { status: 'loading', data: null } : { status: 'ready', data: fixture.bootstrap })
@@ -692,9 +694,9 @@ export function ForumShell({ now, fixture, onLogin, onLogout, registrationEnable
 
   return (
     <div
-      data-werden-ui=""
+      data-werden-ui={embedded ? undefined : ""}
       data-slot="forum-shell"
-      data-forum-theme="paper"
+      data-forum-theme="workbench"
       data-forum-state={rootState}
       {...(fixture !== undefined && fixture !== null ? { 'data-forum-fixture': fixture.id } : {})}
     >

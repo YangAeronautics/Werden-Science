@@ -80,7 +80,7 @@ export function format(field: Field, value: number) {
     case "ttft":
       if (value < 1_000) return `${Math.round(value)} 毫秒`
       if (value < 60_000) return `${trim(value / 1_000)} 秒`
-      if (value < 3_600_000) return `${trim(value / 60_000)} 分`
+      if (value < 3_600_000) return `${trim(value / 60_000)} 分钟`
       return `${trim(value / 3_600_000)} 小时`
     case "speed": return `${trim(value)} tok/s`
     case "input":
@@ -89,8 +89,8 @@ export function format(field: Field, value: number) {
     default: return value.toLocaleString("zh-CN")
   }
 }
-export function display(field: Field, { value, partial }: Measurement) {
-  return value === null ? "—" : format(field, value) + (partial ? "（部分）" : "")
+export function display(field: Field, { value }: Measurement) {
+  return value === null ? "—" : format(field, value)
 }
 
 export function groupBy<T>(rows: Row[], keyOf: (row: Row) => T) {

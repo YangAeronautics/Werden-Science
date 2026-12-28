@@ -533,6 +533,7 @@ export function QuestionEvolutionCanvas({
             <button
               type="button"
               data-slot="qc-toggle-rules"
+              title="本课题必须遵守的目标与约束条件（对智能体生效）"
               aria-pressed={rulesOpen}
               onClick={() => setRulesOpen(prev => !prev)}
               className="qc-toolbar-btn"
@@ -544,9 +545,11 @@ export function QuestionEvolutionCanvas({
               data-slot="qc-toggle-legend"
               aria-pressed={legendOpen}
               onClick={() => { manualLegend.current = true; setLegendOpen(prev => !prev) }}
+              aria-label="关系图例"
+              title="显示或隐藏关系图例筛选"
               className="qc-toolbar-btn"
             >
-              关系图例
+              图例
             </button>
           </div>
 
@@ -596,7 +599,7 @@ export function QuestionEvolutionCanvas({
                 onClick={onExportTopic}
                 className="qc-toolbar-btn"
               >
-                导出交付物
+                导出课题交付包
               </button>
             </>
           ) : null}
@@ -606,7 +609,7 @@ export function QuestionEvolutionCanvas({
           <div className="pointer-events-auto hidden items-center gap-2 rounded-full border border-border bg-background/88 px-3 py-1 text-xs text-muted-foreground backdrop-blur-md md:inline-flex">
             <span className="max-w-56 truncate font-medium text-foreground">{topicTitle}</span>
             <span className="font-mono text-[11px]">
-              主攻 {activeQuestions.length} · 问题 {snapshot.questions.length} · 对象 {snapshot.objects.length}
+              聚焦 {activeQuestions.length} / 共 {snapshot.questions.length} 个问题 · 产物 {snapshot.objects.length}
             </span>
           </div>
         ) : null}
@@ -638,7 +641,7 @@ export function QuestionEvolutionCanvas({
           {unavailable || rulesPending ? (
             <p className="text-xs text-muted-foreground">{unavailable ? '暂时无法读取课题铁律。' : '正在读取课题铁律…'}</p>
           ) : snapshot.rules.length === 0 ? (
-            <p className="text-xs text-muted-foreground">尚未登记课题铁律。</p>
+            <p className="text-xs leading-relaxed text-muted-foreground">尚未设置课题约束。约束是智能体开展调研和写作时必须遵守的硬性要求（如「不使用未核实数据」），可在对话中告诉小准帮你添加。</p>
           ) : (
             <ul className="space-y-2 text-xs leading-relaxed text-foreground">
               {snapshot.rules.map(rule => (
@@ -939,7 +942,7 @@ export function QuestionEvolutionCanvas({
                   title={lowZoom ? undefined : `${meta.labelZh} · ${obj.title}`}
                   onClick={() => onOpenObject?.(obj)}
                   aria-label={`${meta.labelZh}：${obj.title}${obj.placement?.role === 'shared' ? '，共享只读' : ''}${obj.currentVersion > 0 ? '' : '，暂无版本'}`}
-                  className="group w-fit max-w-full pointer-events-auto cursor-pointer flex flex-col items-center gap-2 rounded-2xl text-center focus-visible:outline-2 focus-visible:outline-offset-2"
+                  className="group w-40 max-w-full pointer-events-auto cursor-pointer flex flex-col items-center gap-2 rounded-lg text-center focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
                   <span
                     className={cn(
@@ -964,12 +967,12 @@ export function QuestionEvolutionCanvas({
                     </span>
                     {microState && <ObjectMicroBadge state={microState} />}
                   </span>
-                  <span className="pointer-events-auto flex max-w-full min-w-0 cursor-pointer flex-col items-center gap-0.5 px-1">
-                    <span className="max-w-full truncate text-[12px] font-semibold leading-tight text-foreground">
-                      {meta.shortZh}
+                  <span className="pointer-events-auto flex w-48 max-w-48 min-w-0 cursor-pointer flex-col items-center gap-0.5 px-1 text-center" title={obj.title}>
+                    <span className="line-clamp-2 break-normal text-balance text-xs font-medium leading-snug text-foreground">
+                      {obj.title}
                     </span>
-                    <span className="max-w-full truncate text-[11px] leading-tight text-muted-foreground">
-                      {obj.placement?.role === 'shared' ? '共享只读 · ' : ''}{obj.title}
+                    <span className="max-w-full truncate text-2xs leading-tight text-muted-foreground">
+                      {obj.placement?.role === 'shared' ? '共享只读 · ' : ''}{meta.shortZh}
                     </span>
                   </span>
                 </button>
@@ -1211,9 +1214,9 @@ export function QuestionEvolutionCanvas({
               data-slot="qc-relation-legend"
               role="group"
               aria-label="科学问题关系边图例筛选"
-              className="pointer-events-auto inline-flex flex-wrap items-center gap-1 rounded-2xl border border-border bg-background/92 px-2.5 py-1.5 shadow-xs backdrop-blur-md"
+              className="pointer-events-auto inline-flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-lg border border-border bg-card/95 px-2 py-1.5 shadow-sm backdrop-blur-md"
             >
-              <span className="mr-1 text-[11px] font-semibold text-muted-foreground">关系图例</span>
+              <span className="sr-only">关系图例</span>
               {LEGEND_ITEMS.map(item => {
                 const pressed = activeRelationFilter === item.kind
                 const activePreview = hoveredLegendKind === item.kind || pressed
@@ -1473,7 +1476,7 @@ function QuestionNodeCard({
               event.stopPropagation()
               onPromoteToActive()
             }}
-            className="cursor-pointer whitespace-nowrap rounded-full border border-border bg-card/95 px-2 py-0.5 text-[10px] font-medium text-foreground shadow-xs hover:bg-accent"
+            className="inline-flex min-h-6 cursor-pointer items-center whitespace-nowrap rounded-full border border-border bg-card/95 px-2 py-0.5 text-[10px] font-medium text-foreground shadow-xs hover:bg-accent"
           >
             {isSpark ? '升格主线' : '恢复主线'}
           </button>
@@ -1487,7 +1490,7 @@ function QuestionNodeCard({
               onOpenDeepDive()
             }}
             title="打开三栏版本演进轨道"
-            className="cursor-pointer whitespace-nowrap rounded-full border border-border bg-card/95 px-2 py-0.5 text-[10px] font-medium text-muted-foreground shadow-xs hover:bg-accent hover:text-foreground"
+            className="inline-flex min-h-6 cursor-pointer items-center whitespace-nowrap rounded-full border border-border bg-card/95 px-2 py-0.5 text-[10px] font-medium text-muted-foreground shadow-xs hover:bg-accent hover:text-foreground"
           >
             演进轨道
           </button>
@@ -1533,12 +1536,12 @@ function QuestionNodeCard({
         </span>
 
         {/* Strictly 2 centered lines underneath: Line 1 = category · ID, Line 2 = concise title */}
-        <span className="pointer-events-auto flex max-w-full min-w-0 cursor-pointer flex-col items-center gap-0.5 px-1">
-          <h4 className="m-0 max-w-full truncate text-[12px] font-semibold leading-tight text-foreground">
-            {categoryLabel} · {q.code}
-          </h4>
-          <span className="max-w-full truncate text-[11px] leading-tight text-muted-foreground">
+        <span className="pointer-events-auto flex w-48 max-w-48 min-w-0 cursor-pointer flex-col items-center gap-0.5 px-1 text-center" title={q.title}>
+          <h4 className="m-0 line-clamp-2 break-normal text-balance text-xs font-medium leading-snug text-foreground">
             {q.title}
+          </h4>
+          <span className="max-w-full truncate text-2xs leading-tight text-muted-foreground">
+            {categoryLabel} · {q.code}
           </span>
         </span>
       </button>

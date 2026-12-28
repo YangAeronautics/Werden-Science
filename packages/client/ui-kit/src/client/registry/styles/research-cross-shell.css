@@ -1,0 +1,53 @@
+/* Werden cross-shell harmony rules, appended last by build-client-bundles.mjs so they win specificity ties.
+   Appearance is skin × light/dark only: every colour here is a semantic token from the generated
+   agent-ui-themes.css, so each of the nine skins renders its own light and dark palette unchanged. */
+
+/* Stage surfaces stay on the stage background rather than card white. */
+[data-werden-ui][data-slot="research-workbench"] [data-slot="research-stage"],
+[data-werden-ui] [data-slot="research-main-column"] {
+  background-color: var(--background);
+}
+
+/* Uniform icon line weight: match the left sidebar 1.5px stroke across all Lucide icons in workbench scope. */
+[data-werden-ui] svg.lucide {
+  stroke-width: 1.5;
+}
+
+/* Forum shell follows the workbench: its private --forum-* tokens resolve to the active skin's semantic
+   tokens in both light and dark, with the workbench sans stack and radius scale. */
+[data-werden-ui] [data-slot="forum-shell"],
+[data-werden-ui][data-slot="forum-shell"] {
+  --forum-paper: var(--background);
+  --forum-paper-2: var(--muted);
+  --forum-ink: var(--foreground);
+  --forum-ink-soft: color-mix(in oklch, var(--foreground) 78%, var(--muted-foreground));
+  --forum-muted: var(--muted-foreground);
+  --forum-read: var(--muted-foreground);
+  --forum-accent: var(--primary);
+  --forum-accent-deep: color-mix(in oklch, var(--primary) 85%, var(--foreground));
+  --forum-accent-tint: var(--accent);
+  --forum-line: var(--border);
+  --forum-line-strong: color-mix(in oklch, var(--border) 70%, var(--foreground));
+  --forum-lead: var(--border);
+  --forum-on-accent: var(--primary-foreground);
+  --forum-avatar-paper: var(--muted);
+  --forum-card: var(--card);
+  --forum-card-hover: color-mix(in oklch, var(--card) 92%, var(--foreground));
+  --forum-card-border: var(--border);
+  --forum-card-border-hover: color-mix(in oklch, var(--border) 70%, var(--foreground));
+  --forum-overlay: color-mix(in oklch, var(--background) 25%, oklch(0 0 0 / 0.6));
+  --forum-serif: var(--font-ui-sans);
+  --forum-sans: var(--font-ui-sans);
+  --forum-radius: var(--radius-md);
+  --forum-radius-card: var(--radius-lg);
+  --forum-primary-bg: var(--primary);
+  --forum-primary-bg-hover: color-mix(in oklch, var(--primary) 90%, var(--background));
+  --forum-primary-color: var(--primary-foreground);
+  color-scheme: light;
+}
+[data-werden-ui].dark [data-slot="forum-shell"],
+[data-werden-ui] .dark [data-slot="forum-shell"],
+[data-werden-ui][data-slot="forum-shell"].dark {
+  --forum-card-hover: color-mix(in oklch, var(--card) 90%, var(--foreground));
+  color-scheme: dark;
+}

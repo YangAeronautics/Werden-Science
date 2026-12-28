@@ -158,3 +158,42 @@ describe('@werden-science/dsh-workbench client entry', () => {
     await ctx.fiber.dispose()
   })
 })
+
+describe('host frame token projection', () => {
+  it('seeds frame tokens from the host light/dark scheme and installs them only while science is active', async () => {
+    const { createScienceBindings } = await import('../src/client/index.ts')
+    const calls: Array<[string | undefined, string | undefined]> = []
+    const installed: Array<{ source: string; tokens: Record<string, { light: string; dark: string }> }> = []
+    let released = 0
+    const kit = {
+      mountResearchSurface: () => { throw new Error('not mounted in this test') },
+      // Appearance is skin × light/dark only: the bridge passes the host scheme and nothing else.
+      buildHostFrameTokenOverrides: (skin?: string, mode?: string, ...rest: unknown[]) => {
+        expect(rest).toEqual([])
+        calls.push([skin, mode])
+        return { '--dsw-specific-sidebar-fill': { light: `fill-${mode}`, dark: `fill-${mode}` } }
+      },
+    }
+    const ctx = {
+      slots: { register: () => () => undefined, inject: () => () => undefined },
+      layout: { selectPanel: () => undefined, toggleSidebar: () => undefined, panelInfo: { getSnapshot: () => ({ activePanelId: null }), subscribe: () => () => undefined } },
+      theme: {
+        getTheme: () => ({ active: { colorScheme: 'dark' } }),
+        setTheme: () => undefined,
+        overrideTokens: (source: string, tokens: Record<string, { light: string; dark: string }>) => {
+          installed.push({ source, tokens })
+          return () => { released += 1 }
+        },
+      },
+      on: () => () => undefined,
+    }
+    const { bindings } = createScienceBindings(ctx as never, kit as never)
+    expect(calls).toEqual([['studio', 'dark']])
+    expect(installed).toEqual([])
+
+    const release = bindings.installThemeOverrides?.()
+    expect(installed).toEqual([{ source: 'werden-science', tokens: { '--dsw-specific-sidebar-fill': { light: 'fill-dark', dark: 'fill-dark' } } }])
+    release?.()
+    expect(released).toBe(1)
+  })
+})

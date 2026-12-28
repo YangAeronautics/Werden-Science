@@ -1520,7 +1520,7 @@ export function ObjectFinderPopover({
           </button>
           {path.map((node, index) => (
             <React.Fragment key={node.id}>
-              <span aria-hidden className="text-muted-foreground/60">/</span>
+              <span aria-hidden className="text-muted-foreground">/</span>
               <button
                 type="button"
                 onClick={() => {

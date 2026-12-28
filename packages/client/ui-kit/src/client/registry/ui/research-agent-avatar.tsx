@@ -27,7 +27,7 @@ export interface ResearchAgentAvatarProps
   size?: number
   shape?: ResearchAgentAvatarShape
   status?: ResearchAgentAvatarStatus
-  /** 在头像左上角叠加星标徽标，用于标识「小准 · 课题总控」等核心角色。 */
+  /** 在头像外右下角叠加小星标徽标，用于标识「小准 · 课题总控」等核心角色。 */
   featured?: boolean
   tone?: "auto" | "mono"
   assetBaseUrl?: string
@@ -158,6 +158,7 @@ export function ResearchAgentAvatar({
             decoding="async"
             draggable="false"
             className="size-full object-contain"
+            style={{ transform: "scale(1.28)", transformOrigin: "center" }}
             onError={() => setFailedSrc(src)}
           />
         )}
@@ -167,13 +168,10 @@ export function ResearchAgentAvatar({
           aria-hidden="true"
           data-slot="research-agent-featured-badge"
           className={cn(
-            "absolute -top-0.5 -left-0.5 flex items-center justify-center rounded-full bg-warning text-warning-foreground ring-1 ring-background shadow-2xs",
-            pixels <= 24 ? "size-3" : "size-3.5"
+            "absolute -right-1.5 -bottom-1.5 flex size-3 items-center justify-center rounded-full bg-warning text-warning-foreground ring-1 ring-card",
           )}
         >
-          <StarIcon
-            className={cn("fill-current stroke-none", pixels <= 24 ? "size-2" : "size-2.5")}
-          />
+          <StarIcon className="size-2 fill-current stroke-none" />
         </span>
       ) : null}
       {status !== "none" ? (

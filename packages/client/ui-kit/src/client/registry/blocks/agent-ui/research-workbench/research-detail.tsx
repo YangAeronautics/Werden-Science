@@ -205,7 +205,7 @@ function GuidePage({
                           {guide.label}
                         </span>
                         {guide.description ? (
-                          <span className="truncate text-xs text-muted-foreground/80">
+                          <span className="truncate text-xs text-muted-foreground">
                             {guide.description}
                           </span>
                         ) : null}

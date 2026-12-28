@@ -123,7 +123,16 @@ export interface ResearchAccountActions {
   onRefresh?: () => Promise<void>
 }
 
-export type ResearchSkin = "studio" | "caffeine" | "mono"
+export type ResearchSkin =
+  | "studio"
+  | "caffeine"
+  | "mono"
+  | "aurora"
+  | "carbon"
+  | "ember"
+  | "forest"
+  | "ocean"
+  | "sakura"
 /** `system` means "follow the DSH host theme"; the workbench resolves it for rendering. */
 export type ResearchColorMode = "system" | "light" | "dark"
 export type ResearchDensity = "compact" | "default" | "comfortable"
@@ -1253,6 +1262,8 @@ export interface ResearchTopbarProps {
   activeViewId?: string
   onViewChange?: (viewId: string) => void
   viewPillLabel?: string
+  /** 顶栏左侧当前智能体下拉选择器（取代原舞台内整行 Preset 横条）。 */
+  agentSelector?: ReactNode
   headerActions?: ReactNode
   /** 顶栏右侧公告入口配置；`false` 隐藏铃铛，缺省使用本地公告数据源（默认空态）。 */
   announcements?: ResearchAnnouncementConfig
@@ -1898,6 +1909,10 @@ export interface ResearchWorkbenchProps extends ResearchCanvasActions, ResearchT
   /** 沉浸坞里的小版输入框；缺省使用内置极简 ResearchMiniComposer。 */
   miniComposer?: ReactNode
   onMiniSubmit?: (text: string) => void
+  /** 待确认动作提示条（由 surface 直接以 React 节点传入，在主列底部内联渲染）。 */
+  pendingActionsBar?: ReactNode
+  /** 有待确认事项的智能体 id 列表，用于分身选择器琥珀点提示。 */
+  pendingAgentIds?: readonly string[]
   thread?: ReactNode
   screen?: ResearchScreen
   activeAgentId?: string

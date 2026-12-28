@@ -15,7 +15,6 @@ import {
 } from "lucide-react"
 
 import { cn } from "../../../lib/utils.ts"
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../../ui/tooltip.tsx"
 
 import { ResearchAnnouncementCenter } from "../announcement-center/announcement-center.tsx"
 import type { ResearchTopbarProps } from "./research-types.ts"
@@ -66,57 +65,6 @@ function WerdenLogo({ className }: { className?: string }) {
   )
 }
 
-function TopbarBrand({
-  onOpenTopics,
-  workspaceHint,
-}: Pick<ResearchTopbarProps, "onOpenTopics" | "workspaceHint">) {
-  const content = (
-    <>
-      <WerdenLogo />
-      <span className="hidden truncate text-sm font-semibold tracking-tight @sm/topbar:inline">
-        Werden Science
-      </span>
-    </>
-  )
-  const baseClass =
-    "flex h-7 min-w-0 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-sidebar-foreground"
-  const node = onOpenTopics ? (
-    <button
-      type="button"
-      data-slot="research-topbar-brand"
-      aria-label="Werden Science，返回全部课题"
-      onClick={onOpenTopics}
-      className={cn(
-        baseClass,
-        "cursor-pointer outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring/50"
-      )}
-    >
-      {content}
-    </button>
-  ) : (
-    <span
-      data-slot="research-topbar-brand"
-      className={baseClass}
-      tabIndex={workspaceHint ? 0 : undefined}
-    >
-      {content}
-    </span>
-  )
-  const hint = workspaceHint || (onOpenTopics && "返回全部课题")
-  return hint ? (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild>{node}</TooltipTrigger>
-        <TooltipContent side="bottom" sideOffset={6} className="max-w-xs wrap-anywhere">
-          {hint}
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
-  ) : (
-    node
-  )
-}
-
 /**
  * Antigravity 式贯通全宽窗口顶栏（`h-10`，与左栏同底色 `--sidebar`，零分割线衔接）：
  * - 左段：工作台 LOGO + 左侧栏折叠/展开键（+ 子会话回溯面包屑）
@@ -126,9 +74,6 @@ function TopbarBrand({
 function ResearchTopbar({
   sidebarCollapsed,
   showSidebarToggle = true,
-  showBrand = true,
-  onOpenTopics,
-  workspaceHint,
   detailOpen,
   showDetailToggle,
   showWindowControls = true,
@@ -137,10 +82,13 @@ function ResearchTopbar({
   onCloseWindow,
   lineage,
   onReturnToParent,
+  pageTitle,
+  topicTitle,
   viewOptions,
   activeViewId,
   onViewChange,
   viewPillLabel,
+  agentSelector,
   headerActions,
   announcements,
   onToggleSidebar,
@@ -172,20 +120,8 @@ function ResearchTopbar({
       {/* 左段：LOGO + 左侧栏折叠/展开键（展开态对齐 240px 侧栏右缘）+ 可选子会话面包屑 */}
       <div className="flex min-w-0 items-center gap-1">
         <div
-          className={cn(
-            "flex min-w-0 shrink-0 items-center gap-1",
-            showBrand && !sidebarCollapsed && !onOpenNavigation && showSidebarToggle && onToggleSidebar
-              ? "w-56 justify-between"
-              : ""
-          )}
+          className="flex min-w-0 shrink-0 items-center gap-1"
         >
-          {showBrand ? (
-            <TopbarBrand
-              {...(onOpenTopics ? { onOpenTopics } : {})}
-              {...(workspaceHint ? { workspaceHint } : {})}
-            />
-          ) : null}
-
           {onOpenNavigation ? (
             <button
               type="button"
@@ -212,6 +148,12 @@ function ResearchTopbar({
           ) : null}
         </div>
 
+        {agentSelector ? (
+          <div className="flex min-w-0 items-center border-l border-sidebar-border/70 pl-1">
+            {agentSelector}
+          </div>
+        ) : null}
+
         {lineage ? (
           <nav
             aria-label="会话层级"
@@ -222,18 +164,18 @@ function ResearchTopbar({
               type="button"
               data-slot="research-lineage-back"
               onClick={() => onReturnToParent?.(lineage.parentSessionId)}
-              className="inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md bg-background px-2 text-xs font-medium text-foreground ring-1 ring-sidebar-border outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring/50"
+              className="inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md bg-sidebar-accent px-2 text-xs font-medium text-sidebar-accent-foreground ring-1 ring-sidebar-border outline-none transition-colors hover:brightness-110 focus-visible:ring-2 focus-visible:ring-sidebar-ring/50"
             >
               <CornerUpLeftIcon aria-hidden strokeWidth={1.5} className="size-3 text-primary" />
               <span>回总控</span>
             </button>
-            <span className="hidden truncate text-muted-foreground @xl/topbar:inline">
+            <span className="hidden truncate text-sidebar-foreground/65 @xl/topbar:inline">
               {lineage.parentLabel}
             </span>
             <ChevronRightIcon
               aria-hidden
               strokeWidth={1.5}
-              className="hidden size-3 shrink-0 text-muted-foreground @xl/topbar:inline"
+              className="hidden size-3 shrink-0 text-sidebar-foreground/65 @xl/topbar:inline"
             />
             <span className="truncate font-medium text-sidebar-foreground">
               {lineage.currentLabel}
@@ -249,7 +191,7 @@ function ResearchTopbar({
             role="radiogroup"
             aria-label={viewPillLabel ?? "切换视图模式"}
             data-slot="research-view-pill"
-            className="inline-flex h-7 min-w-0 items-center overflow-x-auto rounded-lg bg-sidebar-accent/85 p-0.5 ring-1 ring-sidebar-border/80 dark:bg-sidebar/90 dark:ring-sidebar-border"
+            className="inline-flex h-7 min-w-0 items-center overflow-x-auto rounded-md bg-sidebar-accent p-0.5 ring-1 ring-sidebar-border/70"
           >
             {viewOptions.map((option) => {
               const selected = resolvedActiveId === option.id
@@ -262,12 +204,12 @@ function ResearchTopbar({
                   aria-checked={selected}
                   onClick={() => onViewChange?.(option.id)}
                   className={cn(
-                    "inline-flex h-6 items-center rounded-md px-3 text-xs font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring/50 motion-reduce:transition-none",
+                    "inline-flex h-6 items-center rounded-sm px-3 text-xs font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring/50 motion-reduce:transition-none",
                     option.disabled
-                      ? "cursor-not-allowed text-muted-foreground/50"
+                      ? "cursor-not-allowed text-sidebar-foreground/40"
                       : selected
-                        ? "cursor-pointer bg-background text-foreground shadow-2xs dark:bg-accent dark:text-accent-foreground dark:ring-1 dark:ring-border"
-                        : "cursor-pointer text-muted-foreground hover:text-sidebar-foreground"
+                        ? "cursor-pointer bg-card text-card-foreground shadow-2xs"
+                        : "cursor-pointer text-sidebar-foreground/75 hover:text-sidebar-foreground"
                   )}
                 >
                   {option.label}
@@ -275,6 +217,13 @@ function ResearchTopbar({
               )
             })}
           </div>
+        ) : (pageTitle ?? topicTitle) ? (
+          <span
+            data-slot="research-topbar-page-title"
+            className="truncate text-xs font-medium text-sidebar-foreground"
+          >
+            {pageTitle ?? topicTitle}
+          </span>
         ) : null}
       </div>
 

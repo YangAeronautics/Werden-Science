@@ -38,7 +38,8 @@ import {
   formatComparabilityBadge,
   formatEvidenceBadge,
   formatMetricDerivationView,
-  formatMetricDisplay,
+  formatDirectionNoteZh,
+  metricColumnLabel,
   formatRunConditions,
   projectLegacyEntriesToV2Compare,
   projectLegacyEntriesToV2Recipes,
@@ -406,24 +407,25 @@ export function ExperimentLibraryPanel({
         data-comparable-group={row.comparableGroup}
         className="border-b border-border/60 transition-colors hover:bg-muted/30"
       >
-        <td className="py-2.5 pr-4 align-top">
+        <td className="sticky left-0 z-10 max-w-56 border-r border-border/60 bg-card py-2 pr-4 align-middle">
           <button
             type="button"
             data-slot="experiment-row-method-btn"
+            title={row.method.name}
             onClick={() => handleOpenMethodRecipe(row.method.methodId)}
-            className="cursor-pointer text-left text-sm font-semibold text-foreground underline-offset-4 hover:underline"
+            className="line-clamp-1 max-w-52 cursor-pointer text-left text-sm font-semibold text-foreground underline-offset-4 hover:underline"
           >
             {row.method.name}
           </button>
-          <div className="mt-0.5 text-xs text-muted-foreground">
+          <div className="mt-0.5 line-clamp-1 max-w-52 text-xs text-muted-foreground" title={row.paperTitle ? `${row.paperTitle} ${row.run.publishedYm || ''}` : undefined}>
             {row.paperTitle ? `${row.paperTitle} · ` : ""}
             <span className="font-mono">{row.run.publishedYm || "未披露"}</span>
             {row.run.variantLabel ? ` · ${row.run.variantLabel}` : ""}
           </div>
         </td>
-        <td className="py-2.5 pr-4 align-top text-xs text-muted-foreground">
+        <td className="max-w-48 py-2 pr-4 align-middle text-xs text-muted-foreground" title={condParts.length > 0 ? condParts.join(" · ") : undefined}>
           <div className="font-medium text-foreground">{row.run.dataset}</div>
-          <div className="mt-0.5">
+          <div className="mt-0.5 line-clamp-2">
             {condParts.length > 0 ? condParts.join(" · ") : "条件未披露"}
           </div>
         </td>
@@ -431,7 +433,7 @@ export function ExperimentLibraryPanel({
           const cell = row.cells[colKey]
           if (!cell) {
             return (
-              <td key={colKey} className="px-3 py-2.5 text-right font-mono text-xs text-muted-foreground/60">
+              <td key={colKey} className="px-2 py-2 text-right align-middle font-mono text-xs text-muted-foreground">
                 —
               </td>
             )
@@ -441,7 +443,7 @@ export function ExperimentLibraryPanel({
             selectedCell.cell.metric.metricRowId === cell.metric.metricRowId
           const compBadge = cell.comparability ? formatComparabilityBadge(cell.comparability) : null
           return (
-            <td key={colKey} className="px-2 py-2 text-right align-top">
+            <td key={colKey} className="px-2 py-2 text-right align-middle">
               <button
                 type="button"
                 data-slot="experiment-metric-cell"
@@ -452,15 +454,15 @@ export function ExperimentLibraryPanel({
                   setDerivationOpen(true)
                 }}
                 className={cn(
-                  "inline-flex w-full cursor-pointer flex-col items-end rounded-md border px-2.5 py-1.5 text-right transition-colors",
+                  "inline-flex w-full cursor-pointer flex-col items-end rounded-md border px-2 py-1 text-right transition-colors",
                   isSelected
                     ? "border-foreground/50 bg-accent"
                     : "border-transparent hover:border-border hover:bg-muted/50",
                 )}
               >
-                <span className="font-mono text-sm font-medium tabular-nums text-foreground">
+                <span className="whitespace-nowrap font-mono text-sm font-medium tabular-nums text-foreground">
                   {cell.metric.canonicalValue}
-                  {cell.metric.canonicalUnit ? ` ${cell.metric.canonicalUnit}` : ""}
+                  {cell.metric.canonicalUnit ? <span className="ml-1 font-sans text-2xs font-normal text-muted-foreground">{cell.metric.canonicalUnit}</span> : null}
                 </span>
                 {cell.comparability ? (
                   cell.delta !== null ? (
@@ -550,9 +552,9 @@ export function ExperimentLibraryPanel({
       {legacyPendingCount > 0 ? (
         <div
           data-slot="experiment-legacy-banner"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 px-1 pb-2 text-xs text-muted-foreground"
         >
-          <span>检测到 {legacyPendingCount} 篇存量旧版实验记录待补全方法条件与单元格溯源。</span>
+          <span>有 {legacyPendingCount} 条早期实验记录缺少实验条件与原文出处标注</span>
           {onUpgradeLegacy ? (
             <Button
               type="button"
@@ -605,7 +607,7 @@ export function ExperimentLibraryPanel({
           <input type="text" value={qaCitation} onChange={(e) => setQaCitation(e.target.value)} placeholder="来源引文" aria-label="来源引文" className="h-8 rounded-md border border-border bg-background px-2.5 outline-none" />
           <input type="text" value={qaQuote} onChange={(e) => setQaQuote(e.target.value)} placeholder="原文结果依据句子" aria-label="原文结果依据句子" className="h-8 rounded-md border border-border bg-background px-2.5 outline-none sm:col-span-2" />
           <div className="flex items-center justify-between gap-2 sm:col-span-4">
-            {formError ? <span role="alert" className="text-destructive">{formError}</span> : <span className="text-muted-foreground">快速录入标记为 unanchored，不替代论文硬溯源。</span>}
+            {formError ? <span role="alert" className="text-destructive">{formError}</span> : <span className="text-muted-foreground">快速录入会标记为「未绑定原文出处」，不替代论文原文溯源。</span>}
             <div className="flex items-center gap-2">
               <Button type="button" variant="ghost" size="xs" onClick={() => setQuickAddOpen(false)}>取消</Button>
               <Button type="submit" variant="default" size="xs" data-slot="experiment-quick-add-submit">保存记录</Button>
@@ -629,15 +631,15 @@ export function ExperimentLibraryPanel({
             </select>
             <select aria-label="按指标筛选" value={metricFilter} onChange={(e) => setMetricFilter(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2 outline-none">
               <option value="all">全部指标</option>
-              {baseCompare.metricColumns.map((m) => <option key={m} value={m}>{formatMetricDisplay(m).primaryLabel}</option>)}
+              {baseCompare.metricColumns.map((m) => <option key={m} value={m}>{metricColumnLabel(m)}</option>)}
             </select>
             <input
               type="text"
               value={conditionQuery}
               onChange={(e) => setConditionQuery(e.target.value)}
-              placeholder="条件筛选（如 RGB-D / 4090）"
+              placeholder="筛选条件（如样本量、划分）"
               aria-label="筛选实验条件"
-              className="h-8 w-44 rounded-md border border-border bg-background px-2.5 outline-none"
+              className="h-8 w-40 rounded-md border border-border bg-background px-2.5 outline-none"
             />
             <div className="flex h-8 min-w-40 flex-1 items-center gap-1.5 rounded-md border border-border bg-background px-2.5">
               <SearchIcon className="size-3.5 text-muted-foreground" aria-hidden />
@@ -664,8 +666,8 @@ export function ExperimentLibraryPanel({
               <input type="text" value={oursMethodName} onChange={(e) => setOursMethodName(e.target.value)} placeholder="方法名" aria-label="我的方法名" className="h-8 w-24 rounded-md border border-border bg-background px-2 outline-none" />
               <input type="text" value={oursDataset} onChange={(e) => setOursDataset(e.target.value)} placeholder="数据集" aria-label="对比数据集" className="h-8 w-28 rounded-md border border-border bg-background px-2 outline-none" />
               <input type="text" value={oursSplit} onChange={(e) => setOursSplit(e.target.value)} placeholder="划分 (split)" aria-label="对比划分" className="h-8 w-24 rounded-md border border-border bg-background px-2 outline-none" />
-              <input type="text" value={oursModality} onChange={(e) => setOursModality(e.target.value)} placeholder="模态 (RGB-D)" aria-label="对比模态" className="h-8 w-24 rounded-md border border-border bg-background px-2 outline-none" />
-              <input type="text" value={oursHardware} onChange={(e) => setOursHardware(e.target.value)} placeholder="硬件 (RTX 4090)" aria-label="对比硬件" className="h-8 w-28 rounded-md border border-border bg-background px-2 outline-none" />
+              <input type="text" value={oursModality} onChange={(e) => setOursModality(e.target.value)} placeholder="数据类型/模态" aria-label="对比模态" className="h-8 w-24 rounded-md border border-border bg-background px-2 outline-none" />
+              <input type="text" value={oursHardware} onChange={(e) => setOursHardware(e.target.value)} placeholder="硬件/设备" aria-label="对比硬件" className="h-8 w-28 rounded-md border border-border bg-background px-2 outline-none" />
               <input type="text" value={oursMetricKey} onChange={(e) => setOursMetricKey(e.target.value)} placeholder="指标" aria-label="对比指标名" className="h-8 w-24 rounded-md border border-border bg-background px-2 outline-none" />
               <input type="number" step="any" value={oursMetricVal} onChange={(e) => setOursMetricVal(e.target.value)} placeholder="数值" aria-label="我的数值" className="h-8 w-20 rounded-md border border-border bg-background px-2 outline-none" />
               <input type="text" value={oursMetricUnit} onChange={(e) => setOursMetricUnit(e.target.value)} placeholder="单位" aria-label="对比单位" className="h-8 w-16 rounded-md border border-border bg-background px-2 outline-none" />
@@ -686,7 +688,7 @@ export function ExperimentLibraryPanel({
 
           {/* Table + Right Cell Detail Drawer */}
           <div className="flex min-h-0 flex-1 gap-4 overflow-hidden">
-            <div className="min-w-0 flex-1 overflow-auto">
+            <div className="min-w-0 flex-1 overflow-x-auto overflow-y-auto rounded-lg border border-border bg-card pb-3 shadow-xs">
               {totalFilteredRows === 0 ? (
                 <Empty className="border border-dashed border-border py-12">
                   <EmptyHeader>
@@ -704,18 +706,18 @@ export function ExperimentLibraryPanel({
                   ) : null}
                 </Empty>
               ) : (
-                <table data-slot="experiment-compare-table" className="w-full border-collapse text-left">
+                <table data-slot="experiment-compare-table" className="w-full min-w-[820px] border-collapse bg-card text-left">
                   <thead>
-                    <tr className="border-b border-border text-xs font-medium text-muted-foreground">
-                      <th className="py-2 pr-4">方法 · 论文 · 年月</th>
-                      <th className="py-2 pr-4">数据集与实验条件</th>
+                    <tr className="border-b border-border bg-card text-xs font-medium text-muted-foreground">
+                      <th className="sticky left-0 z-20 min-w-52 border-r border-border/60 bg-card py-2 pr-4">方法 · 论文 · 年月</th>
+                      <th className="min-w-36 bg-card py-2 pr-4">数据集与实验条件</th>
                       {visibleMetricColumns.map((colKey) => {
                         const sample = baseCompare.rows.find((r) => r.cells[colKey])?.cells[colKey]?.metric
-                        const label = sample?.displayName ?? colKey.toUpperCase()
-                        const sym = sample ? directionSymbol(sample.direction) : "—"
+                        const label = metricColumnLabel(colKey, sample?.displayName)
+                        const sym = sample ? directionSymbol(sample.direction) : ""
                         return (
-                          <th key={colKey} className="px-3 py-2 text-right font-mono">
-                            {label} {sym}
+                          <th key={colKey} title={`${label}（原始字段：${colKey}${sample ? ' · ' + formatDirectionNoteZh(sample.direction) : ''}）`} className="min-w-24 max-w-40 bg-card px-2 py-2 text-right align-bottom font-medium">
+                            <span className="inline-block break-words leading-snug">{label}{sym && sym !== "—" ? ` ${sym}` : ""}</span>
                           </th>
                         )
                       })}
@@ -726,7 +728,7 @@ export function ExperimentLibraryPanel({
                       <>
                         <tr data-slot="experiment-group-direct" className="border-b border-border/60 bg-muted/40">
                           <td colSpan={2 + visibleMetricColumns.length} className="px-2 py-1.5 text-xs font-medium text-foreground">
-                            同条件可直接比（{filteredDirectRows.length}）
+                            <span className="sticky left-3 inline-block rounded bg-card/95 px-1.5 py-0.5 shadow-2xs">条件一致可直接对比（{filteredDirectRows.length}）</span>
                           </td>
                         </tr>
                         {filteredDirectRows.map(renderCompareRow)}
@@ -736,7 +738,7 @@ export function ExperimentLibraryPanel({
                       <>
                         <tr data-slot="experiment-group-conditional" className="border-b border-border/60 bg-muted/25">
                           <td colSpan={2 + visibleMetricColumns.length} className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
-                            条件未核实 / 存在差异（{filteredConditionalRows.length}）
+                            <span className="sticky left-3 inline-block rounded bg-card/95 px-1.5 py-0.5 shadow-2xs">实验条件未完整披露或存在差异（{filteredConditionalRows.length}）</span>
                           </td>
                         </tr>
                         {filteredConditionalRows.map(renderCompareRow)}

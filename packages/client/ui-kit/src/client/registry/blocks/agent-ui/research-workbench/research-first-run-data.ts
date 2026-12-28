@@ -363,7 +363,7 @@ export const DEFAULT_SETUP_ITEMS: readonly SetupItemSpec[] = [
     tier: "account",
     railLabel: "账号登录",
     title: "登录科研账号",
-    summary: "使用统一科研账号（OIDC）登录，同步你的科研身份；也可暂不登录，模型沿用 DSH 当前可用的模型。",
+    summary: "使用统一科研账号登录，同步你的科研身份；也可暂不登录，模型沿用 DSH 当前可用的模型。",
     mediaCaption: "",
     kind: "account",
   },

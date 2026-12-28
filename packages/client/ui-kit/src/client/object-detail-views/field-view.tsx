@@ -159,7 +159,7 @@ export function HashChip({ sha256, prefix }: { sha256: string; prefix?: string }
   return (
     <span
       data-slot="werden-hash-chip"
-      title={`SHA-256: ${sha256}`}
+      title={`校验指纹：${sha256}`}
       className="werden-hash-chip inline-flex max-w-full items-center gap-1 rounded-md border border-border/70 bg-muted/55 px-1.5 py-0.5 font-mono text-[11px] leading-tight text-muted-foreground"
     >
       <HashIcon className="size-3 shrink-0 opacity-70" aria-hidden />
@@ -167,8 +167,8 @@ export function HashChip({ sha256, prefix }: { sha256: string; prefix?: string }
       <span className="truncate tabular-nums text-foreground/85">{short}</span>
       <button
         type="button"
-        aria-label={copied ? '已复制指纹' : '复制完整 SHA-256 指纹'}
-        title={copied ? '已复制' : '复制完整 SHA-256'}
+        aria-label={copied ? '已复制指纹' : '复制完整校验指纹'}
+        title={copied ? '已复制' : '复制完整校验指纹'}
         onClick={event => {
           event.stopPropagation()
           copy(sha256)

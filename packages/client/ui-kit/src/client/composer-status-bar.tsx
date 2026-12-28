@@ -65,7 +65,7 @@ export function summarizeComposerContext(input: {
     return userTurns > 0 ? `${userTurns} 轮对话 · 就绪` : '新会话 · 就绪'
   }
   const nodeCount = input.activeTopic?.nodes.length ?? 0
-  return nodeCount > 0 ? `${nodeCount} 个画布节点 · 待命` : '待命'
+  return nodeCount > 0 ? `画布 ${nodeCount} 个节点` : '待命'
 }
 
 /**
@@ -94,7 +94,7 @@ export function ComposerStatusBar({
   return (
     <div
       data-slot="composer-status-tab"
-      className="mx-5 flex h-7 items-center justify-between gap-3 rounded-t-xl border border-b-0 border-border/45 bg-muted/35 px-3 text-xs text-muted-foreground/90"
+      className="mx-5 flex h-7 items-center justify-between gap-3 rounded-t-xl border border-b-0 border-border/45 bg-muted/35 px-3 text-xs text-muted-foreground"
     >
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <span data-slot="composer-topic-label" className="min-w-0 truncate font-medium" title={activeTopic?.title}>

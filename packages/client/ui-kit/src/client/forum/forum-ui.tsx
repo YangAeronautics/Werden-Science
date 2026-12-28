@@ -1,5 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
-import { Eye, Pin, Lock, RotateCw } from 'lucide-react'
+import { Eye, Pin, Lock, RotateCw, MessageSquareOff } from 'lucide-react'
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '../registry/ui/empty.tsx'
+import { Button } from '../registry/ui/button.tsx'
 import type { ForumBootstrapDto, ForumDiscussionDto, ForumTagDto, ForumUserDto } from './forum-types.ts'
 
 export function unreadCount(discussion: ForumDiscussionDto): number {
@@ -72,17 +74,26 @@ export function ForumErrorCard({ message, code, onRetry, offline }: { message: s
 }
 
 /** Shown in place of the shell when `werden-forum` is missing/disabled or the bridge probe fails. */
-export function ForumUnavailable({ onRetry }: { onRetry?: (() => void) | undefined }) {
+export function ForumUnavailable({ onRetry, retryLabel = '重新检测' }: { onRetry?: (() => void) | undefined; retryLabel?: string | undefined }) {
   return (
-    <div data-werden-ui="" data-slot="forum-shell" data-forum-state="error" className="forum-shell-unavailable">
-      <div className="forum-unavailable" data-slot="forum-unavailable" role="status">
-        <p className="forum-unavailable-title">社区论坛组件未启用</p>
-        <p className="forum-unavailable-text">在扩展中启用 werden-forum 后即可浏览论坛。</p>
-        {onRetry !== undefined && (
-          <button type="button" className="forum-button-ghost" onClick={onRetry}>
-            <RotateCw size={13} aria-hidden="true" />重试
-          </button>
-        )}
+    <div data-slot="forum-unavailable-root" className="flex h-full items-center justify-center bg-background p-6 text-foreground">
+      <div data-slot="forum-unavailable" role="status" className="w-full max-w-md">
+        <Empty className="border-0 bg-transparent p-4 text-center">
+          <EmptyHeader>
+            <EmptyMedia variant="icon"><MessageSquareOff aria-hidden /></EmptyMedia>
+            <EmptyTitle className="font-sans text-base">社区论坛暂未开放</EmptyTitle>
+            <EmptyDescription>
+              当前社区服务尚未接入或未启用，本地课题、对话与素材库不受影响。
+            </EmptyDescription>
+          </EmptyHeader>
+          {onRetry !== undefined ? (
+            <EmptyContent className="flex-row justify-center">
+              <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+                <RotateCw aria-hidden />{retryLabel}
+              </Button>
+            </EmptyContent>
+          ) : null}
+        </Empty>
       </div>
     </div>
   )

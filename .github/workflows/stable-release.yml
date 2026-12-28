@@ -1,10 +1,10 @@
 name: Stable Release
 
 # Manual one-click stable release:
-#   P0/release-blocker gate -> bump root + 25 packages -> CHANGELOG -> full gate/pack
+#   P0/release-blocker gate -> bump root + 26 packages -> CHANGELOG -> full gate/pack
 #   -> release PR -> merge -> annotated tag vX.Y.Z -> draft GitHub Release ->
 #   upload + verify every asset -> publish (not Latest) -> mark Latest after success
-#   -> npm: publish the same 25 Release tarballs with OIDC + provenance, read back.
+#   -> npm: publish the same 26 Release tarballs with OIDC + provenance, read back.
 #
 # Jobs (least privilege; only npm-publish gets id-token: write):
 #   stable-release        ubuntu   bump, gate, release:check, pack (read-only, nothing pushed)
@@ -26,10 +26,10 @@ name: Stable Release
 # merged in the same run; it never uses a token in logs.
 #
 # npm (job `npm-publish`, environment `npm-publish`, OIDC trusted publishing):
-#   dry_run=true                      -> `npm publish --dry-run` on the 25 packed tgz
+#   dry_run=true                      -> `npm publish --dry-run` on the 26 packed tgz
 #   dry_run=false, auto_publish=true  -> download the published Release assets,
 #     verify SHA256SUMS + manifest, `npm publish <tgz> --provenance --access public`
-#     in dependency order, then read back version + integrity for all 25.
+#     in dependency order, then read back version + integrity for all 26.
 #   No NPM_TOKEN is used. dsh-forum is packed and published with the other public packages.
 #   npm trusted publisher per package: YangAeronautics / Werden-Science /
 #   stable-release.yml / environment npm-publish / allowed action: npm publish.
@@ -569,9 +569,9 @@ jobs:
           - Target DSH checked by \`release:check\`: \`$DSH_TARGET\`
           - P0 / release-blocker gate: passed (0 open blocking issues)
           - Repository gate: passed
-          - Root + 25 public packages are lockstep at \`$VERSION\`
+          - Root + 26 public packages are lockstep at \`$VERSION\`
           - CHANGELOG.md and notes file generated from Conventional Commits
-          - Packed artifacts verified locally before this PR (25 tarballs + manifest + SHA256SUMS)
+          - Packed artifacts verified locally before this PR (26 tarballs + manifest + SHA256SUMS)
 
           After merge, the release workflow creates annotated tag \`v$VERSION\`, uploads all assets to a draft Release, verifies them, publishes the Release, and only then marks it Latest (if auto-publish is enabled).
           EOF
@@ -792,8 +792,8 @@ jobs:
           (cd "$dir" && sha256sum --check --strict SHA256SUMS)
           if ! ls "$dir" | grep -q 'dsh-forum'; then echo "::error::public dsh-forum tarball is missing from the Release assets"; exit 1; fi
           node scripts/npm-publish-plan.mjs --dir "$dir" --version "$VERSION" > "$RUNNER_TEMP/publish-order.txt"
-          test "$(wc -l < "$RUNNER_TEMP/publish-order.txt")" -eq 25
-          echo "[PASS] 25 tarballs match SHA256SUMS and release-manifest.json"
+          test "$(wc -l < "$RUNNER_TEMP/publish-order.txt")" -eq 26
+          echo "[PASS] 26 tarballs match SHA256SUMS and release-manifest.json"
 
       - name: Check every package already exists on npm before OIDC publish
         shell: bash
@@ -812,7 +812,7 @@ jobs:
             missing=$((missing + 1))
           done < "$RUNNER_TEMP/publish-order.txt"
           if [ "$missing" -eq 0 ]; then
-            echo "[PASS] all 25 packages already exist on npm"
+            echo "[PASS] all 26 packages already exist on npm"
             exit 0
           fi
           if [ "$DRY_RUN" = "true" ]; then
@@ -846,7 +846,7 @@ jobs:
           done < "$RUNNER_TEMP/publish-order.txt"
           {
             echo "### npm (dry_run=$DRY_RUN)"
-            echo "- Processed: $published, already on npm: $skipped (of 25); dsh-forum included"
+            echo "- Processed: $published, already on npm: $skipped (of 26); dsh-forum and dsh-plugin-market included"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Read back npm version, integrity and provenance
@@ -858,7 +858,7 @@ jobs:
           for attempt in 1 2 3 4 5 6; do
             if node scripts/npm-publish-plan.mjs --dir "$dir" --version "$VERSION" --verify-registry > "$RUNNER_TEMP/npm-readback.json"; then
               cat "$RUNNER_TEMP/npm-readback.json"
-              echo "[PASS] 25 packages @$VERSION on npm match the Release assets and carry provenance" | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "[PASS] 26 packages @$VERSION on npm match the Release assets and carry provenance" | tee -a "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             echo "read-back attempt $attempt not yet consistent; retrying in 20s"

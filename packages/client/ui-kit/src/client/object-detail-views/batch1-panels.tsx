@@ -62,7 +62,7 @@ function SectionHeader({
       <h3 className="flex items-baseline gap-1.5 text-xs font-medium text-muted-foreground">
         <span>{title}</span>
         {count !== undefined ? (
-          <span className="font-mono text-xs font-normal text-muted-foreground/80 tabular-nums">{count}</span>
+          <span className="font-mono text-xs font-normal text-muted-foreground tabular-nums">{count}</span>
         ) : null}
       </h3>
       {action ? <div className="flex shrink-0 items-center">{action}</div> : null}

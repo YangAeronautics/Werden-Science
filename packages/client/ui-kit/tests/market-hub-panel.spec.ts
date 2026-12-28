@@ -134,7 +134,7 @@ describe('MarketHubPanel UI (datasets README/files/CLI, permission review, and w
     expect(container.querySelector('[data-slot="market-dataset-card"]')?.textContent).toContain('医学老年公共追踪队列数据库')
 
     // Open dataset detail view (概述 | 文件 | CLI 使用)
-    const viewBtn = [...container.querySelectorAll('button')].find(b => b.textContent?.includes('查看概述与 CLI'))!
+    const viewBtn = [...container.querySelectorAll('button')].find(b => b.textContent?.includes('查看数据集详情'))!
     await act(async () => {
       viewBtn.click()
     })
@@ -193,7 +193,7 @@ describe('MarketHubPanel UI (datasets README/files/CLI, permission review, and w
     await act(async () => {
       root!.render(createElement(MarketHubPanel, { mode: 'workshop' }))
     })
-    expect(container.querySelector('[data-slot="werden-workshop-header"]')?.textContent).toContain('创造工坊')
+    expect(container.querySelector('[data-slot="werden-workshop-header"]')?.textContent).toContain('本地草稿包')
     expect(container.querySelector('[data-slot="market-tab-datasets"]')).toBeNull()
 
     // 2. ResearchSkillHub uses 能力市场 instead of 外部收编

@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import type { CatalogPage, IntakeCapabilities, SourceRef, SourceStatus } from '@werden-science/dsh-contracts'
 import { request } from '../hub-http.ts'
+import { cleanSessionTitle } from '../text-cleaning.ts'
 import type { SessionListItem } from '../registry/blocks/session/session-list.tsx'
 import { AgentMark } from '../registry/ui/agent-mark.tsx'
 import { Button } from '../registry/ui/button.tsx'
@@ -113,17 +114,21 @@ function SourceFilter({ statuses, source, filter }: { statuses: SourceStatus[]; 
   </Popover>
 }
 
-function Browser({ rows, selected, toggle, route, fixed = [], unlink, children, tail, empty }: {
+function Browser({ rows, selected, toggle, route, fixed = [], unlink, children, tail, empty, emptyHint }: {
   rows: SourceRef[]; selected: SourceRef[]; toggle: (item: SourceRef) => void; route: string
-  fixed?: SourceRef[]; unlink?: (item: SourceRef) => void; children: ReactNode; tail?: ReactNode; empty: string
+  fixed?: SourceRef[]; unlink?: (item: SourceRef) => void; children: ReactNode; tail?: ReactNode; empty: string; emptyHint?: ReactNode
 }) {
   const [activeId, setActiveId] = useState('')
+  useEffect(() => {
+    if (rows.length === 0) return
+    if (!activeId || !rows.some(item => item.id === activeId)) setActiveId(rows[0]!.id)
+  }, [activeId, rows])
   const active = rows.find(item => item.id === activeId)
   const picked = (item: SourceRef) => selected.some(other => other.id === item.id)
   const linked = (item: SourceRef) => fixed.some(other => other.id === item.id)
   const folders = rows.filter(item => item.kind === 'folder')
   const sessions = rows.filter(item => item.kind === 'session')
-  const pick = (item: SourceRef) => <label className="wi-history-pick" title={linked(item) ? '已关联' : picked(item) ? '已选择' : '加入选择'}>
+  const pick = (item: SourceRef) => <label className="wi-history-pick" title={linked(item) ? '已关联' : picked(item) ? '已选择' : '勾选以加入本次资料整理'}>
     <input type="checkbox" disabled={linked(item) || (!item.readable && !picked(item))} checked={linked(item) || picked(item)}
       aria-label={`选择 ${item.title}`} onChange={() => toggle(item)} />
   </label>
@@ -134,7 +139,7 @@ function Browser({ rows, selected, toggle, route, fixed = [], unlink, children, 
       <div className="wi-stack wi-list">
         {!sessions.length && !folders.length
           ? <div className="wi-empty"><Archive size={20} aria-hidden="true" />
-            <strong>{empty}</strong><span>更换筛选条件，或稍后添加来源。</span></div>
+            <strong>{empty}</strong>{emptyHint ?? <span>更换筛选条件，或稍后添加来源。</span>}</div>
           : <>
             {folders.length > 0 && <div className="wi-history">
               <section className="wi-history-group" aria-label="源文件夹">
@@ -149,7 +154,7 @@ function Browser({ rows, selected, toggle, route, fixed = [], unlink, children, 
                       <span className="wi-history-meta">
                         <span className="wi-history-client">本地目录</span>
                         <span aria-hidden="true" className="wi-history-dot">·</span>
-                        <span className="wi-history-dir">{item.directory || '源文件夹'}</span>
+                        {item.directory ? <span className="wi-history-dir">{item.directory}</span> : null}
                         {folders.filter(other => other.title === item.title).length > 1 && <>
                           <span aria-hidden="true" className="wi-history-dot">·</span>
                           <span className="wi-history-dir">目录 {index + 1}</span>
@@ -174,7 +179,7 @@ function Browser({ rows, selected, toggle, route, fixed = [], unlink, children, 
                 : <AgentMark brand={brandIdFor(active.source)} size="xs" decorative />}
             </span>
             <div className="wi-preview-title">
-              <strong>{active.title}</strong>
+              <strong title={active.title}>{cleanSessionTitle(active.title)}</strong>
               <span className="wi-history-meta">
                 <span className="wi-history-client">{active.kind === 'folder' ? '本地目录' : clientLabel(active.source)}</span>
                 {active.directory && <><span aria-hidden="true" className="wi-history-dot">·</span><span className="wi-history-dir">{active.directory}</span></>}
@@ -192,7 +197,7 @@ function Browser({ rows, selected, toggle, route, fixed = [], unlink, children, 
           </div>
         </header>
         <Preview key={`${active.id}:${active.revision}`} route={route} source={active} layout={active.kind === 'session' ? 'rail' : 'tabs'} />
-      </aside> : <div className="wi-preview-idle"><Archive size={20} aria-hidden="true" /><span>点击左侧会话预览原文</span></div>}
+      </aside> : <div className="wi-preview-idle"><Archive size={20} aria-hidden="true" /><span>{folders.length > 0 && !sessions.length ? '点击左侧文件夹查看文件清单' : '点击左侧会话预览原文'}</span></div>}
     </div>
     {tail && <div className="wi-browser-foot">{tail}</div>}
   </div>
@@ -347,49 +352,61 @@ export function TopicLibrary({ topic, version, onBack, onEdit, onRefresh }: {
       await onRefresh()
     })
   }
-  return <section aria-label="本课题会话库" className="wi-stack">
-    <Button className="wi-back" variant="ghost" size="sm" disabled={action.busy} onClick={() => adding ? setAdding(false) : onBack()}><ArrowLeft />返回</Button>
-    <div className="wi-heading wi-line"><div><h1>{adding ? '添加已有会话' : '会话库'}</h1></div>
-      <span className="wi-topic-chip wi-push">课题 · {topic.title}</span>
-      {!adding && <Button disabled={!current || action.busy} onClick={() => { setNotice(''); setRemoving(undefined); setAdding(true) }}><Link2 />添加已有会话</Button>}
+  return <section aria-label="本课题会话库" className="wi-stack wi-library">
+    <div className="wi-heading wi-line wi-library-header">
+      <div className="wi-line" style={{ flex: '1 1 auto' }}>
+        <Button variant="ghost" size="xs" className="wi-library-back" aria-label="返回" disabled={action.busy}
+          onClick={() => adding ? setAdding(false) : onBack()}><ArrowLeft />返回</Button>
+        <h1 className={adding ? 'wi-library-title' : 'sr-only'}>{adding ? '添加已有会话' : '会话库'}</h1>
+        <span className="wi-topic-chip">课题 · {topic.title}</span>
+        {!adding ? (
+          <div role="group" aria-label="来源视图" className="wi-segmented">
+            <button type="button" aria-pressed={!folderMode} onClick={() => { setFolderMode(false); setQuery('') }}>已关联</button>
+            <button type="button" aria-pressed={folderMode} onClick={() => { setFolderMode(true); setQuery('') }}>源文件夹</button>
+          </div>
+        ) : null}
+      </div>
+      <div className="wi-line" style={{ flex: '0 0 auto' }}>
+        {!adding && folderMode ? <Button size="xs" variant="outline" onClick={() => onEdit({ mode: 'folders', topicId: topic.id })}><FolderCog />管理源文件夹</Button> : null}
+        {!adding && selected.length > 0 ? (
+          <Button size="sm" disabled={action.busy}
+            onClick={() => onEdit({ mode: 'organize', topicId: topic.id, selection: selected })}>根据所选资料整理 · {selected.length}</Button>
+        ) : null}
+        {!adding ? <Button size="sm" variant="outline" disabled={!current || action.busy}
+          onClick={() => { setNotice(''); setRemoving(undefined); setAdding(true) }}><Link2 />添加已有会话</Button> : null}
+      </div>
     </div>
     <Notice error={refs.error} retry={refs.reload} /><Notice error={action.error} />
     <Notice error={caps.error} retry={caps.reload} />
     {refs.loading && <p className="wi-hint" role="status">正在读取课题来源…</p>}
-    {notice && <p role="status">{notice}</p>}
+    {notice && <p role="status" className="wi-hint">{notice}</p>}
     {adding && <CatalogPicker title={topic.title} linked={items} disabled={action.busy} cancel={() => setAdding(false)}
       label="确认关联" onConsent={caps.reload} confirm={selection => save([...items, ...selection])} />}
     {current && <div className="wi-stack" hidden={adding}>
-      <div className="wi-line">
-        <Button size="sm" variant={folderMode ? 'ghost' : 'secondary'} aria-pressed={!folderMode}
-          onClick={() => { setFolderMode(false); setQuery('') }}>已关联</Button>
-        <Button size="sm" variant={folderMode ? 'secondary' : 'ghost'} aria-pressed={folderMode}
-          onClick={() => { setFolderMode(true); setQuery('') }}>源文件夹</Button>
-        {folderMode && <Button size="sm" variant="outline" onClick={() => onEdit({ mode: 'folders', topicId: topic.id })}><FolderCog />管理源文件夹</Button>}
-        <Button size="sm" className="wi-push" variant="outline" disabled={!selected.length || action.busy}
-          onClick={() => onEdit({ mode: 'organize', topicId: topic.id, selection: selected })}>根据所选资料整理 · {selected.length}</Button>
-      </div>
       {removing && <div className="wi-line wi-box"><span className="wi-grow">解除「{removing.title}」的关联？已确认的问题保留，出处将无法查看。</span>
         <Button variant="ghost" size="sm" disabled={action.busy} onClick={() => setRemoving(undefined)}>取消</Button>
         <Button variant="destructive" size="sm" disabled={action.busy} onClick={() => save(items.filter(item => item.id !== removing.id))}>确认解除</Button>
       </div>}
       <Browser route={`${route}/preview`} rows={list} selected={selected} toggle={item => setSelected(changed(selected, item))} unlink={setRemoving}
-        empty={query || client || recent ? '没有匹配的来源' : folderMode ? '尚未关联目录' : '尚未关联历史会话'}>
+        empty={query || client || recent ? '没有匹配的来源' : folderMode ? '尚未关联目录' : '尚未关联历史会话'}
+        emptyHint={recent && !query && !client ? <span>最近 7 天没有新的记录。<button type="button" className="ml-2 underline underline-offset-2" onClick={() => setRecent(false)}>查看全部时间</button></span> : undefined}>
         <div className="wi-toolbar">
           {!folderMode && <SourceFilter statuses={statuses} source={client} filter={setClient} />}
           <form className="wi-search" role="search" onSubmit={event => event.preventDefault()}>
             <InputGroup>
               <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-              <InputGroupInput type="search" aria-label="搜索已关联来源" placeholder="搜索已关联的标题、客户端或目录"
+              <InputGroupInput type="search" aria-label="搜索已关联来源" placeholder="搜索标题、客户端或目录"
                 value={query} onChange={event => setQuery(event.target.value)} />
             </InputGroup>
           </form>
+          {!folderMode ? (
+            <div role="group" aria-label="时间筛选" className="wi-segmented wi-time-filter">
+              <button type="button" aria-pressed={!recent} onClick={() => setRecent(false)}>全部时间</button>
+              <button type="button" aria-pressed={recent} onClick={() => setRecent(true)}>最近 7 天</button>
+            </div>
+          ) : null}
+          <small className="wi-hint wi-toolbar-count">{list.length} {folderMode ? '个目录' : '个会话'}</small>
         </div>
-        {!folderMode && <div className="wi-line wi-scope">
-          <Button size="xs" variant={recent ? 'ghost' : 'secondary'} onClick={() => setRecent(false)}>全部时间</Button>
-          <Button size="xs" variant={recent ? 'secondary' : 'ghost'} onClick={() => setRecent(true)}>最近 7 天</Button>
-          <small className="wi-push">{list.length} 个会话</small>
-        </div>}
       </Browser>
     </div>}
   </section>

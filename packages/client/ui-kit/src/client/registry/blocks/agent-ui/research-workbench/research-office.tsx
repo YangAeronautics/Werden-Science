@@ -4,7 +4,6 @@ import * as React from "react"
 import {
   ActivityIcon,
   CheckIcon,
-  CoffeeIcon,
   Loader2Icon,
   MessageSquareIcon,
   MonitorIcon,
@@ -100,7 +99,7 @@ export interface ResearchOfficeProps {
 const ACTIVITY_LABEL: Record<OfficeActivity, string> = {
   idle: "待命",
   literature: "查文献",
-  coding: "写代码",
+  coding: "跑分析",
   visualizing: "画图",
   reviewing: "审阅",
   waiting_approval: "等确认",
@@ -320,7 +319,7 @@ function StatCard({
 }) {
   const formatted = formatMetric(value)
   return (
-    <div className="flex flex-col gap-1.5 rounded-xl border border-border/65 bg-muted/30 p-3.5">
+    <div className="flex flex-col gap-1 px-1 py-1">
       <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <Icon aria-hidden="true" strokeWidth={1.5} className="size-3.5 text-muted-foreground" />
         {label}
@@ -392,8 +391,8 @@ function ResearchOffice({
       )}
     >
       {/* 左侧：工位平面底板（自适应网格布局，不裁切文案与休息区） */}
-      <div className="relative flex h-full min-h-96 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-card shadow-2xs">
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/25 px-4 py-2.5">
+      <div className="relative flex h-full min-h-96 flex-1 flex-col overflow-hidden">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-1 py-2.5">
           <div className="flex items-center gap-2">
             <MonitorIcon aria-hidden="true" strokeWidth={1.5} className="size-3.5 text-muted-foreground" />
             <span className="text-xs font-semibold text-card-foreground">
@@ -459,10 +458,7 @@ function ResearchOffice({
                         active ? "border-info/60 ring-2 ring-info/15 shadow-sm" : "border-border/80"
                       )}
                     >
-                      <span className="flex w-full items-center justify-between border-b border-border/50 pb-2">
-                        <span className="font-mono text-2xs uppercase tracking-wide text-muted-foreground">
-                          {desk.id.replace("desk-", "D0")}
-                        </span>
+                      <span className="flex w-full items-center justify-end border-b border-border/50 pb-2">
                         <span
                           className={cn(
                             "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-2xs font-medium",
@@ -484,7 +480,7 @@ function ResearchOffice({
                             {agent.name}
                           </span>
                           <span className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                            {agent.summary ?? "工位待命中，随时可派活"}
+                            {agent.summary ?? "可随时接收课题调研与分析任务"}
                           </span>
                         </span>
                       </span>
@@ -492,12 +488,9 @@ function ResearchOffice({
                   ) : (
                     <div
                       aria-hidden="true"
-                      className="flex h-full min-h-28 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border/80 bg-muted/25 px-3 py-5 text-xs text-muted-foreground"
+                      className="flex h-full min-h-28 flex-col items-center justify-center rounded-lg border border-dashed border-border/70 px-3 py-5 text-xs text-muted-foreground"
                     >
                       <span>空闲工位</span>
-                      <span className="font-mono uppercase">
-                        {desk.id.replace("desk-", "D0")}
-                      </span>
                     </div>
                   )}
 
@@ -516,13 +509,11 @@ function ResearchOffice({
             })}
           </div>
 
-          {/* 固定贴底的茶水与灵感休息区：永不超出画布被裁切 */}
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-border/80 bg-card/85 px-3.5 py-2.5 text-xs text-muted-foreground backdrop-blur-xs">
-            <CoffeeIcon aria-hidden="true" strokeWidth={1.5} className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="font-medium text-foreground/80">茶水与灵感休息区</span>
-            <span aria-hidden="true" className="text-border">|</span>
+          {/* 未在岗智能体列表：扁平顶部分隔线，不另加边框卡片 */}
+          <div className="flex flex-wrap items-center gap-2 border-t border-border/60 px-1 pt-3 text-xs text-muted-foreground">
+            <span className="font-medium text-foreground/80">未在岗</span>
             {resting.length === 0 ? (
-              <span>全员在岗协同中</span>
+              <span>全部智能体均在岗</span>
             ) : (
               resting.map((agent) => (
                 <button
@@ -561,10 +552,12 @@ function ResearchOffice({
           />
         </div>
 
-        <div className="flex flex-col gap-2 rounded-xl border border-border/60 bg-muted/35 p-3">
+        {!(stats?.week ?? []).every(day => !day.count) ? (
+        <div className="flex flex-col gap-2 border-t border-border/60 pt-3">
           <span className="text-xs font-medium text-card-foreground">
-            近 7 日科研运行活跃度
+            近 7 日运行活跃度
           </span>
+          {
           <ol className="grid grid-cols-7 gap-1.5 pt-1">
             {(stats?.week ?? []).map((day) => {
               const maxWeek = Math.max(
@@ -601,9 +594,11 @@ function ResearchOffice({
               )
             })}
           </ol>
+          }
         </div>
+        ) : null}
 
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden border-t border-border/60 pt-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-card-foreground">
               实时任务流
@@ -614,8 +609,8 @@ function ResearchOffice({
           </div>
           <ul className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-0.5">
             {agents.filter((agent) => agent.runId).length === 0 ? (
-              <li className="rounded-xl border border-dashed border-border/70 px-3 py-6 text-center text-xs text-muted-foreground">
-                暂无运行中的团队任务。
+              <li className="py-2 text-xs text-muted-foreground">
+                暂无运行记录 · 在对话中给团队派活后，会在这里实时显示进展
               </li>
             ) : (
               agents

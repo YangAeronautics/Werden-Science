@@ -343,7 +343,7 @@ function RuntimeFields({
       ) : null}
 
       <details className="flex flex-col gap-4" open={!runtimeBootstrap || undefined} data-slot="runtime-manual-overrides">
-        <summary className="cursor-pointer ps-5 text-xs font-medium text-muted-foreground hover:text-foreground">
+        <summary className="min-h-6 cursor-pointer py-1 ps-5 text-xs font-medium text-muted-foreground hover:text-foreground">
           高级：手动覆盖本地工具路径（默认已由上方自动扫描与后台下载托管，一般无需展开）
         </summary>
         <div className="mt-3 flex flex-col gap-4">

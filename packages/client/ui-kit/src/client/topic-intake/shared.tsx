@@ -90,7 +90,7 @@ const reasons: Record<string, string> = {
   NO_TRANSCRIPT: '未提供可读原文。', UNSUPPORTED_STORAGE: '不支持此存储格式。', SOURCE_UNSUPPORTED: '未支持此客户端。',
   SOURCE_FORBIDDEN: '没有权限读取此来源。', FILE_TOO_LARGE: '文件超出读取上限。',
   SOURCE_SIZE_LIMIT: '部分超大历史文件已跳过。',
-  EXPERIMENTAL_FORMAT: '按实验性格式只读解析。',
+  EXPERIMENTAL_FORMAT: '提示：该客户端会话采用实验性格式解析，个别排版可能不完整（仅供只读查看）。',
   SESSION_OPEN_FAILED: '无法打开小准会话，请检查宿主状态后重试。', MIGRATION_REQUIRED: '此会话需要先由宿主迁移。',
   SOURCE_TRUNCATED: '已达到读取上限，部分内容未覆盖。', SOURCE_OFFLINE: '来源离线，请重新连接。',
   SOURCE_UNAVAILABLE: '来源暂不可用。', SOURCE_UNREADABLE: '来源不可读。', SOURCE_TIMEOUT: '读取超时，请缩小范围。',
@@ -103,7 +103,7 @@ const reasons: Record<string, string> = {
 }
 export function explanation(code: string | null | undefined, fallback: string): string {
   if (!code) return fallback
-  return Object.hasOwn(reasons, code) ? reasons[code]! : /^[A-Z_]+$/.test(code) ? `${fallback}（${code}）` : code
+  return Object.hasOwn(reasons, code) ? reasons[code]! : /^[A-Z_]+$/.test(code) ? fallback : code
 }
 
 function validPage(route: string, data: unknown) {

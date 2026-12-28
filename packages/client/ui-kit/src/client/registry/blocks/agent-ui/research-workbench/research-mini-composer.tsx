@@ -37,7 +37,7 @@ function ResearchMiniComposer({
     <div
       data-slot="research-mini-composer"
       className={cn(
-        "pointer-events-auto flex h-11 w-full max-w-md items-center gap-1.5 rounded-full border border-border/80 bg-card/95 pr-1.5 pl-2 text-card-foreground shadow-lg backdrop-blur-md transition-colors focus-within:border-ring/60 focus-within:ring-2 focus-within:ring-ring/25",
+        "pointer-events-auto flex h-11 w-4/5 max-w-[640px] items-center gap-1.5 rounded-full border border-border/80 bg-card/95 pr-1.5 pl-2 text-card-foreground shadow-lg backdrop-blur-md transition-colors focus-within:border-ring/60 focus-within:ring-2 focus-within:ring-ring/25",
         className
       )}
     >
@@ -83,7 +83,7 @@ function ResearchMiniComposer({
         placeholder={placeholder}
         aria-label={placeholder}
         data-slot="research-mini-input"
-        className="min-w-0 flex-1 bg-transparent px-1.5 text-sm text-foreground outline-none placeholder:text-muted-foreground/80"
+        className="min-w-0 flex-1 bg-transparent px-1.5 text-sm text-foreground outline-none placeholder:text-muted-foreground"
       />
 
       <button
@@ -97,7 +97,7 @@ function ResearchMiniComposer({
           "inline-flex size-7 shrink-0 items-center justify-center rounded-full outline-none transition-all focus-visible:ring-2 focus-visible:ring-ring/50 motion-reduce:transition-none",
           canSend
             ? "cursor-pointer bg-primary text-primary-foreground hover:opacity-90"
-            : "cursor-default bg-muted text-muted-foreground/60"
+            : "cursor-default bg-muted text-muted-foreground"
         )}
       >
         <ArrowUpIcon aria-hidden strokeWidth={1.75} className="size-3.5" />

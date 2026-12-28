@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { cn } from './registry/lib/utils.ts'
 import { Button } from './registry/ui/button.tsx'
+import { Skeleton } from './registry/ui/skeleton.tsx'
 import { Input } from './registry/ui/input.tsx'
 import { MarkdownView } from './registry/ui/markdown-view.tsx'
 import { request } from './hub-http.ts'
@@ -170,8 +171,8 @@ export function MarketHubPanel({
   onDatasetAttached,
 }: MarketHubPanelProps) {
   const [section, setSection] = useState<HubSection>(mode === 'workshop' ? 'workshop' : 'datasets')
-  const effectiveSection: HubSection = mode === 'workshop' ? 'workshop' : section
-  const [repoSlug, setRepoSlug] = useState('YangAeronautics/werden-science-agents')
+  const effectiveSection: HubSection = mode === 'workshop' ? 'workshop' : mode === 'market' ? 'datasets' : section
+  const defaultRepo = 'YangAeronautics/werden-science-agents'
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -196,22 +197,27 @@ export function MarketHubPanel({
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [exportReceipt, setExportReceipt] = useState<ExportPackResponse | null>(null)
 
-  const loadMarket = useCallback(async (targetRepo: string) => {
+  const loadMarket = useCallback(async (targetRepo: string, signal?: AbortSignal, syncRemote = false) => {
     setLoading(true)
     setError(null)
     try {
-      const res = await request<MarketCatalogResponse>('market/catalog', { repo: targetRepo })
+      const offlineOnly = !syncRemote
+      const body = { repo: targetRepo, offlineOnly }
+      const res = await request<MarketCatalogResponse>('market/catalog', body, signal, 'POST', offlineOnly ? 8000 : 15_000)
       setCatalog(res)
     } catch (err) {
+      if (signal?.aborted) return
       setError(err instanceof Error ? err.message : String(err))
     } finally {
-      setLoading(false)
+      if (!signal?.aborted) setLoading(false)
     }
   }, [])
 
   useEffect(() => {
-    void loadMarket(repoSlug)
-  }, [loadMarket, repoSlug])
+    const controller = new AbortController()
+    void loadMarket(defaultRepo, controller.signal)
+    return () => controller.abort()
+  }, [loadMarket, defaultRepo])
 
   const openDatasetDetail = useCallback(
     async (input: {
@@ -233,7 +239,7 @@ export function MarketHubPanel({
           source: input.source,
           id: input.source === 'installed-dataset' ? (input.datasetId ?? input.packId) : input.packId,
           ...(input.datasetId && input.source !== 'installed-dataset' ? { datasetId: input.datasetId } : {}),
-          repo: repoSlug,
+          repo: defaultRepo,
         })
         setDetailData(res)
       } catch (err) {
@@ -242,7 +248,7 @@ export function MarketHubPanel({
         setDetailLoading(false)
       }
     },
-    [repoSlug],
+    [defaultRepo],
   )
 
   const openInstallReview = useCallback(
@@ -253,7 +259,7 @@ export function MarketHubPanel({
         const res = await request<InstallPreviewResponse>('market/preview-install', {
           source,
           packId,
-          repo: repoSlug,
+          repo: defaultRepo,
         })
         setInstallModal(res)
       } catch (err) {
@@ -262,7 +268,7 @@ export function MarketHubPanel({
         setActionBusy(false)
       }
     },
-    [repoSlug],
+    [defaultRepo],
   )
 
   const handleConfirmInstall = useCallback(async () => {
@@ -279,20 +285,20 @@ export function MarketHubPanel({
         source: installModal.source,
         packId: installModal.packId,
         reviewedPermissions: true,
-        repo: repoSlug,
+        repo: defaultRepo,
       })
       setInstallModal(null)
       setNotice(
         `已热装载资产包 ${res.packId}：智能体 ${res.installedAgents.length} 名、技能 ${res.installedSkills.length} 项、数据库 ${res.installedDatasets.length} 个（无需重启即可使用）。`,
       )
-      await loadMarket(repoSlug)
+      await loadMarket(defaultRepo)
       await onPackInstalled?.()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
       setActionBusy(false)
     }
-  }, [installModal, loadMarket, onPackInstalled, repoSlug])
+  }, [installModal, loadMarket, onPackInstalled, defaultRepo])
 
   const handleAttachDataset = useCallback(
     async (datasetId: string, packId?: string, source: 'market' | 'workshop' | 'installed-dataset' = 'market') => {
@@ -307,10 +313,10 @@ export function MarketHubPanel({
           datasetId,
           topicId: activeTopicId,
           ...(packId && source !== 'installed-dataset' ? { packId, source } : {}),
-          repo: repoSlug,
+          repo: defaultRepo,
         })
-        setNotice(`已将「${res.title}」导入当前课题并生成 Dataset 对象（路径：${res.datasetPath}）。`)
-        await loadMarket(repoSlug)
+        setNotice(`已将「${res.title}」导入当前课题并加入画布对象，可前往画布查看。`)
+        await loadMarket(defaultRepo)
         onDatasetAttached?.(res)
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err))
@@ -318,7 +324,7 @@ export function MarketHubPanel({
         setActionBusy(false)
       }
     },
-    [activeTopicId, loadMarket, onDatasetAttached, repoSlug],
+    [activeTopicId, loadMarket, onDatasetAttached, defaultRepo],
   )
 
   const handleExportPack = useCallback(
@@ -330,12 +336,12 @@ export function MarketHubPanel({
         const res = await request<ExportPackResponse>('market/export-pack', {
           packId,
           createGithubPr,
-          repo: repoSlug,
+          repo: defaultRepo,
         })
         setExportReceipt(res)
         setNotice(
           res.pr.status === 'created'
-            ? `已通过脱敏安检并向 ${repoSlug} 提交 Pull Request！`
+            ? `已通过脱敏安检并向 ${defaultRepo} 提交 Pull Request！`
             : `已通过脱敏安检并生成离线包：${res.zipPath}`,
         )
       } catch (err) {
@@ -344,7 +350,7 @@ export function MarketHubPanel({
         setActionBusy(false)
       }
     },
-    [repoSlug],
+    [defaultRepo],
   )
 
   const copyText = useCallback((key: string, text: string) => {
@@ -364,7 +370,7 @@ export function MarketHubPanel({
         installed: boolean
       }
     >()
-    const installedIds = new Set(catalog?.installedState.datasets ?? [])
+    const installedIds = new Set(catalog?.installedState?.datasets ?? [])
     for (const pack of catalog?.packs ?? []) {
       for (const ds of pack.datasets) {
         map.set(ds.id, {
@@ -429,7 +435,7 @@ export function MarketHubPanel({
       packName: string
       installed: boolean
     }> = []
-    const installedSet = new Set(catalog?.installedState.skills ?? [])
+    const installedSet = new Set(catalog?.installedState?.skills ?? [])
     for (const pack of catalog?.packs ?? []) {
       for (const sk of pack.skills) {
         if (
@@ -450,22 +456,34 @@ export function MarketHubPanel({
     return out
   }, [catalog, qLower])
 
+  const visibleWorkshopPacks = (catalog?.workshopPacks ?? []).filter(wp => {
+    if (!qLower) return true
+    return [wp.slug, wp.preview?.meta.name ?? '', wp.preview?.meta.summary ?? '']
+      .some(text => text.toLowerCase().includes(qLower))
+  })
+
   return (
     <div
       data-slot="werden-market-hub-panel"
-      className="flex h-full min-h-0 w-full flex-col gap-4 overflow-y-auto px-6 py-5 text-foreground"
+      className={cn(
+        'flex h-full min-h-0 w-full flex-col gap-3 overflow-y-auto text-foreground',
+        mode === 'workshop' ? 'px-4 py-3' : 'px-4 py-4',
+      )}
     >
       {/* Top Toolbar: Market Repository, Search & Section Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         {mode === 'workshop' ? (
-          <div className="flex items-center gap-2" data-slot="werden-workshop-header">
-            <FolderArchive className="size-4 text-primary" />
-            <span className="text-sm font-medium text-foreground">
-              创造工坊 · 本地 DIY 智能体与科研包 ({catalog?.workshopPacks.length ?? 0})
-            </span>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground" data-slot="werden-workshop-header">
+            <FolderArchive className="size-3.5" />
+            <span>本地草稿包 ({visibleWorkshopPacks.length})</span>
+          </div>
+        ) : mode === 'market' ? (
+          <div className="flex items-center gap-2 text-xs text-muted-foreground" data-slot="market-dataset-header">
+            <Database className="size-3.5" />
+            <span>数据集目录（{datasetCards.length}）</span>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="科研能力市场分类">
+          <div className="inline-flex h-8 flex-wrap items-center gap-0.5 rounded-lg bg-foreground/[0.06] p-0.5 ring-1 ring-border/50" role="tablist" aria-label="科研能力市场分类">
             {(
               [
                 { id: 'datasets', label: `全部数据集 (${datasetCards.length})`, icon: Database },
@@ -490,10 +508,10 @@ export function MarketHubPanel({
                   setDetailTarget(null)
                 }}
                 className={cn(
-                  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
+                  'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs transition-colors',
                   active
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                    ? 'bg-card font-medium text-card-foreground shadow-2xs ring-1 ring-border/30'
+                    : 'text-muted-foreground hover:bg-card/50 hover:text-foreground',
                 )}
               >
                 <Icon className="size-3.5" aria-hidden />
@@ -508,38 +526,39 @@ export function MarketHubPanel({
           <Input
             value={query}
             onChange={e => setQuery(e.currentTarget.value)}
-            placeholder="搜索数据库、智能体团队或技能…"
-            aria-label="搜索科研能力市场"
-            className="h-8 w-52 text-xs"
-          />
-          <Input
-            value={repoSlug}
-            onChange={e => setRepoSlug(e.currentTarget.value)}
-            aria-label="GitHub 市场仓库"
-            className="h-8 w-60 font-mono text-xs"
+            placeholder={mode === 'workshop' ? '搜索本地科研包…' : '搜索本地数据集…'}
+            aria-label={mode === 'workshop' ? '搜索本地科研包' : '搜索本地数据集'}
+            className="h-8 w-56 text-xs"
           />
           <Button
             type="button"
             variant="outline"
             size="sm"
             disabled={loading}
-            onClick={() => void loadMarket(repoSlug)}
+            title={mode === 'workshop' ? '重新读取本地草稿包目录' : '联网同步远端市场仓库并刷新目录'}
+            onClick={() => void loadMarket(defaultRepo, undefined, mode !== 'workshop')}
           >
             <RefreshCw className={cn('mr-1 size-3.5', loading && 'animate-spin')} />
-            刷新
+            {mode === 'workshop' ? '刷新' : '联网刷新'}
           </Button>
+          {mode === 'market' ? (
+            <span className="text-xs text-muted-foreground" title="未联网同步时展示本机内置目录快照；点「联网刷新」可获取远端最新列表">本地目录快照</span>
+          ) : null}
         </div>
       </div>
 
       {/* Explicit Degradation / Notice / Error Banners */}
-      {catalog?.degraded && catalog.reason ? (
+      {mode !== 'workshop' && catalog?.degraded && catalog.reason ? (
         <div
           role="status"
           data-slot="market-degraded-banner"
-          className="flex items-center gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3.5 py-2 text-xs text-foreground"
+          className="flex items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning/10 px-3.5 py-2 text-xs text-foreground"
         >
-          <AlertTriangle className="size-4 shrink-0 text-muted-foreground" />
-          <span>{catalog.reason}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <AlertTriangle className="size-4 shrink-0 text-warning" />
+            <span>{catalog.reason}</span>
+          </span>
+          <Button type="button" size="xs" variant="outline" disabled={loading} onClick={() => void loadMarket(defaultRepo, undefined, mode === 'market')}>重试</Button>
         </div>
       ) : null}
 
@@ -562,18 +581,18 @@ export function MarketHubPanel({
 
       {error ? (
         <div
-          role="alert"
+          role="status"
           data-slot="market-error-banner"
-          className="flex items-center justify-between gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-3.5 py-2 text-xs text-destructive"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3.5 py-2 text-xs text-foreground"
         >
-          <span>{error}</span>
-          <button
-            type="button"
-            onClick={() => setError(null)}
-            className="cursor-pointer underline"
-          >
-            关闭
-          </button>
+          <span className="flex min-w-0 items-center gap-2">
+            <AlertTriangle className="size-4 shrink-0 text-warning" />
+            <span>联网同步未完成，当前继续显示本机目录（{error}）</span>
+          </span>
+          <span className="flex items-center gap-2">
+            <Button type="button" size="xs" variant="outline" disabled={loading} onClick={() => void loadMarket(defaultRepo, undefined, mode === 'market')}>重试</Button>
+            <button type="button" onClick={() => setError(null)} className="cursor-pointer text-muted-foreground hover:text-foreground">关闭</button>
+          </span>
         </div>
       ) : null}
 
@@ -611,14 +630,14 @@ export function MarketHubPanel({
                 }
               >
                 <FileCode2 className="mr-1.5 size-3.5" />
-                使用文件（导入当前课题）
+                导入到当前课题
               </Button>
             </div>
           </div>
 
           <div className="flex flex-wrap items-start gap-4">
-            <div className="flex h-24 w-36 shrink-0 items-center justify-center rounded-xl border border-border bg-primary/10 px-3 text-center font-mono text-xs font-semibold uppercase tracking-wide text-foreground">
-              {(detailTarget.datasetId ?? detailTarget.packId).replace(/-/g, ' ')}
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground" title={detailTarget.datasetId ?? detailTarget.packId}>
+              <Database aria-hidden className="size-5" />
             </div>
             <div className="min-w-0 flex-1 space-y-1.5">
               <h3 className="text-base font-semibold text-foreground">{detailTarget.title}</h3>
@@ -644,7 +663,7 @@ export function MarketHubPanel({
               [
                 { id: 'overview', label: '概述', icon: FileText },
                 { id: 'files', label: `文件 (${detailData?.files.length ?? 0})`, icon: Layers },
-                { id: 'cli', label: 'CLI 使用', icon: Terminal },
+                { id: 'cli', label: '命令行脚本（进阶）', icon: Terminal },
               ] as const
             ).map(t => {
               const Icon = t.icon
@@ -679,8 +698,11 @@ export function MarketHubPanel({
             detailTab === 'overview' ? (
               <div
                 data-slot="dataset-readme-view"
-                className="max-h-[480px] overflow-auto rounded-xl border border-border bg-muted/25 p-5"
+                className="max-h-[480px] overflow-auto rounded-lg border border-border/60 bg-card p-4"
               >
+                <p className="mb-3 border-b border-border/60 pb-2 text-xs text-muted-foreground">
+                  导读：如需在当前课题直接分析该数据集，点击「导入到当前课题」即可；下方脚本与参数说明供高级用户或智能体调用参考。
+                </p>
                 <MarkdownView source={detailData.readme} />
               </div>
             ) : detailTab === 'files' ? (
@@ -732,75 +754,68 @@ export function MarketHubPanel({
           ) : null}
         </div>
       ) : loading ? (
-        <div role="status" className="rounded-xl border border-border bg-card p-8 text-center text-xs text-muted-foreground">
-          正在同步科研能力库与本地创造工坊目录…
+        <div role="status" aria-label="正在读取本地目录" className="space-y-2">
+          <span className="sr-only">正在读取本地目录…</span>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-4" data-slot="market-hub-skeleton" aria-hidden="true">
+            {[0, 1, 2].map(i => (
+              <div key={i} className="flex flex-col gap-3 rounded-lg border border-border/60 bg-card p-4">
+                <Skeleton className="h-4 w-1/2" />
+                <Skeleton className="h-3 w-full" />
+                <Skeleton className="h-8 w-28" />
+              </div>
+            ))}
+          </div>
         </div>
       ) : effectiveSection === 'datasets' ? (
         /* Section 1: Multi-discipline Dataset Shelf (OpenDataLab card grid) */
         datasetCards.length === 0 ? (
-          <div className="rounded-2xl border border-border bg-card p-8 text-center">
-            <p className="text-sm font-medium text-foreground">当前货架暂无匹配的数据库项目</p>
+          <div className="rounded-lg bg-muted/30 p-8 text-center">
+            <p className="text-sm font-medium text-foreground">暂无匹配的数据集</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              可切换至「创造工坊 & 上传」在 DSH 创造模式（preset: cordis）中生成任意学科数据库目录（README.md + 文件 + CLI）。
+              换个关键词或点击「联网刷新」获取最新目录；也可在左侧「工坊」或创造模式对话中制作自定义科研包。
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,340px),1fr))] gap-4">
             {datasetCards.map(ds => (
               <article
                 key={`${ds.source}:${ds.id}`}
                 data-slot="market-dataset-card"
-                className="flex flex-col justify-between rounded-2xl border border-border bg-card overflow-hidden shadow-xs transition-colors hover:border-primary/40"
+                className="flex flex-col justify-between gap-3 rounded-lg border border-border/80 bg-card p-4 transition-colors hover:border-border"
               >
-                <div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void openDatasetDetail({
-                        source: ds.source,
-                        packId: ds.packId,
-                        datasetId: ds.id,
-                        title: ds.name,
-                        category: ds.category,
-                        license: ds.license,
-                        sizeLabel: ds.sizeLabel,
-                      })
-                    }
-                    className="flex h-24 w-full cursor-pointer items-center justify-center bg-primary/10 px-4 text-center font-mono text-xs font-bold uppercase tracking-wider text-foreground transition-opacity hover:opacity-90"
-                  >
-                    {ds.id.replace(/-/g, ' ')}
-                  </button>
-                  <div className="space-y-2 p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground">
-                        {ds.category}
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground">
+                      {ds.category}
+                    </span>
+                    {ds.containsHumanOrPrivateData ? (
+                      <span
+                        className="rounded-md bg-muted px-2 py-0.5 text-[11px] text-muted-foreground"
+                        title="涉及人体或队列受限数据：仅绑定你本机授权的原始数据目录，不在线传输个体明细"
+                      >
+                        受限数据 · 本地绑定
                       </span>
-                      {ds.containsHumanOrPrivateData ? (
-                        <span className="rounded-md border border-warning/40 bg-warning/10 px-2 py-0.5 text-[11px] text-foreground">
-                          受限微数据本地绑定
-                        </span>
-                      ) : null}
-                    </div>
-                    <h4 className="line-clamp-1 text-sm font-semibold text-foreground">{ds.name}</h4>
-                    <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{ds.summary}</p>
+                    ) : null}
                   </div>
+                  <h4 className="text-sm font-semibold text-foreground">{ds.name}</h4>
+                  <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground" title={ds.summary}>{ds.summary}</p>
                 </div>
 
-                <div className="space-y-3 px-4 pb-4">
-                  <div className="grid grid-cols-3 gap-2 rounded-xl bg-muted/40 p-2.5 text-xs">
-                    <div>
-                      <div className="text-[11px] text-muted-foreground">规模</div>
-                      <div className="truncate font-semibold text-foreground">{ds.sizeLabel}</div>
+                <div className="space-y-3">
+                  <div className="grid grid-cols-3 gap-3 border-t border-border/60 pt-2.5 text-xs">
+                    <div className="min-w-0">
+                      <div className="text-[11px] text-muted-foreground">数据规模</div>
+                      <div className="truncate font-medium text-foreground" title={ds.sizeLabel}>{ds.sizeLabel}</div>
                     </div>
-                    <div>
-                      <div className="text-[11px] text-muted-foreground">文件 / CLI</div>
-                      <div className="font-semibold text-foreground">
-                        {ds.fileCount} / {ds.cliCount ?? 0}
+                    <div className="min-w-0">
+                      <div className="text-[11px] text-muted-foreground">配套文件</div>
+                      <div className="font-medium text-foreground" title={`含 ${ds.fileCount} 个说明/数据文件与 ${ds.cliCount ?? 0} 个本地分析脚本`}>
+                        {ds.fileCount} 个
                       </div>
                     </div>
-                    <div>
-                      <div className="text-[11px] text-muted-foreground">许可</div>
-                      <div className="truncate font-semibold text-foreground">{ds.license}</div>
+                    <div className="min-w-0">
+                      <div className="text-[11px] text-muted-foreground">使用许可</div>
+                      <div className="truncate font-medium text-foreground" title={ds.license}>{ds.license.split(' ')[0]}</div>
                     </div>
                   </div>
 
@@ -822,7 +837,7 @@ export function MarketHubPanel({
                         })
                       }
                     >
-                      查看概述与 CLI
+                      查看数据集详情
                     </Button>
                     <Button
                       type="button"
@@ -848,7 +863,7 @@ export function MarketHubPanel({
         ) : (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {agentTeamCards.map(pack => {
-              const allInstalled = pack.agents.every(a => catalog?.installedState.agents.includes(a.id))
+              const allInstalled = pack.agents.every(a => catalog?.installedState?.agents?.includes(a.id))
               return (
                 <article
                   key={pack.packId}
@@ -945,23 +960,14 @@ export function MarketHubPanel({
         )
       ) : (
         /* Section 4: Local Creation Mode Workshop & Sanitized Market Upload */
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4">
-            <div className="space-y-1">
-              <h4 className="text-sm font-semibold text-foreground">
-                基于 DSH 原生「创造模式（preset: cordis）」手搓自定义智能体与数据库
-              </h4>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                切回 DSH 原生会话并将模式切换为「创造模式」，系统已自动为创造模式注入
-                <code className="mx-1 rounded bg-muted px-1.5 py-0.5 font-mono">werden-creator-guide</code>
-                指南技能。手搓落在
-                <code className="mx-1 rounded bg-muted px-1.5 py-0.5 font-mono">workshop/&lt;pack-id&gt;/</code>
-                的草稿包将自动出现在下方，可一键热装载至本工作台或经密钥/微数据脱敏后导出上传 GitHub 市场。
-              </p>
-            </div>
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/30 px-4 py-3">
+            <p className="max-w-3xl text-xs/relaxed text-muted-foreground" title="草稿包保存在本地工作区，检查通过后即可安装使用">
+              点右侧「去对话里制作」会在对话首页填好制作需求草稿（确认后发送即可）。做好的草稿包会自动列在下方，本地检查通过后即可安装使用。
+            </p>
             {onExitToCreationMode ? (
-              <Button type="button" variant="outline" size="sm" onClick={onExitToCreationMode}>
-                返回 DSH 打开创造模式
+              <Button type="button" variant="default" size="sm" onClick={onExitToCreationMode}>
+                去对话里制作
               </Button>
             ) : null}
           </div>
@@ -971,7 +977,11 @@ export function MarketHubPanel({
               data-slot="workshop-export-receipt"
               className="space-y-1.5 rounded-xl border border-primary/40 bg-primary/10 p-3.5 text-xs text-foreground"
             >
-              <div className="font-semibold">脱敏打包结果（SHA-256: {exportReceipt.sha256.slice(0, 16)}…）</div>
+              <div className="font-semibold">脱敏打包结果</div>
+              <details className="text-[11px] text-muted-foreground">
+                <summary className="cursor-pointer select-none">技术详情（校验指纹）</summary>
+                <p className="mt-1 break-all font-mono">SHA-256: {exportReceipt.sha256}</p>
+              </details>
               <div className="font-mono text-[11px]">离线 ZIP：{exportReceipt.zipPath}</div>
               <div className="font-mono text-[11px]">目录清单：{exportReceipt.catalogEntryPath}</div>
               {exportReceipt.pr.reason ? <div className="text-muted-foreground">{exportReceipt.pr.reason}</div> : null}
@@ -988,17 +998,28 @@ export function MarketHubPanel({
             </div>
           ) : null}
 
-          {(catalog?.workshopPacks ?? []).length === 0 ? (
-            <div className="rounded-2xl border border-border bg-card p-8 text-center text-xs text-muted-foreground">
-              本地 <code className="font-mono">workshop/</code> 目录暂无待收编草稿包。请在 DSH 创造模式中发送提示词创建。
+          {visibleWorkshopPacks.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border/80 py-10 text-center text-xs text-muted-foreground">
+              <p>
+                {qLower ? '没有匹配的本地科研包，换个关键词试试。' : '还没有本地科研包草稿。点击「去对话里制作」写下制作需求，完成后会自动出现在这里。'}
+              </p>
+              {qLower ? (
+                <Button type="button" variant="outline" size="sm" onClick={() => setQuery('')}>
+                  清空搜索
+                </Button>
+              ) : onExitToCreationMode ? (
+                <Button type="button" variant="outline" size="sm" onClick={onExitToCreationMode}>
+                  去对话里制作
+                </Button>
+              ) : null}
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-              {(catalog?.workshopPacks ?? []).map(wp => (
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-4">
+              {visibleWorkshopPacks.map(wp => (
                 <div
                   key={wp.slug}
                   data-slot="workshop-pack-card"
-                  className="flex flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-4"
+                  className="flex flex-col justify-between gap-3 rounded-lg border border-border/80 bg-card p-4"
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
@@ -1011,7 +1032,7 @@ export function MarketHubPanel({
                             : 'bg-destructive/10 text-destructive',
                         )}
                       >
-                        {wp.valid ? '安检通过' : '待修复'}
+                        {wp.valid ? '本地检查通过' : '待修复'}
                       </span>
                     </div>
                     {wp.preview ? (
@@ -1031,33 +1052,35 @@ export function MarketHubPanel({
                   </div>
 
                   {wp.valid ? (
-                    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={actionBusy}
-                        onClick={() => void handleExportPack(wp.slug, false)}
-                      >
-                        脱敏导出 .zip
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={actionBusy}
-                        onClick={() => void handleExportPack(wp.slug, true)}
-                      >
-                        <GitPullRequest className="mr-1 size-3.5" />
-                        上传至市场 PR
-                      </Button>
+                    <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
                       <Button
                         type="button"
                         size="sm"
                         disabled={actionBusy}
                         onClick={() => void openInstallReview('workshop', wp.slug)}
                       >
-                        一键核验装载
+                        检查并安装
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={actionBusy}
+                        title="导出离线分享压缩包（自动去除隐私信息）到本机下载目录"
+                        onClick={() => void handleExportPack(wp.slug, false)}
+                      >
+                        导出 .zip
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={actionBusy}
+                        title="导出分享压缩包并向市场仓库提交收录申请（需网络与仓库权限）"
+                        onClick={() => void handleExportPack(wp.slug, true)}
+                      >
+                        <GitPullRequest className="mr-1 size-3.5" />
+                        投稿市场
                       </Button>
                     </div>
                   ) : null}
@@ -1084,8 +1107,14 @@ export function MarketHubPanel({
               </h3>
               <p className="text-xs text-muted-foreground">
                 来源：{installModal.source === 'workshop' ? '本地创造工坊沙箱' : installModal.repo} · 许可证：
-                {installModal.preview.meta.license} · SHA-256：{installModal.preview.manifestSha256.slice(0, 16)}…
+                {installModal.preview.meta.license}
               </p>
+              <details className="mt-1 text-xs text-muted-foreground">
+                <summary className="cursor-pointer select-none">技术详情（校验指纹）</summary>
+                <p className="mt-1 break-all font-mono">
+                  SHA-256：{installModal.preview.manifestSha256.slice(0, 16)}…
+                </p>
+              </details>
             </div>
 
             <div className="space-y-3 text-xs">
@@ -1139,7 +1168,7 @@ export function MarketHubPanel({
 
               {installModal.preview.skills.length > 0 ? (
                 <div>
-                  <span className="font-semibold text-foreground">将热加载的技能：</span>
+                  <span className="font-semibold text-foreground">安装后可用的技能：</span>
                   <span className="ml-1 text-muted-foreground">
                     {installModal.preview.skills.map(s => s.id).join('、')}
                   </span>
@@ -1173,7 +1202,7 @@ export function MarketHubPanel({
                 disabled={actionBusy}
                 onClick={() => void handleConfirmInstall()}
               >
-                确认权限并立即热装载
+                确认权限并安装
               </Button>
             </div>
           </div>

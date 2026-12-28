@@ -20,7 +20,7 @@ export function filterSentences(
     (item) =>
       (!section || item.section === section) &&
       (!intent || item.intent === intent) &&
-      `${item.text} ${item.source}`.toLowerCase().includes(needle),
+      `${item.text} ${item.translation ?? ""} ${item.source}`.toLowerCase().includes(needle),
   )
 }
 

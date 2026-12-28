@@ -24,6 +24,27 @@ const DATASET_DESC_ZH: Record<string, string> = {
 }
 
 const METRIC_ZH: Record<string, { zhName: string; briefZh: string }> = {
+  "accuracy": { zhName: "准确率", briefZh: "分类准确率" },
+  "acc": { zhName: "准确率", briefZh: "分类准确率" },
+  "exact match": { zhName: "精确匹配率", briefZh: "生成答案完全匹配率" },
+  "em": { zhName: "精确匹配率", briefZh: "生成答案完全匹配率" },
+  "bleu": { zhName: "BLEU 分数", briefZh: "双语评估替补（BLEU）" },
+  "rouge": { zhName: "ROUGE 分数", briefZh: "召回导向摘要评估" },
+  "rouge-1": { zhName: "ROUGE-1", briefZh: "单字词重合度" },
+  "rouge-2": { zhName: "ROUGE-2", briefZh: "双字词重合度" },
+  "rouge-l": { zhName: "ROUGE-L", briefZh: "最长公共子序列重合度" },
+  "bertscore": { zhName: "BERTScore", briefZh: "语义相似度" },
+  "macro recall": { zhName: "宏召回率", briefZh: "各类别召回率均值" },
+  "specification": { zhName: "规范符合度", briefZh: "格式与规范遵循评分" },
+  "single choice question count": { zhName: "单选题数量", briefZh: "单选题数量" },
+  "multiple choice question count": { zhName: "多选题数", briefZh: "多选题数量" },
+  "open ended question count": { zhName: "开放题数", briefZh: "开放问答题数量" },
+  "question count": { zhName: "题目数量", briefZh: "评测题量" },
+  "total question count": { zhName: "总题数", briefZh: "评测总题量" },
+  "score": { zhName: "综合得分", briefZh: "评测总分或平均分" },
+  "nodecount": { zhName: "节点计数", briefZh: "原始字段 nodecount（统计节点数量）" },
+  "f1": { zhName: "F1 值", briefZh: "精确率与召回率调和平均" },
+  "auc": { zhName: "AUC 面积", briefZh: "ROC 曲线下面积" },
   "psnr": { zhName: "峰值信噪比", briefZh: "渲染画质" },
   "ate rmse": { zhName: "绝对轨迹误差", briefZh: "定位精度" },
   "ate": { zhName: "绝对轨迹误差", briefZh: "定位精度" },
@@ -82,6 +103,16 @@ export function formatMetricDisplay(metricName: string): {
     primaryLabel: `${hit.zhName}（${trimmed}）`,
     subLabel: hit.briefZh,
   }
+}
+
+/** 表头短中文名：优先命中中文字典，否则用空格分隔原始下划线单词便于换行。 */
+export function metricColumnLabel(metricKey: string, displayName?: string): string {
+  const trimmed = metricKey.trim()
+  const normalized = trimmed.replace(/_/g, " ").toLowerCase()
+  const hit = METRIC_ZH[trimmed.toLowerCase()] ?? METRIC_ZH[normalized]
+  if (hit) return hit.zhName
+  if (displayName && displayName.trim() && !/^[a-z0-9_]+$/i.test(displayName.trim())) return displayName.trim()
+  return normalized
 }
 
 export function formatDirectionNoteZh(dir: ResearchExperimentMetricDirection): string {

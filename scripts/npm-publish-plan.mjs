@@ -2,7 +2,7 @@
 /**
  * npm publish plan for released Werden Science tarballs.
  *
- * Reads a GitHub Release asset directory (25 tarballs + release-manifest.json +
+ * Reads a GitHub Release asset directory (26 tarballs + release-manifest.json +
  * SHA256SUMS), verifies every tarball against both checksum sources, and prints
  * the packages in internal-dependency order (dependencies first, the
  * `@werden-science/dsh-science` entry bundle last).
@@ -21,7 +21,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-export const EXPECTED_PUBLIC_PACKAGES = 25
+/** Public @werden-science packages in a release: the entry bundle plus its 25 internal dependencies. */
+export const EXPECTED_PUBLIC_PACKAGES = 26
 export const ENTRY_PACKAGE = '@werden-science/dsh-science'
 
 export function parseSha256Sums(text) {

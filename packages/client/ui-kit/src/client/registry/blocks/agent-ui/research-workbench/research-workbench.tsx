@@ -3,7 +3,6 @@
 import * as React from "react"
 import { createPortal } from "react-dom"
 import {
-  ArrowUpRightIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
 } from "lucide-react"
@@ -25,7 +24,9 @@ import { TavottoDetailPane, extractOpenStemFromAddress } from "./tavotto-panel.t
 import { SentenceDetailView } from "./sentence-detail-view.tsx"
 import { WritingProvenancePanel } from "./writing-provenance-panel.tsx"
 import { ResearchAccountDialog } from "./research-account-dialog.tsx"
-import { ResearchAgentRow } from "./research-agent-row.tsx"
+import { ResearchAgentPresetSelect } from "./research-agent-select.tsx"
+import { resolveColorMode } from "../../../../research-theme.ts"
+import { findHostSidebarGrid, pinCollapsedHostGrid } from "./research-host-grid.ts"
 import { ResearchCanvasView } from "./research-canvas-view.tsx"
 import { ResearchCapabilities } from "./research-capabilities.tsx"
 import { ResearchDetail } from "./research-detail.tsx"
@@ -39,7 +40,7 @@ import { ResearchFirstRunModal } from "./research-first-run-flow.tsx"
 import { ResearchSettings } from "./research-settings.tsx"
 import { ResearchTopbar } from "./research-topbar.tsx"
 import { ResearchSidebar } from "./research-sidebar.tsx"
-import { ResearchSkillHub } from "./research-skill-hub.tsx"
+import { ResearchSkillHub, UnifiedSkillMarket } from "./research-skill-hub.tsx"
 import { fileAddress, filePath, splitFileLocation } from "./document-source.ts"
 import { researchContributionViews, upsertDetailTab } from "./research-types.ts"
 import type {
@@ -249,6 +250,8 @@ export function ResearchWorkbench({
   detailGuides = [],
   composer,
   miniComposer,
+  pendingActionsBar,
+  pendingAgentIds = [],
   onMiniSubmit,
   thread,
   threadActivityKey,
@@ -296,7 +299,6 @@ export function ResearchWorkbench({
   onExit,
   onQuickPrompt,
   onToggleSidebar,
-  onNewSession,
   sessionMenu,
   onCreateTopic,
   onShareObject,
@@ -386,16 +388,9 @@ export function ResearchWorkbench({
   const [selectedPaperId, setSelectedPaperId] = React.useState<string | undefined>(undefined)
   const [pendingPptFigures, setPendingPptFigures] = React.useState<PendingPptFigure[]>(() => readPendingPptFigures())
   const [skillView, setSkillView] = React.useState<"catalog" | "import">("catalog")
-  const [capabilityViewKey, setCapabilityViewKey] = React.useState<string>()
   const capabilityViews = researchContributionViews(capabilityModules)
-  const activeCapability = capabilityViewKey === undefined ? undefined : capabilityViews.get(capabilityViewKey)
-  const builtInSkillView = catalogImport != null ? skillView : "catalog"
-
-  React.useEffect(() => {
-    if (capabilityViewKey !== undefined && activeCapability === undefined) {
-      setCapabilityViewKey(undefined)
-    }
-  }, [capabilityViewKey, activeCapability])
+  const hasMarket = catalogImport != null || capabilityViews.size > 0
+  const builtInSkillView = hasMarket ? skillView : "catalog"
   const [navOpen, setNavOpen] = React.useState(false)
   const [dockOpen, setDockOpen] = React.useState(false)
   const [focusObject, setFocusObject] = React.useState<{ topicId: string; objectId: string }>()
@@ -421,8 +416,7 @@ export function ResearchWorkbench({
   /** 科研账号（OIDC）弹窗仅在宿主提供 account 时才算“真模态”。 */
   const accountModalOpen = accountModalMode !== null && account !== undefined && account !== null
   // `system` defers to the host palette; everything visual reads the resolved value.
-  const resolvedColorMode =
-    colorMode === "system" ? (hostColorMode ?? "light") : colorMode
+  const resolvedColorMode = resolveColorMode(colorMode, hostColorMode ?? "light")
   const reducedMotion = preferences?.reducedMotion === true
   const readingScale = preferences?.readingScale ?? "normal"
   // 独立预览页没有宿主替它保管折叠状态，自己保管。
@@ -435,20 +429,26 @@ export function ResearchWorkbench({
   const inWindowsCaption = windowsTitlebar && split
 
   const sidebarCollapsed = sidebarMode === "host" ? collapsed : collapsed || localCollapsed
-  /*
-   * 真机实测（rc.5 宿主，713×900）：`data-sidebar-drawer="true"` 与 `data-sidebar-collapsed="true"`
-   * 同时成立，`grid-template-columns: 0px minmax(0,1fr) 0px`，mask 的 `opacity=0`、`pointer-events=none`，
-   * `[inert]` 命中侧栏列。所以 `drawer` 单独的语义是「宿主用抽屉形态容纳左栏」，
-   * **只有 `drawer && !collapsed` 才是抽屉真正打开、遮罩生效、主舞台被压住的状态**。
-   */
+
+  // Host web collapse fixes its grid track to an inline 56px rail (H02 has no 0px API).
+  // Remember the expanded inline track while open; pin 0px while collapsed and restore exact
+  // expanded inline track on cleanup so host React commits and our override never race.
+  const lastExpandedGridColsRef = React.useRef('')
+  React.useEffect(() => {
+    if (!split || !sidebarHost || sidebarCollapsed) return
+    const gridEl = findHostSidebarGrid(sidebarHost)
+    if (gridEl && gridEl.style.gridTemplateColumns) lastExpandedGridColsRef.current = gridEl.style.gridTemplateColumns
+  }, [split, sidebarHost, sidebarCollapsed])
+  React.useEffect(() => {
+    if (!split || !sidebarHost || !sidebarCollapsed) return
+    const gridEl = findHostSidebarGrid(sidebarHost)
+    if (!gridEl) return
+    return pinCollapsedHostGrid(gridEl, lastExpandedGridColsRef.current)
+  }, [split, sidebarHost, sidebarCollapsed])
+
   const hostDrawerOpen = drawer && !collapsed
   const toggleSidebar = () => {
-    /*
-     * 抽屉已打开时（mask z=70 / 抽屉 z=71 生效，主舞台被宿主置 inert）不再转发
-     * `ctx.layout.toggleSidebar`：宿主没有 `narrowExpanded` 读接口（H02），我们只能靠
-     * `collapsed` 推断方向，交给后续重构。
-     * 抽屉只是「形态」但已收起时不拦：此时没有遮罩，用户点「展开左栏」就是真意图。
-     */
+    // 抽屉打开时不转发宿主 toggle；抽屉收起形态或常规模式按当前模式转发/切换。
     if (hostDrawerOpen) return
     if (sidebarMode === "host") onToggleSidebar?.()
     else {
@@ -937,7 +937,10 @@ export function ResearchWorkbench({
         : firstRun !== undefined
           ? { onOpenFirstRun: () => setFirstRunOpen(true) }
           : {})}
-      onColorModeChange={handleColorModeChange}
+      onColorModeChange={(next) => {
+        // A rejected save keeps the current palette (state only moves after the host confirms).
+        void handleColorModeChange(next).catch(() => undefined)
+      }}
       {...(account !== undefined ? { account } : {})}
       {...(accountActions !== undefined ? { accountActions } : {})}
       onOpenAccountModal={(mode) => setAccountModalMode(mode)}
@@ -1170,23 +1173,19 @@ export function ResearchWorkbench({
           />
         )
       case "skills":
-        if (activeCapability) {
+        if (builtInSkillView === "import" && hasMarket) {
           return (
-            <section
-              key={capabilityViewKey}
-              aria-label={activeCapability.label}
-              data-slot="research-capability-view"
-              className="h-full min-h-0 min-w-0 overflow-auto bg-background text-foreground"
-            >
-              {activeCapability.content}
-            </section>
+            <UnifiedSkillMarket
+              catalogImport={catalogImport}
+              views={Array.from(capabilityViews, ([id, item]) => ({ id, label: item.label, content: item.content }))}
+              className="h-full"
+            />
           )
         }
         return (
           <ResearchSkillHub
             skills={skillItems}
-            catalogImport={catalogImport}
-            view={builtInSkillView}
+            view="catalog"
             onViewChange={setSkillView}
             hideHeader
             onOpenCapabilities={() => setScreen("capabilities")}
@@ -1198,9 +1197,9 @@ export function ResearchWorkbench({
           <section
             aria-label="创造工坊"
             data-slot="research-workshop-view"
-            className="h-full min-h-0 min-w-0 overflow-auto bg-background p-5 text-foreground"
+            className="h-full min-h-0 min-w-0 overflow-y-auto bg-background text-foreground"
           >
-            <div className="mx-auto w-full max-w-5xl">
+            <div className="w-full">
               {workshopView ?? (
                 <div className="rounded-xl border border-border/70 bg-card p-6 text-sm text-muted-foreground">
                   尚未挂载创造工坊面板。
@@ -1378,12 +1377,6 @@ export function ResearchWorkbench({
         ? skillItems.length
         : undefined
 
-  const retrievalModeText =
-    retrieval.mode === "semantic"
-      ? "语义检索"
-      : retrieval.mode === "image"
-        ? "图像检索"
-        : "关键词检索"
 
   const headerPillConfig = (() => {
     if (isMainScreen) {
@@ -1420,22 +1413,16 @@ export function ResearchWorkbench({
         onChange: (id: string) => setLibraryView(id as LibraryView),
       }
     }
-    if (screen === "skills" && (catalogImport != null || capabilityViews.size > 0)) {
+    if (screen === "skills" && hasMarket) {
       return {
         options: [
           { id: "catalog", label: "能力目录" },
-          ...(catalogImport != null ? [{ id: "import", label: "能力市场" }] : []),
-          ...Array.from(capabilityViews, ([id, { label }]) => ({ id, label })),
+          { id: "import", label: "能力市场" },
         ],
-        activeId: capabilityViewKey !== undefined && activeCapability ? capabilityViewKey : builtInSkillView,
-        label: capabilityViews.size ? "切换科研能力库视图" : "切换能力目录与能力市场",
+        activeId: builtInSkillView,
+        label: "切换能力目录与能力市场",
         onChange: (id: string) => {
-          if (id === "catalog" || (id === "import" && catalogImport != null)) {
-            setSkillView(id)
-            setCapabilityViewKey(undefined)
-          } else if (capabilityViews.has(id)) {
-            setCapabilityViewKey(id)
-          }
+          if (id === "catalog" || id === "import") setSkillView(id)
         },
       }
     }
@@ -1450,23 +1437,29 @@ export function ResearchWorkbench({
             PPT 待用 {pendingPptFigures.length}
           </span>
         ) : null}
-        <Button type="button" variant="outline" size="xs" data-slot="library-open-writing" onClick={openWritingPanel}>
+        <Button
+          type="button"
+          size="xs"
+          className="bg-card text-card-foreground hover:bg-card/90"
+          data-slot="library-open-writing"
+          title="打开论文写作与句级溯源面板"
+          onClick={openWritingPanel}
+        >
           论文写作
         </Button>
-        <span className="hidden shrink-0 text-xs text-muted-foreground @lg/agents:inline">
-          {retrievalModeText}
-        </span>
       </div>
-    ) : screen === "skills" ? (
+    ) : screen === "skills" && builtInSkillView === "catalog" ? (
       <Button
         type="button"
         variant="outline"
         size="xs"
+        className="border-sidebar-border bg-sidebar-accent text-sidebar-accent-foreground hover:bg-sidebar-accent/80 hover:text-sidebar-accent-foreground"
         onClick={() => setScreen("capabilities")}
       >
-        前往智能体装配
-        <ArrowUpRightIcon aria-hidden />
+        管理智能体技能
       </Button>
+    ) : isMainScreen && !showSetup ? (
+      sessionMenu ?? undefined
     ) : undefined
 
   const dockNode = (
@@ -1523,7 +1516,7 @@ export function ResearchWorkbench({
   const topbarNode = (
     <ResearchTopbar
       demo={demo}
-      showBrand={!split || sidebarCollapsed || narrow}
+      showBrand={split ? sidebarCollapsed : sidebarCollapsed || narrow}
       sidebarCollapsed={sidebarCollapsed}
       showSidebarToggle={!inWindowsCaption && (!split || sidebarCollapsed || narrow)}
       showWindowControls={showWindowControls ?? (!split && !inWindowsCaption)}
@@ -1550,6 +1543,18 @@ export function ResearchWorkbench({
           }
         : {})}
       {...(!topicLibraryOpen && headerActions !== undefined ? { headerActions } : {})}
+      {...(isMainScreen && !showSetup && !topicLibraryOpen ? {
+        agentSelector: (
+          <ResearchAgentPresetSelect
+            agents={agents}
+            activeAgentId={agent?.id ?? defaultAgentId}
+            runningAgentIds={runningAgentIds}
+            {...(pendingAgentIds ? { pendingAgentIds } : {})}
+            onActiveAgentChange={setAgent}
+            onAddAgent={() => setScreen("capabilities")}
+          />
+        ),
+      } : {})}
       {...(announcements !== undefined ? { announcements } : {})}
       onToggleSidebar={toggleSidebar}
       onDetailOpenChange={handleDetailToggle}
@@ -1558,10 +1563,7 @@ export function ResearchWorkbench({
     />
   )
 
-  const stageFrame = cn(
-    "relative flex min-h-0 flex-1 flex-row overflow-hidden rounded-lg border border-sidebar-border bg-background shadow-xs",
-    !narrow && !sidebarCollapsed ? "mr-2 mb-2 ml-0" : "mx-2 mb-2"
-  )
+  const stageFrame = "relative flex min-h-0 flex-1 flex-row overflow-hidden bg-background"
   // Keep the live conversation subtree stable across topic-library visits. Neither
   // retained inputs nor the full-width detail/dock are reachable while hidden.
   const stageSurface = (
@@ -1576,44 +1578,8 @@ export function ResearchWorkbench({
         onFocusCapture={(event) => { mainFocus.current = event.target }}
         className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
       >
-        <ResearchAgentRow
-          presetsOnly
-          agents={agents}
-          activeAgentId={agent?.id ?? defaultAgentId}
-          runningAgentIds={runningAgentIds}
-          {...(activeTopic !== undefined ? { topicTitle: activeTopic.title } : {})}
-          {...(secondaryTitle !== undefined ? { pageTitle: secondaryTitle } : {})}
-          {...(secondaryCount !== undefined ? { pageCount: secondaryCount } : {})}
-          {...(lineage !== undefined ? { lineage } : {})}
-          {...(onReturnToParent ? { onReturnToParent } : {})}
-          sidebarCollapsed={sidebarCollapsed}
-          showSidebarToggle={sidebarCollapsed && !narrow && !inWindowsCaption}
-          onToggleSidebar={toggleSidebar}
-          {...(narrow ? { onOpenNavigation: () => setNavOpen(true) } : {})}
-          {...(onExit ? { onExit: () => onExit() } : {})}
-          demo={demo}
-          showPresets={isMainScreen && !showSetup}
-          detailOpen={detailVisible}
-          detailAvailable={detailAvailable}
-          onActiveAgentChange={setAgent}
-          onAddAgent={() => setScreen("capabilities")}
-          onDetailOpenChange={handleDetailToggle}
-          screen={screen}
-          showViewPill={isMainScreen}
-          {...(headerPillConfig !== undefined
-            ? {
-                viewOptions: headerPillConfig.options,
-                activeViewId: headerPillConfig.activeId,
-                onViewChange: headerPillConfig.onChange,
-                viewPillLabel: headerPillConfig.label,
-              }
-            : {})}
-          {...(headerActions !== undefined ? { headerActions } : {})}
-          onScreenChange={setScreen}
-          {...(!showSetup && onNewSession ? { onNewSession } : {})}
-          {...(!showSetup && sessionMenu ? { sessionMenu } : {})}
-        />
         <div className="min-h-0 min-w-0 flex-1">{stageBody}</div>
+        {pendingActionsBar}
         {showSideDock ? dockNode : null}
       </div>
 

@@ -13,8 +13,14 @@ export async function listCatalog(signal: AbortSignal): Promise<Row[]> {
 }
 
 export function projectCatalog(row: Row): ResearchSkillEntry {
-  const group = row.tags[0]
-  const category = row.id === 'paper-whale' || row.id === 'whale-ingest' || group === 'literature' ? '文献检索' : group === 'shared' || group === 'supervisor' ? '证据审计' :
-    group === 'manuscript' || group === 'patent' || group === 'presentation' ? '写作与排版' : '实验与代码'
+  const tags = new Set(row.tags)
+  const category =
+    row.id === 'paper-whale' || row.id === 'whale-ingest' || tags.has('literature')
+      ? '文献检索'
+      : tags.has('manuscript') || tags.has('patent') || tags.has('presentation')
+        ? '写作与排版'
+        : tags.has('supervisor') || tags.has('audit') || tags.has('evidence') || (tags.has('shared') && !tags.has('experiment') && !tags.has('ideation'))
+          ? '证据审计'
+          : '实验与代码'
   return {id: row.id, name: row.name, category, kind: 'skill', summary: row.description, enabled: false, status: 'ready', tone: 2}
 }

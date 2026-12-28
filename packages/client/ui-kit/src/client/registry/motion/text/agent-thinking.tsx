@@ -233,7 +233,7 @@ function ElapsedTimer({ active }: { active: boolean }) {
   return (
     <span
       data-slot="fx-agent-thinking-timer"
-      className="font-mono text-xs text-muted-foreground/80 tabular-nums"
+      className="font-mono text-xs text-muted-foreground tabular-nums"
     >
       {elapsed.toFixed(1)}s
     </span>

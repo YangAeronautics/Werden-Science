@@ -8,7 +8,6 @@ import {
   Ellipsis,
   KeyRound,
   MessageSquare,
-  PencilLine,
   Plus,
   ShieldAlert,
   WifiOff,
@@ -215,7 +214,7 @@ function RosterBranch({ last }: { last: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute inset-y-0 left-0 w-3 text-muted-foreground/70"
+      className="pointer-events-none absolute inset-y-0 left-0 w-3 text-border"
     >
       <svg
         width={BRANCH_WIDTH}
@@ -296,7 +295,7 @@ function RosterMemberButton({
       title={`${agent.name} · ${agent.role}`}
       onClick={() => onSelect(agent.id)}
       className={cn(
-        "relative grid h-13 w-full shrink-0 cursor-pointer grid-cols-[1.875rem_minmax(0,1fr)] items-center gap-2.5 rounded-lg px-2 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/50",
+        "relative grid min-h-13 w-full shrink-0 cursor-pointer grid-cols-[1.875rem_minmax(0,1fr)] items-center gap-2.5 rounded-lg px-2 py-1.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/50",
         selected
           ? "bg-card text-card-foreground shadow-2xs ring-1 ring-border/90"
           : "text-foreground hover:bg-muted/70",
@@ -312,7 +311,7 @@ function RosterMemberButton({
         >
           {agent.name}
         </b>
-        <small className="truncate text-xs text-muted-foreground">
+        <small className="line-clamp-2 text-xs leading-snug text-muted-foreground">
           {agent.role}
         </small>
       </span>
@@ -856,7 +855,7 @@ function DossierPaper({
           <div
             ref={textColRef}
             onScroll={updateScrollFade}
-            className="min-w-0 overflow-y-auto px-6 py-5 @6xl/agents:px-10 @6xl/agents:py-6"
+            className="min-w-0 overflow-y-auto px-6 pt-5 pb-10 @6xl/agents:px-10 @6xl/agents:pt-6"
           >
             <div className="mx-auto w-full max-w-3xl">
             {/* Document Header */}
@@ -945,6 +944,7 @@ function DossierPaper({
                       type="button"
                       disabled={!p.onAction}
                       aria-label="更多操作"
+                      title="更多操作"
                       className="grid size-8 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <Ellipsis aria-hidden="true" className="size-4" />
@@ -995,7 +995,7 @@ function DossierPaper({
                             onClick={() => doAction("export")}
                             className="w-full cursor-pointer rounded-lg px-2.5 py-1.5 text-left text-xs text-foreground transition-colors hover:bg-muted"
                           >
-                            导出为 Markdown
+                            导出指令为 Markdown
                           </button>
                           {a.kind === "builtin" && a.isModified ? (
                             <button
@@ -1051,23 +1051,12 @@ function DossierPaper({
 
             {/* Clause 1: System Prompt */}
             <section className="mt-5">
-              <h2 className="flex flex-wrap items-center gap-2 text-sm leading-snug font-semibold text-foreground">
-                <span className="font-mono text-xs font-medium text-muted-foreground tabular-nums">
-                  01
-                </span>
+              <h2 className="flex flex-wrap items-center gap-2 text-sm leading-snug font-semibold text-foreground" title="点击正文即可直接编辑系统指令（Markdown 格式）">
                 <span>系统指令</span>
                 <span className="ml-auto inline-flex items-center gap-2.5 text-xs font-normal text-muted-foreground">
-                  <span>
-                    {isPromptEmpty && !writingFirst
-                      ? "Markdown · 0 字"
-                      : "Markdown"}
+                  <span className="text-xs text-muted-foreground">
+                    {isPromptEmpty && !writingFirst ? "Markdown · 0 字" : "Markdown"}
                   </span>
-                  {!isPromptEmpty ? (
-                    <span className="inline-flex items-center gap-1">
-                      <PencilLine aria-hidden="true" strokeWidth={1.5} className="size-3" />
-                      <span>点正文即改</span>
-                    </span>
-                  ) : null}
                   <Popover
                     modal={false}
                     open={previewOpen}
@@ -1076,9 +1065,10 @@ function DossierPaper({
                     <PopoverTrigger asChild>
                       <button
                         type="button"
-                        className="inline-flex h-6 cursor-pointer items-center rounded-md border border-border/75 bg-muted/40 px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                        title="查看完整拼接后的提示词（只读预览）"
+                        className="inline-flex h-7 cursor-pointer items-center rounded-md border border-border bg-card px-2.5 text-xs font-medium text-foreground shadow-2xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                       >
-                        拼装预览
+                        完整提示词预览
                       </button>
                     </PopoverTrigger>
                     {container ? (
@@ -1107,7 +1097,7 @@ function DossierPaper({
                 </span>
               </h2>
 
-              <div className="mt-2.5 rounded-xl border border-border/65 bg-muted/20 px-4 py-3 text-sm leading-relaxed text-foreground">
+              <div className="mt-3 px-0.5 text-sm leading-relaxed text-foreground">
                 {isPromptEmpty ? (
                   writingFirst ? (
                     <div className="mt-1 rounded-lg border border-dashed border-border/90 p-3">
@@ -1773,6 +1763,7 @@ function DossierPaper({
             </div>
           </div>
 
+          {p.history && p.history.length > 0 ? (
           <aside
             aria-label="近期执行"
             className="hidden min-h-0 flex-col gap-5 overflow-y-auto border-l border-border/60 bg-muted/15 px-4 py-5 @6xl/agents:flex @6xl/agents:px-5 @6xl/agents:py-6"
@@ -1828,12 +1819,13 @@ function DossierPaper({
               )}
             </section>
           </aside>
+          ) : null}
 
           {/* Bottom scroll fade indicator */}
           <div
             aria-hidden="true"
             className={cn(
-              "pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-linear-to-b from-transparent to-background transition-opacity",
+              "pointer-events-none absolute inset-x-0 bottom-0 h-4 bg-linear-to-b from-transparent to-background transition-opacity",
               scrollable ? "opacity-100" : "opacity-0",
             )}
           />
@@ -2083,10 +2075,10 @@ export function ResearchAgentHub(p: ResearchAgentHubProps) {
             <Skeleton className="h-40 w-full" />
           </div>
         ) : (
-          <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[17.25rem_minmax(0,1fr)] overflow-hidden @6xl/agents:grid-cols-[18.25rem_minmax(0,1fr)]">
+          <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[19rem_minmax(0,1fr)] overflow-hidden @6xl/agents:grid-cols-[20rem_minmax(0,1fr)]">
             <nav
               aria-label="团队成员"
-              className="flex min-h-0 flex-col gap-0.5 overflow-y-auto border-r border-border/70 bg-sidebar/55 px-2.5 py-3.5"
+              className="flex min-h-0 flex-col gap-0.5 overflow-y-auto border-r border-border/70 bg-muted/20 px-2.5 py-3"
             >
               {(Object.keys(SECTIONS) as (keyof typeof SECTIONS)[]).map(
                 (kind, sectionIdx) => {

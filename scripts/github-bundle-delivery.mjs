@@ -2,7 +2,7 @@
 /**
  * Build a fresh, self-contained, prebuilt Git source tree from a release:pack directory.
  *
- * Input: release-manifest.json, SHA256SUMS, the 25 packed tarballs, a pinned pnpm lockfile
+ * Input: release-manifest.json, SHA256SUMS, the 26 packed tarballs, a pinned pnpm lockfile
  * and an offline directory of the lockfile's registry archives. Nothing from the input
  * is executed or modified. Output must be a new directory outside the inputs.
  */
@@ -35,7 +35,7 @@ const inside = (parent, file) => {
 
 const sourcePackages = {
   science: 'bundle/science', account: 'account/core', agents: 'core/agents', bridge: 'core/bridge',
-  calc: 'global/calc', 'compute-ssh': 'experiment/compute-ssh', contracts: 'core/contracts',
+  calc: 'global/calc', 'compute-ssh': 'experiment/compute-ssh', contracts: 'core/contracts', 'plugin-market': 'core/plugin-market',
   experiment: 'experiment/core', 'figure-studio': 'experiment/figure-studio', forum: 'community/forum', ideation: 'ideation/core',
   insights: 'global/insights', 'insights-view': 'client/insights-view', knowledge: 'global/knowledge',
   literature: 'literature/core', manuscript: 'manuscript/core', math: 'math/core',
@@ -206,7 +206,7 @@ function inputs(options) {
     release.commit === sourceCommit, 'wrong release identity')
   validateReleaseVersion(release.version)
   check(release.dsh === options.dshRange && release.node === '^24.22.3 || >=26.13.1', 'wrong candidate engines')
-  check(Array.isArray(release.packages) && release.packages.length === directories.size, 'expected 25 packages')
+  check(Array.isArray(release.packages) && release.packages.length === directories.size, `expected ${directories.size} packages`)
   const escapedVersion = release.version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const checksumPattern = new RegExp(`^([0-9a-f]{64})  (werden-science-dsh-[a-z0-9-]+-${escapedVersion}\\.tgz)$`)
   const checksums = new Map()
@@ -228,7 +228,7 @@ function inputs(options) {
     ['release-manifest.json', 'SHA256SUMS'].includes(name) || checksums.has(name)), 'unexpected release files or checksums')
   const deps = records.get(entry).dependencies
   check([...directories.keys()].every(name => name === entry || deps[name] === release.version) &&
-    Object.keys(deps).filter(name => name.startsWith('@werden-science/')).length === 24, 'entry must depend on all 24 internal packages')
+    Object.keys(deps).filter(name => name.startsWith('@werden-science/')).length === directories.size - 1, `entry must depend on all ${directories.size - 1} internal packages`)
   const lockFile = resolve(options.lockFile)
   plainDirectory(dirname(lockFile))
   const rows = [...records.values()].sort((a, b) => a.name < b.name ? -1 : 1)

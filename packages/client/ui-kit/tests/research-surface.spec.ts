@@ -103,6 +103,19 @@ async function openSettingsFromUserMenu(sidebar: HTMLElement) {
   return entry
 }
 
+async function clickPresetButton(stage: HTMLElement, match: (b: HTMLButtonElement) => boolean) {
+  await act(async () => {
+    const trigger = stage.querySelector<HTMLButtonElement>('[data-slot="research-agent-select-trigger"]')
+    if (trigger && trigger.getAttribute('data-state') !== 'open') trigger.click()
+  })
+  await act(async () => {
+    const buttons = [...stage.querySelectorAll<HTMLButtonElement>('button[data-slot="research-agent-preset"]')]
+    const found = buttons.find(match) ?? [...document.querySelectorAll<HTMLButtonElement>('button[data-slot="research-agent-preset"]')].find(match)
+    expect(found, 'preset option in dropdown').toBeDefined()
+    found!.click()
+  })
+}
+
 async function startFreshSession(stage: HTMLElement) {
   const trigger = stage.querySelector<HTMLButtonElement>('[data-slot="research-session-history"]')!
   await act(async () => {
@@ -136,6 +149,9 @@ describe('research surface mount', () => {
       expect(library).toBeDefined()
       expect(search(sidebar, '轨迹洞察测试')).toBeUndefined()
       await act(async () => library!.click())
+      await act(async () => {
+        [...stage.querySelectorAll<HTMLButtonElement>('[data-slot="research-view-pill"] button')].find(b => b.textContent?.trim() === '能力市场')?.click()
+      })
       const panel = search(stage, '轨迹洞察测试')
       expect(panel).toBeDefined()
       await act(async () => panel!.click())
@@ -242,7 +258,7 @@ describe('research surface mount', () => {
       await click(stage,'示例课题')
       expect(stage.querySelector('[data-screen=sessions]')).toBeNull()
       expect(stage.querySelector('[data-slot=research-home]')).not.toBeNull()
-      expect(stage.querySelector('[data-slot=composer-topic-label]')?.textContent).toContain('示例课题')
+      expect(document.querySelector('[data-slot="sidebar-topic-trigger"]')?.getAttribute('aria-label')).toContain('示例课题')
       expect(sidebar.querySelector('[data-slot=research-sidebar-topic-session-library]')).not.toBeNull()
       const draft = stage.querySelector('textarea')!
       await act(async () => {
@@ -255,7 +271,7 @@ describe('research surface mount', () => {
       await click(sidebar,'Werden Science，返回全部课题')
       await click(stage,'化学')
       expect(stage.querySelector('[data-slot=research-home]')).not.toBeNull()
-      expect(stage.querySelector('[data-slot=composer-topic-label]')?.textContent).toContain('化学')
+      expect(document.querySelector('[data-slot="sidebar-topic-trigger"]')?.getAttribute('aria-label')).toContain('化学')
       expect(stage.querySelector('textarea')?.value).toBe('')
       expect(fetcher.mock.calls.some(([url]) => String(url).endsWith('/sessions?topicId=chemistry'))).toBe(true)
       expect(fetcher.mock.calls.some(([url]) => String(url).endsWith('/sessions/old'))).toBe(false)
@@ -384,15 +400,19 @@ describe('research surface mount', () => {
     const onExit = vi.fn()
     const { surface, sidebar, stage } = await mount({ colorMode: 'dark', collapsed: true, onExit })
 
-    // In real DSH split mode, collapsing renders the compact 56px icon rail while topbar keeps expand control.
+    // Collapsing hides the left sidebar completely (no 56px icon rail); topbar keeps expand toggle and drops brand block.
     const nav = sidebar.querySelector('[data-slot="research-sidebar"]')
-    expect(nav).not.toBeNull()
-    expect(nav?.getAttribute('data-collapsed')).toBe('true')
+    expect(nav).toBeNull()
+    const topbar = stage.querySelector('[data-slot="research-topbar"]')
+    expect(topbar?.querySelector('[data-slot="research-topbar-sidebar-toggle"]')).not.toBeNull()
+    expect(topbar?.querySelector('[data-slot="research-topbar-brand"]')).toBeNull()
 
     const frame = stage.querySelector('[data-slot="research-workbench"]')
     expect(frame).not.toBeNull()
     expect(frame?.getAttribute('data-theme')).toBe('studio')
     expect(frame?.getAttribute('data-density')).toBe('default')
+    expect(frame?.hasAttribute('data-frame-mode')).toBe(false)
+    // The default `system` preference follows the dark host instead of being pinned light by a frame mode.
     expect(frame?.classList.contains('dark')).toBe(true)
     expect(stage.textContent).not.toContain('演示数据')
     expect(stage.textContent).not.toContain('陈予安')
@@ -436,6 +456,53 @@ describe('research surface mount', () => {
 
     await act(async () => surface.setColorMode('light'))
     expect(stage.querySelector('[data-slot="research-workbench"]')?.classList.contains('dark')).toBe(false)
+  })
+
+  it('switches the whole workbench between light and dark from the sidebar toggle, per skin, and reverts on a failed save', async () => {
+    const saved: Record<string, unknown> = { skin: 'caffeine', colorMode: 'light', density: 'default' }
+    let failNextSave = false
+    vi.stubGlobal('fetch', vi.fn(async (url: string | URL, init?: RequestInit) => {
+      const route = String(url).replace('/werden/api/', '')
+      if (route === 'preferences') {
+        if ((init?.method ?? 'GET') === 'PUT') {
+          if (failNextSave) return Response.json({ code: 'SETTINGS_WRITE_FAILED' }, { status: 500 })
+          Object.assign(saved, JSON.parse(String(init?.body)))
+        }
+        return Response.json({ ...saved })
+      }
+      return Response.json(route === 'sessions' ? [] : {})
+    }))
+    try {
+      const { sidebar, stage } = await mount({ colorMode: 'light', collapsed: false })
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+      const workbench = () => stage.querySelector('[data-slot="research-workbench"]')!
+      const sidebarRoot = () => sidebar.querySelector('[data-slot="research-sidebar-root"]')!
+      const toggle = () => sidebar.querySelector<HTMLButtonElement>('[data-slot="research-user-menu-mode"]')!
+      expect(workbench().getAttribute('data-theme')).toBe('caffeine')
+      expect(workbench().classList.contains('dark')).toBe(false)
+      expect(toggle().getAttribute('aria-label')).toBe('切换到深色模式')
+
+      await act(async () => { toggle().click(); await new Promise(resolve => setTimeout(resolve, 0)) })
+      expect(saved['colorMode']).toBe('dark')
+      // Both portal roots flip together and keep the chosen skin.
+      expect(workbench().classList.contains('dark')).toBe(true)
+      expect(sidebarRoot().classList.contains('dark')).toBe(true)
+      expect(workbench().getAttribute('data-theme')).toBe('caffeine')
+      expect(toggle().getAttribute('aria-label')).toBe('切换到浅色模式')
+
+      failNextSave = true
+      await act(async () => { toggle().click(); await new Promise(resolve => setTimeout(resolve, 0)) })
+      // An unconfirmed write must not repaint the surface.
+      expect(saved['colorMode']).toBe('dark')
+      expect(workbench().classList.contains('dark')).toBe(true)
+
+      failNextSave = false
+      await act(async () => { toggle().click(); await new Promise(resolve => setTimeout(resolve, 0)) })
+      expect(workbench().classList.contains('dark')).toBe(false)
+      expect(sidebarRoot().classList.contains('dark')).toBe(false)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('keeps the composer usable and reports a malformed model catalogue', async () => {
@@ -542,6 +609,7 @@ describe('research surface mount', () => {
       const data: ResearchSurfaceData = { agents: [{ id: 'werden-supervisor', name: '主管', role: '总控', kind: 'auto', description: '总控' }, { id: 'writer', name: '论文写作', role: '写作', kind: 'specialist', description: '写作' }], runningAgentIds: [] }
       const { stage } = await mount({colorMode:'light', data})
       await startFreshSession(stage)
+      await act(async () => { stage.querySelector<HTMLButtonElement>('[data-slot="research-agent-select-trigger"]')!.click() })
       const badges = () => [...stage.querySelectorAll('[data-slot="research-agent-running-badge"]')].map(el => el.closest('button')!.textContent)
       expect(badges().join()).toContain('论文写作')
       const todos = [{id:'1', title:'检索', status:'completed'}, {id:'2', title:'核对证据', status:'in_progress'}, {id:'3', title:'写报告', status:'pending'}]
@@ -614,8 +682,7 @@ describe('research surface mount', () => {
 
       // Switch to specialist session: branch action obeys capability + committed seq rules.
       canBranch = false; committed = false
-      const litBtn = [...stage.querySelectorAll('button')].find(b => b.textContent?.includes('文献分身'))!
-      await act(async () => litBtn.click())
+      await clickPresetButton(stage, b => b.textContent?.includes('文献分身') ?? false)
       await act(async () => [...stage.querySelectorAll('button')].find(b => b.textContent?.trim() === '新开会话')!.click())
       expect(branch()).toBeNull()
       const refresh = async () => act(async () => { stream.dispatchEvent(new MessageEvent('snapshot', { data: JSON.stringify(snapshot('parent')) })) })
@@ -687,8 +754,7 @@ describe('research surface mount', () => {
           runningAgentIds: ['werden-literature'],
         },
       })
-      const litBtn = [...stage.querySelectorAll('button')].find(b => b.textContent?.includes('文献分身'))!
-      await act(async () => litBtn.click())
+      await clickPresetButton(stage, b => b.textContent?.includes('文献分身') ?? false)
       expect(stage.textContent).not.toContain('正在检索文献流')
       await startFreshSession(stage)
       expect(stage.textContent).toContain('正在检索文献流')
@@ -725,8 +791,9 @@ describe('research surface mount', () => {
         ],
       } })
       const click = async (text: string) => {
-        const button = [...stage.querySelectorAll('button')].find(b => b.textContent?.trim() === text)!
-        await act(async () => button.click())
+        const button = [...stage.querySelectorAll('button')].find(b => b.textContent?.trim() === text)
+        if (button) { await act(async () => button.click()); return }
+        await clickPresetButton(stage, b => b.textContent?.includes(text) ?? false)
       }
       const menu = stage.querySelector<HTMLButtonElement>('[data-slot="research-session-history"]')!
       await act(async () => {
@@ -815,8 +882,7 @@ describe('research surface mount', () => {
       expect(stage.textContent).toContain('内容-fresh')
 
       // Clicking supervisor in top Preset bar switches directly back to the singleton supervisor without a confirmation dialog.
-      const supBtn = [...stage.querySelectorAll('button')].find(b => b.textContent?.includes('小准 · 课题总控'))!
-      await act(async () => { supBtn.click() })
+      await clickPresetButton(stage, b => b.textContent?.includes('小准 · 课题总控') ?? false)
       expect(stage.querySelector('[aria-label="确认更换科研角色"]')).toBeNull()
       expect(opens.at(-1)).toEqual({sessionId:'old-supervisor',topicId:'scope'})
       expect(stage.textContent).toContain('内容-old-supervisor')
@@ -895,11 +961,9 @@ describe('research surface mount', () => {
       const whaleAction = [...home()!.querySelectorAll<HTMLButtonElement>('[data-slot="research-home-quick-action"]')]
         .find(button => button.textContent?.includes('鲸吞建库'))
       expect(whaleAction).not.toBeUndefined()
-      expect(whaleAction?.title).toContain('preview')
-      expect(whaleAction?.title).toContain('werden_paper_whale')
-      expect(whaleAction?.title).toContain('等待我确认')
-      expect(whaleAction?.title).toContain('PAPER_WHALE_STATUS')
-      expect(whaleAction?.title).toContain('runId')
+      expect(whaleAction?.title).toContain('确认后再发送')
+      expect(whaleAction?.title).not.toContain('werden_paper_whale')
+      expect(whaleAction?.title).not.toContain('PAPER_WHALE_STATUS')
       await act(async () => whaleAction?.click())
       expect(home()?.querySelector<HTMLTextAreaElement>('textarea[aria-label="AI 对话消息输入"]')?.value).toContain('preview')
       expect(home()?.querySelector<HTMLTextAreaElement>('textarea[aria-label="AI 对话消息输入"]')?.value).toContain('等待我确认')
@@ -928,7 +992,7 @@ describe('research surface mount', () => {
       await act(async () => secondTopic?.click())
       expect(home()).not.toBeNull()
       expect(thread()).toBeNull()
-      expect(stage.querySelector('[data-slot="composer-topic-label"]')?.textContent).toContain('热流试验数据复核')
+      expect(document.querySelector('[data-slot="sidebar-topic-trigger"]')?.getAttribute('aria-label')).toContain('热流试验数据复核')
       await act(async () => {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
       })
@@ -940,8 +1004,9 @@ describe('research surface mount', () => {
       })
       expect(home()?.textContent).toContain('今天想从哪里开始')
       expect(thread()).toBeNull()
-      expect(stage.querySelector('[data-slot="composer-status-tab"]')).not.toBeNull()
+      expect(stage.querySelector('[data-slot="composer-status-tab"]')).toBeNull()
       expect(stage.querySelector<HTMLTextAreaElement>('textarea[aria-label="AI 对话消息输入"]')?.placeholder).toContain('问问')
+      expect(stage.querySelector<HTMLTextAreaElement>('textarea[aria-label="AI 对话消息输入"]')?.placeholder).toContain('随时问问助手')
 
       await publish({ running: true })
       expect(home()).toBeNull()
@@ -958,7 +1023,7 @@ describe('research surface mount', () => {
 
       await publish({ running: false, hasMore: false })
       expect(home()?.textContent).toContain('今天想从哪里开始')
-      expect(stage.querySelector('[data-slot="composer-status-tab"]')).not.toBeNull()
+      expect(stage.querySelector('[data-slot="composer-status-tab"]')).toBeNull()
       expect(thread()).toBeNull()
 
       await act(async () => canvas()?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
@@ -1040,12 +1105,12 @@ describe('research surface mount', () => {
     const frame = stage.querySelector('[data-slot="research-workbench"]')
     await act(async () => surface.setData?.({topics:[{id:'t',title:'重连成功的课题',summary:'',nodes:[]}]}))
     expect(stage.querySelector('[data-slot="research-workbench"]')).toBe(frame)
-    expect(stage.textContent).toContain('重连成功的课题')
+    expect(document.querySelector('[data-slot="sidebar-topic-trigger"]')?.getAttribute('aria-label')).toContain('重连成功的课题')
     expect(stage.textContent).not.toContain('演示数据 · 对话尚未接通 DSH 会话')
   })
 
   it('searches duplicate topic names by ID and keeps the scope menu inside the sidebar', async () => {
-    const { sidebar, stage } = await mount({ colorMode: 'light', collapsed: true, data: { topics: [
+    const { sidebar, stage } = await mount({ colorMode: 'light', collapsed: false, data: { topics: [
       { id: 'wave-A', title: '波动研究', nodes: [], summary: '甲组' },
       { id: 'wave-B', title: '波动研究', nodes: [], summary: '乙组' },
     ] } })
@@ -1063,7 +1128,7 @@ describe('research surface mount', () => {
     expect(choices[0]!.textContent).toContain('乙组')
     expect(sidebar.textContent).toContain('新建课题')
     await act(async () => choices[0]!.click())
-    expect(stage.querySelector('[data-slot="composer-topic-label"]')?.textContent).toContain('波动研究')
+    expect(document.querySelector('[data-slot="sidebar-topic-trigger"]')?.getAttribute('aria-label')).toContain('波动研究')
     expect(stage.querySelector('[data-slot="composer-topic-trigger"]')).toBeNull()
     await act(async () => trigger.click())
     expect(sidebar.querySelector('[data-slot="sidebar-topic-option"][aria-pressed="true"]')?.textContent).toContain('wave-B')
@@ -1269,7 +1334,7 @@ describe('research surface mount', () => {
     }
     const { sidebar, stage } = await mount({ colorMode: 'light', onExit, data })
 
-    expect(stage.textContent).toContain('真实课题：前缘钝化')
+    expect(document.querySelector('[data-slot="sidebar-topic-trigger"]')?.getAttribute('aria-label')).toContain('真实课题：前缘钝化')
     expect(stage.textContent).not.toContain('演示数据 · 对话尚未接通 DSH 会话')
     expect(stage.querySelector('[data-slot="research-topbar-demo"]')).toBeNull()
 
@@ -1325,20 +1390,14 @@ describe('research surface mount', () => {
     }
   })
 
-  it('keeps the inset composer status bar visible on Home, omits fake MCP dots, and scopes textarea focus cleanup', async () => {
+  it('keeps Home composer clean without the redundant status strip, omits fake MCP dots, and scopes textarea focus cleanup', async () => {
     const { stage } = await mount({ colorMode: 'light' })
     const addButton = stage.querySelector('button[aria-label="添加与指令"]')
     expect(addButton).not.toBeNull()
     expect(addButton?.querySelector('.bg-success')).toBeNull()
 
-    const statusTab = stage.querySelector('[data-slot="composer-status-tab"]')
-    expect(statusTab).not.toBeNull()
-    expect(statusTab?.textContent).toContain('未选课题')
-    expect(statusTab?.textContent).not.toContain('未关联 Git')
-    expect(statusTab?.textContent).toContain('待命')
-    expect(statusTab?.textContent).not.toContain('演示')
-    expect(statusTab?.textContent).not.toContain('小准')
-    expect(statusTab?.querySelector('[data-slot="composer-topic-trigger"]')).toBeNull()
+    expect(stage.querySelector('[data-slot="composer-status-tab"]')).toBeNull()
+    expect(stage.querySelector('[data-slot="composer-topic-trigger"]')).toBeNull()
 
     const tokensCss = readFileSync(resolve(import.meta.dirname, '../src/client/werden-tokens.css'), 'utf8')
     expect(tokensCss).toContain('[data-werden-ui] [data-slot="block-composer-panel"] textarea:focus-visible')
@@ -1525,7 +1584,7 @@ describe('research surface mount', () => {
         effortTrigger?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
       })
       const highOption = [...document.querySelectorAll<HTMLButtonElement>('[aria-label="推理等级"] button')].find(
-        btn => btn.textContent === 'High',
+        btn => btn.textContent === '高',
       )
       expect(highOption).toBeDefined()
       await act(async () => {
@@ -1537,7 +1596,7 @@ describe('research surface mount', () => {
         method: 'PUT',
         body: { provider: 'relay', model: 'auto/gpt-6.2-astra', reasoningEffort: 'high' },
       })
-      expect(stage.querySelector('[data-slot="composer-model-effort-caption"]')?.textContent).toBe('High')
+      expect(stage.querySelector('[data-slot="composer-model-effort-caption"]')?.textContent).toBe('高')
 
       // Submitting first prompt on Home screen opens session AND applies the pre-selected model+effort before prompt
       const textarea = stage.querySelector<HTMLTextAreaElement>('textarea[aria-label="AI 对话消息输入"]')
@@ -1679,16 +1738,11 @@ describe('research surface mount', () => {
         await Promise.resolve()
       })
 
-      // Status ear-tab stays visible even before opening a session, without hex session hash.
-      const statusTab = stage.querySelector('[data-slot="composer-status-tab"]')
-      expect(statusTab).not.toBeNull()
-      expect(statusTab?.textContent).not.toContain('未关联 Git')
-      expect(statusTab?.textContent).toContain('QA1: Simple pendulum')
-      expect(statusTab?.textContent).toContain('待命')
-      expect(statusTab?.textContent).not.toMatch(/#[0-9a-f]{6}/i)
+      // Home no longer renders the redundant status strip.
+      expect(stage.querySelector('[data-slot="composer-status-tab"]')).toBeNull()
 
       // Only the sidebar changes scope. The composer cannot open a second selector.
-      expect(statusTab?.querySelector('[data-slot="composer-topic-trigger"]')).toBeNull()
+      expect(stage.querySelector('[data-slot="composer-topic-trigger"]')).toBeNull()
       const topicTrigger = document.querySelector<HTMLButtonElement>('[data-slot="sidebar-topic-trigger"]')
       expect(topicTrigger).not.toBeNull()
       await act(async () => {
@@ -1702,7 +1756,7 @@ describe('research surface mount', () => {
       await act(async () => {
         secondTopic?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
       })
-      expect(stage.querySelector('[data-slot="composer-topic-label"]')?.textContent).toContain('乘波体前缘热流')
+      expect(document.querySelector('[data-slot="sidebar-topic-trigger"]')?.getAttribute('aria-label')).toContain('乘波体前缘热流')
 
       // Model picker degrades honestly instead of falsely locking on "暂无可用模型".
       const modelTrigger = [...stage.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="dialog"]')].find(button => button.textContent?.includes('跟随 DSH 当前模型'))
@@ -1737,21 +1791,21 @@ describe('research surface mount', () => {
       const sidebarRoot = sidebar.querySelector('[data-slot="research-sidebar-root"]')
       expect(topbar).not.toBeNull()
       expect(sidebarRoot).not.toBeNull()
-      expect(stageSurface?.className).toContain('rounded-lg')
-      expect(stageSurface?.className).toContain('mr-2')
+      expect(stageSurface?.className).not.toContain('rounded-lg')
+      expect(stageSurface?.className).not.toContain('mr-2')
+      const workbench = stage.querySelector('[data-slot="research-workbench"]')
+      expect(workbench?.hasAttribute('data-frame-mode')).toBe(false)
+      // Default preference is `system`, so the workbench follows the host's dark palette.
+      expect(workbench?.classList.contains('dark')).toBe(true)
 
       expect(tokenUpdates.length).toBeGreaterThanOrEqual(1)
       const initial = tokenUpdates.at(-1)!
-      expect(initial['--dsw-alias-border-l3']).toEqual({ light: 'transparent', dark: 'transparent' })
-      expect(initial['--dsw-specific-sidebar-fill']).toEqual(
-        buildHostFrameTokenOverrides('studio', 'dark')['--dsw-specific-sidebar-fill'],
-      )
+      expect(initial).toEqual(buildHostFrameTokenOverrides('studio', 'dark'))
 
       await act(async () => surface.setColorMode('light'))
       const afterLight = tokenUpdates.at(-1)!
-      expect(afterLight['--dsw-specific-sidebar-fill']).toEqual(
-        buildHostFrameTokenOverrides('studio', 'light')['--dsw-specific-sidebar-fill'],
-      )
+      expect(afterLight).toEqual(buildHostFrameTokenOverrides('studio', 'light'))
+      expect(stage.querySelector('[data-slot="research-workbench"]')?.classList.contains('dark')).toBe(false)
     } finally {
       await act(async () => surface.unmount())
       sidebar.remove()
@@ -2737,7 +2791,7 @@ it.each([false, true])('revokes an archived live session and drops its pending o
         return () => { for (const id of ids) observed.delete(id) }
       },
     })
-    await act(async () => [...stage.querySelectorAll('button')].find(b => b.textContent?.trim() === '论文写作')!.click())
+    await clickPresetButton(stage, b => b.textContent?.includes('论文写作') ?? false)
     expect(onManagedSessionChange).toHaveBeenLastCalledWith('child')
     expect(stage.textContent).toContain('冻结图表')
     archived = true
@@ -2773,7 +2827,11 @@ it('keeps an unbound home draft separate from a pending specialist and moves it 
       notify([{ sessionId: 'child', label: '冻结图表' }])
       return () => undefined
     } })
-    const click = async (name: string) => act(async () => [...stage.querySelectorAll('button')].find(b => b.textContent?.trim() === name)!.click())
+    const click = async (name: string) => {
+      const direct = [...stage.querySelectorAll('button')].find(b => b.getAttribute('data-slot') !== 'research-agent-select-trigger' && b.textContent?.trim() === name)
+      if (direct) { await act(async () => { direct.click() }); return }
+      await clickPresetButton(stage, b => b.textContent?.includes(name) ?? false)
+    }
     const input = () => stage.querySelector('textarea')!
     await click('科研构想')
     await act(async () => {
@@ -2818,7 +2876,11 @@ it('opens the exact pending child from the canvas, restores the supervisor draft
       notify(ids.includes('child') ? [{ sessionId: 'child', label: '冻结图表' }] : [])
       return () => undefined
     } })
-    const click = async (label: string) => act(async () => [...stage.querySelectorAll('button')].find(b => b.textContent?.trim() === label)!.click())
+    const click = async (label: string) => {
+      const direct = [...stage.querySelectorAll('button')].find(b => b.getAttribute('data-slot') !== 'research-agent-select-trigger' && b.textContent?.trim() === label)
+      if (direct) { await act(async () => { direct.click() }); return }
+      await clickPresetButton(stage, b => b.textContent?.includes(label) ?? false)
+    }
     await click('论文写作')
     await click('小准')
     const input = stage.querySelector('textarea')!
@@ -2829,7 +2891,7 @@ it('opens the exact pending child from the canvas, restores the supervisor draft
     })
     await click('画布')
     expect(stage.querySelector('[data-slot="topic-pending-actions"]')?.textContent).toContain('需要你确认 · 1 项')
-    expect(stage.querySelector('[data-slot="research-agent-pending-badge"]')?.closest('button')?.textContent).toContain('论文写作')
+    expect(stage.querySelector('[data-slot="research-agent-pending-badge"]')?.parentElement?.textContent).toContain('论文写作')
     await click('查看并确认 →')
     expect(opens.at(-1)).toEqual({ topicId: 'a', sessionId: 'child' })
     expect(stage.querySelector('textarea')?.value).toBe('')
@@ -2938,7 +3000,7 @@ it('retries a failed dispatch with a continuation and never replays an unrelated
       topics: [{ id: 'a', title: '测试', summary: '', nodes: [], sessions: [{ id: 'child', agentId: 'writer', title: '写作', updatedLabel: '' }] }],
       agents: [{ id: 'writer', kind: 'specialist', name: '论文写作', role: '写作', description: '' }],
     } })
-    await act(async () => stage.querySelector<HTMLButtonElement>('[data-slot="research-agent-preset"]')!.click())
+    await clickPresetButton(stage, b => b.getAttribute('data-slot') === 'research-agent-preset')
     await act(async () => stage.querySelector<HTMLButtonElement>('[data-slot="turn-error-banner"] button')!.click())
     expect(prompts).toEqual(['请从刚才中断的步骤继续完成当前任务。'])
   } finally { fetcher.mockRestore() }

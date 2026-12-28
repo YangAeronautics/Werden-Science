@@ -6,6 +6,7 @@ import { Button } from "../../../ui/button.tsx"
 import { Empty, EmptyTitle } from "../../../ui/empty.tsx"
 import type { LibraryData } from "./library-contract.ts"
 import { filterSentences } from "./library-filters.ts"
+import { cleanQuoteText } from "../../../../text-cleaning.ts"
 
 export function DerivedLibrary({
   data,
@@ -46,32 +47,40 @@ export function DerivedLibrary({
             <div className="space-y-2.5">
               <div className="flex min-w-0 items-center justify-between gap-2 text-xs">
                 {item.section ? (
-                  <span className="shrink-0 rounded-md bg-muted/75 px-1.5 py-0.5 font-medium text-foreground/80">
-                    {item.section}
+                  <span className="shrink-0 rounded-md bg-muted/75 px-1.5 py-0.5 font-medium text-foreground/80" title={item.section}>
+                    {({ Introduction: "引言", Methods: "方法", Method: "方法", Results: "结果", Discussion: "讨论", Conclusion: "结论", Abstract: "摘要" } as Record<string, string>)[item.section] ?? item.section}
                   </span>
                 ) : (
                   <span />
                 )}
                 {item.intent ? (
-                  <span className="truncate text-muted-foreground">{item.intent}</span>
+                  <span className="shrink-0 rounded-md border border-border/60 px-1.5 py-0.5 text-xs text-muted-foreground" title="系统标注的句级写作意图">{item.intent}</span>
                 ) : null}
               </div>
               <blockquote
-                className="line-clamp-5 border-l-2 border-primary/25 pl-3 break-words text-sm/relaxed text-foreground/95"
-                title={item.text}
+                className="border-l-2 border-primary/35 pl-3 break-words text-sm/relaxed font-medium text-foreground"
+                data-slot="sentence-original-text"
               >
-                {item.text}
+                {cleanQuoteText(item.text)}
               </blockquote>
+              {item.translation ? (
+                <div className="space-y-0.5 pl-3">
+                  <span className="block text-xs font-medium text-muted-foreground">参考译文</span>
+                  <p className="text-xs/relaxed text-muted-foreground" data-slot="sentence-translation">
+                    {cleanQuoteText(item.translation)}
+                  </p>
+                </div>
+              ) : null}
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2.5">
+            <div className="space-y-2 border-t border-border/50 pt-2.5">
               <span
-                className="inline-flex min-w-0 flex-1 items-center gap-1.5 text-xs text-muted-foreground"
+                className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
                 title={item.source}
               >
                 <BookOpenIcon aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0" />
                 <span className="truncate">{item.source}</span>
               </span>
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="flex flex-wrap items-center justify-end gap-1.5">
                 <Button
                   size="xs"
                   variant="ghost"
@@ -79,14 +88,6 @@ export function DerivedLibrary({
                   onClick={() => data.onOpenSentence?.(item.id)}
                 >
                   定位原文
-                </Button>
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  disabled={!data.onUseSentence}
-                  onClick={() => data.onUseSentence?.(item.id)}
-                >
-                  送入写作
                 </Button>
                 {data.onAskAsset ? (
                   <Button
@@ -98,6 +99,14 @@ export function DerivedLibrary({
                     送入对话
                   </Button>
                 ) : null}
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={!data.onUseSentence}
+                  onClick={() => data.onUseSentence?.(item.id)}
+                >
+                  送入写作
+                </Button>
               </div>
             </div>
           </article>

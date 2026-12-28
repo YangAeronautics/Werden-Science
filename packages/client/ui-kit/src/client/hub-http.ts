@@ -18,16 +18,27 @@ export async function request<T>(
   body?: unknown,
   signal?: AbortSignal,
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  timeoutMs?: number,
 ): Promise<T> {
   const verb = method ?? (body === undefined ? 'GET' : 'POST')
   const hasBody = body !== undefined && verb !== 'GET'
-  const response = await fetch(`/werden/api/${route}`, {
-    credentials: 'same-origin',
-    method: verb,
-    headers: { Accept: 'application/json', ...(hasBody ? { 'Content-Type': 'application/json' } : {}) },
-    ...(hasBody ? { body: JSON.stringify(body) } : {}),
-    ...(signal ? { signal } : {}),
-  })
+  const timeoutSignal = timeoutMs !== undefined && timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : undefined
+  const combinedSignal = timeoutSignal ? (signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal) : signal
+  let response: Response
+  try {
+    response = await fetch(`/werden/api/${route}`, {
+      credentials: 'same-origin',
+      method: verb,
+      headers: { Accept: 'application/json', ...(hasBody ? { 'Content-Type': 'application/json' } : {}) },
+      ...(hasBody ? { body: JSON.stringify(body) } : {}),
+      ...(combinedSignal ? { signal: combinedSignal } : {}),
+    })
+  } catch (cause) {
+    if (timeoutSignal?.aborted && !signal?.aborted) {
+      throw Object.assign(new Error('请求超时，远端服务响应过慢或网络不可用', { cause }), { code: 'REQUEST_TIMEOUT' })
+    }
+    throw cause
+  }
   if (!response.ok) {
     const detail = (await response.json().catch(() => null)) as { message?: string; code?: string } | null
     const retryAfterHeader = response.headers.get('retry-after')

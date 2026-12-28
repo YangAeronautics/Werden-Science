@@ -11,7 +11,7 @@ type ProbeReceipt = {
 const importIssues: Record<string, string> = {
   DIGUP_LOCAL_INVALID: '请选择宿主上的本地绝对目录，不支持网络路径或链接。',
   DIGUP_LOCAL_MISSING: '未找到完整的文本和媒体模型，请检查目录与文件名。',
-  DIGUP_LOCAL_INTEGRITY: '权重大小或 SHA-256 校验未通过，请核对文件版本。',
+  DIGUP_LOCAL_INTEGRITY: '权重大小或完整性校验未通过，请核对文件版本。',
   DIGUP_LOCAL_BUSY: '已有下载或导入正在进行，请完成后再试。',
   DIGUP_IMPORT_UNAVAILABLE: '本机检索组件不支持导入权重。',
 }

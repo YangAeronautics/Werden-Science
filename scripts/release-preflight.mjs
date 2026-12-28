@@ -15,6 +15,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import semver from 'semver'
 import { listPackageEntries, readJsonOrJsonc } from './dsh-gate.mjs'
+import { EXPECTED_PUBLIC_PACKAGES } from './npm-publish-plan.mjs'
 import {
   DSH_BUILD_BASELINE,
   DSH_DECLARED_RANGE,
@@ -114,8 +115,8 @@ export function checkReleaseReadiness(rootDir) {
   const licensePath = join(rootDir, 'LICENSE')
   const projectLicense = existsSync(licensePath) ? readFileSync(licensePath) : null
   if (!projectLicense?.length) errors.push('LICENSE: missing or empty at the repository root')
-  if (rootPkg.name === 'werden-science' && (rootPkg.license !== 'MIT' || publicEntries.length !== 25)) {
-    errors.push('Werden Science requires the MIT license and exactly 25 public packages')
+  if (rootPkg.name === 'werden-science' && (rootPkg.license !== 'MIT' || publicEntries.length !== EXPECTED_PUBLIC_PACKAGES)) {
+    errors.push(`Werden Science requires the MIT license and exactly ${EXPECTED_PUBLIC_PACKAGES} public packages`)
   }
   if (publicEntries.length === 0) errors.push('no public packages found under packages/*/*')
 
@@ -336,9 +337,19 @@ function parsePackJson(stdout) {
   throw new Error(`pnpm pack did not return a JSON object. Output: ${text.slice(0, 800)}`)
 }
 
+/**
+ * On Windows, prefer the bsdtar shipped in System32: GNU tar from Git Bash/MSYS treats `C:\\...` as a
+ * remote `host:path` and fails with "Cannot connect to C: resolve failed". Elsewhere use PATH `tar`.
+ */
+export function tarCommand(env = process.env, platform = process.platform) {
+  if (platform !== 'win32') return 'tar'
+  const systemTar = join(env.SystemRoot ?? env.windir ?? 'C:\\Windows', 'System32', 'tar.exe')
+  return existsSync(systemTar) ? systemTar : 'tar'
+}
+
 function readTar(tarball, member) {
   const args = member === undefined ? ['-tf', tarball] : ['-xOf', tarball, member]
-  const result = spawnSync('tar', args, { maxBuffer: 16 * 1024 * 1024 })
+  const result = spawnSync(tarCommand(), args, { maxBuffer: 16 * 1024 * 1024 })
   if (result.error) throw result.error
   if (result.status !== 0) {
     throw new Error(`tar could not read ${member ?? 'file list'} from ${tarball}: ${String(result.stderr).trim()}`)

@@ -347,7 +347,7 @@ export function PaperReaderPanel({
       ) : (
         <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5">
           <p className="text-xs text-muted-foreground">
-            带有虚线下划线的句子已沉淀至课题文字素材，点击任意虚线句即可在右侧详情栏对照原句、中文译文、三层标签与 SHA-256 溯源。
+            带有虚线下划线的句子已沉淀至课题文字素材，点击任意虚线句即可在右侧详情栏对照原句、中文译文、三层标签与出处指纹溯源。
           </p>
           <div className="flex flex-col gap-3 text-sm/relaxed text-foreground">
             {data.blocks

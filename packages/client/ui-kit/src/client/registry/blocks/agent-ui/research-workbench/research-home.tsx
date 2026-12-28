@@ -107,6 +107,10 @@ function visibleSessionTime(session: HomeSession, now: number | null, dayKey: st
     const stripped = raw.replace(/^今天\s*/, "")
     return stripped || raw
   }
+  if (stamp !== undefined && !/^(今天|昨天)/.test(raw)) {
+    const d = new Date(stamp)
+    return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+  }
   if (dayKey === "yesterday" || raw.startsWith("昨天")) {
     const stripped = raw.replace(/^昨天\s*/, "")
     return stripped || raw
@@ -327,7 +331,6 @@ function ResearchHome({
           id: session.id,
           title: session.title,
           status: session.running ? "running" : "idle",
-          project: session.topicTitle,
           dayKey: day.dayKey,
           dayLabel: day.dayLabel,
         }
@@ -340,7 +343,7 @@ function ResearchHome({
               agent={matchedAgent}
               tone={tone}
               selected={session.running}
-              size={22}
+              size={36}
             />
           )
           item.agentLabel = matchedAgent?.name ?? agentName
@@ -433,10 +436,10 @@ function ResearchHome({
               <li key={action.id} className="list-none">
                 <button
                   type="button"
-                  title={action.prompt}
+                  title="点击填入输入框草稿，确认后再发送"
                   data-slot="research-home-quick-action"
                   onClick={() => onQuickPrompt(action.prompt)}
-                  className="inline-flex max-w-full cursor-pointer items-center rounded-full border border-border/60 bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground outline-none transition-colors hover:border-border/80 hover:bg-muted/80 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 motion-reduce:transition-none"
+                  className="inline-flex max-w-full cursor-pointer items-center rounded-full border border-border/60 bg-card px-3 py-1.5 text-xs text-foreground/85 outline-none transition-colors hover:border-border hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 motion-reduce:transition-none"
                 >
                   <span className="min-w-0 truncate">{action.label}</span>
                 </button>

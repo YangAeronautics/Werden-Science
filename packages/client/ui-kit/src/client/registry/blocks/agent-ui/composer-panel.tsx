@@ -975,6 +975,7 @@ export function ComposerAddMenu({
           variant="ghost"
           size="icon-sm"
           aria-label="添加与指令"
+          title="添加文件、引用或指令"
           className="size-8 rounded-full border border-border/75 bg-muted/40 text-foreground/85 hover:bg-muted hover:text-foreground"
         >
           <PlusIcon
@@ -1297,7 +1298,7 @@ export function composerKnowledgeLabel(data: ComposerKnowledgeData): string {
   }
   switch (data.state) {
     case "on":
-      return `领域知识 · 开（${data.insightCount ?? 0} 洞察）`
+      return `领域知识 · 已开启（已积累 ${data.insightCount ?? 0} 条知识要点）`
     case "off":
       return "领域知识 · 关"
     case "pending":
@@ -1787,9 +1788,9 @@ export function ComposerModelPicker({
       ? undefined
       : effectiveReasoningEffort === undefined
         ? "Default"
-        : (modelReasoning.efforts.find(
-            (item) => item.id === effectiveReasoningEffort
-          )?.name ?? effectiveReasoningEffort)
+        : (({ Off: "关闭", Low: "低", Medium: "中", High: "高", Max: "极高" } as Record<string, string>)[
+            modelReasoning.efforts.find((item) => item.id === effectiveReasoningEffort)?.name ?? effectiveReasoningEffort
+          ] ?? modelReasoning.efforts.find((item) => item.id === effectiveReasoningEffort)?.name ?? effectiveReasoningEffort)
 
   const catalogEffortChoices = React.useMemo<
     readonly CatalogEffortChoice[]
@@ -1802,7 +1803,7 @@ export function ComposerModelPicker({
       ...modelReasoning.efforts.map((item) => ({
         key: `effort:${item.id}`,
         effort: item.id,
-        label: item.name,
+        label: ({ Off: "关闭", Low: "低", Medium: "中", High: "高", Max: "极高" } as Record<string, string>)[item.name] ?? item.name,
         ...(item.description !== undefined
           ? { description: item.description }
           : {}),
@@ -1919,6 +1920,7 @@ export function ComposerModelPicker({
           variant="ghost"
           size="xs"
           aria-label={triggerAriaLabel}
+          title="选择对话模型与推理强度"
           data-slot="composer-model-trigger"
           className={cn(
             "h-8 gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted/75 hover:text-foreground",
@@ -2205,7 +2207,7 @@ export function ComposerModelPicker({
                               <>
                                 <span
                                   aria-hidden
-                                  className="shrink-0 text-xs text-muted-foreground/70"
+                                  className="shrink-0 text-xs text-muted-foreground"
                                 >
                                   ·
                                 </span>
@@ -2477,19 +2479,18 @@ export function ComposerModelPicker({
  * 7. 模块 5B：语音输入均衡器按钮 (ComposerMicButton)
  * ============================================================================ */
 export function ComposerMicButton() {
-  const unavailable = "语音输入尚未接入"
-  const [showHint, setShowHint] = React.useState(false)
   return (
-    <div className="relative shrink-0">
-      <Button type="button" variant="ghost" size="icon-sm" aria-label={unavailable} title={unavailable} className="size-7.5 rounded-lg text-muted-foreground hover:bg-muted/75 hover:text-foreground"
-        onClick={() => setShowHint(value => !value)} onBlur={() => setShowHint(false)}
-        onKeyDown={event => { if (event.key === "Escape") setShowHint(false) }}>
-        <MicIcon aria-hidden strokeWidth={1.6} className="size-4" />
-      </Button>
-      <span role="status" className={cn(showHint ? "pointer-events-none absolute right-0 bottom-full z-10 mb-2 w-max max-w-48 rounded-md border bg-popover px-2 py-1 text-xs text-popover-foreground shadow-sm" : "sr-only")}>
-        {showHint ? `${unavailable}，请使用键盘输入。` : null}
-      </span>
-    </div>
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      disabled
+      aria-label="语音输入尚未接入"
+      title="语音输入尚未接入，请使用键盘输入"
+      className="size-7.5 cursor-not-allowed rounded-lg text-muted-foreground disabled:opacity-45"
+    >
+      <MicIcon aria-hidden strokeWidth={1.6} className="size-4" />
+    </Button>
   )
 }
 
@@ -3072,7 +3073,7 @@ export function ComposerPanel({
             <div
               aria-hidden
               data-slot="composer-empty-hint"
-              className="pointer-events-none absolute inset-x-0.5 top-0.5 text-sm leading-relaxed text-muted-foreground/65"
+              className="pointer-events-none absolute inset-x-0.5 top-0.5 text-sm leading-relaxed text-muted-foreground"
             >
               <ComposerEmptyHint text={placeholder} />
             </div>
@@ -3216,7 +3217,7 @@ export function ComposerPanel({
                   disabled={!canSend}
                   aria-label="发送消息"
                   onClick={handleSend}
-                  className="ml-0.5 size-8 rounded-full"
+                  className="ml-0.5 size-8 rounded-full disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
                 >
                   <ArrowUpIcon strokeWidth={2} className="size-4" />
                 </Button>

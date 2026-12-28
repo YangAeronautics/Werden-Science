@@ -9,7 +9,10 @@ export const libraryViews = [
 export type LibraryView = (typeof libraryViews)[number]["id"]
 export interface SentenceItem {
   id: string
+  /** 英文（或原始语言）原句全文 */
   text: string
+  /** 中文参考译文（可选，展示为次要对照文本） */
+  translation?: string
   source: string
   section: string
   intent: string

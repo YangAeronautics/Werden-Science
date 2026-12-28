@@ -53,7 +53,7 @@ describe('summarizeComposerContext', () => {
         messages: [],
         activeTopic: TOPIC_WITH_NODES,
       }),
-    ).toBe('2 个画布节点 · 待命')
+    ).toBe('画布 2 个节点')
 
     expect(
       summarizeComposerContext({

@@ -1854,7 +1854,7 @@ export function ResearchFirstRunModal({
                                 return (
                                   <div className="space-y-1.5">
                                     <div className="flex items-center justify-between gap-2">
-                                      <label className="text-xs font-medium text-muted-foreground">
+                                      <label htmlFor={`firstrun-secret-${item.id}`} className="text-xs font-medium text-muted-foreground">
                                         {pickedOpt.keyLabel}
                                       </label>
                                       {item.id === "parse" && mineruKeyUrl ? (
@@ -1871,6 +1871,7 @@ export function ResearchFirstRunModal({
                                     </div>
                                     <div className="flex items-center gap-2">
                                       <Input
+                                        id={`firstrun-secret-${item.id}`}
                                         type="password"
                                         placeholder={pickedOpt.keyPlaceholder}
                                         value={rawVal}
@@ -2068,6 +2069,7 @@ export function ResearchFirstRunModal({
                                         <div className="space-y-1.5">
                                           <Input
                                             type="text"
+                                            aria-label="搜索内置高校"
                                             placeholder="搜索内置 140 所高校（例如：清华大学、南京大学）"
                                             value={selectedSchoolId || schoolQuery}
                                             disabled={isProbing || instLoginRunning}
@@ -2099,6 +2101,13 @@ export function ResearchFirstRunModal({
                                       ) : (
                                         <Input
                                           type="text"
+                                          aria-label={
+                                            scansciGateway === "oa"
+                                              ? "联系邮箱（Unpaywall / OpenAlex 礼貌池）"
+                                              : scansciGateway === "ezproxy"
+                                                ? "机构 EZProxy 登录地址"
+                                                : "CARSi 联盟入口（可留空）"
+                                          }
                                           placeholder={
                                             scansciGateway === "oa"
                                               ? "联系邮箱（用于 Unpaywall / OpenAlex 礼貌池）"
@@ -2120,10 +2129,11 @@ export function ResearchFirstRunModal({
                                   {item.id === "compute-ssh" ? (
                                     <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
                                       <div className="space-y-1.5">
-                                        <label className="text-xs font-medium text-muted-foreground">
+                                        <label htmlFor={`firstrun-path-${item.id}`} className="text-xs font-medium text-muted-foreground">
                                           SSH 主机或别名（~/.ssh/config）
                                         </label>
                                         <Input
+                                          id={`firstrun-path-${item.id}`}
                                           type="text"
                                           placeholder="user@gpu-lab.example.edu"
                                           value={pathInputs[item.id] ?? ""}
@@ -2135,10 +2145,11 @@ export function ResearchFirstRunModal({
                                         />
                                       </div>
                                       <div className="space-y-1.5">
-                                        <label className="text-xs font-medium text-muted-foreground">
+                                        <label htmlFor={`firstrun-extra-${item.id}`} className="text-xs font-medium text-muted-foreground">
                                           远程实验目录（可选）
                                         </label>
                                         <Input
+                                          id={`firstrun-extra-${item.id}`}
                                           type="text"
                                           placeholder="~/werden-runs"
                                           value={extraInputs[item.id] ?? ""}
@@ -2155,10 +2166,11 @@ export function ResearchFirstRunModal({
                                   {item.id === "domain-tools" ? (
                                     <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
                                       <div className="space-y-1.5">
-                                        <label className="text-xs font-medium text-muted-foreground">
+                                        <label htmlFor={`firstrun-path-${item.id}`} className="text-xs font-medium text-muted-foreground">
                                           Lean 4 可执行路径（留空自动探测）
                                         </label>
                                         <Input
+                                          id={`firstrun-path-${item.id}`}
                                           type="text"
                                           placeholder="自动探测 ~/.elan/bin/lean 或 PATH"
                                           value={pathInputs[item.id] ?? ""}
@@ -2170,10 +2182,11 @@ export function ResearchFirstRunModal({
                                         />
                                       </div>
                                       <div className="space-y-1.5">
-                                        <label className="text-xs font-medium text-muted-foreground">
+                                        <label htmlFor={`firstrun-extra-${item.id}`} className="text-xs font-medium text-muted-foreground">
                                           Lake 工程目录（可选，含 Mathlib）
                                         </label>
                                         <Input
+                                          id={`firstrun-extra-${item.id}`}
                                           type="text"
                                           placeholder="留空则按单文件内核校验"
                                           value={extraInputs[item.id] ?? ""}
@@ -2279,10 +2292,11 @@ export function ResearchFirstRunModal({
                                   item.id !== "external-agents" &&
                                   item.pathLabel ? (
                                     <div className="space-y-1.5">
-                                      <label className="text-xs font-medium text-muted-foreground">
+                                      <label htmlFor={`firstrun-path-${item.id}`} className="text-xs font-medium text-muted-foreground">
                                         {item.pathLabel}
                                       </label>
                                       <Input
+                                        id={`firstrun-path-${item.id}`}
                                         type="text"
                                         placeholder={item.pathPlaceholder}
                                         value={pathInputs[item.id] ?? ""}
@@ -2446,18 +2460,20 @@ export function ResearchFirstRunModal({
                       </p>
                       <div className="flex shrink-0 flex-col gap-3">
                         <div className="space-y-1.5">
-                          <label className="text-xs font-medium text-muted-foreground">课题名称</label>
+                          <label htmlFor="firstrun-topic-title" className="text-xs font-medium text-muted-foreground">课题名称</label>
                           <Input
+                            id="firstrun-topic-title"
                             placeholder="例如：多模态科学图表理解中的幻觉抑制研究"
                             value={topicDraft.title}
                             onChange={(e) => setTopicDraft((prev) => ({ ...prev, title: e.target.value }))}
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <label className="text-xs font-medium text-muted-foreground">
+                          <label htmlFor="firstrun-topic-core-question" className="text-xs font-medium text-muted-foreground">
                             初步核心问题或想法（选填）
                           </label>
                           <Textarea
+                            id="firstrun-topic-core-question"
                             rows={3}
                             placeholder="写下你目前最想解决的问题、困惑或准备复现的方向…"
                             value={topicDraft.coreQuestion}

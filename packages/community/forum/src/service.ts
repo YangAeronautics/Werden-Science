@@ -269,6 +269,38 @@ export class ForumService {
     throw new ForumError(502, 'FORUM_UPSTREAM_ERROR', 'The forum session probe failed.', { upstreamStatus: probe.status })
   }
 
+  /**
+   * Public read-only Flarum GET: guests read public boards anonymously without forcing OIDC exchange;
+   * when a Flarum token is already held, reuse `flarumFetch` so personalization and 401 re-exchange stay intact.
+   */
+  async publicRead(path: string, options: FlarumFetchOptions = {}): Promise<unknown> {
+    const token = await this.#flarumToken()
+    const keycloak = token ? null : await this.#keycloakToken()
+    if ((token !== null && token !== '') || (keycloak !== null && keycloak !== '')) return this.flarumFetch(path, options)
+
+    const url = new URL(`${this.#base}${path}`)
+    for (const [name, value] of Object.entries(options.query ?? {})) {
+      if (value === undefined || value === null || value === '') continue
+      if (name === 'filter[subscription]') continue // guest has no subscription scope
+      url.searchParams.set(name, String(value))
+    }
+    const result = await this.#request(url.toString(), { method: 'GET' })
+    if (result.status >= 200 && result.status < 300) return result.json
+    if (result.status === 401 || result.status === 403) {
+      throw new ForumError(401, 'FORUM_NOT_AUTHENTICATED', 'Sign in to view restricted forum content.', { upstreamStatus: result.status })
+    }
+    if (result.status === 404) {
+      throw new ForumError(404, 'FORUM_NOT_FOUND', 'The requested forum resource was not found.', { upstreamStatus: 404 })
+    }
+    if (result.status === 429) {
+      throw new ForumError(429, 'FORUM_RATE_LIMITED', 'The forum is rate limiting requests. Try again later.', {
+        upstreamStatus: 429,
+        ...(result.retryAfterSeconds !== undefined ? { retryAfterSeconds: result.retryAfterSeconds } : {}),
+      })
+    }
+    throw new ForumError(502, 'FORUM_UPSTREAM_ERROR', 'The forum backend returned an unexpected response.', { upstreamStatus: result.status })
+  }
+
   /** Authenticated Flarum JSON:API call; re-exchanges once on 401 and maps upstream errors. */
   async flarumFetch(path: string, options: FlarumFetchOptions = {}): Promise<unknown> {
     await this.ensureSession()
@@ -421,7 +453,7 @@ export class ForumService {
     const sort = input.sort !== undefined && ALLOWED_FORUM_SORTS.has(input.sort) ? input.sort : '-lastPostedAt'
     const limit = Math.min(Math.max(Number.isFinite(input.limit) ? Math.trunc(input.limit ?? 20) : 20, 1), 50)
     const offset = Math.max(Number.isFinite(input.offset) ? Math.trunc(input.offset ?? 0) : 0, 0)
-    const json = await this.flarumFetch('/api/discussions', {
+    const json = await this.publicRead('/api/discussions', {
       query: {
         include: 'user,tags,lastPostedUser',
         'page[limit]': limit,
@@ -437,9 +469,9 @@ export class ForumService {
 
   async getDiscussion(id: number, options: { readonly limit?: number } = {}): Promise<ForumDiscussionDetailDto> {
     if (!Number.isSafeInteger(id) || id <= 0) throw new ForumError(400, 'FORUM_INVALID_ID', 'Invalid discussion id.')
-    const detail = await this.flarumFetch(`/api/discussions/${id}`, { query: { include: 'user,tags,lastPostedUser' } })
+    const detail = await this.publicRead(`/api/discussions/${id}`, { query: { include: 'user,tags,lastPostedUser' } })
     const limit = Math.min(Math.max(Number.isFinite(options.limit) ? Math.trunc(options.limit ?? 30) : 30, 1), 50)
-    const posts = await this.flarumFetch('/api/posts', {
+    const posts = await this.publicRead('/api/posts', {
       query: { include: 'user', 'filter[discussion]': id, 'page[limit]': limit, sort: 'number' },
     })
     return normalizeDiscussionDetail(detail, posts, await this.#currentUserId())

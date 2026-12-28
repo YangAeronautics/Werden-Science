@@ -1,0 +1,89 @@
+{
+  "project": "Werden Science",
+  "asset": "brand lockup (selected concept B2, refined with Magpie gpt-image-2.6-flare)",
+  "selectedFrom": "deliverables/brand-lockup/proposals/tech/B2-prism-crystal.png",
+  "modification": "equal heights (icon tile vs wordmark), all other elements removed, transparent background, dark-theme-safe variant",
+  "sourceGeneration": {
+    "tool": "magpie tool generate_image",
+    "model": "beichenapi/gpt-image-2.6-flare",
+    "mode": "text-to-image edit with reference guide; opaque white background -> matte to alpha",
+    "raw": "gpt-b2-equal-v6.png",
+    "guide": "guide-equal-height.html / guide-equal-height.png"
+  },
+  "files": {
+    "light": {
+      "file": "werden-science-lockup-light-theme.png",
+      "size": [
+        1774,
+        201
+      ],
+      "sha256": "aaec9a4804a5063c6a406de884df704e57d36d62c68a0dc38e28d4ff5282214d",
+      "background": "transparent"
+    },
+    "dark": {
+      "file": "werden-science-lockup-dark-theme.png",
+      "size": [
+        1774,
+        201
+      ],
+      "sha256": "137a8a72fd18e1e29fef84219f5dfa7584e337fe221ee8537b34ab2594f7c34b",
+      "background": "transparent"
+    },
+    "previewLight": "preview-light-theme.png",
+    "previewDark": "preview-dark-theme.png",
+    "previewBoth": "preview-both-themes.png"
+  },
+  "geometry": {
+    "canvas": [
+      1774,
+      201
+    ],
+    "tileBox": [
+      17,
+      17,
+      183,
+      183
+    ],
+    "textBox": [
+      234,
+      17,
+      1756,
+      183
+    ],
+    "tileHeight": 167,
+    "textHeight": 167,
+    "gap": 48,
+    "crop": {
+      "sourceCanvas": [
+        2048,
+        512
+      ],
+      "box": [
+        137,
+        155,
+        1911,
+        356
+      ],
+      "padding": 16,
+      "tightAlphaBox": [
+        153,
+        171,
+        1894,
+        339
+      ]
+    }
+  },
+  "colours": {
+    "tile": "#1C45E0",
+    "logo": "#FFFFFF",
+    "lightThemeWerden": "#0C1733",
+    "darkThemeWerden": "#FFFFFF→#CFE5FF",
+    "science": "brand blue → violet → magenta → coral gradient (light theme: #1C45E0→#4B3DF0→#8439EF→#C33DCE→#F24593→#FF6A66; dark theme brightened)"
+  },
+  "notes": [
+    "Tile and wordmark ink bounding heights are equal (both 167px), top and bottom edges aligned; trimmed to 1774×201 with 16px transparent padding.",
+    "Transparent PNG with proper alpha; matte derived from the model's white-background output.",
+    "Dark-theme variant recolours 'Werden' to ice white and brightens the Science gradient for contrast on dark backgrounds.",
+    "Logo is the official silhouette inside the cobalt tile (as selected in B2)."
+  ]
+}

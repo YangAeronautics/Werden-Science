@@ -24,7 +24,7 @@ const SCIENCE_THEME_LAYER = 'werden-science'
 interface ResearchKit {
   mountResearchSurface(options: MountResearchSurfaceOptions): MountedResearchSurface
   buildHostFrameTokenOverrides?(
-    skin?: 'studio' | 'caffeine' | 'mono',
+    skin?: 'studio' | 'caffeine' | 'mono' | 'aurora' | 'carbon' | 'ember' | 'forest' | 'ocean' | 'sakura',
     mode?: ColorMode,
   ): HostFrameTokenOverrides
   werdenStylesheet?: string

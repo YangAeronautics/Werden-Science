@@ -48,7 +48,7 @@ function SegmentedControl({
         data-slot="segmented-control"
         role="radiogroup"
         className={cn(
-          "inline-flex w-full items-center gap-1 rounded-lg bg-muted p-1 outline-none",
+          "inline-flex w-full items-center gap-0.5 rounded-lg bg-foreground/[0.06] p-0.5 ring-1 ring-border/50 outline-none",
           className,
         )}
         {...props}
@@ -81,8 +81,8 @@ function SegmentedControlItem({
         onClick?.(event);
       }}
       className={cn(
-        "inline-flex min-w-0 flex-1 cursor-pointer items-center justify-center rounded-md px-2 py-1 text-sm whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none",
-        selected && "bg-background text-foreground shadow-sm",
+        "inline-flex h-7 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-md px-3 text-xs whitespace-nowrap text-muted-foreground outline-none transition-colors hover:bg-card/50 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none",
+        selected && "bg-card font-medium text-card-foreground shadow-2xs ring-1 ring-border/30",
         className,
       )}
       {...props}

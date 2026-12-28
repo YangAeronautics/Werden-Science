@@ -35,7 +35,7 @@ const STATUS_LABEL: Record<AgentPresenceStatus, string> = {
 }
 
 const STATUS_CLASS: Record<AgentPresenceStatus, string> = {
-  running: "bg-success/10 text-success",
+  running: "bg-success/10 text-foreground",
   waiting: "bg-warning/15 text-warning",
   idle: "bg-muted text-muted-foreground",
   offline: "bg-muted text-muted-foreground",
@@ -85,7 +85,7 @@ export function AgentBrandRow({
             </span>
           ) : null}
         </span>
-        {meta ? <span className="truncate text-xs text-muted-foreground/80">{meta}</span> : null}
+        {meta ? <span className="truncate text-xs text-muted-foreground">{meta}</span> : null}
       </span>
     </>
   )

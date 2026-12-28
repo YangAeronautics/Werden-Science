@@ -157,7 +157,10 @@ it('exposes Turn-structured bridge, preferences, profile and dossier contracts',
   expectTypeOf<BridgeDeliverable['kind']>().toEqualTypeOf<'survey' | 'paper' | 'material' | 'note' | 'file'>()
   expectTypeOf<BridgeMessage['citations']>().toEqualTypeOf<BridgeCitation[] | undefined>()
   expectTypeOf<BridgeMessage['deliverables']>().toEqualTypeOf<BridgeDeliverable[] | undefined>()
-  expectTypeOf<BridgePreferences['skin']>().toEqualTypeOf<'studio' | 'caffeine' | 'mono'>()
+  expectTypeOf<BridgePreferences['skin']>().toEqualTypeOf<'studio' | 'caffeine' | 'mono' | 'aurora' | 'carbon' | 'ember' | 'forest' | 'ocean' | 'sakura'>()
+  expectTypeOf<BridgePreferences['colorMode']>().toEqualTypeOf<'system' | 'light' | 'dark'>()
+  // Appearance is skin × light/dark only; the retired frame-mode axis must not come back.
+  expectTypeOf<'frameMode' extends keyof BridgePreferences ? true : false>().toEqualTypeOf<false>()
   expectTypeOf<BridgeProfile['interests']>().toEqualTypeOf<string[]>()
   expectTypeOf<BridgeDossierMetrics['totalTokens']>().toEqualTypeOf<number | null>()
   expectTypeOf<BridgeProfile['revision']>().toEqualTypeOf<number | undefined>()

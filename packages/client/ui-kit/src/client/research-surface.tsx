@@ -142,7 +142,7 @@ import {
 } from './tavotto-panel.tsx'
 import { TeamEditor } from './team-editor.tsx'
 import type { Member } from './team-model.ts'
-import { AGENT_UI_CSS_VARS } from './theme-vars.generated.ts'
+import { computeHostFrameTokens, normalizeResearchSkin, resolveColorMode } from './research-theme.ts'
 import { useLibrarySearch } from './use-library-search.ts'
 import { useLibraryEngines } from './use-library-engines.ts'
 import { EnvRuntimeSettingsSection } from './env-settings-section.tsx'
@@ -155,6 +155,7 @@ import { PaperLibrarySchoolAccessEnhancer } from './paper-school-access-helper.t
 import { useDigupSetup } from './use-digup-setup.ts'
 import { useRuntimeBootstrap } from './use-runtime-bootstrap.ts'
 import { useFirstRunFlow } from './use-first-run-flow.tsx'
+import { useModalFocusTrap } from './registry/hooks/use-modal-focus-trap.ts'
 import { ResearchFirstRunModal } from './registry/blocks/agent-ui/research-workbench/research-first-run-flow.tsx'
 import type { BridgeFirstRunSummary } from '@werden-science/dsh-contracts'
 
@@ -289,20 +290,7 @@ export function buildHostFrameTokenOverrides(
   skin: ResearchSkin = 'studio',
   mode: 'light' | 'dark' = 'light',
 ): HostFrameTokenOverrides {
-  const palette: Readonly<Record<string, string>> = AGENT_UI_CSS_VARS[skin][mode]
-  const sidebar = palette['sidebar'] ?? 'oklch(0.954 0.002 260)'
-  const labelPrimary = palette['sidebar-foreground'] ?? 'oklch(0.22 0.003 260)'
-  const labelSecondary = palette['muted-foreground'] ?? labelPrimary
-  const hoverBg = palette['sidebar-accent'] ?? sidebar
-  const pair = (value: string): HostFrameTokenPair => ({ light: value, dark: value })
-  return {
-    '--dsw-specific-sidebar-fill': pair(sidebar),
-    '--dsw-alias-bg-base': pair(sidebar),
-    '--dsw-alias-border-l3': pair('transparent'),
-    '--dsw-alias-label-primary': pair(labelPrimary),
-    '--dsw-alias-label-secondary': pair(labelSecondary),
-    '--dsw-alias-interactive-bg-hover': pair(hoverBg),
-  }
+  return computeHostFrameTokens(skin, mode)
 }
 
 /**
@@ -698,6 +686,8 @@ function HostSurface({
   contributions,
   refreshCanvas,
 }: HostSurfaceProps) {
+  /** Keep keyboard Tab focus contained inside any visible workbench modal dialog. */
+  useModalFocusTrap()
   /** Model providers and API keys are configured in DSH; fall back to returning to the host session. */
   const openDshSettings = onOpenDshSettings ?? onExit
   /** Stored *preference*; `system` defers to the host palette reported by DSH. */
@@ -761,7 +751,7 @@ function HostSurface({
     if (initialView !== 'topics') return
     const ctl = new AbortController()
     void request<{workspace:string}>('storage/locations', undefined, ctl.signal).then(value => {
-      if (!ctl.signal.aborted && value.workspace) setWorkspaceHint(`${value.workspace} · 所有科研课题共享`)
+      if (!ctl.signal.aborted && value.workspace) setWorkspaceHint(value.workspace.includes('$DATA_ROOT') ? '科研工作台数据目录 · 所有课题共享' : `${value.workspace} · 所有科研课题共享`)
     }).catch(() => { if (!ctl.signal.aborted) setWorkspaceHint('工作区位置暂不可用') })
     return () => ctl.abort()
   }, [initialView])
@@ -864,6 +854,7 @@ function HostSurface({
   const hasExplicitDraftRef = useRef(false)
   const [error, setError] = useState('')
   const [canvasNotice, setCanvasNotice] = useState('')
+  const [canvasNoticePath, setCanvasNoticePath] = useState('')
   const [mcp, setMcp] = useState<McpCatalog | null>(null)
   const [attachments, setAttachments] = useState<ComposerAttachmentItem[]>([])
   const [references, setReferences] = useState<ManuscriptReference[]>([])
@@ -893,7 +884,7 @@ function HostSurface({
   const sessions = useRef(initialClient)
 
   useEffect(() => () => { opening.current?.dispose(); sessions.current.dispose() }, [])
-  const resolvedMode: SurfaceColorMode = colorPreference === 'system' ? colorMode : colorPreference
+  const resolvedMode: SurfaceColorMode = resolveColorMode(colorPreference, colorMode)
   useEffect(() => {
     onFrameTokensChange?.(buildHostFrameTokenOverrides(skin, resolvedMode))
   }, [skin, resolvedMode, onFrameTokensChange])
@@ -1055,7 +1046,7 @@ function HostSurface({
       setSkillItems(rows.map(projectCatalog))
       setCatalogStatus(rows.length ? '' : '随包技能目录为空。')
     }).catch(err => {
-      if (!ac.signal.aborted) { setSkillItems([]); setCatalogStatus(`技能目录不可用：${err}`) }
+      if (!ac.signal.aborted) { setSkillItems([]); setCatalogStatus(`技能目录读取失败：${err instanceof Error ? err.message : String(err)}`) }
     })
     return () => ac.abort()
   }, [real, screen, catalogRefreshNonce])
@@ -1092,7 +1083,7 @@ function HostSurface({
     void request<BridgePrefsDto>('preferences', undefined, ac.signal)
       .then(dto => {
         if (ac.signal.aborted) return
-        setSkin(dto.skin)
+        setSkin(normalizeResearchSkin(dto.skin))
         setDensity(dto.density)
         if (dto.colorMode === 'system' || dto.colorMode === 'light' || dto.colorMode === 'dark') {
           setColorPreference(dto.colorMode)
@@ -2581,6 +2572,7 @@ function HostSurface({
     const node = obj && projectedNode(obj, topic, data?.graphNodes ?? [])
     if (!node || !obj) {
       setCanvasNotice('当前课题未找到匹配的已登记对象，请刷新画布。')
+        setCanvasNoticePath('')
       return
     }
     attempt(openResource(obj.address, node.title))
@@ -3081,15 +3073,8 @@ function HostSurface({
     <>
     {intakeLayer}
     {firstRunLayer}
-    {screen === 'skills' && catalogStatus ? createPortal(<div data-werden-ui role="status">{catalogStatus}</div>, stage) : null}
-    {canvasNotice ? createPortal(<div data-werden-ui className="absolute bottom-4 right-4 z-50 rounded-md border bg-card p-3 text-sm" role="status">{canvasNotice} <button type="button" onClick={() => setCanvasNotice('')}>关闭</button></div>, stage) : null}
-    {!intakeScreen && (screen === 'stream' || screen === 'canvas' || screen === 'home') &&
-      (pendingByAgent === null || pendingByAgent.length > 0) && <TopicPendingBar stage={stage}
-        actions={pendingByAgent} agents={options ?? []} disabled={newSessionBusy || submitting}
-        open={id => {
-          if (id === live?.binding.sessionId) setScreen('stream')
-          else attempt(openChat(undefined, id))
-        }} />}
+    {screen === 'skills' && catalogStatus ? createPortal(<div data-werden-ui className="pointer-events-auto absolute bottom-5 left-1/2 z-30 -translate-x-1/2 rounded-lg border border-border bg-card px-4 py-2 text-xs text-card-foreground shadow-md" role="status">{catalogStatus}</div>, stage) : null}
+    {canvasNotice ? createPortal(<CanvasNoticeToast message={canvasNotice} path={canvasNoticePath} onClose={() => { setCanvasNotice(''); setCanvasNoticePath('') }} />, stage) : null}
     <SkillEffectOverlay
       effect={activeEffect}
       portalTarget={overlay ?? stage}
@@ -3116,6 +3101,22 @@ function HostSurface({
     {(() => {
       const { graphNodes: _surfaceNodes, ...restSurfaceData } = data ?? {}
       return <ResearchWorkbench
+        {...(!intakeScreen && (screen === 'stream' || screen === 'canvas' || screen === 'home') && (pendingByAgent === null || pendingByAgent.length > 0)
+          ? {
+              pendingActionsBar: (
+                <TopicPendingBar
+                  actions={pendingByAgent}
+                  agents={options ?? []}
+                  disabled={newSessionBusy || submitting}
+                  open={id => {
+                    if (id === live?.binding.sessionId) setScreen('stream')
+                    else attempt(openChat(undefined, id))
+                  }}
+                />
+              ),
+              pendingAgentIds: Array.from(new Set((pendingByAgent ?? []).map(row => row.presetId))),
+            }
+          : { pendingAgentIds: [] })}
       {...restSurfaceData}
       quickActions={data?.quickActions && data.quickActions.length > 0 ? data.quickActions : DEFAULT_HOME_QUICK_ACTIONS}
       {...(workbenchGraphNodes ? { graphNodes: workbenchGraphNodes } : {})}
@@ -3457,7 +3458,7 @@ function HostSurface({
       }}
       demo={false}
       userName={profile?.userName?.trim() || data?.userName?.trim() || '研究者'}
-      userRole={data?.userRole?.trim() || 'Werden Science'}
+      userRole={data?.userRole?.trim() || '科研工作台'}
       screen={stageScreen}
       onScreenChange={next => {
         setIntakeScreen(null)
@@ -3482,7 +3483,6 @@ function HostSurface({
             mode="market"
             activeTopicId={topic}
             activeTopicTitle={visibleTopics.find(t => t.id === topic)?.title}
-            onExitToCreationMode={onExit}
             onPackInstalled={async () => {
               setCatalogRefreshNonce(n => n + 1)
               await refreshCanvas?.()
@@ -3500,7 +3500,11 @@ function HostSurface({
             mode="workshop"
             activeTopicId={topic}
             activeTopicTitle={visibleTopics.find(t => t.id === topic)?.title}
-            onExitToCreationMode={onExit}
+            onExitToCreationMode={() => {
+              setIntakeScreen(null)
+              setScreen('home')
+              setDraft('我想制作一个科研包（可包含智能体团队、技能或数据库）。请先和我确认制作目标与清单，再生成可预览安装的草稿包。')
+            }}
             onPackInstalled={async () => {
               setCatalogRefreshNonce(n => n + 1)
               await refreshCanvas?.()
@@ -3543,7 +3547,8 @@ function HostSurface({
         },
         onExportTopic: async (topicId: string) => {
           const result = await request<{ directory: string }>(`topics/${encodeURIComponent(topicId)}/export`, {})
-          setCanvasNotice(`已导出到 ${result.directory}`)
+          setCanvasNotice('已导出课题交付包')
+          setCanvasNoticePath(result.directory)
         },
       } : {})}
       onReadObjectPreview={async reference => ({
@@ -3607,6 +3612,7 @@ function HostSurface({
       }}
       sessionMenu={
         <SessionHistoryMenu
+          compact
           sessions={topicSessions}
           activeSessionId={live?.binding.sessionId}
           activeAgentId={live?.binding.presetId ?? selectedAgentId}
@@ -3724,11 +3730,11 @@ function HostSurface({
             key={electedTakeover?.key ?? 'composer'}
             value={draft}
             onValueChange={setDraft}
-            placeholder={`问问${activeAgentName}。输入 @ 点名，输入 / 调用技能。`}
+            placeholder={'输入问题或指令，随时问问助手（输入 @ 点名，输入 / 调用技能）'}
             conversation={mappedComposer.conversation}
             status={mappedComposer.status}
             allowSubmitWhileStreaming={showModes}
-            statusTab={inConversation && !blankThread ? null : composerTab}
+            statusTab={null}
             progress={todos && currentTodo ? (
               <details key={live?.binding.sessionId} data-slot="composer-todos" className="rounded-lg border bg-card px-3 py-1.5 text-xs">
                 <summary className="cursor-pointer truncate" title={currentTodo.title}>
@@ -4011,4 +4017,30 @@ export function mountResearchSurface(options: MountResearchSurfaceOptions): Moun
       root.unmount()
     },
   }
+}
+function CanvasNoticeToast({ message, path, onClose }: { message: string; path: string; onClose: () => void }) {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), 1600)
+    return () => clearTimeout(timer)
+  }, [copied])
+  return (
+    <div data-slot="canvas-notice-toast" data-werden-ui className="absolute bottom-4 right-4 z-50 flex max-w-md items-center gap-3 rounded-lg border border-border bg-card px-4 py-2.5 text-xs text-card-foreground shadow-md" role="status">
+      <div className="min-w-0 flex-1">
+        <p className="font-medium">{message}</p>
+        {path ? <p className="mt-0.5 truncate font-mono text-2xs text-muted-foreground" title={path}>{path}</p> : null}
+      </div>
+      <span className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          className="rounded-md border border-border px-2 py-1 hover:bg-muted"
+          onClick={() => {
+            void navigator.clipboard?.writeText(path || message).then(() => setCopied(true)).catch(() => undefined)
+          }}
+        >{copied ? '已复制' : path ? '复制路径' : '复制'}</button>
+        <button type="button" className="rounded-md border border-border px-2 py-1 hover:bg-muted" onClick={onClose}>关闭</button>
+      </span>
+    </div>
+  )
 }

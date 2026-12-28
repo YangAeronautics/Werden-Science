@@ -1125,7 +1125,7 @@ export function ResearchFigureCompareView({
             已选 {selected.length}/4 幅
           </span>
           <span className="text-xs text-muted-foreground">
-            {selected.length >= 2 ? "点击图表查看大图，左右方向键切换" : "选择 2–4 幅图表进行对比"}
+            {selected.length >= 2 ? "点击图表查看大图，左右方向键切换" : "已选数量不足，继续勾选下方图表"}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -1162,8 +1162,8 @@ export function ResearchFigureCompareView({
       </div>
 
       {selected.length < 2 ? (
-        <div className="rounded-xl border border-dashed border-border bg-muted/20 px-4 py-4 text-center text-xs text-muted-foreground">
-          在下方或各扫图视图勾选 2–4 幅图表即可横向对比{selected.length === 1 ? "（已选 1 幅，请再勾选至少 1 幅）" : ""}
+        <div className="rounded-lg bg-muted/30 px-4 py-3 text-center text-xs text-muted-foreground">
+          {selected.length === 1 ? "已选 1 幅，再勾选 1–3 幅即可横向对比" : "在下方勾选 2–4 幅图表即可横向对比"}
         </div>
       ) : null}
 

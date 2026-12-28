@@ -11,7 +11,6 @@ import {
   PlusIcon,
   RotateCcwIcon,
   SearchIcon,
-  SparklesIcon,
   SquareIcon,
   UploadIcon,
   XIcon,
@@ -206,7 +205,6 @@ export function ResearchLibrary({
   onAddCustomPurposeTag,
   upgradeStatus,
   onUpgradeLegacyPapers,
-  onOpenWritingPanel,
   className,
 }: ResearchLibraryProps) {
   const libraryData = providedLibrary ?? {}
@@ -488,7 +486,7 @@ export function ResearchLibrary({
     key === "all" ? papers.length : papers.filter((p) => p.stage === key).length
 
   const typeFilters = (
-    <div role="tablist" aria-label="素材类型" className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
+    <div role="tablist" aria-label="素材类型" className="inline-flex h-8 min-w-0 items-center gap-0.5 overflow-x-auto rounded-lg bg-foreground/[0.06] p-0.5 ring-1 ring-border/50">
       {FILTERS.map((option) => {
         const active = filter === option.key
         const count = rowsFor(mode, option.key).length
@@ -510,14 +508,14 @@ export function ResearchLibrary({
             }}
             className={cn(
               "disabled:cursor-not-allowed disabled:opacity-50",
-              "inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-xs whitespace-nowrap outline-none transition-colors",
+              "inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2.5 text-xs whitespace-nowrap outline-none transition-colors",
               active
-                ? "bg-accent/80 font-medium text-foreground"
-                : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+                ? "bg-card font-medium text-card-foreground shadow-2xs ring-1 ring-border/30"
+                : "text-muted-foreground hover:bg-card/50 hover:text-foreground"
             )}
           >
             <span>{option.label}</span>
-            <span className="text-muted-foreground/80 tabular-nums">{switchView ? "→ " + destination : count}</span>
+            <span className="text-muted-foreground tabular-nums">{switchView ? "→ " + destination : count}</span>
           </button>
         )
       })}
@@ -603,7 +601,7 @@ export function ResearchLibrary({
               role="tablist"
               aria-label="图表库扫图视图"
               data-slot="figure-view-modes"
-              className="inline-flex items-center rounded-lg bg-muted/65 p-0.5 ring-1 ring-border/60"
+              className="inline-flex h-8 items-center rounded-lg bg-foreground/[0.06] p-0.5 ring-1 ring-border/50"
             >
               {MATERIAL_VIEW_MODES.map((m) => {
                 const active = mode === m.key
@@ -663,7 +661,7 @@ export function ResearchLibrary({
                   )}
                 >
                   <span>{option.label}</span>
-                  <span className="text-muted-foreground/80 tabular-nums">
+                  <span className="text-muted-foreground tabular-nums">
                     {paperCount(option.key)}
                   </span>
                 </button>
@@ -706,7 +704,74 @@ export function ResearchLibrary({
           <span className="text-xs font-medium text-muted-foreground">实验指标</span>
         )}
 
-        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2 @3xl/library:flex-none">
+        <div className="flex min-w-0 flex-1 basis-full flex-wrap items-center justify-start gap-2 @3xl/library:basis-auto @3xl/library:flex-none @3xl/library:justify-end">
+          {view === "materials" && (recentSurveys.length > 0 || (mode !== "compare" && legacyPendingCount > 0)) ? (
+            <div
+              data-slot="recent-surveys-banner"
+              className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground"
+            >
+              {recentSurveys.length > 0 ? (
+                <>
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                    <BookOpenIcon strokeWidth={1.5} className="size-3.5 shrink-0" aria-hidden />
+                    含 {recentSurveys.length} 篇综述
+                  </span>
+                  {recentSurveys.slice(0, 1).map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      data-slot="recent-survey-open"
+                      title={`精读综述：${s.title}`}
+                      onClick={() => {
+                        setView("papers")
+                        setPaperSurface("sentences")
+                        setSelectedPaperId(s.id)
+                        onOpenPaper?.(s.id)
+                      }}
+                      className="shrink-0 cursor-pointer rounded-md px-1.5 py-0.5 font-medium text-foreground hover:bg-accent"
+                    >
+                      精读综述
+                    </button>
+                  ))}
+                  {mode === "overview" || mode === "compare" ? (
+                    <button
+                      type="button"
+                      aria-pressed={includeSurveyFigures}
+                      data-slot="toggle-include-surveys"
+                      onClick={() => setIncludeSurveyFigures((v) => !v)}
+                      className={cn(
+                        "shrink-0 cursor-pointer rounded-md px-2 py-0.5 text-xs ring-1 transition-colors",
+                        includeSurveyFigures
+                          ? "bg-primary/10 font-medium text-foreground ring-primary/30"
+                          : "bg-card text-muted-foreground ring-border/70 hover:bg-accent hover:text-foreground"
+                      )}
+                    >
+                      {includeSurveyFigures ? "隐藏综述单图" : "包含综述图"}
+                    </button>
+                  ) : null}
+                </>
+              ) : null}
+              {mode !== "compare" && legacyPendingCount > 0 ? (
+                <div data-slot="legacy-upgrade-banner" className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
+                  <span className="whitespace-nowrap text-muted-foreground">
+                    <strong className="font-medium text-foreground tabular-nums">{legacyPendingCount}</strong> 篇信息待补全
+                  </span>
+                  {onUpgradeLegacyPapers ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      disabled={upgradingLegacy}
+                      data-slot="legacy-upgrade-trigger"
+                      onClick={handleUpgradeLegacy}
+                    >
+                      {upgradingLegacy ? "正在提交…" : "补全论文信息"}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           <label
             data-slot="research-library-search"
             className="flex h-8 min-w-36 flex-1 items-center gap-2 rounded-lg border border-border/75 bg-card px-2.5 text-xs transition-colors focus-within:border-ring/60 focus-within:ring-2 focus-within:ring-ring/30 @3xl/library:w-60 @3xl/library:flex-none"
@@ -726,7 +791,7 @@ export function ResearchLibrary({
                       ? "描述要找的原句…"
                       : "检索实验指标…"
               }
-              className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground/70"
+              className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
             />
             {query.length > 0 ? (
               <button
@@ -755,21 +820,10 @@ export function ResearchLibrary({
               关键词降级
             </span>
           ) : null}
-          {view === "papers" && onOpenWritingPanel ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              data-slot="research-library-open-writing"
-              onClick={onOpenWritingPanel}
-            >
-              论文写作与句级溯源
-            </Button>
-          ) : null}
           {view === "papers" && onImport ? (
             <Button
               type="button"
-              variant="outline"
+              variant="default"
               size="sm"
               data-slot="research-library-import"
               onClick={onImport}
@@ -780,76 +834,6 @@ export function ResearchLibrary({
           ) : null}
         </div>
       </div>
-      ) : null}
-
-      {view === "materials" && recentSurveys.length > 0 ? (
-        <div
-          data-slot="recent-surveys-banner"
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 bg-muted/25 px-4 py-1.5 text-xs"
-        >
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <BookOpenIcon strokeWidth={1.5} className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-            <span className="text-muted-foreground">含 {recentSurveys.length} 篇综述：</span>
-            {recentSurveys.slice(0, 2).map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                data-slot="recent-survey-open"
-                onClick={() => {
-                  setView("papers")
-                  setPaperSurface("sentences")
-                  setSelectedPaperId(s.id)
-                  onOpenPaper?.(s.id)
-                }}
-                className="max-w-xs cursor-pointer truncate rounded-md bg-card px-2 py-0.5 font-medium text-foreground ring-1 ring-border/70 transition-colors hover:bg-accent"
-              >
-                精读《{s.title}》
-              </button>
-            ))}
-          </div>
-          {mode === "overview" || mode === "compare" ? (
-            <button
-              type="button"
-              aria-pressed={includeSurveyFigures}
-              data-slot="toggle-include-surveys"
-              onClick={() => setIncludeSurveyFigures((v) => !v)}
-              className={cn(
-                "shrink-0 cursor-pointer rounded-md px-2 py-0.5 text-xs ring-1 transition-colors",
-                includeSurveyFigures
-                  ? "bg-primary/10 font-medium text-foreground ring-primary/40"
-                  : "bg-card text-muted-foreground ring-border/70 hover:bg-accent hover:text-foreground"
-              )}
-            >
-              {includeSurveyFigures ? "隐藏综述单图" : "包含综述图"}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-
-      {view === "materials" && mode !== "compare" && legacyPendingCount > 0 ? (
-        <div
-          data-slot="legacy-upgrade-banner"
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/40 px-4 py-1.5 text-xs"
-        >
-          <span className="flex items-center gap-1.5 text-muted-foreground">
-            <SparklesIcon className="size-3.5 shrink-0 text-primary" aria-hidden />
-            <span>
-              <strong className="font-medium text-foreground tabular-nums">{legacyPendingCount}</strong> 篇论文待补全领域、发表时间或研究用途
-            </span>
-          </span>
-          {onUpgradeLegacyPapers ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              disabled={upgradingLegacy}
-              data-slot="legacy-upgrade-trigger"
-              onClick={handleUpgradeLegacy}
-            >
-              {upgradingLegacy ? "正在提交…" : "补全论文信息"}
-            </Button>
-          ) : null}
-        </div>
       ) : null}
 
       {view === "materials" && mode === "custom" ? (
@@ -1245,7 +1229,7 @@ export function ResearchLibrary({
                             onClick={() => onImitate(material.id)}
                           >
                             <CopyPlusIcon aria-hidden />
-                            参考模仿
+                            借鉴画法
                           </Button>
                         ) : null}
                         {onPin ? (

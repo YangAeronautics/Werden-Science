@@ -446,13 +446,13 @@ describe('reasoning depth write path', () => {
 
   it('fills the clicked level optimistically and accepts the host answer as final', async () => {
     const { view, writes, release } = await mountHarness()
-    expect(radio(view.host, 'Low')?.getAttribute('aria-checked')).toBe('true')
+    expect(radio(view.host, '低')?.getAttribute('aria-checked')).toBe('true')
 
     await act(async () => {
-      radio(view.host, 'Xhigh')?.click()
+      radio(view.host, '极高')?.click()
     })
     // 宿主回值还没到，界面已经切到 Xhigh；旧实现会一直停在 Low。
-    expect(radio(view.host, 'Xhigh')?.getAttribute('aria-checked')).toBe('true')
+    expect(radio(view.host, '极高')?.getAttribute('aria-checked')).toBe('true')
     expect(writes[0]).toMatchObject({
       provider: 'deepseek-official',
       model: 'deepseek-chat',
@@ -463,7 +463,7 @@ describe('reasoning depth write path', () => {
       json({ selected: { provider: 'deepseek-official', model: 'deepseek-chat', reasoningEffort: 'xhigh' } })
     )
     await flush()
-    expect(radio(view.host, 'Xhigh')?.getAttribute('aria-checked')).toBe('true')
+    expect(radio(view.host, '极高')?.getAttribute('aria-checked')).toBe('true')
     expect(view.host.textContent).toContain('推理档位已更新')
 
     await view.unmount()
@@ -473,15 +473,15 @@ describe('reasoning depth write path', () => {
     const { view, release } = await mountHarness()
 
     await act(async () => {
-      radio(view.host, 'Xhigh')?.click()
+      radio(view.host, '极高')?.click()
     })
-    expect(radio(view.host, 'Xhigh')?.getAttribute('aria-checked')).toBe('true')
+    expect(radio(view.host, '极高')?.getAttribute('aria-checked')).toBe('true')
 
     release()?.(json({ message: '档位非法', code: 'INVALID_REASONING_EFFORT' }, 400))
     await flush()
 
-    expect(radio(view.host, 'Low')?.getAttribute('aria-checked')).toBe('true')
-    expect(radio(view.host, 'Xhigh')?.getAttribute('aria-checked')).toBe('false')
+    expect(radio(view.host, '低')?.getAttribute('aria-checked')).toBe('true')
+    expect(radio(view.host, '极高')?.getAttribute('aria-checked')).toBe('false')
     // 失败必须可见，不能提示成"已更新"。
     expect(view.host.textContent).toContain('推理档位未能保存')
     expect(view.host.textContent).toContain('INVALID_REASONING_EFFORT')
@@ -494,12 +494,12 @@ describe('reasoning depth write path', () => {
     const { view, release } = await mountHarness()
 
     await act(async () => {
-      radio(view.host, 'Xhigh')?.click()
+      radio(view.host, '极高')?.click()
     })
     release()?.(json({ selected: { provider: 'deepseek-official', model: 'deepseek-chat', reasoningEffort: 'low' } }))
     await flush()
 
-    expect(radio(view.host, 'Low')?.getAttribute('aria-checked')).toBe('true')
+    expect(radio(view.host, '低')?.getAttribute('aria-checked')).toBe('true')
 
     await view.unmount()
   })

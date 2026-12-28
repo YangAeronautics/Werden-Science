@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html lang="en" data-color-mode="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YangAeronautics/Werden-Science · GitHub README Preview</title>
+  <style>
+    :root, [data-color-mode="light"] {
+      --bg-canvas: #ffffff;
+      --bg-subtle: #f6f8fa;
+      --bg-inset: #eff2f5;
+      --bg-header: #f6f8fa;
+      --fg-default: #1f2328;
+      --fg-muted: #59636e;
+      --border-default: #d1d9e0;
+      --border-muted: hsla(210, 18%, 87%, 1);
+      --accent-fg: #0969da;
+      --code-bg: rgba(129, 139, 152, 0.12);
+      --pre-bg: #f6f8fa;
+      --kbd-bg: #f6f8fa;
+      --kbd-border: rgba(129, 139, 152, 0.35);
+      --kbd-shadow: inset 0 -1px 0 rgba(129, 139, 152, 0.35);
+      --btn-bg: #f6f8fa;
+      --btn-hover: #eff2f5;
+      --pill-bg: #ddf4ff;
+      --pill-fg: #0969da;
+      --tab-active: #fd8c73;
+      --table-alt: #f6f8fa;
+    }
+
+    [data-color-mode="dark"] {
+      --bg-canvas: #0d1117;
+      --bg-subtle: #151b23;
+      --bg-inset: #010409;
+      --bg-header: #010409;
+      --fg-default: #f0f6fc;
+      --fg-muted: #9198a1;
+      --border-default: #3d444d;
+      --border-muted: rgba(61, 68, 77, 0.7);
+      --accent-fg: #4493f8;
+      --code-bg: rgba(101, 108, 118, 0.25);
+      --pre-bg: #151b23;
+      --kbd-bg: #151b23;
+      --kbd-border: #3d444d;
+      --kbd-shadow: inset 0 -1px 0 #3d444d;
+      --btn-bg: #212830;
+      --btn-hover: #262c36;
+      --pill-bg: rgba(56, 139, 253, 0.15);
+      --pill-fg: #4493f8;
+      --tab-active: #f78166;
+      --table-alt: #151b23;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg-canvas);
+      color: var(--fg-default);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* GitHub Top Navigation Chrome */
+    .gh-header {
+      background: var(--bg-header);
+      border-bottom: 1px solid var(--border-default);
+      padding: 12px 24px 0;
+    }
+    .gh-header-top {
+      max-width: 1280px;
+      margin: 0 auto 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .gh-repo-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 18px;
+      color: var(--fg-muted);
+    }
+    .gh-repo-title svg { fill: var(--fg-default); }
+    .gh-repo-title a { color: var(--accent-fg); text-decoration: none; }
+    .gh-repo-title a:hover { text-decoration: underline; }
+    .gh-repo-title strong a { font-weight: 600; }
+    .gh-badge-public {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--fg-muted);
+      border: 1px solid var(--border-default);
+      border-radius: 2em;
+      padding: 1px 8px;
+    }
+    .gh-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .gh-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--fg-default);
+      background: var(--btn-bg);
+      border: 1px solid var(--border-default);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .gh-btn:hover { background: var(--btn-hover); }
+    .gh-btn.active {
+      border-color: var(--accent-fg);
+      color: var(--accent-fg);
+    }
+    .gh-tabs {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      gap: 16px;
+      font-size: 14px;
+    }
+    .gh-tab {
+      padding: 8px 4px 10px;
+      color: var(--fg-muted);
+      text-decoration: none;
+      border-bottom: 2px solid transparent;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .gh-tab.active {
+      color: var(--fg-default);
+      font-weight: 600;
+      border-bottom-color: var(--tab-active);
+    }
+
+    /* GitHub Two-Column Repo Layout */
+    .gh-main {
+      max-width: 1280px;
+      margin: 24px auto 64px;
+      padding: 0 24px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 296px;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 1012px) {
+      .gh-main { grid-template-columns: minmax(0, 1fr); }
+      .gh-sidebar { order: -1; }
+    }
+
+    .gh-readme-box {
+      border: 1px solid var(--border-default);
+      border-radius: 6px;
+      background: var(--bg-canvas);
+      overflow: clip;
+    }
+    .gh-readme-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: var(--bg-canvas);
+      border-bottom: 1px solid var(--border-default);
+      font-size: 14px;
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .gh-readme-bar-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .gh-readme-bar-left svg { fill: var(--fg-muted); }
+
+    /* Authentic GitHub Primer .markdown-body */
+    .markdown-body {
+      padding: 32px;
+      font-size: 16px;
+      line-height: 1.5;
+      word-wrap: break-word;
+      color: var(--fg-default);
+    }
+    @media (max-width: 767px) {
+      .markdown-body { padding: 16px; }
+    }
+    .markdown-body > *:first-child { margin-top: 0 !important; }
+    .markdown-body h1,
+    .markdown-body h2,
+    .markdown-body h3,
+    .markdown-body h4 {
+      margin-top: 24px;
+      margin-bottom: 16px;
+      font-weight: 600;
+      line-height: 1.25;
+    }
+    .markdown-body h1 {
+      font-size: 2em;
+      padding-bottom: 0.3em;
+      border-bottom: 1px solid var(--border-muted);
+    }
+    .markdown-body h2 {
+      font-size: 1.5em;
+      padding-bottom: 0.3em;
+      border-bottom: 1px solid var(--border-muted);
+    }
+    .markdown-body h3 { font-size: 1.25em; }
+    .markdown-body h4 { font-size: 1em; }
+    .markdown-body p { margin-top: 0; margin-bottom: 16px; }
+    .markdown-body a { color: var(--accent-fg); text-decoration: none; }
+    .markdown-body a:hover { text-decoration: underline; }
+    .markdown-body hr {
+      height: 0.25em;
+      padding: 0;
+      margin: 24px 0;
+      background-color: var(--border-default);
+      border: 0;
+    }
+    .markdown-body blockquote {
+      margin: 0 0 16px 0;
+      padding: 0 1em;
+      color: var(--fg-muted);
+      border-left: 0.25em solid var(--border-default);
+    }
+    .markdown-body blockquote > :last-child { margin-bottom: 0; }
+    .markdown-body ul, .markdown-body ol {
+      padding-left: 2em;
+      margin-top: 0;
+      margin-bottom: 16px;
+    }
+    .markdown-body li + li { margin-top: 0.25em; }
+    .markdown-body img {
+      max-width: 100%;
+      box-sizing: content-box;
+    }
+    .markdown-body code {
+      padding: 0.2em 0.4em;
+      margin: 0;
+      font-size: 85%;
+      white-space: break-spaces;
+      background-color: var(--code-bg);
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    }
+    .markdown-body pre {
+      padding: 16px;
+      overflow: auto;
+      font-size: 85%;
+      line-height: 1.45;
+      background-color: var(--pre-bg);
+      border-radius: 6px;
+      margin-top: 0;
+      margin-bottom: 16px;
+    }
+    .markdown-body pre code {
+      background: transparent;
+      padding: 0;
+      font-size: 100%;
+      white-space: pre;
+    }
+    .markdown-body kbd {
+      display: inline-block;
+      padding: 3px 5px;
+      font: 11px/10px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      color: var(--fg-default);
+      vertical-align: middle;
+      background-color: var(--kbd-bg);
+      border: 1px solid var(--kbd-border);
+      border-radius: 6px;
+      box-shadow: var(--kbd-shadow);
+    }
+    .markdown-body details {
+      display: block;
+      margin-top: 0;
+      margin-bottom: 16px;
+    }
+    .markdown-body details summary {
+      cursor: pointer;
+      display: list-item;
+      font-weight: 500;
+      color: var(--fg-default);
+      margin-bottom: 12px;
+    }
+    .markdown-body details:not([open]) > summary {
+      margin-bottom: 0;
+    }
+    .markdown-body .table-scroll {
+      overflow-x: auto;
+      max-width: 100%;
+      margin-top: 0;
+      margin-bottom: 16px;
+    }
+    .markdown-body .table-scroll > table {
+      margin-bottom: 0;
+    }
+    .markdown-body table {
+      border-spacing: 0;
+      border-collapse: collapse;
+      display: table;
+      width: 100%;
+      margin-top: 0;
+      margin-bottom: 16px;
+    }
+    .markdown-body table th,
+    .markdown-body table td {
+      padding: 6px 13px;
+      border: 1px solid var(--border-default);
+    }
+    .markdown-body table th {
+      font-weight: 600;
+      text-align: left;
+      background: var(--bg-canvas);
+    }
+    .markdown-body table tr {
+      background-color: var(--bg-canvas);
+      border-top: 1px solid var(--border-muted);
+    }
+    .markdown-body table tr:nth-child(2n) {
+      background-color: var(--table-alt);
+    }
+    .markdown-body table td h4 {
+      margin-top: 0;
+      font-size: 1.125em;
+    }
+    .markdown-body sub {
+      font-size: 78%;
+      color: var(--fg-muted);
+    }
+
+    /* Right Sidebar */
+    .gh-sidebar section {
+      padding-bottom: 20px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--border-muted);
+    }
+    .gh-sidebar section:last-child { border-bottom: 0; }
+    .gh-sidebar h2 {
+      font-size: 16px;
+      font-weight: 600;
+      margin: 0 0 12px;
+    }
+    .gh-sidebar p {
+      margin: 0 0 12px;
+      font-size: 14px;
+      color: var(--fg-default);
+    }
+    .gh-topics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .gh-topic {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 2px 10px;
+      border-radius: 2em;
+      background: var(--pill-bg);
+      color: var(--pill-fg);
+      text-decoration: none;
+    }
+    .gh-sidebar code {
+      padding: 0.15em 0.35em;
+      font-size: 85%;
+      background-color: var(--code-bg);
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    }
+    .gh-meta-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: grid;
+      gap: 8px;
+      color: var(--fg-muted);
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <header class="gh-header">
+    <div class="gh-header-top">
+      <div class="gh-repo-title">
+        <svg height="20" viewBox="0 0 16 16" width="20" aria-hidden="true"><path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z"></path></svg>
+        <a href="https://github.com/YangAeronautics">YangAeronautics</a> / <strong><a href="https://github.com/YangAeronautics/Werden-Science">Werden-Science</a></strong>
+        <span class="gh-badge-public">Public</span>
+      </div>
+      <div class="gh-controls">
+        <button id="btn-lang-en" class="gh-btn active" type="button">English (README.md)</button>
+        <button id="btn-lang-zh" class="gh-btn" type="button">中文 (README.zh-CN.md)</button>
+        <button id="btn-theme-light" class="gh-btn active" type="button">GitHub Light</button>
+        <button id="btn-theme-dark" class="gh-btn" type="button">GitHub Dark</button>
+      </div>
+    </div>
+    <nav class="gh-tabs" aria-label="Repository navigation">
+      <a class="gh-tab active" href="#">Code</a>
+      <a class="gh-tab" href="https://github.com/YangAeronautics/Werden-Science/issues">Issues</a>
+      <a class="gh-tab" href="https://github.com/YangAeronautics/Werden-Science/pulls">Pull requests</a>
+      <a class="gh-tab" href="https://github.com/YangAeronautics/Werden-Science/discussions">Discussions</a>
+      <a class="gh-tab" href="../README.md">Architecture</a>
+    </nav>
+  </header>
+
+  <main class="gh-main">
+    <div class="gh-readme-box">
+      <div class="gh-readme-bar">
+        <span class="gh-readme-bar-left">
+          <svg height="16" viewBox="0 0 16 16" width="16" aria-hidden="true"><path d="M0 1.75A.75.75 0 0 1 .75 1h4.253c1.227 0 2.317.59 3 1.501A3.743 3.743 0 0 1 11.006 1h4.245a.75.75 0 0 1 .75.75v10.5a.75.75 0 0 1-.75.75h-4.507a2.25 2.25 0 0 0-1.591.659l-.622.621a.75.75 0 0 1-1.06 0l-.622-.621A2.25 2.25 0 0 0 5.258 13H.75a.75.75 0 0 1-.75-.75Zm7.251 10.324.004-5.073-.002-2.253A2.25 2.25 0 0 0 5.003 2.5H1.5v9h3.757a3.75 3.75 0 0 1 1.994.574ZM8.755 4.75l-.004 7.322a3.752 3.752 0 0 1 1.992-.572H14.5v-9h-3.495a2.25 2.25 0 0 0-2.25 2.25Z"></path></svg>
+          <span id="readme-filename">README.md</span>
+        </span>
+        <span style="font-size:12px;font-weight:400;color:var(--fg-muted)">GitHub.com Faithful Preview</span>
+      </div>
+      <article id="readme-mount" class="markdown-body"></article>
+    </div>
+
+    <aside class="gh-sidebar">
+      <section>
+        <h2>About</h2>
+        <p>Your open-source multi-agent research lab inside DeepSeek Harness.</p>
+        <div class="gh-topics">
+          <span class="gh-topic">deepseek-harness</span>
+          <span class="gh-topic">multi-agent</span>
+          <span class="gh-topic">ai-for-science</span>
+          <span class="gh-topic">openscience</span>
+          <span class="gh-topic">lean4</span>
+        </div>
+        <ul class="gh-meta-list">
+          <li>📖 Readme · MIT license</li>
+          <li>📦 24 workspace packages</li>
+          <li>🧪 Verified on DSH <code>0.2.2-rc.5</code></li>
+          <li>🚧 Pre-npm source release</li>
+        </ul>
+      </section>
+      <section>
+        <h2>Release Status</h2>
+        <p style="color:var(--fg-muted);font-size:13px">
+          Pre-npm source preview (not yet published to npm).<br />
+          Bundle path: <code>packages/bundle/science</code><br />
+          See <a href="../operations/publishing.md">publishing.md</a> for release status.
+        </p>
+      </section>
+    </aside>
+  </main>
+
+  <template id="tpl-en">
+<p align="center">
+  <a href="https://github.com/YangAeronautics/Werden-Science"><picture><source media="(prefers-color-scheme: dark)" srcset="../../docs/assets/brand/lockup/werden-science-lockup-dark-theme.png" /><img src="../../docs/assets/brand/lockup/werden-science-lockup-light-theme.png" alt="Werden Science" width="400" /></picture></a>
+</p>
+
+<p align="center">
+  <strong>Your open-source multi-agent research lab inside DeepSeek Harness.</strong><br />
+  Talk to one coordinator on a visual canvas while 13 built-in research team roles run literature, blind review, math, GPU experiments, figures, and manuscripts in one local folder — every claim cited, every fallback honest.
+</p>
+
+<p align="center">
+  <a href="#what-you-can-do"><img src="https://img.shields.io/badge/%E2%9C%A6%20AI%20Research%20Lab-6e40c9?style=flat" alt="AI Research Lab" /></a>
+  <a href="#compatibility"><img src="https://img.shields.io/badge/DSH-0.2.2--rc.5-7c5cff?style=flat" alt="Verified on DeepSeek Harness 0.2.2-rc.5" /></a>
+  <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-MIT-1f6feb?style=flat" alt="License: MIT" /></a>
+  <a href="#wechat"><img src="https://img.shields.io/badge/WeChat-Scan%20to%20Join-2da44e?style=flat&amp;logo=wechat&amp;logoColor=white" alt="Join the Werden Science WeChat group" /></a>
+</p>
+
+<p align="center">
+  <strong>English</strong> &nbsp;·&nbsp; <a href="../../docs/readme/README.zh-CN.md">简体中文</a>
+</p>
+
+<p align="center"><a href="../../docs/assets/readme/hero.png"><img src="../../docs/assets/readme/hero.png" alt="Werden Science hero: the official blue-gradient orbit-and-rising-nib logo beside the Werden Science wordmark, with the tagline and cobalt-blue engraved orbital linework on deep ink blue" width="920" /></a></p>
+
+<p align="center"><sub><a href="#install-in-deepseek-harness">Try from Source</a> · <a href="#compatibility">Compatibility</a> · <a href="../../docs/README.md">Architecture Docs</a> · <a href="../../packages/core/bridge/assets/onboarding/G01.gif">Watch canvas demo (GIF) ↗</a> · DSH <code>0.2.2-rc.5</code> Desktop &amp; Web (pre-npm source preview, never modifies DSH)</sub></p>
+
+<h2 id="what-you-can-do">What You Can Do</h2>
+
+<h3 id="1-visual-canvas-live-team-timeline">1. Visual Canvas &amp; Live Team Timeline</h3>
+
+<p>Ordinary chat threads bury literature, derivations, and results in a long scroll that drifts whenever context compresses. Werden Science gives you a visual canvas for your research direction alongside a live timeline of every agent at work.</p>
+
+<table><tr>
+<td width="50%" valign="middle">
+<h4>Live Multi-Agent Collaboration Timeline</h4><p>No more black-box spinning. Watch parallel dispatch and reply lanes unfold across specialists in real time, read plain-language status updates, scrub through playback snapshots, and pause automatically on blockers or approval gates.</p><p><a href="../../docs/architecture/ui-framework-and-slots.md">Workbench UI →</a></p>
+</td>
+<td width="50%">
+<a href="../../docs/architecture/ui-framework-and-slots.md"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G02.gif" alt="Live multi-agent collaboration timeline with parallel lanes, live status updates, and blocker pauses" width="100%" /></a>
+</td>
+</tr></table>
+
+<details>
+<summary>Watch the interactive Question Canvas &amp; steering demo (1 more demo)</summary>
+<table><tr>
+<td width="50%" valign="middle">
+<h4>Visual Research Canvas &amp; Interactive Steering</h4><p>Map how research questions evolve across versions (<code>v1 → v2</code>) and connect them with clear relationship links (generalizes, breaks down, blocks, trades off, competes, inspires). Every node is a versioned research artifact (surveys, experiment tables, figures, manuscripts); AI suggestions appear as pending draft cards you approve or edit in a click from the floating bottom prompt bar.</p><p><a href="../../docs/architecture/object-topic-canvas-architecture.md">Canvas Architecture →</a></p>
+</td>
+<td width="50%" align="center">
+<a href="../../packages/core/bridge/assets/onboarding/G01.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G01-poster.png" alt="Visual Research Canvas with pending AI draft cards and typed question links" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G01.gif">Watch demo (GIF) ↗</a></sub>
+</td>
+</tr></table>
+</details>
+
+<h3 id="2-one-coordinator-14-built-in-roles-external-agents">2. One Coordinator, 13 Built-in Research Team Roles &amp; External Agents</h3>
+
+<table><tr>
+<td width="50%" align="center">
+<a href="../../packages/core/bridge/assets/onboarding/G05.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G05-poster.png" alt="13 built-in research team roles and visual specialist builder" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G05.gif">Watch demo (GIF) ↗</a></sub>
+</td>
+<td width="50%" valign="middle">
+<h4>One Point of Contact, Built-in Team &amp; External Agents</h4><p>Talk to one supervisor (<strong>Xiaozhun · Coordinator</strong>) while real DeepSeek Harness sessions work in parallel across <strong>8 domain specialists</strong> and <strong>4 independent reviewers</strong> — or step into any specialist chat directly. Customize prompts, skills, and tools visually, or delegate coding and specialized tasks to external agents like <strong>Claude Code</strong> and <strong>Codex</strong> with human approval gates and redacted logs.</p><p><a href="../../docs/architecture/product-and-agent-architecture.md">Orchestration →</a> · <a href="../../docs/architecture/agent-ecosystem-hierarchy-and-external-runtimes.md">External Runtimes →</a></p>
+</td>
+</tr></table>
+
+<details>
+<summary>Watch coordinator dispatch &amp; external agent delegation (2 demos)</summary>
+<table><tr>
+<td width="50%" valign="top">
+<a href="../../packages/core/bridge/assets/onboarding/G03.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G03-poster.png" alt="Coordinator dispatching built-in specialists in parallel" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G03.gif">Watch demo (GIF) ↗</a></sub><br /><br /><strong>Parallel Specialist Dispatch</strong> — One coordinator breaks down your question, dispatches domain specialists and isolated reviewers concurrently, and brings structured results back.
+</td>
+<td width="50%" valign="top">
+<a href="../../packages/core/bridge/assets/onboarding/G04.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G04-poster.png" alt="Delegating specialized sub-tasks to Claude Code or Codex" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G04.gif">Watch demo (GIF) ↗</a></sub><br /><br /><strong>External Frontier Agents</strong> — Hand off coding or specialized sub-tasks to <strong>Claude Code</strong> and <strong>Codex</strong> with environment checks, approval gates, and redacted logs.
+</td>
+</tr></table>
+</details>
+
+<h3 id="3-literature-automation-three-reusable-libraries">3. Literature Automation &amp; Three Reusable Libraries</h3>
+
+<p>Connect directly to <strong>OpenAlex, Crossref, arXiv, PubMed, and DBLP</strong>, parse papers into structured <strong>Figures, Experiments, and Writing</strong> libraries, and reuse prior literature across every topic.</p>
+
+<table><tr>
+<td width="50%" valign="middle">
+<h4>Broad Survey, Targeted Novelty Check &amp; Clickable PDF Citations</h4><p>Run <strong>Broad Survey</strong> to ingest hundreds of papers and organize them into a clean topic tree, or <strong>Targeted Novelty Check</strong> to probe narrow questions and spot prior-art overlap. Survey reports cannot finalize until every factual claim carries clickable citations that jump straight to highlighted PDF pages.</p><p><a href="../../packages/literature/core/README.md">Literature Plugin →</a></p>
+</td>
+<td width="50%">
+<a href="../../packages/literature/core/README.md"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G06.gif" alt="Broad Survey, Targeted Novelty Check, and clickable PDF citation previews" width="100%" /></a>
+</td>
+</tr></table>
+
+<table><tr>
+<td width="50%" align="center">
+<a href="../../packages/core/bridge/assets/onboarding/G09.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G09-poster.png" alt="Natural-language search for figures, tables, and source passages via DigUp" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G09.gif">Watch demo (GIF) ↗</a></sub>
+</td>
+<td width="50%" valign="middle">
+<h4>Natural-Language Search Across Figures, Tables &amp; Text</h4><p>Describe the chart, ablation table, or equation you half-remember in plain language. <strong>DigUp</strong> (built-in local semantic search) pulls exact figures, structured tables, and source paragraphs with page links across hundreds of papers — shared by you and every agent.</p><p><a href="../../packages/retrieval/digup/README.md">DigUp Retrieval →</a> · <a href="../../docs/architecture/material-library-v3-spec.md">Material Library →</a></p>
+</td>
+</tr></table>
+
+<details>
+<summary>Explore the 3 reusable libraries &amp; institutional PDF intake (6 more demos)</summary>
+<table><tr>
+<td width="50%" valign="top">
+<a href="../../packages/core/bridge/assets/onboarding/G07.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G07-poster.png" alt="Institutional PDF batch intake via ScanSci" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G07.gif">Watch demo (GIF) ↗</a></sub><br /><br /><strong>Authorized Institutional PDF Intake</strong> — Sign in once through university SSO / EZProxy / VPN (including CARSI) and let <strong>ScanSci</strong> (institutional PDF downloader) fetch PDFs, supplements, and BibTeX into your shared library. Missing full text stays clearly labeled abstract-only. &nbsp;<a href="../../packages/literature/scansci/README.md">ScanSci →</a>
+</td>
+<td width="50%" valign="top">
+<a href="../../packages/core/bridge/assets/onboarding/G08.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G08-poster.png" alt="Citation lineage and automatic library management" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G08.gif">Watch demo (GIF) ↗</a></sub><br /><br /><strong>Citation Lineage &amp; Auto-Organized Library</strong> — Trace references and citations to map how a field evolved, with automatic cross-topic deduplication, DOI completion, and structured grouping.
+</td>
+</tr></table>
+
+<table><tr>
+<td width="50%" valign="top">
+<a href="../../packages/core/bridge/assets/onboarding/G10a.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G10a-poster.png" alt="Figure library zoom viewer and OCR glossary cards" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G10a.gif">Watch demo (GIF) ↗</a></sub><br /><br /><strong>Figure Library → Survey &amp; Ideation</strong> — Filter figures by domain, venue, date, and research role; inspect in a clean zoom viewer with clickable OCR term cards and cross-figure paper Q&amp;A.
+</td>
+<td width="50%" valign="top">
+<a href="../../packages/core/bridge/assets/onboarding/G10b.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G10b-poster.png" alt="Cross-paper experiment comparison table" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G10b.gif">Watch demo (GIF) ↗</a></sub><br /><br /><strong>Experiment Library → Experiment Design</strong> — Add <code>+ Ours</code> inline alongside published baselines, guarded by <strong>5–6 comparison checks</strong> (dataset, split, modality, metric, evidence, plus hardware for efficiency) with saved training recipes.
+</td>
+</tr></table>
+
+<table><tr>
+<td width="50%" valign="top">
+<a href="../../packages/core/bridge/assets/onboarding/G10c.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G10c-poster.png" alt="Journal figure precedents feeding Figure Studio" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G10c.gif">Watch demo (GIF) ↗</a></sub><br /><br /><strong>Visual Precedents → Figure Studio</strong> — Pull top-venue architecture and ablation layouts by research role to guide visual structure and hierarchy (never copying data or text).
+</td>
+<td width="50%" valign="top">
+<a href="../../packages/core/bridge/assets/onboarding/G10d.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G10d-poster.png" alt="Section-indexed writing corpus recall" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G10d.gif">Watch demo (GIF) ↗</a></sub><br /><br /><strong>Writing Corpus → Manuscripts</strong> — Distill 15–35 verbatim high-signal sentences per paper tagged by section and intent (Intro, Method, Result, Limitation) to ground clear academic prose.
+</td>
+</tr></table>
+</details>
+
+<h3 id="4-independent-blind-review-formal-math">4. Independent Blind Review &amp; Formal Math</h3>
+
+<p>Never let a model grade its own homework. Producers and reviewers always run in separate, isolated sessions.</p>
+
+<table><tr>
+<td width="50%" valign="middle">
+<h4>Falsifiable Hypotheses, Blind Review &amp; Dark-Horse Protection</h4><p>Generate 10–20 testable hypothesis contracts with explicit stop conditions — not vague slogans. An isolated reviewer checks prior-art overlap, scores <strong>FINER</strong> (feasibility &amp; novelty scoring), enforces <strong>mandatory dark-horse protection</strong> for bold high-novelty bets, and runs <strong>Steel-man → Attack</strong> (strengthen your claim first, then stress-test it) rounds before you sign off.</p><p><a href="../../packages/ideation/core/README.md">Ideation Plugin →</a></p>
+</td>
+<td width="50%">
+<a href="../../packages/ideation/core/README.md"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G11.gif" alt="Hypothesis contracts with kill criteria, FINER blind review, and dark-horse protection" width="100%" /></a>
+</td>
+</tr></table>
+
+<details>
+<summary>Watch multi-branch math discovery &amp; Lean 4 verification (1 more demo)</summary>
+<table><tr>
+<td width="50%" valign="middle">
+<h4>Multi-Branch Math Discovery &amp; Lean 4 Verification</h4><p>Run parallel math explorers on a deduplicated discovery board guarded by static anti-cheating checks and two-strike independent referee review. Only a clean local <strong>Lean 4</strong> build with zero <code>sorry</code> placeholders earns a formally verified badge; informal checks state their exact limits.</p><p><a href="../../packages/math/core/README.md">Math Plugin →</a></p>
+</td>
+<td width="50%" align="center">
+<a href="../../packages/core/bridge/assets/onboarding/G12.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G12-poster.png" alt="Multi-branch math exploration and Lean 4 verification" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G12.gif">Watch demo (GIF) ↗</a></sub>
+</td>
+</tr></table>
+</details>
+
+<h3 id="5-real-gpu-experiments-journal-figures-evidence-checked-manuscripts">5. Real GPU Experiments, Journal Figures &amp; Evidence-Checked Manuscripts</h3>
+
+<table><tr>
+<td width="50%">
+<a href="../../docs/architecture/python-plotting-ecosystem.md"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G14.gif" alt="Figure Studio reproducible journal plots, colorblind-safe palettes, and Tavotto vector refinement" width="100%" /></a>
+</td>
+<td width="50%" valign="middle">
+<h4>Figure Studio: Reproducible Plots &amp; Layered Vector Diagrams</h4><p><strong>Data plots:</strong> generate reproducible vector plots straight from experiment tables using <strong>58 templates, 15 millimeter-exact journal presets (Nature, Science, Cell, IEEE, NeurIPS, and more), 82 colorblind-safe palettes, and 108 vetted libraries</strong>. <strong>Concept diagrams:</strong> turn clean schematics into editable layered SVGs and refine them directly in <strong>Tavotto</strong> (built-in vector figure editor).</p><p><a href="../../packages/experiment/figure-studio/README.md">Figure Studio →</a> · <a href="../../docs/architecture/python-plotting-ecosystem.md">Plotting Spec →</a></p>
+</td>
+</tr></table>
+
+<table><tr>
+<td width="50%" valign="middle">
+<h4>Evidence-Checked Manuscripts, Paper Storyboard &amp; Rebuttal Loop</h4><p>Turn a 6-panel paper storyboard (plan each key figure before drafting) straight into linked figure tasks and catch outdated or unsupported assertions as you write. Any polish edit that could alter your scientific meaning is shown as a line-by-line diff for your approval, and reviewer comments can spin up follow-up experiments in a click.</p><p><a href="../../packages/manuscript/core/README.md">Manuscript Plugin →</a></p>
+</td>
+<td width="50%" align="center">
+<a href="../../packages/core/bridge/assets/onboarding/G15.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G15-poster.png" alt="Manuscript storyboard, real-time evidence checks, and rebuttal follow-up experiments" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G15.gif">Watch demo (GIF) ↗</a></sub>
+</td>
+</tr></table>
+
+<details>
+<summary>Watch managed local &amp; remote SSH GPU experiments (1 more demo)</summary>
+<table><tr>
+<td width="50%" valign="middle">
+<h4>Managed Experiments (Local &amp; Remote SSH GPU)</h4><p>Check for train/test data leakage, lock evaluation protocols before running, and launch reproducible jobs locally or on remote Linux GPU servers over SSH with <code>tmux</code> (keeps remote runs alive if you disconnect). When upstream code or data changes, downstream tables and manuscript numbers are automatically flagged as outdated.</p><p><a href="../../docs/architecture/experiment-runner-and-asset-registry.md">Experiment Runner →</a> · <a href="../../packages/experiment/compute-ssh/README.md">SSH Compute →</a></p>
+</td>
+<td width="50%" align="center">
+<a href="../../packages/core/bridge/assets/onboarding/G13.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G13-poster.png" alt="Managed experiments running locally or on remote SSH GPUs" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G13.gif">Watch demo (GIF) ↗</a></sub>
+</td>
+</tr></table>
+</details>
+
+<h3 id="why-built-on-deepseek-harness">Why Built on DeepSeek Harness</h3>
+
+<p>Research infrastructure belongs in an open, auditable plugin ecosystem — not inside closed SaaS black boxes. Werden Science integrates natively into <a href="https://github.com/deepseek-ai/deepseek-harness">DeepSeek Harness</a> so you can enter from the bottom-left footer, toggle optional modules on or off, and uninstall cleanly without ever touching your everyday chats. Disciplines from biology to aerospace can add their own specialist plugins using the same open building blocks.</p>
+
+<details>
+<summary>See native DSH entry &amp; open co-creation previews (2 demos)</summary>
+<table><tr>
+<td width="50%" valign="top">
+<a href="../../packages/core/bridge/assets/onboarding/G17.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G17-poster.png" alt="Native DeepSeek Harness entry and reversible exit" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G17.gif">Watch demo (GIF) ↗</a></sub><br /><br /><strong>Reversible Entry &amp; Clean Exit</strong> — Enter from DSH's bottom-left footer and exit back to native DSH anytime with zero residual UI or settings changes.
+</td>
+<td width="50%" valign="top">
+<a href="../../packages/core/bridge/assets/onboarding/G16.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G16-poster.png" alt="Community research plugin ecosystem roadmap" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G16.gif">Watch demo (GIF) ↗</a></sub><br /><br /><strong>Open Co-Creation <em>(Planned)</em></strong> — Build and share discipline-specific specialists, tools, and workflows with the research community. &nbsp;<a href="../../CONTRIBUTING.md">Contribute →</a>
+</td>
+</tr></table>
+</details>
+
+<hr />
+
+<h2 id="design-principles">Design Principles</h2>
+
+<ul>
+<li><strong>Evidence-first:</strong> Every claim and number traces back to a source PDF or saved script, and counterexamples are reported plainly.</li>
+<li><strong>Honest fallback:</strong> Missing full text, PDF parsers, theorem provers, or GPU hosts are surfaced clearly — never faked as verified.</li>
+<li><strong>Clean &amp; reversible:</strong> Never modifies DeepSeek Harness itself — uninstalling restores everything cleanly without touching ordinary chats.</li>
+<li><strong>Researcher stays in charge:</strong> Research direction, final hypothesis sign-off, target venue, edits that could alter scientific meaning, and rebuttal framing always wait for you.</li>
+</ul>
+
+<h2 id="built-in-research-team">Built-in Research Team</h2>
+
+<p>Werden Science ships <strong>13 built-in research team roles (Presets)</strong> structured as <strong>1 coordinator → 8 domain specialists → 4 independent reviewers and explorers</strong>. A separate one-off internal task preset, Topic Intake Helper, is used only for topic intake and is not part of the 13 team roles. All research tools and playbooks stay scoped strictly to your research workspace:</p>
+
+<ul>
+<li><strong>Coordinator (1):</strong> Xiaozhun · Topic Coordinator</li>
+<li><strong>Domain Specialists (8):</strong> Literature Intelligence · Research Ideation · Math Reasoning · Experiment Design · Figure Studio · Manuscript Writing · Patent Disclosure · Academic Slides</li>
+<li><strong>Independent Reviewers &amp; Explorers (4):</strong> Math Proof Explorer · Math Referee · Ideation Blind Referee · Evidence &amp; Submission Auditor</li>
+<li><strong>Setup &amp; Integrations:</strong> Topic Intake Helper (one-off internal task preset, not counted among the 13 team roles) · External Agents (Claude Code, Codex) · Optional Engines (MinerU PDF parser, DigUp local search, Lean 4, Linux SSH GPU + <code>tmux</code>, Tavotto vector editor, LaTeX)</li>
+</ul>
+
+<p><strong>Also included:</strong> <a href="../../packages/global/calc/README.md">Exact Rational Calculator</a> (works standalone in vanilla DSH too), <a href="../../packages/core/resume-session/README.md">Resume Claude Code / Codex Sessions</a>, <a href="../../packages/core/topic-sources/README.md">Read-Only Topic Intake</a>, and <a href="../../packages/global/insights/README.md">Local Research Insights</a>.</p>
+
+<hr />
+
+<h2 id="install-in-deepseek-harness">Install in DeepSeek Harness</h2>
+
+<blockquote><p><strong>Release status (2026-12-17):</strong> The <code>@werden-science/*</code> packages are not yet published to npm. Today you can preview or link the bundle from source (below); current release blockers and verified state are in <a href="../../docs/operations/publishing.md">docs/operations/publishing.md</a>. This repository is currently built and verified against <code>@deepseek-ai/dsh@0.2.2-rc.5</code> only.</p></blockquote>
+
+<p><strong>Prerequisites:</strong> <a href="https://github.com/deepseek-ai/deepseek-harness">DeepSeek Harness</a> (<code>0.2.2-rc.5</code> currently — see DSH setup if you don't have it yet), Node.js <code>&gt;= 24.9.0</code>, and <code>pnpm &gt;= 10.0.0</code>.</p>
+
+<p><strong>1. Fastest way to try today (isolated sandbox):</strong> <code>smoke:science-host</code> runs against an isolated temporary install of <code>@deepseek-ai/dsh@0.2.2-rc.5</code> (requires Node.js <code>&gt;= 24.9</code>, <code>pnpm &gt;= 10</code>, and local Chromium/Edge for UI — or pass <code>--backend-only --scripted-model</code> with <strong>no LLM API key</strong> and <strong>no changes to your daily DSH profile</strong>; full setup commands in <a href="../../docs/agents/science-host-smoke.md">docs/agents/science-host-smoke.md</a>):</p>
+
+<div class="highlight highlight-source-bash"><pre><code>git clone https://github.com/YangAeronautics/Werden-Science.git &amp;&amp; cd Werden-Science
+pnpm install &amp;&amp; pnpm run build &amp;&amp; pnpm run smoke:science-host</code></pre></div>
+
+<p><strong>2. Link locally into a scratch DSH profile</strong> — use the profile name you actually run, or a new scratch name (contributor workflow, not a public install path):</p>
+
+<div class="highlight highlight-source-bash"><pre><code>dsh plugin --profile &lt;scratch-profile&gt; add ./packages/bundle/science</code></pre></div>
+
+<details>
+<summary>Planned one-command install (after the first public npm release)</summary>
+<p>Once published to npm, the entry package <strong><code>@werden-science/dsh-science</code></strong> will install all 23 companion packages automatically. Pass the profile your instance actually runs (do not assume <code>web</code> is the active Desktop profile):</p>
+
+<div class="highlight highlight-source-bash"><pre><code>dsh plugin --profile &lt;actual-profile&gt; add @werden-science/dsh-science@&lt;version&gt;</code></pre></div>
+
+<p>On DSH Desktop, you will be able to install the same published bundle from the <strong>Plugins</strong> page. A GitHub Release tarball is a pinned entry snapshot, not an offline one-file install (companion packages still resolve from npm), and a Discover / plugin-index listing can be added only after the npm release exists. Do not expect <code>@werden-science/dsh-science</code> on npm until that release completes; see <a href="../../docs/operations/publishing.md">docs/operations/publishing.md</a>.</p>
+</details>
+
+<h3 id="first-run-flow-4-steps">First-Run Flow (4 Steps)</h3>
+
+<ol>
+<li><strong>Enter cleanly:</strong> Click <strong>Research Workbench</strong> in DSH's bottom-left footer (return to native DSH anytime from the top-right).</li>
+<li><strong>Pick one local folder &amp; defaults:</strong> Choose one folder for all topics and papers, then confirm your chat model, PDF parser (<strong>MinerU</strong> layout parser or local text-only), and search mode (keyword or <strong>DigUp</strong>).</li>
+<li><strong>Start your first topic:</strong> Begin blank, or point the Topic Intake Helper at an existing folder or past session (read-only) to draft your opening question with citations.</li>
+<li><strong>Steer on the canvas:</strong> Chat with <strong>Xiaozhun · Coordinator</strong>, approve or edit pending draft cards on the canvas, and inspect versioned research artifacts on the right.</li>
+</ol>
+
+<hr />
+
+<h2 id="compatibility">Compatibility</h2>
+
+<div class="table-scroll"><table><thead><tr><th>Item</th><th>Verified Baseline</th></tr></thead><tbody><tr><td>Bundle</td><td><code>@werden-science/dsh-science</code> (<code>0.2.0</code>, 24 packages · 13 research team roles + 1 internal task preset · 110 tools · 34 playbooks)</td></tr><tr><td>Verified DSH Host</td><td><strong><code>@deepseek-ai/dsh@0.2.2-rc.5</code></strong> (Desktop &amp; Web; verified in an isolated DSH test run; TUI &amp; headless not yet adapted)</td></tr><tr><td>Other DSH Releases</td><td><code>0.2.3-alpha.3</code> and current <code>0.3.0-rc.3</code> are not yet supported; see <a href="../../docs/operations/publishing.md">publishing status</a></td></tr><tr><td>Node.js</td><td><code>&gt;= 24.9.0</code> for real DSH host runtime (<code>&gt;= 22.0.0</code> for local unit tests and static checks)</td></tr></tbody></table></div>
+
+<h3 id="roadmap">Roadmap</h3>
+
+<ul>
+<li><strong>Available today on <code>main</code>:</strong> Reversible DSH workbench, visual research canvas &amp; live team timeline, 13 built-in research team roles, Broad Survey / Targeted Novelty Check literature &amp; ScanSci, three reusable material libraries + DigUp search, blind-reviewed ideation, multi-branch math + Lean 4, local &amp; SSH GPU experiments, Figure Studio + Tavotto, and evidence-checked manuscripts.</li>
+<li><strong>In progress:</strong> Open adapter protocol for external execution clusters (beyond Claude Code and Codex, e.g. OpenMathOS) and direct-refinement flow for mature hypotheses.</li>
+<li><strong>Planned:</strong> Field-wide trend analytics across large ingested corpora and a community research plugin catalog.</li>
+</ul>
+
+<details>
+<summary>Toggle individual modules on/off (10 optional plugins)</summary>
+<p>Every module in <a href="../../packages/bundle/science/cordis.patch.yml"><code>packages/bundle/science/cordis.patch.yml</code></a> carries a stable <code>id</code>. Disabling any optional module leaves the core workbench and all other domains running cleanly:</p>
+
+<div class="table-scroll"><table><thead><tr><th>Module <code>id</code></th><th>Package</th><th>Optional Capability</th></tr></thead><tbody><tr><td><code>werden-literature</code></td><td><code>@werden-science/dsh-literature</code></td><td>Literature search, citation verification, evidence audit &amp; shared library</td></tr><tr><td><code>werden-scansci</code></td><td><code>@werden-science/dsh-scansci</code></td><td>Authorized institutional PDF acquisition</td></tr><tr><td><code>werden-math</code></td><td><code>@werden-science/dsh-math</code></td><td>Multi-branch math reasoning, static anti-cheating checks &amp; Lean 4 verifier</td></tr><tr><td><code>werden-compute-ssh</code></td><td><code>@werden-science/dsh-compute-ssh</code></td><td>Remote Linux SSH GPU experiment runner (<code>tmux</code>)</td></tr><tr><td><code>werden-figure-studio</code></td><td><code>@werden-science/dsh-figure-studio</code></td><td>Vector plotting catalog &amp; Tavotto editor integration</td></tr><tr><td><code>werden-retrieval-digup</code></td><td><code>@werden-science/dsh-retrieval-digup</code></td><td>Local semantic multimodal search (DigUp)</td></tr><tr><td><code>werden-account</code></td><td><code>@werden-science/dsh-account</code></td><td>Optional Werden Cloud account &amp; multi-protocol model relay</td></tr><tr><td><code>werden-calc</code></td><td><code>@werden-science/dsh-calc</code></td><td>Standalone exact rational arithmetic &amp; unit conversion</td></tr><tr><td><code>werden-resume-session</code></td><td><code>@werden-science/dsh-resume-session</code></td><td>Import Claude Code / Codex history into DSH</td></tr><tr><td><code>werden-insights</code> / <code>werden-insights-view</code></td><td><code>@werden-science/dsh-insights*</code></td><td>Local research trajectory insights &amp; workbench panels</td></tr></tbody></table></div>
+</details>
+
+<details>
+<summary>Optional tools &amp; graceful fallback behavior (MinerU, Lean 4, DigUp, SSH GPU, Tavotto)</summary>
+<div class="table-scroll"><table><thead><tr><th>Optional Tool</th><th>When Available</th><th>When Missing (Honest Fallback)</th></tr></thead><tbody><tr><td><strong>MinerU</strong> (PDF layout parser)</td><td>Full layout-aware PDF parsing (figures, tables, page regions)</td><td>Falls back to local text-only PDF parsing with a clear fallback notice</td></tr><tr><td><strong>Lean 4 / Lake</strong></td><td>Formal machine-checked proof compilation</td><td>Stays at static review or symbolic checks and never marks proofs formally verified</td></tr><tr><td><strong>DigUp</strong> (local semantic search)</td><td>Natural-language search across figures, tables, and passages</td><td>Falls back to local full-text keyword search with a visible banner</td></tr><tr><td><strong>SSH Linux GPU</strong></td><td>Remote <code>tmux</code>-supervised experiment runs</td><td>Runs locally only; remote compute stays cleanly disabled</td></tr><tr><td><strong>Tavotto / Python plotting</strong></td><td>Editable layered SVG &amp; publication PDF/PNG rendering</td><td>Reported clearly in Figure Studio's readiness checklist</td></tr></tbody></table></div>
+</details>
+
+<details>
+<summary>Under the hood: architecture, storage &amp; security (for developers)</summary>
+<ul>
+<li><strong>Plugin architecture:</strong> Composable <code>@deepseek-ai/cordis</code> bundle (<code>packages/bundle/science/cordis.patch.yml</code>) organized into a 4-tier unidirectional dependency graph (<code>L0–L3</code>) with 24 packages, 110 <code>defineTool</code> research tools, and 34 hash-locked OpenScience skills scoped to Werden sessions.</li>
+<li><strong>Single local storage root:</strong> Structured facts (<code>.werden/werden.db</code> via SQLite WAL), deduplicated papers &amp; parsed blocks (<code>library/</code>), formal versioned Objects (<code>objects/</code>), and working notes/debug logs (<code>working/</code>) live inside one <code>&lt;UserScienceRoot&gt;</code> folder. Working files pass linear-time secret scanning before write.</li>
+<li><strong>UI &amp; style isolation:</strong> Client bundles render inside an isolated React 19 root with scoped <code>[data-werden-ui]</code> OKLCH theme tokens (<code>studio</code>, <code>caffeine</code>, <code>mono</code>) and zero host binary patching (<code>Resources/app</code> untouched).</li>
+<li><strong>Optional multi-protocol relay:</strong> <code>@werden-science/dsh-account</code> supports Anthropic Messages, OpenAI Responses, and OpenAI Chat protocols alongside native DSH providers.</li>
+</ul>
+</details>
+
+<hr />
+
+<h2 id="community-support">Community &amp; Support</h2>
+
+<a id="wechat"></a>
+
+<ul>
+<li><strong>WeChat Group:</strong> Scan the QR code below to join the Werden Science community group.</li>
+</ul>
+
+<p><img src="../../docs/assets/readme/wechat-qr.jpg" alt="WeChat QR code for the Werden Science community group" width="160" /></p>
+
+<ul>
+<li><strong>Bug Reports &amp; Feature Requests:</strong> Open an issue on <a href="https://github.com/YangAeronautics/Werden-Science/issues">GitHub Issues</a>.</li>
+<li><strong>Discipline Plugins &amp; Workflows:</strong> Share ideas and custom plugins in <a href="https://github.com/YangAeronautics/Werden-Science/discussions">GitHub Discussions</a>.</li>
+<li><strong>Show Support:</strong> <a href="https://github.com/YangAeronautics/Werden-Science">Star</a> this repository to follow upcoming releases.</li>
+</ul>
+
+<h2 id="developing">Developing</h2>
+
+<p>See <a href="../../CONTRIBUTING.md">CONTRIBUTING.md</a>, the <a href="../../docs/README.md">Architecture &amp; 24-Package Index</a>, <a href="../../AGENTS.md">AGENTS.md</a> (for AI coding agents), and the <a href="../../docs/architecture/ecosystem-roadmap.md">vertical plugin SOP</a> (<code>pnpm run scaffold</code>).</p>
+
+<div class="highlight highlight-source-bash"><pre><code>pnpm install &amp;&amp; pnpm run hooks:install
+pnpm run gate:static   # Fast static checks (topology, manifests, Cordis/CSS sandbox, docs)
+pnpm run gate          # Full 6-stage acceptance gate (typecheck, tests, builds, artifact smoke)</code></pre></div>
+
+<a href="https://github.com/YangAeronautics/Werden-Science/graphs/contributors"><img loading="lazy" src="https://contrib.rocks/image?repo=YangAeronautics/Werden-Science&amp;max=200&amp;columns=20" alt="Werden Science contributors" /></a>
+
+<h2 id="license">License</h2>
+
+<p>Werden Science is free and open source under the <a href="../../LICENSE">MIT License</a>.</p>
+  </template>
+
+  <template id="tpl-zh">
+<p align="center">
+  <a href="https://github.com/YangAeronautics/Werden-Science"><picture><source media="(prefers-color-scheme: dark)" srcset="../../docs/assets/brand/lockup/werden-science-lockup-dark-theme.png" /><img src="../../docs/assets/brand/lockup/werden-science-lockup-light-theme.png" alt="Werden Science" width="400" /></picture></a>
+</p>
+
+<p align="center">
+  <strong>装进 DeepSeek Harness 的开源多智能体科研实验室。</strong><br />
+  在可视化画布上只和一位总控对话，驱动 13 个内置科研团队角色完成文献、数学、GPU 实验、制图与写作，数据存于本地单一目录——结论直连原文，缺工具时如实降级。
+</p>
+
+<p align="center">
+  <a href="#核心能力"><img src="https://img.shields.io/badge/%E2%9C%A6%20AI%20Research%20Lab-6e40c9?style=flat" alt="AI Research Lab" /></a>
+  <a href="#兼容性"><img src="https://img.shields.io/badge/DSH-0.2.2--rc.5-7c5cff?style=flat" alt="已在 DeepSeek Harness 0.2.2-rc.5 验证" /></a>
+  <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-MIT-1f6feb?style=flat" alt="License: MIT" /></a>
+  <a href="#wechat"><img src="https://img.shields.io/badge/%E5%BE%AE%E4%BF%A1%E7%BE%A4-%E6%89%AB%E7%A0%81%E5%8A%A0%E5%85%A5-2da44e?style=flat&amp;logo=wechat&amp;logoColor=white" alt="扫码加入 Werden Science 微信交流群" /></a>
+</p>
+
+<p align="center">
+  <a href="../../README.md">English</a> &nbsp;·&nbsp; <strong>简体中文</strong>
+</p>
+
+<p align="center"><a href="../../docs/assets/readme/hero.png"><img src="../../docs/assets/readme/hero.png" alt="Werden Science Hero：官方蓝渐变轨道笔尖 Logo 与 Werden Science 字标，深墨蓝底上的钴蓝雕刻轨道线，以及标语 Your open-source multi-agent research lab inside DeepSeek Harness." width="920" /></a></p>
+
+<p align="center"><sub><a href="#在-deepseek-harness-中安装">源码试用与安装</a> · <a href="#兼容性">兼容性</a> · <a href="../README.md">架构文档</a> · <a href="../../packages/core/bridge/assets/onboarding/G01.gif">观看画布动图演示 ↗</a> · 支持 DSH <code>0.2.2-rc.5</code> Desktop 与 Web（首次 npm 发布前源码预览，不改写 DSH 本体）</sub></p>
+
+<h2 id="核心能力">核心能力</h2>
+
+<h3 id="1-可视化研究画布与实时团队时间轴">1. 可视化研究画布与实时团队时间轴</h3>
+
+<p>普通 AI 聊科研，把文献、推导和结论全堆进长对话流——上下文一压缩就断链跑偏。Werden Science 用可视化画布管住研究方向，并配有一条实时协作时间轴，让你随时看清每位分身在做什么、伸手纠偏。</p>
+
+<table><tr>
+<td width="50%" valign="middle">
+<h4>多智能体协作时间轴</h4><p>告别多智能体「黑盒空转」。多泳道实时呈现总控与各分身的派发与回传轨迹，底部用人话滚动当前进度，支持快照回放，遇到阻塞或需要你拍板时自动停住提醒。</p><p><a href="../architecture/ui-framework-and-slots.md">界面框架 →</a></p>
+</td>
+<td width="50%">
+<a href="../architecture/ui-framework-and-slots.md"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G02.gif" alt="右侧实时多智能体协作时间轴与阻塞自动暂停提示" width="100%" /></a>
+</td>
+</tr></table>
+
+<details>
+<summary>查看问题演化画布与画布纠偏演示（另 1 个演示）</summary>
+<table><tr>
+<td width="50%" valign="middle">
+<h4>问题演化画布与画布纠偏</h4><p>按版本记录研究问题的演进（<code>v1 → v2</code>），用 6 种清晰的关系连线（向上拔高、向下细分、前置阻塞、指标权衡、竞争路线、衍生灵感）理清脉络。画布节点对应可版本回溯的正式成果（调研、实验表、图表、手稿等）；AI 建议先以待确认草稿卡片浮现，一键采纳或通过底部悬浮输入框打回修改。</p><p><a href="../architecture/object-topic-canvas-architecture.md">画布架构 →</a></p>
+</td>
+<td width="50%" align="center">
+<a href="../../packages/core/bridge/assets/onboarding/G01.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G01-poster.png" alt="问题演化画布与 AI 待确认草稿卡片" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G01.gif">查看动图演示 ↗</a></sub>
+</td>
+</tr></table>
+</details>
+
+<h3 id="2-一位总控领衔14-个内置科研角色与外部智能体">2. 一位总控领衔：13 个内置科研团队角色与外部智能体</h3>
+
+<table><tr>
+<td width="50%" align="center">
+<a href="../../packages/core/bridge/assets/onboarding/G05.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G05-poster.png" alt="13 位内置科研团队角色与可视化团队装配页" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G05.gif">查看动图演示 ↗</a></sub>
+</td>
+<td width="50%" valign="middle">
+<h4>单点对话、内置科研团队与外部智能体委派</h4><p>平时只需和 <strong>小准 · 课题总控</strong> 一人沟通，后台以真实的 DSH 会话并发调度 <strong>8 位学科专长分身</strong> 与 <strong>4 位独立审查角色</strong>——需要微调时也可以随时切进任一分身对话。你可以在团队页可视化修改提示词、技能与工具，或经由审批门禁和脱敏日志把编码等专项任务交给 <strong>Claude Code</strong>、<strong>Codex</strong> 等外部智能体。</p><p><a href="../architecture/product-and-agent-architecture.md">智能体编排 →</a> · <a href="../architecture/agent-ecosystem-hierarchy-and-external-runtimes.md">外部运行时接入 →</a></p>
+</td>
+</tr></table>
+
+<details>
+<summary>查看总控并发派活与外部智能体委派（2 个演示）</summary>
+<table><tr>
+<td width="50%" valign="top">
+<a href="../../packages/core/bridge/assets/onboarding/G03.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G03-poster.png" alt="总控并发调度内置专业分身" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G03.gif">查看动图演示 ↗</a></sub><br /><br /><strong>总控并发调度</strong> — 一位总控拆解研究问题，并发派发给领域分身与隔离评委，把结构化成果汇总交回给你。
+</td>
+<td width="50%" valign="top">
+<a href="../../packages/core/bridge/assets/onboarding/G04.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G04-poster.png" alt="委派编码与专项任务给 Claude Code 或 Codex" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G04.gif">查看动图演示 ↗</a></sub><br /><br /><strong>委派外部顶尖智能体</strong> — 将编码或专项求解交给 <strong>Claude Code</strong> 与 <strong>Codex</strong>，自带环境核查、人类审批门禁与脱敏日志。
+</td>
+</tr></table>
+</details>
+
+<h3 id="3-全自动文献情报与三大复用素材库">3. 全自动文献情报与三大复用素材库</h3>
+
+<p>直连 <strong>OpenAlex、Crossref、arXiv、PubMed、DBLP</strong> 五大学术源，自动把读过的论文拆解进 <strong>图形、实验、写作语料</strong> 三座结构化素材库，跨课题持续复用。</p>
+
+<table><tr>
+<td width="50%" valign="middle">
+<h4>广谱扫库（鲸吞）、精准查新（钓鱼）与原文直跳引用</h4><p><strong>广谱扫库（鲸吞）</strong> 一次梳理数百篇文献并长出清晰的主题分类树；<strong>精准查新（钓鱼）</strong> 紧盯具体小问题排查先例撞车与真实空白。调研报告定稿前必须通过出处审计，每条事实判断都附带可点击直跳 PDF 原文高亮页的引用链接。</p><p><a href="../../packages/literature/core/README.md">文献情报插件 →</a></p>
+</td>
+<td width="50%">
+<a href="../../packages/literature/core/README.md"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G06.gif" alt="广谱扫库、精准查新与可点击直跳 PDF 原文高亮页的引用" width="100%" /></a>
+</td>
+</tr></table>
+
+<table><tr>
+<td width="50%" align="center">
+<a href="../../packages/core/bridge/assets/onboarding/G09.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G09-poster.png" alt="DigUp 自然语言搜索图表、实验表与论文段落" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G09.gif">查看动图演示 ↗</a></sub>
+</td>
+<td width="50%" valign="middle">
+<h4>一句话自然语言搜图、搜表、搜原文</h4><p>只模糊记得某张消融图、实验对比表或公式？用大白话描述即可，内置本地语义检索引擎 <strong>DigUp</strong> 会从数百篇论文中直接召回目标图表、结构化数据表与原文段落并定位页码，你和所有分身共用同一检索底座。</p><p><a href="../../packages/retrieval/digup/README.md">DigUp 检索 →</a> · <a href="../architecture/material-library-v3-spec.md">素材库规范 →</a></p>
+</td>
+</tr></table>
+
+<details>
+<summary>展开三大复用素材库与高校机构批量取文（另 6 个演示）</summary>
+<table><tr>
+<td width="50%" valign="top">
+<a href="../../packages/core/bridge/assets/onboarding/G07.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G07-poster.png" alt="高校机构账号批量下载 PDF" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G07.gif">查看动图演示 ↗</a></sub><br /><br /><strong>高校机构合规批量取文</strong> — 通过高校 CARSI / WebVPN / EZProxy 授权登录一次，由机构取文下载器 <strong>ScanSci</strong> 自动批量拉取 PDF、附件与 BibTeX 入库；缺少全文时如实标明「仅据摘要核实」。&nbsp;<a href="../../packages/literature/scansci/README.md">ScanSci →</a>
+</td>
+<td width="50%" valign="top">
+<a href="../../packages/core/bridge/assets/onboarding/G08.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G08-poster.png" alt="引文脉络追踪与自动管库" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G08.gif">查看动图演示 ↗</a></sub><br /><br /><strong>引文脉络追踪与自动管库</strong> — 顺着引用与被引关系理清领域演化，跨课题自动去重、补全 DOI 元数据并归类分组，省去手动整理文献库的琐事。
+</td>
+</tr></table>
+
+<table><tr>
+<td width="50%" valign="top">
+<a href="../../packages/core/bridge/assets/onboarding/G10a.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G10a-poster.png" alt="图形库缩放阅览与 OCR 术语卡片" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G10a.gif">查看动图演示 ↗</a></sub><br /><br /><strong>图形库 → 服务调研与构想</strong> — 按领域、期刊、时间与研究用途多维筛图；清爽缩放阅览器内置可点击的 OCR 术语卡片与跨图论文问答。
+</td>
+<td width="50%" valign="top">
+<a href="../../packages/core/bridge/assets/onboarding/G10b.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G10b-poster.png" alt="跨论文实验对比表与防误比核查" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G10b.gif">查看动图演示 ↗</a></sub><br /><br /><strong>实验库 → 服务实验设计</strong> — 跨论文对比表支持直接加入 <code>+ 我的结果 (Ours)</code>，自动执行 <strong>5–6 项防误比核查</strong>（数据集、划分、模态、指标、证据及效率类硬件口径），并附训练超参配方。
+</td>
+</tr></table>
+
+<table><tr>
+<td width="50%" valign="top">
+<a href="../../packages/core/bridge/assets/onboarding/G10c.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G10c-poster.png" alt="顶刊图型范式参考进入 Figure Studio" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G10c.gif">查看动图演示 ↗</a></sub><br /><br /><strong>顶刊图型范式 → 服务科研制图</strong> — 按研究用途调出同领域顶刊架构图与消融图，为 Figure Studio 提供版式层级与视觉编码参考（绝不复制数据与文字）。
+</td>
+<td width="50%" valign="top">
+<a href="../../packages/core/bridge/assets/onboarding/G10d.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G10d-poster.png" alt="按章节召回写作语料" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G10d.gif">查看动图演示 ↗</a></sub><br /><br /><strong>写作语料库 → 服务论文撰写</strong> — 每篇自动提炼 15–35 条原句并按章节与写作意图打标（引言、方法、结果、局限性），起草时随时召回地道学术表达与出处。
+</td>
+</tr></table>
+</details>
+
+<h3 id="4-独立盲审对抗与数学形式化核验">4. 独立盲审对抗与数学形式化核验</h3>
+
+<p>绝不让 AI 自己批改自己的作业。产出分身与审查评委在物理隔离的独立会话中运行。</p>
+
+<table><tr>
+<td width="50%" valign="middle">
+<h4>可证伪假设契约、独立盲审与高新颖黑马保送</h4><p>拒绝空泛口号，一次生成 10–20 条带明确证伪红线（何时放弃该假设）的候选假设契约。隔离评委逐条核查先例撞车、执行 <strong>FINER</strong>（可行性与新颖度五维评分）、<strong>强制保送高新颖黑马方案</strong>，并完成多轮 <strong>Steel-man → Attack</strong>（先帮你把论点强化到最佳状态，再做高压压力测试）后交由你拍板。</p><p><a href="../../packages/ideation/core/README.md">科研构想插件 →</a></p>
+</td>
+<td width="50%">
+<a href="../../packages/ideation/core/README.md"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G11.gif" alt="可证伪假设契约、FINER 独立盲审与黑马保送" width="100%" /></a>
+</td>
+</tr></table>
+
+<details>
+<summary>查看多分支数学推演与 Lean 4 形式化核验（另 1 个演示）</summary>
+<table><tr>
+<td width="50%" valign="middle">
+<h4>多分支数学发现与 Lean 4 核验</h4><p>多路数学探索者在防重白板上并行推演，配合静态反作弊检查与独立审稿人两轮淘汰。只有本地 <strong>Lean 4</strong> 零 <code>sorry</code> 占位符编译通过，才会标注为形式化已验证；非形式化检查会如实标明可信边界。</p><p><a href="../../packages/math/core/README.md">数学研究插件 →</a></p>
+</td>
+<td width="50%" align="center">
+<a href="../../packages/core/bridge/assets/onboarding/G12.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G12-poster.png" alt="多分支数学探索与 Lean 4 形式化核验" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G12.gif">查看动图演示 ↗</a></sub>
+</td>
+</tr></table>
+</details>
+
+<h3 id="5-真跑-gpu-实验期刊级制图与句句有据的论文">5. 真跑 GPU 实验、期刊级制图与句句有据的论文</h3>
+
+<table><tr>
+<td width="50%">
+<a href="../architecture/python-plotting-ecosystem.md"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G14.gif" alt="Figure Studio 期刊版式预设、色觉安全色板与 Tavotto 精修" width="100%" /></a>
+</td>
+<td width="50%" valign="middle">
+<h4>Figure Studio：可重跑数据图与可编辑分层矢量图</h4><p><strong>数据图：</strong>直读实验结果表，内置 <strong>58 个科研模板、15 套毫米级期刊版式预设（Nature / Science / Cell / IEEE / NeurIPS 等）、82 套色觉安全色板与 108 个精选绘图库</strong> 直出可重跑矢量图。<strong>架构与概念图：</strong>把复杂示意图拆解为可编辑分层 SVG，无缝进入内置矢量图编辑器 <strong>Tavotto</strong> 精修。</p><p><a href="../../packages/experiment/figure-studio/README.md">Figure Studio →</a> · <a href="../architecture/python-plotting-ecosystem.md">制图规范 →</a></p>
+</td>
+</tr></table>
+
+<table><tr>
+<td width="50%" valign="middle">
+<h4>句句有据的手稿、论文分镜与 Rebuttal 闭环</h4><p>从六格论文分镜（先定核心图表结构再动笔）直接派生关联图表任务，边写边扫描过时或缺少证据支撑的表述。凡是可能改动原意的润色，都会逐行标出改动对照由你签字确认；收到审稿意见后可一键反向派发补实验任务。</p><p><a href="../../packages/manuscript/core/README.md">论文写作插件 →</a></p>
+</td>
+<td width="50%" align="center">
+<a href="../../packages/core/bridge/assets/onboarding/G15.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G15-poster.png" alt="论文分镜、实时证据核查与 Rebuttal 补实验闭环" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G15.gif">查看动图演示 ↗</a></sub>
+</td>
+</tr></table>
+
+<details>
+<summary>查看本机与远程 SSH GPU 托管实验（另 1 个演示）</summary>
+<table><tr>
+<td width="50%" valign="middle">
+<h4>托管算力实验（本机与远程 SSH GPU）</h4><p>自动核查训练/测试集零泄漏、事前锁定验证协议，支持本机或远程 Linux GPU 服务器通过 SSH 搭配 <code>tmux</code>（断线也不中断远程运行）执行可复现实验。上游代码或数据一改，下游结果表与论文数字自动标黄提醒「已过期」。</p><p><a href="../architecture/experiment-runner-and-asset-registry.md">实验运行架构 →</a> · <a href="../../packages/experiment/compute-ssh/README.md">SSH 算力插件 →</a></p>
+</td>
+<td width="50%" align="center">
+<a href="../../packages/core/bridge/assets/onboarding/G13.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G13-poster.png" alt="本机与远程 SSH GPU 托管实验运行" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G13.gif">查看动图演示 ↗</a></sub>
+</td>
+</tr></table>
+</details>
+
+<h3 id="为什么原生融入-deepseek-harness">为什么原生融入 DeepSeek Harness</h3>
+
+<p>AI 时代的科研基础设施应该生长在开放、可审查的插件生态上，而不是被锁在封闭的商业黑盒里。Werden Science 原生融入 <a href="https://github.com/deepseek-ai/deepseek-harness">DeepSeek Harness</a>：从左下角随时切入、按需开关各个可选模块、卸载后 100% 恢复原样且不干扰日常聊天。生物、材料、航空等垂直学科也能基于同一套开放积木挂载自己的专业分身。</p>
+
+<details>
+<summary>查看原生切入与开源共建预览（2 个演示）</summary>
+<table><tr>
+<td width="50%" valign="top">
+<a href="../../packages/core/bridge/assets/onboarding/G17.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G17-poster.png" alt="DeepSeek Harness 左下角可逆切入与干净退出" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G17.gif">查看动图演示 ↗</a></sub><br /><br /><strong>可逆切入、干净退出</strong> — 从 DSH 左下角一键进入科研工作台，随时退回原生 DSH 界面，不留任何残留。
+</td>
+<td width="50%" valign="top">
+<a href="../../packages/core/bridge/assets/onboarding/G16.gif"><img loading="lazy" src="../../packages/core/bridge/assets/onboarding/G16-poster.png" alt="开源学科插件与科研智能体生态规划" width="100%" /></a><br /><sub><a href="../../packages/core/bridge/assets/onboarding/G16.gif">查看动图演示 ↗</a></sub><br /><br /><strong>开源共建 <em>（规划中）</em></strong> — 欢迎各学科研究者共建并分享垂直分身、技能与科研插件包。&nbsp;<a href="../../CONTRIBUTING.md">参与共建 →</a>
+</td>
+</tr></table>
+</details>
+
+<hr />
+
+<h2 id="设计原则">设计原则</h2>
+
+<ul>
+<li><strong>证据先行：</strong> 每条学术结论与数据都可回溯至 PDF 原文或保存的运行脚本，实测反例直报不迎合。</li>
+<li><strong>诚实降级：</strong> 缺少全文、版面解析器、形式化核验工具或远程算力时如实提示，绝不伪装验证通过。</li>
+<li><strong>干净可逆：</strong> 不改写 DSH 本体，卸载后 100% 恢复原样，不干扰你的日常聊天。</li>
+<li><strong>研究者掌舵：</strong> 研究方向、最终选题拍板、目标刊会、可能改动科学原意的润色对照与 Rebuttal 定调始终由你决定。</li>
+</ul>
+
+<h2 id="内置科研团队">内置科研团队</h2>
+
+<p>内置 <strong>13 个科研团队角色（Preset）</strong>，按 <strong>1 位总控 → 8 位领域专长分身 → 4 位独立审查与探索角色</strong>分工协作；另有 1 个仅用于课题整理的一次性内部任务预设「课题整理（内部任务）」，不属于团队角色。所有科研工具与方法手册均严格限定在科研工作台内，不进入日常对话：</p>
+
+<ul>
+<li><strong>总控（1 位）：</strong> 小准 · 课题总控</li>
+<li><strong>领域专长分身（8 位）：</strong> 文献情报分身 · 科研构想分身 · 数学研究分身 · 实验设计分身 · 科研图表分身 · 论文写作分身 · 专利交底分身 · 学术演示分身</li>
+<li><strong>独立审查与探索（4 位）：</strong> 数学证明探索者 · 数学独立审稿人 · 构想盲审评委 · 证据链与投稿审计官</li>
+<li><strong>开题与外部生态：</strong> 课题整理助手（一次性内部任务预设，不计入 13 个团队角色）· 外部智能体（Claude Code、Codex）· 可选引擎（MinerU 版面解析器、DigUp 本地语义检索、Lean 4、Linux SSH GPU + <code>tmux</code>、Tavotto 矢量编辑器、LaTeX）</li>
+</ul>
+
+<p><strong>随包还附带：</strong> <a href="../../packages/global/calc/README.md">精确有理数计算器</a>（也可单独用于原生 DSH）、<a href="../../packages/core/resume-session/README.md">导入续接 Claude Code / Codex 会话</a>、<a href="../../packages/core/topic-sources/README.md">本地资料只读开题整理</a> 与 <a href="../../packages/global/insights/README.md">本地科研轨迹洞察</a>。</p>
+
+<hr />
+
+<h2 id="在-deepseek-harness-中安装">在 DeepSeek Harness 中安装</h2>
+
+<blockquote><p><strong>发布状态（2026-12-17）：</strong> <code>@werden-science/*</code> 尚未发布到 npm。目前可先通过下方源码路径预览或本地链接体验；当前发布阻断项、已验证范围与操作顺序见 <a href="../operations/publishing.md">docs/operations/publishing.md</a>。本仓库目前只针对 <code>@deepseek-ai/dsh@0.2.2-rc.5</code> 构建与实测验证。</p></blockquote>
+
+<p><strong>前置环境：</strong> <a href="https://github.com/deepseek-ai/deepseek-harness">DeepSeek Harness</a>（当前为 <code>0.2.2-rc.5</code>，尚未安装请先参考 DSH 官方说明）、Node.js <code>&gt;= 24.9.0</code>、以及 <code>pnpm &gt;= 10.0.0</code>。</p>
+
+<p><strong>1. 今天最快体验方式（隔离沙箱）：</strong> <code>smoke:science-host</code> 运行在临时隔离安装的 <code>@deepseek-ai/dsh@0.2.2-rc.5</code> 上（需 Node.js <code>&gt;= 24.9</code>、<code>pnpm &gt;= 10</code> 与本机 Chromium/Edge 预览界面；若加 <code>--backend-only --scripted-model</code> 则<strong>无需 LLM API Key</strong>，且<strong>完全不改动你的日常 DSH 配置</strong>；完整环境变量与命令见 <a href="../agents/science-host-smoke.md">docs/agents/science-host-smoke.md</a>）：</p>
+
+<div class="highlight highlight-source-bash"><pre><code>git clone https://github.com/YangAeronautics/Werden-Science.git &amp;&amp; cd Werden-Science
+pnpm install &amp;&amp; pnpm run build &amp;&amp; pnpm run smoke:science-host</code></pre></div>
+
+<p><strong>2. 本地链接到临时 DSH Profile</strong> — 使用你实际运行的 profile 名，或新建一个临时 profile 名（贡献者路径，非公开安装渠道）：</p>
+
+<div class="highlight highlight-source-bash"><pre><code>dsh plugin --profile &lt;scratch-profile&gt; add ./packages/bundle/science</code></pre></div>
+
+<details>
+<summary>计划中的一键安装方式（首次公开 npm 发布后）</summary>
+<p>公开发布到 npm 后，入口包 <strong><code>@werden-science/dsh-science</code></strong> 会自动拉取其余 23 个配套包。请传实际运行的 profile（不要默认 Desktop 都叫 <code>web</code>）：</p>
+
+<div class="highlight highlight-source-bash"><pre><code>dsh plugin --profile &lt;实际-profile&gt; add @werden-science/dsh-science@&lt;version&gt;</code></pre></div>
+
+<p>DSH Desktop 届时可在 <strong>插件</strong> 页安装同一个已发布套件。GitHub Release 的 tarball 仅是固定版本的入口快照，<strong>不是</strong>单文件离线安装包（配套包仍从 npm 解析）；「发现」页插件索引需待 npm 版本发布后再接入。在发布完成前，请勿假设 npm 上已有 <code>@werden-science/dsh-science</code>；详见 <a href="../operations/publishing.md">docs/operations/publishing.md</a>。</p>
+</details>
+
+<h3 id="首次上手-4-步流程">首次上手 4 步流程</h3>
+
+<ol>
+<li><strong>干净进入：</strong> 点击 DSH 左下角 <strong>科研工作台</strong> 入口（随时可从右上角无残留返回原生 DSH）。</li>
+<li><strong>选定本地目录与默认项：</strong> 选定一个本地文件夹存放全部课题与论文，确认对话模型、PDF 解析方式（<strong>MinerU</strong> 版面解析器或本地纯文本）以及检索方式（关键词或 <strong>DigUp</strong>）。</li>
+<li><strong>开启首个课题：</strong> 可以空白开题，或让课题整理助手只读扫描已有的论文目录或旧会话，自动带出处起草初始问题。</li>
+<li><strong>画布掌舵推进：</strong> 直接与 <strong>小准 · 课题总控</strong> 对话，在画布一键采纳或修改 AI 待确认草稿卡片，在右侧审阅版本化正式成果。</li>
+</ol>
+
+<hr />
+
+<h2 id="兼容性">兼容性</h2>
+
+<div class="table-scroll"><table><thead><tr><th>项目</th><th>已验证基线</th></tr></thead><tbody><tr><td>插件套件</td><td><code>@werden-science/dsh-science</code>（<code>0.2.0</code>，24 子包 · 13 个科研团队角色 + 1 个内部任务预设 · 110 工具 · 34 方法手册）</td></tr><tr><td>已验证宿主</td><td><strong><code>@deepseek-ai/dsh@0.2.2-rc.5</code></strong>（Desktop 与 Web；已在独立隔离的 DSH 实例中实测通过；TUI 与 headless 暂未适配）</td></tr><tr><td>其他宿主版本</td><td><code>0.2.3-alpha.3</code> 与当前 <code>0.3.0-rc.3</code> 暂未支持；详见 <a href="../operations/publishing.md">发布状态</a></td></tr><tr><td>Node.js</td><td>真实 DSH 宿主需 <code>&gt;= 24.9.0</code>（本地单测与静态检查可在 <code>&gt;= 22.0.0</code> 运行）</td></tr></tbody></table></div>
+
+<h3 id="演进路线">演进路线</h3>
+
+<ul>
+<li><strong>主干今日可用：</strong> 可逆 DSH 科研工作台、可视化研究画布与实时团队时间轴、13 个内置科研团队角色、广谱扫库/精准查新文献与 ScanSci、三大复用素材库 + DigUp、构想盲审对抗、多分支数学 + Lean 4、本机与远程 SSH GPU 实验、Figure Studio + Tavotto、句句有据的手稿流程。</li>
+<li><strong>推进中：</strong> 面向外部学科执行集群（如 OpenMathOS，不限于 Claude Code / Codex）的开放接入协议，以及面向成熟构想的直接打磨分支。</li>
+<li><strong>规划中：</strong> 大规模入库文献的领域范式趋势看板与社区科研插件目录。</li>
+</ul>
+
+<details>
+<summary>按模块独立开关（10 个可选子插件）</summary>
+<p><a href="../../packages/bundle/science/cordis.patch.yml"><code>packages/bundle/science/cordis.patch.yml</code></a> 中每个子插件均有稳定 <code>id</code>。停用任意可选模块，核心工作台与其他领域均照常运行并优雅降级：</p>
+
+<div class="table-scroll"><table><thead><tr><th>模块 <code>id</code></th><th>包名</th><th>可选能力</th></tr></thead><tbody><tr><td><code>werden-literature</code></td><td><code>@werden-science/dsh-literature</code></td><td>文献检索、引文核验、出处审计与共享文献库</td></tr><tr><td><code>werden-scansci</code></td><td><code>@werden-science/dsh-scansci</code></td><td>合规机构 PDF 批量获取与入库</td></tr><tr><td><code>werden-math</code></td><td><code>@werden-science/dsh-math</code></td><td>数学多分支探索、静态反作弊核查与 Lean 4 核验</td></tr><tr><td><code>werden-compute-ssh</code></td><td><code>@werden-science/dsh-compute-ssh</code></td><td>远程 Linux SSH GPU 实验运行器（<code>tmux</code>）</td></tr><tr><td><code>werden-figure-studio</code></td><td><code>@werden-science/dsh-figure-studio</code></td><td>矢量科研绘图库与 Tavotto 编辑器联动</td></tr><tr><td><code>werden-retrieval-digup</code></td><td><code>@werden-science/dsh-retrieval-digup</code></td><td>本地多模态语义检索（DigUp）</td></tr><tr><td><code>werden-account</code></td><td><code>@werden-science/dsh-account</code></td><td>可选 Werden Cloud 账号与多协议模型中继</td></tr><tr><td><code>werden-calc</code></td><td><code>@werden-science/dsh-calc</code></td><td>独立精确有理数计算与单位换算插件</td></tr><tr><td><code>werden-resume-session</code></td><td><code>@werden-science/dsh-resume-session</code></td><td>导入 Claude Code / Codex 历史会话到 DSH</td></tr><tr><td><code>werden-insights</code> / <code>werden-insights-view</code></td><td><code>@werden-science/dsh-insights*</code></td><td>本地科研轨迹洞察与工作台面板</td></tr></tbody></table></div>
+</details>
+
+<details>
+<summary>可选工具与诚实降级行为（MinerU、Lean 4、DigUp、SSH GPU、Tavotto）</summary>
+<div class="table-scroll"><table><thead><tr><th>可选工具</th><th>已配置时</th><th>缺失时（诚实降级，绝不伪装通过）</th></tr></thead><tbody><tr><td><strong>MinerU</strong>（PDF 版面解析器）</td><td>版面级 PDF 解析（原图、表格与区域坐标）</td><td>自动回退至本地纯文本 PDF 解析，并给出清晰提示</td></tr><tr><td><strong>Lean 4 / Lake</strong></td><td>本地形式化内核证明编译核验</td><td>停留在静态审稿或符号核验，绝不标注为形式化已验证</td></tr><tr><td><strong>DigUp</strong>（本地语义检索）</td><td>面向图、表与文本块的自然语言语义检索</td><td>回退至本地全文关键词检索，并展示醒目提示条</td></tr><tr><td><strong>SSH Linux GPU</strong></td><td>远程 <code>tmux</code> 托管算力实验运行</td><td>仅使用本机执行，远程算力模块干净停用</td></tr><tr><td><strong>Tavotto / Python 绘图</strong></td><td>可编辑分层 SVG 与出版级 PDF/PNG 渲染</td><td>在 Figure Studio 就绪清单中如实标明缺失项</td></tr></tbody></table></div>
+</details>
+
+<details>
+<summary>技术底层：插件架构、本地存储与安全隔离（面向开发者）</summary>
+<ul>
+<li><strong>插件分层架构：</strong> 基于 <code>@deepseek-ai/cordis</code> 的可组合套件（<code>packages/bundle/science/cordis.patch.yml</code>），按 <code>L0–L3</code> 四层单向依赖组织 24 个子包，提供 110 个标准 <code>defineTool</code> 科研工具与 34 项哈希锁 OpenScience 技能，严格限定在 Werden 会话内。</li>
+<li><strong>单一本地存储根：</strong> 全部结构化事实（SQLite WAL 驱动的 <code>.werden/werden.db</code>）、跨课题去重文献与解析块（<code>library/</code>）、正式版本化 Object（<code>objects/</code>）与过程笔记/日志（<code>working/</code>）统一存放在 <code>&lt;UserScienceRoot&gt;</code> 下；过程文件落盘前经过线性时间密钥防泄漏扫描。</li>
+<li><strong>UI 与样式沙箱：</strong> 客户端产物运行在独立 React 19 渲染根内，采用 <code>[data-werden-ui]</code> 作用域隔离的 OKLCH 主题令牌（<code>studio</code> / <code>caffeine</code> / <code>mono</code>），不触碰宿主二进制与 <code>Resources/app</code>。</li>
+<li><strong>可选多协议模型中继：</strong> <code>@werden-science/dsh-account</code> 支持在原生 DSH 之外兼容 Anthropic Messages、OpenAI Responses 与 OpenAI Chat 协议。</li>
+</ul>
+</details>
+
+<hr />
+
+<h2 id="社区与支持">社区与支持</h2>
+
+<a id="wechat"></a>
+
+<ul>
+<li><strong>微信交流群</strong>：扫码加入 Werden Science 开源社区微信群。</li>
+</ul>
+
+<p><img src="../assets/readme/wechat-qr.jpg" alt="Werden Science 微信交流群二维码" width="160" /></p>
+
+<ul>
+<li><strong>问题反馈与需求建议</strong>：欢迎在 <a href="https://github.com/YangAeronautics/Werden-Science/issues">GitHub Issues</a> 提交复现步骤或功能建议。</li>
+<li><strong>垂直学科插件与工作流交流</strong>：欢迎在 <a href="https://github.com/YangAeronautics/Werden-Science/discussions">GitHub Discussions</a> 分享经验与定制插件。</li>
+<li><strong>支持项目</strong>：点亮 <a href="https://github.com/YangAeronautics/Werden-Science">Star</a> 关注后续版本发布。</li>
+</ul>
+
+<h2 id="参与开发">参与开发</h2>
+
+<p>阅读 <a href="../../CONTRIBUTING.md">CONTRIBUTING.md</a>、<a href="../README.md">架构与 24 子包索引</a>、<a href="../../AGENTS.md">AGENTS.md</a>（AI 编码智能体必读）及 <a href="../architecture/ecosystem-roadmap.md">垂直插件 SOP</a>（<code>pnpm run scaffold</code>）。</p>
+
+<div class="highlight highlight-source-bash"><pre><code>pnpm install &amp;&amp; pnpm run hooks:install
+pnpm run gate:static   # 秒级静态门禁（目录拓扑、包清单、Cordis/CSS 沙箱、文档）
+pnpm run gate          # 全量六道硬性验收门禁（类型检查、单测、双端构建、产物冒烟）</code></pre></div>
+
+<a href="https://github.com/YangAeronautics/Werden-Science/graphs/contributors"><img loading="lazy" src="https://contrib.rocks/image?repo=YangAeronautics/Werden-Science&amp;max=200&amp;columns=20" alt="Werden Science 贡献者" /></a>
+
+<h2 id="开源许可证">开源许可证</h2>
+
+<p>Werden Science 基于 <a href="../../LICENSE">MIT License</a> 免费开源。</p>
+  </template>
+
+  <script>
+    const root = document.documentElement;
+    const mount = document.getElementById('readme-mount');
+    const tplEn = document.getElementById('tpl-en');
+    const tplZh = document.getElementById('tpl-zh');
+    const fileLabel = document.getElementById('readme-filename');
+    const btnEn = document.getElementById('btn-lang-en');
+    const btnZh = document.getElementById('btn-lang-zh');
+    const btnLight = document.getElementById('btn-theme-light');
+    const btnDark = document.getElementById('btn-theme-dark');
+    let currentTheme = 'light';
+
+    function syncLogos(mode) {
+      mount.querySelectorAll('picture').forEach((pic) => {
+        const srcEl = pic.querySelector('source');
+        const imgEl = pic.querySelector('img');
+        if (!srcEl || !imgEl) return;
+        if (!imgEl.dataset.lightSrc) imgEl.dataset.lightSrc = imgEl.getAttribute('src');
+        if (!imgEl.dataset.darkSrc) imgEl.dataset.darkSrc = srcEl.getAttribute('srcset');
+        srcEl.setAttribute('media', mode === 'dark' ? 'all' : 'not all');
+        imgEl.setAttribute('src', mode === 'dark' ? imgEl.dataset.darkSrc : imgEl.dataset.lightSrc);
+      });
+    }
+
+    function bindLangLinks() {
+      mount.querySelectorAll('a').forEach((a) => {
+        const href = a.getAttribute('href') || '';
+        if (href.endsWith('README.zh-CN.md')) {
+          a.addEventListener('click', (e) => { e.preventDefault(); setLang('zh'); window.scrollTo(0, 0); });
+        } else if (href.endsWith('README.md') && !href.endsWith('docs/README.md') && href !== '../README.md') {
+          a.addEventListener('click', (e) => { e.preventDefault(); setLang('en'); window.scrollTo(0, 0); });
+        }
+      });
+    }
+
+    function setTheme(mode) {
+      currentTheme = mode;
+      root.setAttribute('data-color-mode', mode);
+      btnLight.classList.toggle('active', mode === 'light');
+      btnDark.classList.toggle('active', mode === 'dark');
+      syncLogos(mode);
+    }
+
+    function setLang(lang) {
+      const isZh = lang === 'zh';
+      mount.innerHTML = '';
+      mount.appendChild((isZh ? tplZh : tplEn).content.cloneNode(true));
+      fileLabel.textContent = isZh ? 'docs/readme/README.zh-CN.md' : 'README.md';
+      btnEn.classList.toggle('active', !isZh);
+      btnZh.classList.toggle('active', isZh);
+      syncLogos(currentTheme);
+      bindLangLinks();
+    }
+
+    btnEn.addEventListener('click', () => setLang('en'));
+    btnZh.addEventListener('click', () => setLang('zh'));
+    btnLight.addEventListener('click', () => setTheme('light'));
+    btnDark.addEventListener('click', () => setTheme('dark'));
+
+    setLang('en');
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      setTheme('dark');
+    } else {
+      setTheme('light');
+    }
+  </script>
+</body>
+</html>

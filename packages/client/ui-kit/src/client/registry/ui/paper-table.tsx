@@ -110,7 +110,7 @@ function FormatMark({
   const className = cn(
     "inline-flex h-5 min-w-7 items-center justify-center rounded-md px-1 text-xs font-medium",
     state === "convert" ? "bg-warning/15 text-warning" : label === "MD" || label === "Wiki"
-      ? "bg-success/15 text-success"
+      ? "bg-success/15 text-foreground"
       : "bg-foreground/8 text-muted-foreground",
   )
   if (onOpen === undefined) {
@@ -187,34 +187,25 @@ function FullTextCell({
         />
       ) : null}
       {item.fullText === "none" ? (
-        <span className="relative inline-flex min-h-6 items-center">
-          <span
-            className={cn(
-              "text-xs whitespace-nowrap text-muted-foreground",
-              canFetch &&
-                "hidden [@media(hover:hover)_and_(pointer:fine)]:inline [@media(hover:hover)_and_(pointer:fine)]:group-hover/paper:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within/paper:opacity-0",
-            )}
+        canFetch ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            className="h-6 shrink-0 px-2 text-xs"
+            disabled={fetching}
+            title="从开放渠道或已配置的学术源补抓并解析全文"
+            onClick={(event) => {
+              event.stopPropagation()
+              onFetchFullText(item)
+            }}
+            onDoubleClick={(event) => event.stopPropagation()}
           >
-            {item.fullTextLabel ?? "待补"}
-          </span>
-          {canFetch ? (
-            <span className="inline-flex [@media(hover:hover)_and_(pointer:fine)]:absolute [@media(hover:hover)_and_(pointer:fine)]:top-1/2 [@media(hover:hover)_and_(pointer:fine)]:left-0 [@media(hover:hover)_and_(pointer:fine)]:hidden [@media(hover:hover)_and_(pointer:fine)]:-translate-y-1/2 [@media(hover:hover)_and_(pointer:fine)]:group-hover/paper:inline-flex [@media(hover:hover)_and_(pointer:fine)]:group-focus-within/paper:inline-flex">
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                disabled={fetching}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  onFetchFullText(item)
-                }}
-                onDoubleClick={(event) => event.stopPropagation()}
-              >
-                {fetching ? "获取中…" : "获取全文"}
-              </Button>
-            </span>
-          ) : null}
-        </span>
+            {fetching ? "获取中…" : "获取全文"}
+          </Button>
+        ) : (
+          <span className="text-xs whitespace-nowrap text-muted-foreground">{item.fullTextLabel ?? "待补全文"}</span>
+        )
       ) : !item.hasPdf && !item.hasMd && !item.hasWiki && item.fullTextLabel ? (
         <span className="text-xs whitespace-nowrap text-muted-foreground">{item.fullTextLabel}</span>
       ) : null}
@@ -369,7 +360,7 @@ function DossierItemRow({
                 跳至综述正文引用处 →
               </button>
             ) : (
-              <span className="text-muted-foreground/80">
+              <span className="text-muted-foreground">
                 {item.citationCount != null && item.citationCount > 0
                   ? `正文引用 ${item.citationCount} 处`
                   : "正文暂未直接引用"}
@@ -543,7 +534,7 @@ function PaperDossier({
             <div className="flex items-center justify-between gap-2 border-b pb-1.5">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
                 {group.label}
-                <span className="font-mono font-normal text-muted-foreground/75 tabular-nums">{group.items.length}</span>
+                <span className="font-mono font-normal text-muted-foreground tabular-nums">{group.items.length}</span>
               </span>
               <span className="inline-flex items-center gap-1" aria-hidden>
                 {group.items.map((item) => (
@@ -775,18 +766,22 @@ function PaperTable(props: PaperTableProps) {
                       ) : null}
                     </div>
                   </td>
-                  <td className={cn("px-2 py-2 text-muted-foreground", COLUMNS[1]?.className)}>
-                    <span className="truncate" title={item.authors}>{firstAuthor(item.authors)}</span>
+                  <td className={cn("overflow-hidden px-2 py-2 text-muted-foreground", COLUMNS[1]?.className)}>
+                    <span className="block max-w-full truncate" title={item.authors}>{firstAuthor(item.authors)}</span>
                   </td>
                   <td className={cn("px-2 py-2", COLUMNS[2]?.className)}>
                     <span className="flex min-w-0 items-center gap-1">
-                      <span className="min-w-0 truncate text-muted-foreground" title={item.journal}>{item.journal}</span>
+                      {item.journal ? (
+                        <span className="min-w-0 truncate text-muted-foreground" title={item.journal}>{item.journal}</span>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
                       {item.jcr ? <span className="shrink-0 rounded-full border px-1.5 text-xs text-muted-foreground">JCR {item.jcr}</span> : null}
                       {item.cas ? <span className="shrink-0 rounded-full border px-1.5 text-xs text-muted-foreground">CAS {item.cas}</span> : null}
                     </span>
                   </td>
                   <td className={cn("px-2 py-2 text-muted-foreground tabular-nums", COLUMNS[3]?.className)}>
-                    {item.year}
+                    {item.year || "—"}
                   </td>
                   {showCited ? (
                     <td

@@ -63,8 +63,8 @@ const descriptions = {
   create: '从空白或团队模板起步。确认创建前，草稿只保留在这里。',
   clone: '确认后创建独立副本，原智能体不变。',
   export: 'V1 仅分享 DSH 原生的自定义智能体。请检查指令与技能中的隐私信息，下载不会发布到社区。',
-  file: '选择不超过 180 KiB 的智能体包。预览不会安装或执行包内内容。',
-  community: '来源：YangAeronautics/werden-science-community · main。请核对发布者与权限。',
+  file: '选择 180 KB 以内的智能体包（.zip）。预览只做安全检查，不会安装或运行包内内容。',
+  community: '来源：Werden Science 社区智能体仓库。导入前请先预览并核对发布者与权限。',
   history: '回滚会生成新修订，不会覆盖历史记录。', archive: '按最后一次归档的配置恢复到团队。',
 }
 
@@ -90,7 +90,7 @@ function failure(code: string, message: string) {
 }
 
 function readArchive(file: File, signal: AbortSignal): Promise<string> {
-  if (!file.size || file.size > limit) throw failure('INVALID_ARCHIVE_SIZE', '请选择非空且不超过 180 KiB 的文件')
+  if (!file.size || file.size > limit) throw failure('INVALID_ARCHIVE_SIZE', '请选择非空且不超过 180 KB 的文件')
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     const abort = () => reader.abort()
@@ -105,7 +105,7 @@ function readArchive(file: File, signal: AbortSignal): Promise<string> {
 
 function download(preview: Preview) {
   const encoded = preview.archiveBase64
-  if (!encoded || encoded.length > limit / 3 * 4) throw failure('INVALID_ARCHIVE_SIZE', '导出文件为空或超过 180 KiB')
+  if (!encoded || encoded.length > limit / 3 * 4) throw failure('INVALID_ARCHIVE_SIZE', '导出文件为空或超过 180 KB')
   const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0))
   if (!bytes.length) throw failure('INVALID_ARCHIVE_SIZE', '导出文件为空')
   const url = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }))
@@ -158,7 +158,12 @@ function PackageReview({ preview }: { preview: Preview }) {
         <strong>{m.name} · {m.version}</strong> · {m.license}
         <p>{m.publisher.displayName}（{m.publisher.id}） · {m.provenance.source}</p>
         <p>{m.description}</p>
-        {preview.sha256 && <p className="break-all font-mono text-xs text-muted-foreground">SHA-256: {preview.sha256}</p>}
+        {preview.sha256 && (
+          <details className="text-xs text-muted-foreground">
+            <summary className="cursor-pointer select-none">技术详情（校验指纹）</summary>
+            <p className="mt-1 break-all font-mono">SHA-256: {preview.sha256}</p>
+          </details>
+        )}
       </div>
       <div className="space-y-1 rounded-md border p-3">
         <strong>权限与依赖</strong>
@@ -359,18 +364,21 @@ function Packages({ task, run, finish }: { task: SharingTask; run: Run; finish: 
   }
   if (task.kind === 'file') {
     return (
-      <label>智能体包（.werden-agent.zip）
-        <Input type="file" accept=".zip,application/zip" onChange={event => {
-          const file = event.target.files?.[0]
-          event.target.value = ''
-          if (!file) return
-          load(async signal => {
-            const archiveBase64 = await readArchive(file, signal)
-            signal.throwIfAborted()
-            return request('agents/import-preview', { archiveBase64 }, signal)
-          })
-        }} />
-      </label>
+      <div className="space-y-2">
+        <label>智能体包文件（.zip）
+          <Input type="file" accept=".zip,application/zip" onChange={event => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (!file) return
+            load(async signal => {
+              const archiveBase64 = await readArchive(file, signal)
+              signal.throwIfAborted()
+              return request('agents/import-preview', { archiveBase64 }, signal)
+            })
+          }} />
+        </label>
+        <p className="text-xs text-muted-foreground">智能体包可由自建智能体通过「分享智能体包」导出获得。</p>
+      </div>
     )
   }
   return (
@@ -388,13 +396,18 @@ function Packages({ task, run, finish }: { task: SharingTask; run: Run; finish: 
         <Input aria-label="社区关键词" placeholder="搜索名称或发布者" value={query} onChange={event => { setQuery(event.target.value); setItems(null) }} />
         <Button type="submit">搜索社区</Button>
       </form>
+      {items === null ? <p className="text-xs text-muted-foreground">输入名称或发布者后点「搜索社区」，也可不输入关键词直接点击「搜索社区」浏览全部。</p> : null}
       {items?.length === 0 && <p>没有匹配的智能体包。</p>}
       {items?.map(({ id, name, description, version, license, publisher, sha256, bytes }) => (
         <div key={`${id}@${version}`} className="space-y-1 rounded-md border p-3">
           <strong>{name} · {version}</strong> · {publisher} · {license}
           <p>{description}</p>
-          <p className="break-all text-xs text-muted-foreground">{id} · {bytes} B · SHA-256: {sha256}</p>
-          {bytes > limit ? <p role="alert">超过 180 KiB，无法导入。</p> : (
+          <p className="text-xs text-muted-foreground">{bytes} B</p>
+          <details className="text-xs text-muted-foreground">
+            <summary className="cursor-pointer">包校验信息</summary>
+            <p className="break-all font-mono text-2xs">{id} · SHA-256: {sha256}</p>
+          </details>
+          {bytes > limit ? <p role="alert">超过 180 KB，无法导入。</p> : (
             <Button size="sm" variant="outline" onClick={() => load(signal =>
               request('agents/community-preview', { id, version, sha256 }, signal),
             )}>预览 {name}</Button>

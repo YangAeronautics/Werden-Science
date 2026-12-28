@@ -196,8 +196,10 @@ export interface BridgeSession {
   /** Current host permission preset (`read-only` / `workspace-write` / `danger-full-access`, or a deployment preset). */
   permission?: string
 }
+export type BridgeSkin = 'studio' | 'caffeine' | 'mono' | 'aurora' | 'carbon' | 'ember' | 'forest' | 'ocean' | 'sakura'
+
 export interface BridgePreferences {
-  skin: 'studio' | 'caffeine' | 'mono'; colorMode: 'system' | 'light' | 'dark'; density: 'compact' | 'default' | 'comfortable'
+  skin: BridgeSkin; colorMode: 'system' | 'light' | 'dark'; density: 'compact' | 'default' | 'comfortable'
   autoIngest?: boolean
   allowCloudUpload?: boolean
   mineruChannel?: 'auto' | 'local' | 'cloud' | 'text-only'
