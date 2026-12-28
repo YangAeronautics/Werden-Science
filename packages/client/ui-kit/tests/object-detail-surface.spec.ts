@@ -95,15 +95,38 @@ function controller() {
 }
 
 async function startChat() {
-  const trigger = stage.querySelector<HTMLButtonElement>('[data-slot="research-session-history"]')!
+  const trigger = stage.querySelector<HTMLButtonElement>('[data-slot="research-session-history"]')
+  expect(trigger, 'research-session-history').not.toBeNull()
   await act(async () => {
-    trigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
-    trigger.click()
+    trigger!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
   })
-  await click(
-    document.querySelector('[data-slot="research-agent-new-session"]') ??
-      document.querySelector('[data-slot="research-supervisor-session"]'),
-  )
+  let entry: Element | null = null
+  for (let attempt = 0; attempt < 20 && entry === null; attempt += 1) {
+    entry =
+      document.querySelector('[data-slot="research-agent-new-session"]') ??
+      document.querySelector('[data-slot="research-supervisor-session"]')
+    if (entry === null) {
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 25))
+      })
+    }
+  }
+  if (entry === null) {
+    await act(async () => {
+      trigger!.click()
+    })
+    for (let attempt = 0; attempt < 20 && entry === null; attempt += 1) {
+      entry =
+        document.querySelector('[data-slot="research-agent-new-session"]') ??
+        document.querySelector('[data-slot="research-supervisor-session"]')
+      if (entry === null) {
+        await act(async () => {
+          await new Promise(resolve => setTimeout(resolve, 25))
+        })
+      }
+    }
+  }
+  await click(entry)
 }
 function chat(route: string, init: RequestInit | undefined, artifacts: { address: string; path: string; version?: number }[]) {
   const binding = { sessionId: 's', topicId, presetId: 'werden-supervisor', title: '总控' }

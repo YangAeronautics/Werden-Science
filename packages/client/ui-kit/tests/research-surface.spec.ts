@@ -116,16 +116,39 @@ async function clickPresetButton(stage: HTMLElement, match: (b: HTMLButtonElemen
   })
 }
 
-async function startFreshSession(stage: HTMLElement) {
-  const trigger = stage.querySelector<HTMLButtonElement>('[data-slot="research-session-history"]')!
-  await act(async () => {
-    trigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
-    trigger.click()
-  })
-  const entry =
+function sessionHistoryMenuEntry(): HTMLButtonElement | null {
+  return (
     document.querySelector<HTMLButtonElement>('[data-slot="research-agent-new-session"]') ??
-    document.querySelector<HTMLButtonElement>('[data-slot="research-supervisor-session"]')!
-  await act(async () => { entry.click() })
+    document.querySelector<HTMLButtonElement>('[data-slot="research-supervisor-session"]')
+  )
+}
+
+async function waitForSessionHistoryMenuEntry(): Promise<HTMLButtonElement | null> {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const entry = sessionHistoryMenuEntry()
+    if (entry) return entry
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 25))
+    })
+  }
+  return sessionHistoryMenuEntry()
+}
+
+async function startFreshSession(stage: HTMLElement) {
+  const trigger = stage.querySelector<HTMLButtonElement>('[data-slot="research-session-history"]')
+  expect(trigger, 'research-session-history').not.toBeNull()
+  await act(async () => {
+    trigger!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
+  })
+  let entry = await waitForSessionHistoryMenuEntry()
+  if (entry === null) {
+    await act(async () => {
+      trigger!.click()
+    })
+    entry = await waitForSessionHistoryMenuEntry()
+  }
+  expect(entry, 'session history menu entry').not.toBeNull()
+  await act(async () => { entry!.click() })
 }
 
 afterEach(async () => {
