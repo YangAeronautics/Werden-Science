@@ -278,7 +278,7 @@ describe('UpdaterSettingsSection UI state machine', () => {
         phase: 'available',
         dsh: unverifiedDsh,
         candidate: CANDIDATE,
-        compatibility: { ...COMPATIBLE, status: 'compatible-unverified', currentDsh: '0.3.0', message: '当前 DSH 版本尚未经过我们验证（已验证范围：0.3.0-rc.1 ～ 0.3.0-rc.5）。' },
+        compatibility: { ...COMPATIBLE, status: 'compatible-unverified', currentDsh: '0.3.0', message: '当前 DSH 版本尚未经过我们验证（已验证范围：0.3.0-rc.1 ～ 0.3.0-rc.5、0.4.0-alpha.1 ～ 0.4.0-alpha.2、0.4.0-rc.1）。' },
       }),
     )
     const host = await mount(hostState.status)

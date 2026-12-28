@@ -44,7 +44,7 @@ describe('updater contracts', () => {
         version: '0.3.0-rc.4',
         declaredRange: '>=0.3.0-rc.1 <0.4.0-0',
         verifiedRange: '>=0.3.0-rc.1 <=0.3.0-rc.5',
-        verifiedLabel: '0.3.0-rc.1 ～ 0.3.0-rc.5',
+        verifiedLabel: '0.3.0-rc.1 ～ 0.3.0-rc.5、0.4.0-alpha.1 ～ 0.4.0-alpha.2、0.4.0-rc.1',
         verifiedVersions: ['0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4', '0.3.0-rc.5'],
         buildBaseline: '0.3.0-rc.4',
         notice: null,

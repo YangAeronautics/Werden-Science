@@ -694,6 +694,28 @@ describe('UpdaterController source/profile edge cases', () => {
     await controller.dispose()
   })
 
+  it('lets a later npm 0.3.0 install discover and install a newer Stable without treating the registry source as blocked', async () => {
+    const fx = await makeFixture({
+      version: '0.3.0',
+      source: '0.3.0',
+      latest: release('v0.3.1'),
+      manifests: { 'v0.3.0': manifestFor('0.3.0'), 'v0.3.1': manifestFor('0.3.1') },
+    })
+    const controller = new UpdaterController(fx.controllerOptions)
+    const status = await controller.getStatus()
+    expect(status.sourceKind).toBe('registry')
+    expect(status.currentVersion).toBe('0.3.0')
+    expect(status.message).toBeNull()
+    const checked = await controller.check(true)
+    expect(checked.phase).toBe('available')
+    expect(checked.candidate?.version).toBe('0.3.1')
+    await controller.install({ expectedVersion: '0.3.1' })
+    await controller.waitForInstall()
+    expect((await controller.getStatus()).phase).toBe('restart-required')
+    expect(fx.runs[0]?.args).toEqual(['add', '@werden-science/dsh-science@0.3.1'])
+    await controller.dispose()
+  })
+
   it('falls back to the official GitHub tag when a registry install cannot find the target version on npm', async () => {
     const fx = await makeFixture({
       version: '0.2.0',

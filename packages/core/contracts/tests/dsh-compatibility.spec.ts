@@ -26,6 +26,12 @@ describe('DSH compatibility canonical facts (strategy B)', () => {
     expect(semver.satisfies('0.4.0-alpha.1', DSH_DECLARED_RANGE, { includePrerelease: true })).toBe(true)
     expect(semver.satisfies('0.4.0-alpha.2', DSH_DECLARED_RANGE, { includePrerelease: true })).toBe(true)
     expect(semver.satisfies('0.4.0-alpha.3', DSH_DECLARED_RANGE, { includePrerelease: true })).toBe(false)
+    expect(DSH_VERIFIED_VERSIONS).toEqual([
+      '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4', '0.3.0-rc.5',
+      '0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-rc.1',
+    ])
+    expect(DSH_VERIFIED_VERSIONS).not.toContain('0.4.0-alpha.3')
+    expect(semver.satisfies('0.4.0-alpha.3', DSH_VERIFIED_RANGE, { includePrerelease: true })).toBe(false)
     expect(DSH_VERIFIED_VERSIONS.length).toBeGreaterThanOrEqual(1)
     expect(new Set(DSH_VERIFIED_VERSIONS).size).toBe(DSH_VERIFIED_VERSIONS.length)
   })

@@ -20,13 +20,16 @@
 export const DSH_DECLARED_RANGE = '>=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1' as const
 
 /** SemVer range that has actually been verified in real DSH Web and Desktop hosts. */
-export const DSH_VERIFIED_RANGE = '>=0.3.0-rc.1 <=0.3.0-rc.5' as const
+export const DSH_VERIFIED_RANGE = '>=0.3.0-rc.1 <=0.3.0-rc.5 || >=0.4.0-alpha.1 <=0.4.0-alpha.2 || >=0.4.0-rc.1 <=0.4.0-rc.1' as const
 
 /** Exact DSH versions with real Web + Desktop acceptance evidence. */
-export const DSH_VERIFIED_VERSIONS = ['0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4', '0.3.0-rc.5'] as const
+export const DSH_VERIFIED_VERSIONS = [
+  '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4', '0.3.0-rc.5',
+  '0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-rc.1',
+] as const
 
 /** Human-readable label of the verified range (shown in the workbench diagnostics). */
-export const DSH_VERIFIED_LABEL = '0.3.0-rc.1 ～ 0.3.0-rc.5' as const
+export const DSH_VERIFIED_LABEL = '0.3.0-rc.1 ～ 0.3.0-rc.5、0.4.0-alpha.1 ～ 0.4.0-alpha.2、0.4.0-rc.1' as const
 
 /** Build/test baseline pinned in DSH devDependencies and the lockfile. */
 export const DSH_BUILD_BASELINE = '0.3.0-rc.4' as const

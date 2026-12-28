@@ -123,6 +123,8 @@ describe('updater source parsing', () => {
     expect(parseUpdaterSource('@werden-science/dsh-science@0.2.0')).toMatchObject({ kind: 'registry', version: '0.2.0' })
     expect(parseUpdaterSource('@werden-science/dsh-science')).toMatchObject({ kind: 'registry', version: null })
     expect(parseUpdaterSource('0.2.0')).toMatchObject({ kind: 'registry', version: '0.2.0' })
+    expect(parseUpdaterSource('0.3.0')).toMatchObject({ kind: 'registry', version: '0.3.0' })
+    expect(parseUpdaterSource('@werden-science/dsh-science@0.3.0')).toMatchObject({ kind: 'registry', version: '0.3.0' })
     expect(parseUpdaterSource('^0.2.0')).toMatchObject({ kind: 'registry', version: '0.2.0' })
     expect(parseUpdaterSource('npm:@werden-science/dsh-science@0.2.0')).toMatchObject({ kind: 'registry', version: '0.2.0' })
     expect(updaterSpecsMatch('0.3.0', registryInstallSpec('0.3.0'))).toBe(true)
