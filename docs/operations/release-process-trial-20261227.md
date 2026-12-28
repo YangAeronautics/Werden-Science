@@ -259,7 +259,7 @@ H83 里有一句已经过时：它仍写“本仓 `packages/global/calc/package.
 | 应用内更新 npm + GitHub 路径 | PASS（代码） | `a7fe6df2` 允许 npm 与 GitHub 源。`47c673be` 修复 npm 恢复命令改写与 dispose 期间探测中止。Bugbot 两条线程已按该提交关闭。候选把 npm 裸版本识别为 registry，单测覆盖 `0.3.0` → `0.3.1` |
 | 脚本模型最小科研路径 | PASS | 冒烟改为从 `webserver/entry-url` 收集登录 URL（`8dbe01e6`）。rc.1–rc.5、`0.4.0-alpha.1`、`0.4.0-alpha.2`、`0.4.0-rc.1` 的 `--backend-only --scripted-model` 均 PASS。真实外部模型对话仍为 EXTERNAL_REQUIRED |
 | 已验证范围扩到通过验收的 0.4 预览 | PASS | `eec612b5` 将 verified 扩为 `0.3.0-rc.1`–`0.3.0-rc.5`、`0.4.0-alpha.1`、`0.4.0-alpha.2`、`0.4.0-rc.1`。`0.4.0-alpha.3` 仍在声明与已验证范围外 |
-| PR #70 CI | PASS | head `eec612b5ab2f425a7b2c37d90193732ad810d627`：Gate Python deps SUCCESS，Validate prebuilt bundle tooling SUCCESS |
+| PR #70 CI | PASS | head `01019f7ef43983e112b0f300463070fd6e614624`：Gate Python deps SUCCESS，Validate prebuilt bundle tooling SUCCESS。其后若再推文档提交，需重核 CI |
 | pack / 预构建 D | PASS | 与 head `eec612b5` 一致。26 tarball。manifest SHA256 `928c8ed870b507b1fc6ab6ac7a58f6c3657eb0e8958b2e476fdab3ba76555ee5`。本地 D `082e2788f037ce50e9fff57d9b8e41c89956aa9b`，tree `f0d54cf821586989baf2e2899eaf3792777df860`，12803 文件，未推送。`github-bundle-source.json` 的 source commit 为 `eec612b5` |
 | 0.4 宿主按已验证重装复测 | PASS | 用上述 D 无豁免重装。真实 Edge 与真实 Desktop：`0.4.0-rc.1`、`0.4.0-alpha.2`、`0.4.0-alpha.1` 首启与重启的关于与更新均显示已验证范围 `0.3.0-rc.1 ～ 0.3.0-rc.5、0.4.0-alpha.1 ～ 0.4.0-alpha.2、0.4.0-rc.1` 与「已验证」，`sawUnverified=false`。卸载后 Web / Desktop 入口消失。本地/link 安装仍显示不提供应用内自动更新 |
 | rc.5→rc.1 完整 Web+Desktop UI 验收 | PASS（界面） | 先前对 D `22f0b1e9` / 源 `47c673be` 的完整矩阵仍有效。rc.1–rc.5 当时已显示已验证。本轮未重做该五版矩阵 |
@@ -269,9 +269,9 @@ H83 里有一句已经过时：它仍写“本仓 `packages/global/calc/package.
 | Web CLI 安装本地 0.3.0 候选 | PASS | 完整 Web 矩阵用本地 D 树 `dsh plugin --profile web add`，无豁免 |
 | Desktop CLI 安装本地 0.3.0 候选 | PASS | 完整 Desktop 矩阵用 Desktop 自带 CLI `plugin --profile desktop add`，无豁免 |
 | Web / Desktop 提示词安装 | NOT_RUN | 公开 0.3.0 尚未发布，提示词必须先停。本地候选提示词执行需要模型，当前界面为「暂无可用模型」 |
-| Windows 安装包构建 | PASS | 未签名 `WerdenScienceSetup-0.3.0.exe` 已从 `eec612b5` pack 重建。payload 插件 `release-manifest.json` SHA256 与 pack 一致，为 `928c8ed870b507b1fc6ab6ac7a58f6c3657eb0e8958b2e476fdab3ba76555ee5`。首轮 exe 620248633 字节，SHA256 `6401B60823FAFCADFAA6465159383A31512A8C0FA1FCC38F31DBD19D2A296A2A`。QA 失败后改用 Desktop 自带 pnpm 11 重建 store，当前 exe 620459546 字节，SHA256 `101D254987FD45941E0A96CADF10992B7ADDADFDB88AFAD8A43CFC33F2DCE29B` |
-| Windows 安装包真机验收 | FAIL | 已创建标准用户 `werden-qa-01`，并在该账户运行安装包，未改 Docker 的 Desktop `0.3.0-rc.5`，也未动 `dsh-web-prompt`。官方 DSH 以每用户方式装到 QA LocalAppData。插件离线安装失败，退出码 60 `PluginInstallFailed`：`ERR_PNPM_NO_OFFLINE_META`，无法在 `pnpm-cache\v12\metadata` 解析 `@deepseek-ai/schemastery@>=3.20.1 <4.0.0-0`。把 store 从 pnpm 10 的 v10 换成 Desktop pnpm 11.28.5 的 v11 后，同一错误仍在约 1 秒内出现。安装未成功，因此卸载验收 NOT_RUN。T15 要求全程断网，本机不能断网，否则会中断 standing 会话 |
-| OBS 上传 | NOT_RUN | 安装包尚未通过 QA 验收，且本轮禁止上传 |
+| Windows 安装包构建 | PASS | 未签名 `WerdenScienceSetup-0.3.0.exe` 已从 `eec612b5` pack 重建。payload 插件 `release-manifest.json` SHA256 与 pack 一致，为 `928c8ed870b507b1fc6ab6ac7a58f6c3657eb0e8958b2e476fdab3ba76555ee5`。安装包源码不在本 PR，修补留在侧工作树 `Werden-Science-wt-installer-030`。当前 exe 672559547 字节，SHA256 `9916F8EC285A43004B27379DA0013133966054DAA9FBE389A0AD095AFCC6F03B`。payload 同时带 pnpm 11 v11 store 与 `pnpm-cache`，并为尚未发布的 `@werden-science/*@0.3.0` 写入离线 metadata |
+| Windows 安装包真机验收 | PASS | 仅在 `werden-qa-01` 运行，未改 Docker 的 Desktop `0.3.0-rc.5`，也未动 `dsh-web-prompt` pid 4592。首轮失败是 packaging：`--offline` 读用户 cache，payload 当时只带 store；随后补 cache、未发布包 metadata、registry 键 store。第四轮安装日志成功，但 NSIS `RMDir /r` 跟随 pnpm `projects` 符号链接，删掉了 QA profile。修复后：安装 `install-20261228-145243-5212d4c7.log` 退出 0，离线 add 下载 0，`@werden-science/dsh-science 0.3.0` 写入 profile，payload 清理后 profile 仍在。卸载 `uninstall-20261228-145315-53157c51.log` 退出 0，science 已移除，QA Desktop 仍在，Werden 安装目录与持久 offline store 已删。T15 全程断网仍为 NOT_RUN：本机不能断网，否则会中断 standing 会话 |
+| OBS 上传 | NOT_RUN | 本轮禁止上传 |
 | 公开 v0.2.0 GitHub 源：Web 检查更新 | PASS（检查） | DSH `0.3.0-rc.5` 真实 Edge。来源 `github:YangAeronautics/Werden-Science#v0.2.0`，当前版本 `0.2.0`，检查后「已是最新版本」，未提供 0.3.0 |
 | 公开 v0.2.0 GitHub 源：Desktop 检查更新 | PASS（检查） | 真实 Desktop `0.3.0-rc.5`，profile `desktop`。同样显示已是最新版本。Desktop CDP 截图为黑屏，以 JSON/DOM 回执为准 |
 | 公开 0.2.0 npm 源：Web / Desktop 检查更新 | PASS（观察限制） | 两端均显示「当前为 npm 注册表安装；npm 发布通道尚未启用，暂不提供应用内更新」。这是已发布 0.2.0 更新器的已知限制，不是 0.3.0 候选更新器行为 |
@@ -295,5 +295,5 @@ H83 里有一句已经过时：它仍写“本仓 `packages/global/calc/package.
 
 **已知限制草稿：**
 - 真实外部模型对话本轮未验收。
-- Windows 安装包已构建，但 QA 账户离线安装插件失败，也未上传 OBS。
+- Windows 安装包已在 `werden-qa-01` 完成安装与卸载验收，但本轮未上传 OBS。T15 全程断网仍未跑。
 - 公开 Latest 到 0.3.0 的一键更新要等 Release 发布后复测。
