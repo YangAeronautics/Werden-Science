@@ -2727,12 +2727,25 @@ it('labels an unaudited survey preview in the title and body without a published
   expect(tab.version).toBeUndefined()
 })
 
-it('places the VI flow mark before the single-line product name in the sidebar header', async () => {
+it('places the official new mark before the single-line product name in the sidebar header', async () => {
   const { sidebar } = await mount({ colorMode: 'light', data: { topics: [] } })
   const brand = sidebar.querySelector<HTMLElement>('[data-slot="research-topbar-brand"]')
   expect(brand?.textContent?.trim()).toBe('Werden Science')
-  expect(brand?.querySelector('[data-slot="werden-logo"]')).not.toBeNull()
-  expect(brand?.querySelectorAll('svg path').length).toBeGreaterThanOrEqual(2)
+  const logo = brand?.querySelector<SVGElement>('[data-slot="werden-logo"]')
+  expect(logo).not.toBeNull()
+  expect(logo!.getAttribute('viewBox')).toBe('0 0 360 360')
+  const paths = [...brand!.querySelectorAll('svg path')]
+  expect(paths.length).toBeGreaterThanOrEqual(2)
+  // New official mark: open orbit (wr) + rising quill/1 (wo); the retired VI Flow mark paths must be gone.
+  const ds = paths.map(path => path.getAttribute('d') ?? '').join(' ')
+  expect(ds).toContain('M184.85 109.47')
+  expect(ds).toContain('M355.6 31.3')
+  expect(ds).not.toContain('M274 79C311')
+  expect(ds).not.toContain('M114 71C137')
+  // Gradient stops stay on theme tokens / OKLCH (never hardcoded hex/rgb literals in client code).
+  const stops = [...brand!.querySelectorAll('svg stop')].map(stop => stop.getAttribute('stop-color') ?? '')
+  expect(stops.length).toBeGreaterThanOrEqual(2)
+  expect(stops.every(color => color.startsWith('var(') || color.startsWith('oklch('))).toBe(true)
 })
 
 it('isolates activity and knowledge from an empty topic even during summary refresh', async () => {

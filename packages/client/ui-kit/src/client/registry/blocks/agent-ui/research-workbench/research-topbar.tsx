@@ -19,11 +19,11 @@ import { cn } from "../../../lib/utils.ts"
 import { ResearchAnnouncementCenter } from "../announcement-center/announcement-center.tsx"
 import type { ResearchTopbarProps } from "./research-types.ts"
 
-/** WERDEN IDENTITY 03 — A · Flow (渐宽连弧)，使用语义图表色阶自动适配明暗与皮肤。 */
+/** Werden Science 官方图形标（logo v2）：开口轨道环 + 羽毛「1」，渐变沿用语义图表色阶以适配明暗与皮肤。 */
 function WerdenLogo({ className }: { className?: string }) {
   const uid = React.useId().replace(/[^a-zA-Z0-9_-]/g, "")
-  const orbitId = `werden-orbit-${uid}`
-  const riseId = `werden-rise-${uid}`
+  const wrId = `werden-wr-${uid}`
+  const woId = `werden-wo-${uid}`
   return (
     <svg
       viewBox="0 0 360 360"
@@ -32,35 +32,52 @@ function WerdenLogo({ className }: { className?: string }) {
       className={cn("size-5 shrink-0", className)}
     >
       <defs>
-        <radialGradient
-          id={orbitId}
+        <linearGradient
+          id={wrId}
           gradientUnits="userSpaceOnUse"
-          cx="0"
-          cy="0"
-          r="242"
-          gradientTransform="translate(270 83) scale(1 2.2)"
+          x1="252.1"
+          y1="-71.4"
+          x2="7.6"
+          y2="75.5"
         >
-          <stop offset="3%" stopColor="var(--chart-1)" />
-          <stop offset="45%" stopColor="var(--chart-2)" />
-          <stop offset="72%" stopColor="var(--chart-3)" />
-          <stop offset="94%" stopColor="var(--chart-4)" />
-        </radialGradient>
-        <linearGradient id={riseId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--chart-2)" stopOpacity={1} />
-          <stop offset="45%" stopColor="var(--chart-3)" stopOpacity={1} />
-          <stop offset="72%" stopColor="var(--chart-4)" stopOpacity={0.73} />
-          <stop offset="88%" stopColor="var(--chart-4)" stopOpacity={0.31} />
-          <stop offset="100%" stopColor="var(--chart-5)" stopOpacity={0.04} />
+          <stop offset="0%" stopColor="var(--chart-1)" />
+          <stop offset="29%" stopColor="var(--chart-2)" />
+          <stop offset="46%" stopColor="var(--chart-3)" />
+          <stop offset="61%" stopColor="var(--chart-4)" />
+          <stop offset="100%" stopColor="var(--chart-5)" />
+        </linearGradient>
+        <linearGradient
+          id={woId}
+          gradientUnits="userSpaceOnUse"
+          x1="23.62"
+          y1="-72.7"
+          x2="-74.05"
+          y2="227.91"
+        >
+          <stop offset="0%" stopColor="var(--chart-1)" />
+          <stop offset="43%" stopColor="var(--chart-2)" />
+          <stop offset="57%" stopColor="var(--chart-3)" />
+          <stop offset="68%" stopColor="var(--chart-4)" />
+          <stop offset="73.9%" stopColor="var(--chart-4)" stopOpacity={0.879} />
+          <stop offset="78.3%" stopColor="var(--chart-4)" stopOpacity={0.736} />
+          <stop offset="82.6%" stopColor="var(--chart-4)" stopOpacity={0.571} />
+          <stop offset="87%" stopColor="var(--chart-4)" stopOpacity={0.429} />
+          <stop offset="91.3%" stopColor="var(--chart-4)" stopOpacity={0.308} />
+          <stop offset="95.7%" stopColor="var(--chart-4)" stopOpacity={0.203} />
+          <stop offset="100%" stopColor="var(--chart-4)" stopOpacity={0.126} />
         </linearGradient>
       </defs>
-      <path
-        fill={`url(#${orbitId})`}
-        d="M274 79C311 107 335 151 335 199C335 283 266 350 180 350C94 350 25 283 25 199C25 154 45 113 76 86L103 124C83 144 72 170 72 199C72 265 123 317 186 317C258 317 316 264 316 199C316 155 296 115 266 89Z"
-      />
-      <path
-        fill={`url(#${riseId})`}
-        d="M114 71C137 59 158 39 178 13H213V297L164 271V80Q143 102 116 111Z"
-      />
+      <g transform="translate(27.470 0) scale(0.722892) translate(-20 -20) translate(19.953 20.17) scale(0.47293) translate(-370.8 -96.7) scale(3.09)">
+        <path
+          fill={`url(#${wrId})`}
+          d="M184.85 109.47C166.19 124.75 155.45 147.86 151.23 169.77C147.02 191.67 148.49 212.58 152.47 231.35C156.45 250.12 163.06 267.24 172.51 282.66C181.96 298.09 194.5 311.74 209.88 321.91C225.26 332.08 243.4 338.65 262.45 340.51C281.5 342.36 301.4 339.57 320.03 332.03C338.66 324.5 356.04 312.18 369.65 295.78C383.26 279.38 392.96 258.84 396.63 236.69C400.3 214.53 397.92 190.88 389.52 169.1C381.12 147.33 366.81 126.84 347.01 113.77L348.53 111.68C368.22 125.64 384.68 144.51 395.14 166.48C405.61 188.45 410.16 213.21 408.46 237.51C406.76 261.81 398.78 285.65 385.52 306.08C372.25 326.51 353.72 343.49 332.21 354.93C310.7 366.37 286.26 372.23 261.9 371.81C237.54 371.38 213.32 364.67 192.23 352.49C171.13 340.31 153.2 322.69 140.65 301.81C128.11 280.93 120.97 256.83 120.12 232.48C119.27 208.13 124.71 183.59 135.77 161.89C146.83 140.18 163.48 121.36 183.68 107.74Z"
+        />
+        <path
+          fill={`url(#${woId})`}
+          fillRule="evenodd"
+          d="M355.6 31.3C327.98 36.84 322.07 51.04 300.67 65.4C276.68 81.49 248.99 91.35 221 98L232 138.7C250.34 138.81 266.79 137.02 284.2 131C264.76 196.53 244.31 262.88 229 329.5L236.6 330.7C258.27 281.84 275.18 230.03 289.3 178.5C284.56 207.38 276.56 235.82 268.8 264C282.97 230.44 299.32 187.84 307.3 152.5C296.59 215.22 270.33 272.16 251.4 332.5L255 333.4C267.53 299.35 277.42 269.07 287.18 233.45C294.17 207.94 302.85 180.78 312.12 156.1C328.44 112.62 345.1 74.97 355.6 31.3ZM247.4 320L243 331.6L244.6 332ZM264.4 323L259.8 334.2L262.2 334.8ZM314.7 80.3C299.08 80.07 289.42 88.97 285.8 104C301.21 103.08 309.6 94.46 314.7 80.3Z"
+        />
+      </g>
     </svg>
   )
 }

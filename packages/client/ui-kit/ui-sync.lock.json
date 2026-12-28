@@ -606,10 +606,10 @@
     "block-research-topbar": {
       "files": {
         "registry/blocks/agent-ui/research-workbench/research-topbar.tsx": {
-          "sha256": "9ea5376a1aae163882f674e6a1fa10c372d8391b019f48b45445fdb0e90afa96",
-          "synced": "c585a9ffe1e4c357720eaa728687fddaaf99ebfd0304e3a07a5355eda33c37cb",
-          "upstreamBase": "09cf5d5fc3a2479e577554dd8c339e39f4c9381b",
-          "upstreamCommit": "5ca0acfb2d7c329ecdc30380c92b86e4e2403b9b"
+          "sha256": "09a732907ac5f6e6d53884f484dd0cd90a46d9dd87c18a54f19a013a8f6c8299",
+          "synced": "b405100567ecba6c741aec1b07ac6671e9ff91f65de2ff02fe5c28dfa256a6ec",
+          "upstreamBase": "cf190dbec110368e50e78ff78ecd86c579ee4b7d",
+          "upstreamCommit": "b807732804acc36ab4e1f8541f9be478b7d1182d"
         }
       }
     },

@@ -1,31 +1,37 @@
 import { useId, useLayoutEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
-const DAY_ORBIT = [
-  ['3%', 'oklch(0.8703 0.0725 238.12)'], ['22%', 'oklch(0.8257 0.0957 241.88)'], ['36%', 'oklch(0.7391 0.1421 247.55)'], ['54%', 'oklch(0.6439 0.1845 255.66)'],
-  ['70%', 'oklch(0.5459 0.2143 260.71)'], ['80%', 'oklch(0.4934 0.2162 262.17)'], ['94%', 'oklch(0.4667 0.1980 261.96)'],
+// Official Werden Science mark (2026-12-28): blue-gradient open orbit with a rising "1" / quill.
+// Stops are the new lockup SVG gradients converted to OKLCH; DAY (light theme) and NIGHT (dark theme,
+// brightened stops from the dark-theme SVG) keep the same geometry so the brand stays readable on both.
+const DAY_WR = [
+  ['0%', 'oklch(0.7694 0.1303 233.96)'], ['29%', 'oklch(0.7374 0.1380 236.37)'], ['46%', 'oklch(0.6664 0.1758 249.43)'],
+  ['61%', 'oklch(0.6084 0.2128 256.78)'], ['73%', 'oklch(0.5706 0.2193 258.82)'], ['86%', 'oklch(0.5169 0.2253 261.13)'],
+  ['100%', 'oklch(0.4676 0.2309 262.79)'],
 ] as const
 
-const NIGHT_ORBIT = [
-  ['3%', 'oklch(1.0000 0 0)'], ['22%', 'oklch(0.9558 0.0235 240.08)'], ['36%', 'oklch(0.8863 0.0604 243.22)'], ['54%', 'oklch(0.8120 0.1037 241.92)'],
-  ['70%', 'oklch(0.7305 0.1505 244.39)'], ['80%', 'oklch(0.6654 0.1769 248.90)'], ['94%', 'oklch(0.6396 0.1901 251.87)'],
+const DAY_WO = [
+  ['0%', 'oklch(0.7812 0.1295 235.77)', 1], ['30%', 'oklch(0.7376 0.1421 234.82)', 1], ['43%', 'oklch(0.6874 0.1571 243.01)', 1],
+  ['57%', 'oklch(0.6253 0.1705 249.60)', 1], ['68%', 'oklch(0.5726 0.1799 253.79)', 1], ['74%', 'oklch(0.5550 0.1793 254.58)', 0.879],
+  ['83%', 'oklch(0.5550 0.1793 254.58)', 0.571], ['91%', 'oklch(0.5550 0.1793 254.58)', 0.308], ['100%', 'oklch(0.5550 0.1793 254.58)', 0.126],
 ] as const
 
-const DAY_RISE = [
-  ['0%', 'oklch(0.6384 0.1831 250.50)', 1], ['45%', 'oklch(0.5469 0.2106 259.41)', 1], ['70%', 'oklch(0.4963 0.1960 261.86)', 0.73],
-  ['88%', 'oklch(0.5063 0.1921 260.31)', 0.31], ['100%', 'oklch(0.5026 0.1853 260.04)', 0.04],
+const NIGHT_WR = [
+  ['0%', 'oklch(0.8685 0.0922 221.57)'], ['29%', 'oklch(0.8036 0.1198 232.49)'], ['46%', 'oklch(0.7411 0.1474 241.41)'],
+  ['61%', 'oklch(0.6508 0.1902 254.03)'], ['73%', 'oklch(0.5975 0.2115 258.64)'], ['86%', 'oklch(0.5505 0.2309 261.35)'],
+  ['100%', 'oklch(0.5064 0.2406 262.96)'],
 ] as const
 
-const NIGHT_RISE = [
-  ['0%', 'oklch(0.7123 0.1656 241.42)', 1], ['40%', 'oklch(0.6782 0.1794 247.47)', 1], ['56%', 'oklch(0.6191 0.1834 251.65)', 0.98],
-  ['73%', 'oklch(0.5317 0.1616 253.22)', 0.74], ['87%', 'oklch(0.4478 0.1376 253.88)', 0.37], ['100%', 'oklch(0.4175 0.1378 256.04)', 0.04],
+const NIGHT_WO = [
+  ['0%', 'oklch(0.8685 0.0922 221.57)', 1], ['30%', 'oklch(0.7802 0.1309 235.25)', 1], ['57%', 'oklch(0.6976 0.1540 243.39)', 1],
+  ['68%', 'oklch(0.6165 0.1726 251.33)', 1], ['74%', 'oklch(0.5800 0.1756 253.29)', 1], ['100%', 'oklch(0.5550 0.1793 254.58)', 1],
 ] as const
 
 // The synced sidebar has no brand slot. Only replace its label, never the host toggle.
 export function SidebarBrand({ host, dark }: { host: HTMLElement; dark: boolean }) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
-  const orbitId = `werden-orbit-${uid}`
-  const riseId = `werden-rise-${uid}`
+  const wrId = `werden-wr-${uid}`
+  const woId = `werden-wo-${uid}`
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   useLayoutEffect(() => {
     const locate = () => {
@@ -45,8 +51,8 @@ export function SidebarBrand({ host, dark }: { host: HTMLElement; dark: boolean 
     return () => { slot.style.display = prior }
   }, [slot])
   if (!slot?.parentElement) return null
-  const orbitStops = dark ? NIGHT_ORBIT : DAY_ORBIT
-  const riseStops = dark ? NIGHT_RISE : DAY_RISE
+  const wrStops = dark ? NIGHT_WR : DAY_WR
+  const woStops = dark ? NIGHT_WO : DAY_WO
   return createPortal(
     <span
       data-werden-brand=""
@@ -62,43 +68,40 @@ export function SidebarBrand({ host, dark }: { host: HTMLElement; dark: boolean 
         letterSpacing: '-0.025em',
       }}
     >
-      {/* WERDEN IDENTITY 03 — A · Flow (渐宽连弧) */}
+      {/* Werden Science official mark (open orbit + rising 1 / quill) */}
       <svg
         width="26"
         height="26"
         viewBox="0 0 360 360"
         aria-hidden="true"
+        data-slot="werden-logo"
         style={{ flexShrink: 0, display: 'block' }}
       >
         <defs>
-          <radialGradient
-            id={orbitId}
-            gradientUnits="userSpaceOnUse"
-            cx="0"
-            cy="0"
-            r="242"
-            gradientTransform="translate(270 83) scale(1 2.2)"
-          >
-            {orbitStops.map(([offset, color]) => (
+          <linearGradient id={wrId} gradientUnits="userSpaceOnUse" x1="252.1" y1="-71.4" x2="7.6" y2="75.5">
+            {wrStops.map(([offset, color]) => (
               <stop key={offset} offset={offset} stopColor={color} />
             ))}
-          </radialGradient>
-          <linearGradient id={riseId} x1="0" y1="0" x2="0" y2="1">
-            {riseStops.map(([offset, color, opacity]) => (
+          </linearGradient>
+          <linearGradient id={woId} gradientUnits="userSpaceOnUse" x1="23.62" y1="-72.7" x2="-74.05" y2="227.91">
+            {woStops.map(([offset, color, opacity]) => (
               <stop key={offset} offset={offset} stopColor={color} stopOpacity={opacity} />
             ))}
           </linearGradient>
         </defs>
-        <path
-          fill={`url(#${orbitId})`}
-          d="M274 79C311 107 335 151 335 199C335 283 266 350 180 350C94 350 25 283 25 199C25 154 45 113 76 86L103 124C83 144 72 170 72 199C72 265 123 317 186 317C258 317 316 264 316 199C316 155 296 115 266 89Z"
-        />
-        <path
-          fill={`url(#${riseId})`}
-          d="M114 71C137 59 158 39 178 13H213V297L164 271V80Q143 102 116 111Z"
-        />
+        <g transform="translate(27.470 0) scale(0.722892) translate(-20 -20) translate(19.953 20.17) scale(0.47293) translate(-370.8 -96.7) scale(3.09)">
+          <path
+            fill={`url(#${wrId})`}
+            d="M184.85 109.47C166.19 124.75 155.45 147.86 151.23 169.77C147.02 191.67 148.49 212.58 152.47 231.35C156.45 250.12 163.06 267.24 172.51 282.66C181.96 298.09 194.5 311.74 209.88 321.91C225.26 332.08 243.4 338.65 262.45 340.51C281.5 342.36 301.4 339.57 320.03 332.03C338.66 324.5 356.04 312.18 369.65 295.78C383.26 279.38 392.96 258.84 396.63 236.69C400.3 214.53 397.92 190.88 389.52 169.1C381.12 147.33 366.81 126.84 347.01 113.77L348.53 111.68C368.22 125.64 384.68 144.51 395.14 166.48C405.61 188.45 410.16 213.21 408.46 237.51C406.76 261.81 398.78 285.65 385.52 306.08C372.25 326.51 353.72 343.49 332.21 354.93C310.7 366.37 286.26 372.23 261.9 371.81C237.54 371.38 213.32 364.67 192.23 352.49C171.13 340.31 153.2 322.69 140.65 301.81C128.11 280.93 120.97 256.83 120.12 232.48C119.27 208.13 124.71 183.59 135.77 161.89C146.83 140.18 163.48 121.36 183.68 107.74Z"
+          />
+          <path
+            fill={`url(#${woId})`}
+            fillRule="evenodd"
+            d="M355.6 31.3C327.98 36.84 322.07 51.04 300.67 65.4C276.68 81.49 248.99 91.35 221 98L232 138.7C250.34 138.81 266.79 137.02 284.2 131C264.76 196.53 244.31 262.88 229 329.5L236.6 330.7C258.27 281.84 275.18 230.03 289.3 178.5C284.56 207.38 276.56 235.82 268.8 264C282.97 230.44 299.32 187.84 307.3 152.5C296.59 215.22 270.33 272.16 251.4 332.5L255 333.4C267.53 299.35 277.42 269.07 287.18 233.45C294.17 207.94 302.85 180.78 312.12 156.1C328.44 112.62 345.1 74.97 355.6 31.3ZM247.4 320L243 331.6L244.6 332ZM264.4 323L259.8 334.2L262.2 334.8ZM314.7 80.3C299.08 80.07 289.42 88.97 285.8 104C301.21 103.08 309.6 94.46 314.7 80.3Z"
+          />
+        </g>
       </svg>
-      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>WerdenScience</span>
+      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>Werden Science</span>
     </span>,
     slot.parentElement,
   )
