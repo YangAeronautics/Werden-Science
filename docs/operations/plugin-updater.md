@@ -62,14 +62,15 @@
 已自动化覆盖（见 `packages/core/bridge/tests/updater-*.spec.ts` 与 `packages/client/ui-kit/tests/updater-settings-section.spec.ts`）：
 
 - 版本规则/通道资格/legacy `-rN` 拒绝；来源解析（含 npm 裸版本 `0.2.0`）；GitHub Release 发现（Stable fallback、Next 晋升、draft/prerelease/非官方 URL/限流/超时/非 JSON/manifest 不一致）；从已装 `0.2.0` 发现并安装更新的 Stable 候选（GitHub tag 与 npm 两条路径）。
-- 兼容预检：verified（含 rc.1–rc.5）、declared-unverified（如 `0.3.0` 正式版/后续 0.3.x）、needs-dsh（低于要求，含当前/要求/升级方法）、incompatible（过新）、unknown、invalid-target。
+- 兼容预检：verified（含 rc.1–rc.5、`0.4.0-alpha.1`、`0.4.0-alpha.2`、`0.4.0-rc.1`）、declared-unverified（如 `0.3.0` 正式版/后续 0.3.x）、needs-dsh（低于要求，含当前/要求/升级方法）、incompatible（过新）、unknown、invalid-target。
 - 事务：成功（锁内、无卸载先删、独立核验）、非零失败/超时/取消/expected/兼容失败回滚、损坏修复、修复失败诚实上报与恢复命令、lock 超时、journal 启动恢复（completed/installing/缺失快照）。
 - 控制器/路由/UI 状态机：通道切换与不降级、通道不可用、legacy 迁移（无普通更新按钮、需二次确认）、安装/进度/取消/重启提示/一次性 updated 确认、安全错误诊断、轮询清理与 dispose 清理。
 
 未验证 / NOT_RUN：
 
-- **真实新版 Release 的端到端“检查 → 点击更新 → 重启生效”**：当前公开 Latest 仍是 `v0.2.0`，没有可安装的更新 Next/Stable Release，因此没有执行真实一键更新；不得将 mock 或全新安装结果表述为旧版本应用内更新已验证。
-- **从已装公开版 `v0.2.0` / `0.2.0` 做 Web 与 Desktop 应用内更新**：这是每次 Stable 的必测项。必须先装旧版，再在出现更新的 Next 或 Stable 后走检查 → 点击更新 → 重启；全新安装通过不能代替本项。真实新版尚未发布前，完整一键更新记 `NOT_RUN`。
+- **真实新版 Release 的端到端“检查 → 点击更新 → 重启生效”**：当前公开 Latest 仍是 `v0.2.0`，没有可安装的更新 Next/Stable Release，因此没有执行真实一键更新；不得将 mock 或全新安装结果表述为旧版本应用内更新已验证。生产更新器只发现公开 GitHub Releases，没有 API 覆盖；发布前不能靠未发布候选完成这条路径，也不能为制造该路径而发布公开 Release。
+- **从已装公开版 `v0.2.0` / `0.2.0` 做 Web 与 Desktop 应用内更新**：这是每次 Stable 的必测项。必须先装旧版，再在出现更新的 Next 或 Stable 后走检查 → 点击更新 → 重启；全新安装通过不能代替本项。真实新版尚未发布前，完整一键更新记 `NOT_RUN`。`v0.3.0` 发布后，需在 Web 与 Desktop 用公开 v0.2.0 GitHub 源复测完整更新。
+- **npm 安装的 0.3.0 一键更新**：候选代码与单测已把 registry 安装视为可更新。真实 `@werden-science/dsh-science@0.3.0` 尚未出现在 npm，实装复测为 `EXTERNAL_REQUIRED`。
 - **已发布 `v0.2.0` GitHub 源的检查更新（0.3.0 候选发布前）**：在 DSH `0.3.0-rc.5` 上，Web 真实 Edge 与 Desktop 真实应用均装入 `github:YangAeronautics/Werden-Science#v0.2.0`，打开「关于与更新」并点击「检查更新」。两端当前版本为 `0.2.0`，结果为「已是最新版本」，没有提供 `0.3.0`。这只证明旧版检查路径可用，不是 Latest → 0.3.0 更新。
 - **已发布 `0.2.0` 更新器对 npm 源的限制**：公开 `0.2.0` 会把 npm 安装标为不可应用内更新。2026-12-29 在 Web 与 Desktop 实机复核：npm `@werden-science/dsh-science@0.2.0` 安装后，界面显示「当前为 npm 注册表安装；npm 发布通道尚未启用，暂不提供应用内更新」。GitHub tag 安装的 `0.2.0` 在 `v0.3.0` 发布后应能走旧更新器；npm 安装的 `0.2.0` 要等用户先升到带本修复的版本后，后续更新才走 npm/GitHub 回退路径。
 - 真实网络 GitHub 限流行为未实测。

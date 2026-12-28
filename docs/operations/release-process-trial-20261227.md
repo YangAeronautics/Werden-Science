@@ -256,27 +256,27 @@ H83 里有一句已经过时：它仍写“本仓 `packages/global/calc/package.
 | 项 | 状态 | 证据 / 备注 |
 | --- | --- | --- |
 | 锁步版本 0.3.0 | PASS | 根与公开包已 bump。calc 作为独立 0.3.0 bundle，不复用已发布 npm `0.2.0` |
-| 应用内更新 npm + GitHub 路径 | PASS（代码） | `a7fe6df2` 允许 npm 与 GitHub 源。`47c673be` 修复 npm 恢复命令改写与 dispose 期间探测中止。Bugbot 两条线程已按该提交关闭 |
-| `47c673be` 完整 gate | PASS | 干净树、`TZ=UTC`、Node 24.24.0。六道门禁全部 PASS，pipeline 545964ms，exit 0。结束 2026-12-29 03:09 北京时间。该结果覆盖 `03292e04` 之后的 updater 改动 |
-| PR #70 CI | PASS | head `47c673be1c6b3987ef48edd96f9e2ab50f20c3ec`：Gate Python deps SUCCESS，Validate prebuilt bundle tooling SUCCESS |
-| 声明范围扩到可复测的 0.4 预览 | PASS | 候选声明 `>=0.3.0-rc.1 <0.4.0-alpha.3 \|\| >=0.4.0-rc.1 <=0.4.0-rc.1`。`0.4.0-alpha.3` 留在范围外。verified 仍为 rc.1–rc.5 |
-| pack / 预构建 D | PASS | 源提交 `47c673be`。26 tarball。manifest SHA256 `7cdd24ec9dd687ea5fbec8b3b37d4695dc5449946ea5f0ba454642c3a2007ae3`。本地 D `22f0b1e9c6cd1447f69d988f9be77cfe9b6599c0`，tree `3b55880edde7b03409c58cfe51e5c313da854c09`，12803 文件，未推送 |
-| 0.4.0-rc.1 / alpha.2 / alpha.1 完整 Web+Desktop UI 验收 | PASS（界面） | 本地 D、无豁免。真实 Edge 与真实 Desktop：进入工作台、完成首启、创建课题、打开关于与更新、退出、重启后课题仍在。卸载后 Web dump 无 science、入口消失；Desktop 重启后入口消失，`desktop3.json` 均为 `pass=true`。界面显示「当前 DSH 版本尚未经过我们验证」。本地/link 安装显示不提供应用内自动更新 |
-| rc.5→rc.1 完整 Web+Desktop UI 验收 | PASS（界面） | 同上，无豁免。rc.1–rc.5 显示已验证。卸载后 Web 残留检查 PASS；Desktop 重启残留检查 PASS |
+| 应用内更新 npm + GitHub 路径 | PASS（代码） | `a7fe6df2` 允许 npm 与 GitHub 源。`47c673be` 修复 npm 恢复命令改写与 dispose 期间探测中止。Bugbot 两条线程已按该提交关闭。候选把 npm 裸版本识别为 registry，单测覆盖 `0.3.0` → `0.3.1` |
+| 脚本模型最小科研路径 | PASS | 冒烟改为从 `webserver/entry-url` 收集登录 URL（`8dbe01e6`）。rc.1–rc.5、`0.4.0-alpha.1`、`0.4.0-alpha.2`、`0.4.0-rc.1` 的 `--backend-only --scripted-model` 均 PASS。真实外部模型对话仍为 EXTERNAL_REQUIRED |
+| 已验证范围扩到通过验收的 0.4 预览 | PASS | `eec612b5` 将 verified 扩为 `0.3.0-rc.1`–`0.3.0-rc.5`、`0.4.0-alpha.1`、`0.4.0-alpha.2`、`0.4.0-rc.1`。`0.4.0-alpha.3` 仍在声明与已验证范围外 |
+| PR #70 CI | PASS | head `eec612b5ab2f425a7b2c37d90193732ad810d627`：Gate Python deps SUCCESS，Validate prebuilt bundle tooling SUCCESS |
+| pack / 预构建 D | PASS | 与 head `eec612b5` 一致。26 tarball。manifest SHA256 `928c8ed870b507b1fc6ab6ac7a58f6c3657eb0e8958b2e476fdab3ba76555ee5`。本地 D `082e2788f037ce50e9fff57d9b8e41c89956aa9b`，tree `f0d54cf821586989baf2e2899eaf3792777df860`，12803 文件，未推送。`github-bundle-source.json` 的 source commit 为 `eec612b5` |
+| 0.4 宿主按已验证重装复测 | PASS | 用上述 D 无豁免重装。真实 Edge 与真实 Desktop：`0.4.0-rc.1`、`0.4.0-alpha.2`、`0.4.0-alpha.1` 首启与重启的关于与更新均显示已验证范围 `0.3.0-rc.1 ～ 0.3.0-rc.5、0.4.0-alpha.1 ～ 0.4.0-alpha.2、0.4.0-rc.1` 与「已验证」，`sawUnverified=false`。卸载后 Web / Desktop 入口消失。本地/link 安装仍显示不提供应用内自动更新 |
+| rc.5→rc.1 完整 Web+Desktop UI 验收 | PASS（界面） | 先前对 D `22f0b1e9` / 源 `47c673be` 的完整矩阵仍有效。rc.1–rc.5 当时已显示已验证。本轮未重做该五版矩阵 |
 | 真实外部模型对话 | EXTERNAL_REQUIRED | 各宿主界面均为「暂无可用模型」/「请选择模型」，无专用密钥 |
-| 脚本模型最小科研路径 | FAIL | rc.4 与 rc.5 `--backend-only --scripted-model`：host / native-sessions / science-bundle PASS；`scripted-model-cycle` FAIL，`ctx.connection.authenticatedUrl is not a function`。宿主 `BrowserAuth.authenticatedUrl` 仍在，冒烟脚本仍调用已不再暴露的 `ctx.connection.authenticatedUrl`。因此不把 0.4 宿主扩进 verified |
 | 0.4.0-alpha.3 Web 无豁免安装 | FAIL（预期拒绝） | `dsh plugin add` 退出 1：`engines.dsh` 不含 `0.4.0-alpha.3`。未申请豁免 |
 | 0.4.0-alpha.3 Desktop | NOT_RUN | 官方安装包与 GitHub Release 均无可用 Desktop 资产 |
 | Web CLI 安装本地 0.3.0 候选 | PASS | 完整 Web 矩阵用本地 D 树 `dsh plugin --profile web add`，无豁免 |
 | Desktop CLI 安装本地 0.3.0 候选 | PASS | 完整 Desktop 矩阵用 Desktop 自带 CLI `plugin --profile desktop add`，无豁免 |
-| Web / Desktop 提示词安装 | NOT_RUN | 公开 0.3.0 尚未发布，提示词必须先停。本地候选提示词执行需要模型，当前无专用密钥 |
-| Windows 安装包构建 | PASS | 未签名 `WerdenScienceSetup-0.3.0.exe`，620240154 字节，SHA256 `C4500FC5895C234628639DB3E201207B43F62EE3C75C6603D662E454F09E4D1F`。payload 含官方 DSH `0.3.0-rc.5` 与 26 个 0.3.0 tarball，payload 619400982 字节 |
-| Windows 安装包真机验收 | NOT_RUN | 安装包 README 禁止在开发机运行安装/卸载。本机没有 `werden-qa-01` |
+| Web / Desktop 提示词安装 | NOT_RUN | 公开 0.3.0 尚未发布，提示词必须先停。本地候选提示词执行需要模型，当前界面为「暂无可用模型」 |
+| Windows 安装包构建 | PASS | 未签名 `WerdenScienceSetup-0.3.0.exe` 已从 `eec612b5` pack 重建。payload 插件 `release-manifest.json` SHA256 与 pack 一致，为 `928c8ed870b507b1fc6ab6ac7a58f6c3657eb0e8958b2e476fdab3ba76555ee5`。首轮 exe 620248633 字节，SHA256 `6401B60823FAFCADFAA6465159383A31512A8C0FA1FCC38F31DBD19D2A296A2A`。QA 失败后改用 Desktop 自带 pnpm 11 重建 store，当前 exe 620459546 字节，SHA256 `101D254987FD45941E0A96CADF10992B7ADDADFDB88AFAD8A43CFC33F2DCE29B` |
+| Windows 安装包真机验收 | FAIL | 已创建标准用户 `werden-qa-01`，并在该账户运行安装包，未改 Docker 的 Desktop `0.3.0-rc.5`，也未动 `dsh-web-prompt`。官方 DSH 以每用户方式装到 QA LocalAppData。插件离线安装失败，退出码 60 `PluginInstallFailed`：`ERR_PNPM_NO_OFFLINE_META`，无法在 `pnpm-cache\v12\metadata` 解析 `@deepseek-ai/schemastery@>=3.20.1 <4.0.0-0`。把 store 从 pnpm 10 的 v10 换成 Desktop pnpm 11.28.5 的 v11 后，同一错误仍在约 1 秒内出现。安装未成功，因此卸载验收 NOT_RUN。T15 要求全程断网，本机不能断网，否则会中断 standing 会话 |
 | OBS 上传 | NOT_RUN | 安装包尚未通过 QA 验收，且本轮禁止上传 |
 | 公开 v0.2.0 GitHub 源：Web 检查更新 | PASS（检查） | DSH `0.3.0-rc.5` 真实 Edge。来源 `github:YangAeronautics/Werden-Science#v0.2.0`，当前版本 `0.2.0`，检查后「已是最新版本」，未提供 0.3.0 |
 | 公开 v0.2.0 GitHub 源：Desktop 检查更新 | PASS（检查） | 真实 Desktop `0.3.0-rc.5`，profile `desktop`。同样显示已是最新版本。Desktop CDP 截图为黑屏，以 JSON/DOM 回执为准 |
 | 公开 0.2.0 npm 源：Web / Desktop 检查更新 | PASS（观察限制） | 两端均显示「当前为 npm 注册表安装；npm 发布通道尚未启用，暂不提供应用内更新」。这是已发布 0.2.0 更新器的已知限制，不是 0.3.0 候选更新器行为 |
-| 公开 Latest → 0.3.0 一键更新 | NOT_RUN | GitHub Latest 仍是 `v0.2.0`。检查 → 点击更新 → 重启必须等 `v0.3.0` 发布后才能做。全新安装不能代替本项 |
+| 公开 Latest → 0.3.0 一键更新 | NOT_RUN | GitHub Latest 仍是 `v0.2.0`。候选发现源只有公开 GitHub Releases，生产代码没有 API 覆盖。当前没有比已装公开版更新的合法 Release，发布前不能做检查 → 点击更新 → 重启。禁止为制造该路径而发布公开 Release。`v0.3.0` 发布后需复测：公开 v0.2.0 GitHub 源在 Web 与 Desktop 走完整更新；并在 npm 出现 0.3.0 后，确认 npm 安装的 0.3.0 能一键更新到后续 Release |
+| npm 0.3.0 一键更新 | PASS（代码） / EXTERNAL_REQUIRED（实装） | 候选更新器把 registry 安装视为可更新。真实 npm `@werden-science/dsh-science@0.3.0` 仍 404，无法做实装复测 |
 | npm forum / plugin-market 首次发布 | EXTERNAL_REQUIRED | 按指示推迟，不假装 26 包已发布 |
 | 公开文案 | NOT_RUN | 下方仅为草稿，等用户打磨后再发。未改官网 / 论坛 / 公告栏 |
 
@@ -286,7 +286,7 @@ H83 里有一句已经过时：它仍写“本仓 `packages/global/calc/package.
 
 **标题草稿：** Werden Science 0.3.0
 
-**摘要草稿：** 科研工作台 0.3.0 候选把锁步包升到 0.3.0，并把独立 calc 做成可安装 bundle。声明可加载的 DSH 范围为 `>=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1`。已验证范围仍是 Windows x64 上的 `0.3.0-rc.1`–`0.3.0-rc.5`。`0.4.0-rc.1`、`0.4.0-alpha.2`、`0.4.0-alpha.1` 可以加载，但尚未纳入已验证范围，界面会提示尚未验证。`0.4.0-alpha.3` 不在声明范围内。
+**摘要草稿：** 科研工作台 0.3.0 候选把锁步包升到 0.3.0，并把独立 calc 做成可安装 bundle。声明可加载的 DSH 范围为 `>=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1`。已验证范围是 Windows x64 上的 `0.3.0-rc.1`–`0.3.0-rc.5`、`0.4.0-alpha.1`、`0.4.0-alpha.2`、`0.4.0-rc.1`。`0.4.0-alpha.3` 不在声明范围内。
 
 **安装草稿（发布后才能使用）：**
 - GitHub：`dsh plugin --profile <实际profile> add github:YangAeronautics/Werden-Science#v0.3.0`
@@ -295,6 +295,5 @@ H83 里有一句已经过时：它仍写“本仓 `packages/global/calc/package.
 
 **已知限制草稿：**
 - 真实外部模型对话本轮未验收。
-- 脚本模型科研路径因冒烟脚本仍调用旧宿主 API 而未通过。
-- Windows 安装包已构建，尚未在 QA 账户验收，也未上传 OBS。
+- Windows 安装包已构建，但 QA 账户离线安装插件失败，也未上传 OBS。
 - 公开 Latest 到 0.3.0 的一键更新要等 Release 发布后复测。
