@@ -8,6 +8,21 @@ use WerdenScience\Theme\Api\UserAvatarFields;
 use WerdenScience\Theme\Avatar\DefaultAvatarDriver;
 use WerdenScience\Theme\Oidc\GuardServiceProvider;
 use WerdenScience\Theme\Oidc\OidcRegistrationGate;
+use WerdenScience\Theme\Wishes\Api\AdminStateController;
+use WerdenScience\Theme\Wishes\Api\ApproveWishController;
+use WerdenScience\Theme\Wishes\Api\CastVoteController;
+use WerdenScience\Theme\Wishes\Api\CreateProgressController;
+use WerdenScience\Theme\Wishes\Api\DeleteProgressController;
+use WerdenScience\Theme\Wishes\Api\ListProgressController;
+use WerdenScience\Theme\Wishes\Api\ListWishesController;
+use WerdenScience\Theme\Wishes\Api\MergeWishController;
+use WerdenScience\Theme\Wishes\Api\RejectWishController;
+use WerdenScience\Theme\Wishes\Api\RemoveVoteController;
+use WerdenScience\Theme\Wishes\Api\SubmitWishController;
+use WerdenScience\Theme\Wishes\Api\UnmergeWishController;
+use WerdenScience\Theme\Wishes\Api\UpdateProgressController;
+use WerdenScience\Theme\Wishes\Api\UpdateWishController;
+use WerdenScience\Theme\Wishes\WishServiceProvider;
 
 return [
     // v1.2.8（Chief W514）：OIDC 首次登录/注册时，若 IdP 邮箱已属于某个 Flarum 账号且未绑定当前
@@ -27,9 +42,37 @@ return [
             return $endpoint;
         }),
 
+    // v1.3.0（W722）：愿望清单 + 开发进度容器绑定（WishStore → DbWishStore，WishService）。
+    (new Extend\ServiceProvider())
+        ->register(WishServiceProvider::class),
+
+    // v1.3.0（W722）：论坛前端脚本仍只有 js/forum.js 一个入口（Flarum 2.1 的 Frontend::js 只能设一个文件）；
+    // 打包时把 extension/js/wishes-progress.js 追加到 js/forum.js 末尾（见 README「v1.3.0 打包」）。
     (new Extend\Frontend('forum'))
         ->css(__DIR__ . '/assets/forum.css')
+        ->css(__DIR__ . '/assets/wishes-progress.css')
         ->js(__DIR__ . '/js/forum.js'),
+
+    // v1.3.0（W722）：同源 /api/werden/... 自定义路由。认证、CSRF 校验与 actor 注入复用 Flarum API 中间件；
+    // 权限与输入校验在各 handler（WishService 负责业务规则）。所有写接口必须带 X-CSRF-Token。
+    (new Extend\Routes('api'))
+        // 公开只读 + 本人待审（登录时附带）
+        ->get('/werden/wishes', 'werden.wishes.index', ListWishesController::class)
+        ->get('/werden/progress', 'werden.progress.index', ListProgressController::class)
+        // 登录用户：提交愿望（每日 3 条由服务端校验）、投票 / 取消（每人每项一票）
+        ->post('/werden/wishes', 'werden.wishes.submit', SubmitWishController::class)
+        ->post('/werden/wishes/{id}/vote', 'werden.wishes.vote.cast', CastVoteController::class)
+        ->delete('/werden/wishes/{id}/vote', 'werden.wishes.vote.remove', RemoveVoteController::class)
+        // 管理员（werden.wishes.manage：admin 组 / 被授权组）
+        ->get('/werden/admin/state', 'werden.admin.state', AdminStateController::class)
+        ->post('/werden/admin/wishes/{id}/approve', 'werden.admin.wishes.approve', ApproveWishController::class)
+        ->post('/werden/admin/wishes/{id}/reject', 'werden.admin.wishes.reject', RejectWishController::class)
+        ->patch('/werden/admin/wishes/{id}', 'werden.admin.wishes.update', UpdateWishController::class)
+        ->post('/werden/admin/wishes/{id}/merge', 'werden.admin.wishes.merge', MergeWishController::class)
+        ->delete('/werden/admin/wishes/{id}/merge', 'werden.admin.wishes.unmerge', UnmergeWishController::class)
+        ->post('/werden/admin/progress', 'werden.admin.progress.create', CreateProgressController::class)
+        ->patch('/werden/admin/progress/{id}', 'werden.admin.progress.update', UpdateProgressController::class)
+        ->delete('/werden/admin/progress/{id}', 'werden.admin.progress.delete', DeleteProgressController::class),
 
     (new Extend\Theme())
         ->logo(__DIR__ . '/assets/logo-light.png')

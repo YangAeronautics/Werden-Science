@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="harness-csrf">
+  <title>Wishes / Progress frontend harness</title>
+  <link rel="stylesheet" href="/forum-tokens.css">
+  <link rel="stylesheet" href="/wishes-progress.css">
+  <style>
+    body { margin: 0; background: #fdfcf8; color: #1a2332; font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif; }
+    #fake-page { max-width: 760px; margin: 0 auto; padding: 130px 32px 60px; line-height: 1.9; }
+    #fake-page h1 { font-family: "Noto Serif SC", SimSun, serif; font-size: 26px; }
+    #fake-page .card { background: #fffdf9; border: 1px solid #e7e1d4; border-radius: 10px; padding: 16px 18px; margin: 14px 0; }
+  </style>
+</head>
+<body>
+  <main id="fake-page">
+    <h1>社区论坛（测试宿主页）</h1>
+    <p>这是用于验证正式前端脚本的宿主页，模拟 Flarum 提供的全局对象与同源接口。</p>
+    <div class="card"><strong>欢迎来到 Werden Science 社区</strong><p>发帖前请先读这三件事：把上下文写清楚、不要在公开贴贴敏感信息、用同一个科研账号登录。</p></div>
+    <div class="card"><strong>Windows 安装后 Desktop 插件页一直转圈</strong><p>已定位到代理设置问题，更新后恢复。</p></div>
+  </main>
+  <script>
+    window.flarum = { core: { app: { forum: { attribute: function (k) { return k === 'baseUrl' ? '' : ''; } }, session: { csrfToken: 'harness-csrf', user: {} } } } };
+  </script>
+  <script src="/wishes-progress.js"></script>
+</body>
+</html>

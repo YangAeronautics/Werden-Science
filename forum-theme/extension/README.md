@@ -1,6 +1,31 @@
 # werden-science/theme
 
-Werden Science 社区 Flarum 2.1 主题扩展「期刊目次」+ 默认头像 + OIDC 邮箱冲突守卫 + 仅 OIDC 建号闸门（**v1.2.8**）。
+Werden Science 社区 Flarum 2.1 主题扩展「期刊目次」+ 默认头像 + OIDC 邮箱冲突守卫 + 仅 OIDC 建号闸门 + **愿望清单 / 开发进度（v1.3.0）**。
+
+## v1.3.0（W722，2026-12-28）：愿望清单 + 开发进度
+
+沿用 v1.2.8 的主题、OIDC 守卫、建号闸门与默认头像；新增「愿望清单」（左侧）+「开发进度」（右侧）两个论坛内浮层。视觉与交互以 `deliverables/forum-wishes-progress-20261228/prototype/index.html`（W721 最终版）为准：两侧贴边签条、面板 z-index 700 浮在按钮之上并盖住按钮、桌面面板宽 `min(400px, 25vw)`、≤1023.98px 底部抽屉、紧凑愿望卡片（常规单卡 69px）、搜索/钉住/分组折叠/多色分段进度条与图例/树状父子。
+
+- **新增 PHP**：`src/Wishes/{WishRules,WishException,WishStore,DbWishStore,WishService,WishServiceProvider}.php`、`src/Wishes/Api/*Controller.php`（14 个 handler 继承 `WishesHandler`）。
+- **迁移**：`migrations/2026_12_28_000000_create_forum_wishes_tables.php`（`forum_wishes` / `forum_wish_votes`(PK wish_id+user_id) / `forum_progress_items`(parent_id 自引用、wish_id、position、seed_key)；全部 `hasTable` 幂等，down 逆序 drop）与 `migrations/2026_12_28_000001_seed_forum_wishes_progress_and_permission.php`（权限 `werden.wishes.manage` → admin 组 id 1；只种子用户明确给的 6 条进度节点：大类「UI美化（第一批）」+ 4 子项 = 计划开发，另 1 条「其他待开发问题：…」= 还没排期；以 `seed_key` 幂等；W712/W718 的其他占位草稿不上线。down 只删 `seed_key` 行与权限）。
+- **路由**（`Extend\Routes('api')`，同源 `/api/werden/...`，复用 Flarum 认证/CSRF/actor 中间件）：
+  - 公开只读：`GET /werden/wishes`（公开愿望 + 登录者自己的待审 `mine` + `meta.actor/today_count/day_limit`）、`GET /werden/progress`（全部节点 flat，按 position/id）。
+  - 登录：`POST /werden/wishes`（标题 2–40、说明 4–80；服务端按 Asia/Shanghai 自然日校验每日 ≤3 条；初始 pending）、`POST|DELETE /werden/wishes/{id}/vote`（幂等；公开且未合并的愿望；每人每项一票）。
+  - 管理员（`werden.wishes.manage` 或 `isAdmin()`）：`GET /werden/admin/state`、`POST /werden/admin/wishes/{id}/approve`、`POST /werden/admin/wishes/{id}/reject`（理由必填 ≤120）、`PATCH /werden/admin/wishes/{id}`（改状态并事务内联动进度项：planned/in_progress/shipped → 创建/更新关联进度项；observing/rejected → 移除关联进度项及其子项）、`POST|DELETE /werden/admin/wishes/{id}/merge`（`merged_into_id` 保留数据、公开查询过滤）、`POST /werden/admin/progress`、`PATCH /werden/admin/progress/{id}`、`DELETE /werden/admin/progress/{id}`（父子最多两级：父项必须顶级；有子项的大类不能移动；禁止自引用；删除大类级联子项；改状态时关联愿望状态同步 done→shipped / in_progress→in_progress / planned|unscheduled→planned；删除关联项时 in_progress/shipped 的愿望退回 planned）。
+  - 错误统一 `{ "error": "CODE", "message": "中文提示" }`；401 未登录、403 无管理权限、404 不存在/不可见、400 无效编号、422 业务校验（`DAILY_LIMIT`、`INVALID_TITLE`、`INVALID_DESCRIPTION`、`INVALID_REASON`、`INVALID_STATUS`、`INVALID_PARENT`、`PARENT_NOT_ALLOWED`、`INVALID_MERGE`、`PROGRESS_NOT_FOUND`）。
+- **前端**：样式 `assets/wishes-progress.css`（自原型移植，约 47 KB，全部 `#wp-root` 作用域，`Extend\Frontend('forum')->css()` 追加）；脚本 `js/wishes-progress.js`（原生 IIFE，数据走同源 `/api/werden/...`，写请求带 `X-CSRF-Token`，兼容 Flarum 2 的 `flarum.core.app.session.csrfToken`；含管理台三个标签页：待审核 / 愿望管理 / 开发进度条目）。`extend.php` 仍只调一次 `->css(forum.css)->css(wishes-progress.css)->js(js/forum.js)`。
+- **v1.3.0 打包（重要）**：Flarum 2.1 的 `Extend\Frontend::js()` 只有一个槽位，不能给 `wishes-progress.js` 再调一次 `->js()`（会覆盖 `js/forum.js`）。打包步骤：
+  1. 复制线上 v1.2.8 主题包为 `werden-science-theme-1.3.0`（保留 `assets/forum.css`、`assets/avatars/**`、`assets/logo-*.png`、`js/forum.js` = v1.2.8 direct-login）。
+  2. 用本目录 tracked 源覆盖：`composer.json`(1.3.0)、`extend.php`、`README.md`、`src/**`、`tests/**`、`migrations/**`、`js/wishes-progress.js`、`assets/wishes-progress.css`。
+  3. 生成单一 `js/forum.js` = 旧 `js/forum.js`（direct-login）`\n;\n` + `js/wishes-progress.js`；随后可从包中移除 `js/wishes-progress.js`（组合脚本已包含全部代码，`module.exports = { extend: [] }` 仍在文件中、位于前半段）。
+  4. 校验：`composer.json` version = 1.3.0；`js/forum.js` 同时含 `werden-login-intent` 与 `__werdenWishesBooted`；`assets/forum.css` 与 v1.2.8 逐字节一致。
+  - 仓库外已提供脚本：`deliverables/forum-wishes-progress-20261228/build-extension-1.3.0.mjs`（一键生成 `build/werden-science-theme-1.3.0/` 与 `package-build-1.3.0.json`），zip 用 `Compress-Archive` 生成 `dist/werden-science-theme-1.3.0.zip`。
+- **测试**：
+  - `php tests/verify-wishes.php`：独立 PHP（无需 Flarum/DB）：stub Flarum/PSR/Laminas + 内存 `WishStore`（含事务回滚），109 条断言覆盖规则、权限、提交/每日 3 条（含 Asia/Shanghai 日界）、待审私有、投票/取消幂等、审核/拒绝、状态↔进度联动、合并/取消合并、进度树（两级/防环/父项约束/级联删除/关联愿望回退）、DTO 形状与 HTTP handler 状态码。
+  - `node forum-theme/tools/verify-wishes-frontend.mjs`：无头 Chrome + `tests/frontend/harness.html` + mock `/api/werden`（同契约、校验 `X-CSRF-Token`）：31 条断言覆盖 boot/自动展开/面板 z-index 700 盖住按钮/宽 25vw/多色条与图例/树折叠/分组折叠/愿望卡片紧凑 69px/说明展开/投票 POST+DELETE/搜索/提交/游客只读/管理台批准与进度树新增/手机抽屉。
+  - 原有 `verify-oidc-email-guard.php`、`verify-oidc-registration-gate.php` 保持 ALL PASS；`verify-default-avatars.php` 需在含 `assets/avatars/**` 的打包目录运行。
+- **回滚**：重装 `werden-science-theme-1.2.8.zip` + `cache:clear` + `assets:publish`。新表与种子数据可保留（旧版不读取）；如需彻底回滚数据库，执行迁移 down（先删 `seed_key` 行与权限，再 drop 三张表——会丢失愿望/进度数据，须先备份）。
+- 其余 v1.2.8 说明如下（历史记录保留）。
 
 > v1.2.8 基线 = 线上 v1.2.6 的 CSS/JS（只走科研账号；登录/回复/发起讨论直跳 Keycloak；注册入口隐藏），仅新增 PHP（守卫 + 方案 B 建号闸门）。v1.2.7（本地注册/本地登录）已按用户 2026-12-26 23:37 决定弃用，不再进入线上。
 
