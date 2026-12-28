@@ -258,12 +258,15 @@ H83 里有一句已经过时：它仍写“本仓 `packages/global/calc/package.
 | 锁步版本 0.3.0 | PASS | 根与公开包已 bump。calc 作为独立 0.3.0 bundle，不复用已发布 npm `0.2.0` |
 | 应用内更新 npm + GitHub 路径 | PASS（代码） | `a7fe6df2`。旧版从公开 `v0.2.0` 原地更新仍 NOT_RUN：尚无更新的 Next/Stable Release |
 | `3e8f0aeb` 完整 gate | PASS | 替换工人在干净 `3e8f0aeb` 上跑通六道门禁，exit 0，2026-12-29 02:09 北京时间。该结果不覆盖其后的兼容范围改动 |
-| 声明范围扩到可复测的 0.4 预览 | IN_PROGRESS | 候选声明改为 `>=0.3.0-rc.1 <0.4.0-alpha.3 \|\| >=0.4.0-rc.1 <=0.4.0-rc.1`。`0.4.0-alpha.3` 因官方 Desktop 安装包 404 留在范围外。verified 仍为 rc.1–rc.5 |
-| 0.4.0-rc.1 / alpha.1 / alpha.2 无豁免复测 | NOT_RUN | 旧候选只能靠精确版本豁免加载。扩大声明范围并重打包后，必须用真实 Edge 与真实 Desktop 再测 |
+| `03292e04` 完整 gate | PASS | 干净树、`TZ=UTC`、Node 24.24.0。六道门禁全部 PASS，pipeline 554091ms，exit 0。结束约 2026-12-29 02:30 北京时间 |
+| 声明范围扩到可复测的 0.4 预览 | PASS | 候选声明改为 `>=0.3.0-rc.1 <0.4.0-alpha.3 \|\| >=0.4.0-rc.1 <=0.4.0-rc.1`。`0.4.0-alpha.3` 因官方 Desktop 安装包 404 留在范围外。verified 仍为 rc.1–rc.5 |
+| pack / 预构建 D | PASS | `GITHUB_SHA=03292e04aee2ab685e676c5179b685603c5a5c32`。26 tarball，verify-dir 28 文件。manifest SHA256 `73cc4107b042b6857129e9c176b065836b0fd8e147814ab5aa3d9cab847afa7f`。calc tarball 为 0.3.0 bundle，含 `dsh.bundle.patch`、`cordis.patch.yml` 与 `lib/`。本地 D `25646e759537344b15657f54ffb7c5316db1dfe4`，12803 文件，未推送 |
+| 0.4.0-rc.1 / alpha.1 / alpha.2 无豁免复测 | PASS（冒烟） | 新 D 树、全新隔离 home、无豁免。真实 Edge 与真实 Desktop 打开工作台引导层。不是完整 Stable 验收 |
+| 0.4.0-alpha.3 Web 无豁免安装 | FAIL（预期拒绝） | `dsh plugin add` 退出 1：`engines.dsh` 不含 `0.4.0-alpha.3`。未申请豁免 |
 | 0.4.0-alpha.3 Desktop | NOT_RUN | 官方安装包与 GitHub Release 均无可用 Desktop 资产 |
-| rc.5→rc.1 Web / Desktop 冒烟 | PASS（冒烟） | 真实 Edge 与真实 Desktop 打开工作台，无豁免。不是完整 Stable 验收 |
-| 五条安装路径 | NOT_RUN | Web CLI / Web 提示词 / Desktop CLI / Desktop 提示词 / Windows 安装包。安装包不得在本开发机运行 |
-| 旧版应用内更新 | NOT_RUN | 需要已发布的新 Next 或 Stable |
-| Windows 安装包 / OBS | NOT_RUN / EXTERNAL_REQUIRED | 本机不运行 Werden 安装包；本 Agent 不能 dispatch OBS |
+| rc.5→rc.1 Web / Desktop 无豁免冒烟 | PASS（冒烟） | 新 D 树上真实 Edge 与真实 Desktop 打开工作台。不是完整 Stable 验收 |
+| 五条安装路径 | NOT_RUN | 本地 D 树的 Web/Desktop CLI 加载已在兼容冒烟中做过。公开 0.3.0 尚未发布，Web/Desktop 提示词不能按已发布版本验收。Windows 安装包源码不在本候选树，且不得在本开发机运行 |
+| 旧版应用内更新 | NOT_RUN | GitHub Latest 仍是 `v0.2.0`，没有更新的 Next/Stable Release |
+| Windows 安装包 / OBS | NOT_RUN / EXTERNAL_REQUIRED | 本候选树没有 NSIS 安装包源。本机不运行 Werden 安装包；本 Agent 不能 dispatch OBS |
 | npm forum / plugin-market 首次发布 | EXTERNAL_REQUIRED | 按指示推迟，不假装 26 包已发布 |
 | 公开文案 | NOT_RUN | 只起草，等用户打磨后再发 |
