@@ -21,6 +21,7 @@ param(
   [Parameter(Mandatory = $true)][string]$DshInstaller,
   [Parameter(Mandatory = $true)][string]$ReleaseDir,
   [Parameter(Mandatory = $true)][string]$PnpmStore,
+  [Parameter(Mandatory = $true)][string]$PnpmCache,
   [Parameter(Mandatory = $true)][string]$DshLicense,
   [Parameter(Mandatory = $true)][string]$ThirdPartyLicenses,
   [Parameter(Mandatory = $true)][string]$NsisLicense,
@@ -57,9 +58,26 @@ if (-not (Test-WerdenVersionInRange -Version $pins.dsh.version -Range ([string]$
 }
 Write-Host "[PASS] $(@($release.packages).Count) plugin tarballs match SHA256SUMS; DSH $($pins.dsh.version) is in $($release.dsh)"
 
-# 3. Offline pnpm store must exist and be non-empty (T15 decides whether it is sufficient; see installer README).
+# 3. Offline pnpm store and metadata cache must exist. --offline resolves ranges from the cache, not the store.
 if (-not (Test-Path -LiteralPath $PnpmStore -PathType Container) -or @(Get-ChildItem -LiteralPath $PnpmStore -Recurse -File).Count -eq 0) {
   Fail "offline pnpm store is missing or empty: $PnpmStore"
+}
+if (-not (Test-Path -LiteralPath $PnpmCache -PathType Container) -or @(Get-ChildItem -LiteralPath $PnpmCache -Recurse -File).Count -eq 0) {
+  Fail "offline pnpm metadata cache is missing or empty: $PnpmCache"
+}
+$schemasteryMeta = Get-ChildItem -LiteralPath $PnpmCache -Recurse -File -ErrorAction SilentlyContinue |
+  Where-Object { $_.Name -like '*schemastery.jsonl' }
+if (-not $schemasteryMeta) {
+  Fail "offline pnpm metadata cache is missing @deepseek-ai/schemastery: $PnpmCache"
+}
+foreach ($pkg in @($release.packages)) {
+  $parts = ([string]$pkg.name).Split('/')
+  $metaName = $parts[-1] + '.jsonl'
+  $meta = Get-ChildItem -LiteralPath $PnpmCache -Recurse -File -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -eq $metaName -and $_.Directory.Name -eq $parts[0] }
+  if (-not $meta) {
+    Fail "offline pnpm metadata cache is missing $($pkg.name): $PnpmCache"
+  }
 }
 
 # 4. Licenses: every one present and non-empty, or the build fails (design v2 §5).
@@ -80,7 +98,7 @@ $noticeParts = @(
 )
 
 # 5. Stage.
-$dirs = 'dsh', 'plugins', 'pnpm-store', 'scripts', 'licenses'
+$dirs = 'dsh', 'plugins', 'pnpm-store', 'pnpm-cache', 'scripts', 'licenses'
 foreach ($d in $dirs) { [void](New-Item -ItemType Directory -Force -Path (Join-Path $OutDir $d)) }
 Copy-Item -LiteralPath $DshInstaller -Destination (Join-Path $OutDir 'dsh')
 foreach ($name in @($release.packages | ForEach-Object { $_.tarball }) + 'SHA256SUMS', 'release-manifest.json') {
@@ -105,7 +123,11 @@ foreach ($top in Get-ChildItem -LiteralPath $storeRoot -Force) {
     }
   } else { Copy-Item -LiteralPath $top.FullName -Destination $storeOut }
 }
-foreach ($s in 'WerdenInstaller.psm1', 'Install-WerdenScience.ps1', 'Uninstall-WerdenScience.ps1') {
+$cacheOut = Join-Path $OutDir 'pnpm-cache'
+foreach ($child in Get-ChildItem -LiteralPath $PnpmCache -Force) {
+  Copy-Item -LiteralPath $child.FullName -Destination $cacheOut -Recurse
+}
+foreach ($s in 'WerdenInstaller.psm1', 'Install-WerdenScience.ps1', 'Uninstall-WerdenScience.ps1', 'Clear-WerdenPayloadLinks.ps1') {
   Copy-Item -LiteralPath (Join-Path $PSScriptRoot "..\scripts\$s") -Destination (Join-Path $OutDir 'scripts')
 }
 Copy-Item -LiteralPath $PinsPath -Destination (Join-Path $OutDir 'pins.json')

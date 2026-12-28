@@ -141,7 +141,7 @@ jobs:
           # Strip model/service credentials from this step (team rule; nothing here needs them).
           Get-ChildItem env: | Where-Object { $_.Name -match '^(ANTHROPIC|OPENAI|DEEPSEEK|GEMINI|OPENROUTER|MINERU|VISION|WERDEN_LLM)' } | ForEach-Object { Remove-Item "env:$($_.Name)" }
           npm install -g pnpm@10.28.2
-          $w = 'C:\wi'; New-Item -ItemType Directory -Force "$w\proj", "$w\store" | Out-Null
+          $w = 'C:\wi'; New-Item -ItemType Directory -Force "$w\proj", "$w\store", "$w\cache" | Out-Null
           $m = Get-Content "$w\rel\release-manifest.json" -Raw | ConvertFrom-Json
           $ov = [ordered]@{}; foreach ($pk in $m.packages) { $ov[$pk.name] = "file:../rel/$($pk.tarball)" }
           [ordered]@{ name = 'werden-offline-store-builder'; private = $true; version = '0.0.0'
@@ -151,9 +151,11 @@ jobs:
           'packages: []' | Set-Content "$w\proj\pnpm-workspace.yaml" -Encoding ascii
           Push-Location "$w\proj"
           $env:CI = 'true'
-          pnpm install --ignore-scripts --store-dir "$w\store" --package-import-method copy
+          pnpm install --ignore-scripts --store-dir "$w\store" --cache-dir "$w\cache" --package-import-method copy
           if ($LASTEXITCODE -ne 0) { throw "pnpm install exit $LASTEXITCODE" }
           Pop-Location
+          node installer\windows\build\Seed-OfflinePnpmMetadata.mjs "$w\rel" "$w\cache"
+          if ($LASTEXITCODE -ne 0) { throw "offline metadata seed exit $LASTEXITCODE" }
           # Third-party license list from the store closure plus the verified canvas supplement.
           node installer\windows\build\gen-third-party.cjs "$w\proj\pnpm-lock.yaml" "$w\store" "$w\THIRD-PARTY-LICENSES.txt"
           $sup = 'scripts\github-bundle-license-supplements\napi-rs-canvas-win32-x64-msvc-0.1.100-LICENSE.txt'
@@ -164,7 +166,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $w = 'C:\wi'; $pins = Get-Content installer\windows\pins.json -Raw | ConvertFrom-Json
-          .\installer\windows\build\New-InstallerPayload.ps1 -DshInstaller "$w\dsh\$($pins.dsh.file)" -ReleaseDir "$w\rel" -PnpmStore "$w\store" `
+          .\installer\windows\build\New-InstallerPayload.ps1 -DshInstaller "$w\dsh\$($pins.dsh.file)" -ReleaseDir "$w\rel" -PnpmStore "$w\store" -PnpmCache "$w\cache" `
             -DshLicense "$w\LICENSE-DeepSeekHarness.txt" -ThirdPartyLicenses "$w\THIRD-PARTY-LICENSES.txt" -NsisLicense $env:NSIS_COPYING -OutDir "$w\payload"
           Push-Location installer\windows\nsis
           & $env:MAKENSIS /V3 "/DPRODUCT_VERSION=$env:PLUGIN_VERSION" "/DPAYLOAD_DIR=$w\payload" "/DOUTFILE=$w\WerdenScienceSetup-$env:PLUGIN_VERSION.exe" WerdenScienceSetup.nsi

@@ -302,6 +302,16 @@ Describe 'version decisions (design v2 §2.2)' {
     Test-WerdenVersionInRange '0.2.9' $r | Should Be $false
     { Test-WerdenVersionInRange '0.3.0' '^0.3.0' } | Should Throw
   }
+  It 'evaluates a bounded engines.dsh union and rejects unbounded OR' {
+    $r = '>=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1'
+    Test-WerdenVersionInRange '0.3.0-rc.5' $r | Should Be $true
+    Test-WerdenVersionInRange '0.4.0-alpha.1' $r | Should Be $true
+    Test-WerdenVersionInRange '0.4.0-alpha.2' $r | Should Be $true
+    Test-WerdenVersionInRange '0.4.0-rc.1' $r | Should Be $true
+    Test-WerdenVersionInRange '0.4.0-alpha.3' $r | Should Be $false
+    Test-WerdenVersionInRange '0.4.0' $r | Should Be $false
+    { Test-WerdenVersionInRange '0.3.0-rc.5' '>=0.3.0-rc.1 || >=0.4.0-rc.1 <=0.4.0-rc.1' } | Should Throw
+  }
   It 'chooses the Desktop action without ever downgrading' {
     $r = '>=0.3.0-rc.1 <0.4.0-0'
     Get-WerdenDesktopAction -InstalledVersion $null -BundledVersion '0.3.0-rc.5' -SupportedRange $r | Should Be 'Install'
@@ -314,8 +324,9 @@ Describe 'version decisions (design v2 §2.2)' {
     Get-WerdenPluginAction -InstalledVersion $null -BundledVersion '0.2.1' | Should Be 'Install'
     Get-WerdenPluginAction -InstalledVersion '0.2.1' -BundledVersion '0.2.1' | Should Be 'Skip'
     Get-WerdenPluginAction -InstalledVersion '0.2.0' -BundledVersion '0.2.1' | Should Be 'Upgrade'
-    (Get-WerdenPluginAddArguments -EntryTarball 'C:\p\a.tgz' -StoreDir 'C:\p\store') -join ' ' | Should Be 'plugin --profile desktop add C:\p\a.tgz --offline --store-dir C:\p\store'
+    (Get-WerdenPluginAddArguments -EntryTarball 'C:\p\a.tgz' -StoreDir 'C:\p\store' -CacheDir 'C:\p\cache') -join ' ' | Should Be 'plugin --profile desktop add C:\p\a.tgz --offline --store-dir C:\p\store --cache-dir C:\p\cache'
     (Get-WerdenPluginRemoveArguments) -join ' ' | Should Be 'plugin --profile desktop remove @werden-science/dsh-science'
+    (Get-WerdenPluginRemoveArguments -StoreDir 'C:\p\store' -CacheDir 'C:\p\cache') -join ' ' | Should Be 'plugin --profile desktop remove @werden-science/dsh-science --store-dir C:\p\store --cache-dir C:\p\cache'
   }
 }
 
@@ -412,6 +423,67 @@ Describe 'run log (design v2 §6.1)' {
     $root = New-TestRoot
     try { { New-WerdenRunLog -Kind install -RunId '..\x' -LogDir $root } | Should Throw }
     finally { Remove-Item -Recurse -Force $root }
+  }
+}
+
+Describe 'offline cache and persisted store (payload cleanup must not break install or uninstall)' {
+  It 'requires --cache-dir on offline plugin add' {
+    (Get-WerdenPluginAddArguments -EntryTarball 'C:\p\a.tgz' -StoreDir 'C:\p\store' -CacheDir 'C:\p\cache') -join ' ' |
+      Should Match '--offline --store-dir C:\\p\\store --cache-dir C:\\p\\cache'
+  }
+  It 'publishes payload store and cache to a persistent offline directory' {
+    $root = New-TestRoot
+    try {
+      $payload = Join-Path $root 'payload'
+      $local = Join-Path $root 'local'
+      Write-Bytes (Join-Path $payload 'pnpm-store\v11\index.txt') ([Text.Encoding]::ASCII.GetBytes('store'))
+      Write-Bytes (Join-Path $payload 'pnpm-cache\v12\metadata\https%3A+registry.npmjs.org\@deepseek-ai\schemastery.jsonl') ([Text.Encoding]::ASCII.GetBytes('meta'))
+      $paths = Publish-WerdenOfflineStore -PayloadRoot $payload -LocalAppData $local
+      (Test-Path (Join-Path $paths.StoreDir 'v11\index.txt')) | Should Be $true
+      (Test-Path (Join-Path $paths.CacheDir 'v12\metadata\https%3A+registry.npmjs.org\@deepseek-ai\schemastery.jsonl')) | Should Be $true
+      Remove-Item -LiteralPath $payload -Recurse -Force
+      (Test-Path (Join-Path $paths.StoreDir 'v11\index.txt')) | Should Be $true
+      (Test-Path (Join-Path $paths.CacheDir 'v12\metadata\https%3A+registry.npmjs.org\@deepseek-ai\schemastery.jsonl')) | Should Be $true
+    } finally { Remove-Item -Recurse -Force $root }
+  }
+  It 'uninstalls against the persisted store and cache, then deletes them' {
+    (Get-WerdenPluginRemoveArguments -StoreDir 'C:\offline\pnpm-store' -CacheDir 'C:\offline\pnpm-cache') -join ' ' |
+      Should Be 'plugin --profile desktop remove @werden-science/dsh-science --store-dir C:\offline\pnpm-store --cache-dir C:\offline\pnpm-cache'
+    $root = New-TestRoot
+    try {
+      $offline = Join-Path $root 'WerdenScience\Installer\offline'
+      Write-Bytes (Join-Path $offline 'pnpm-store\v11\index.txt') ([Text.Encoding]::ASCII.GetBytes('store'))
+      Write-Bytes (Join-Path $offline 'pnpm-cache\v12\metadata\pkg.jsonl') ([Text.Encoding]::ASCII.GetBytes('meta'))
+      Remove-WerdenOfflineStore -LocalAppData $root
+      (Test-Path (Join-Path $root 'WerdenScience\Installer\offline')) | Should Be $false
+    } finally { Remove-Item -Recurse -Force $root }
+  }
+}
+
+Describe 'payload reparse points (NSIS RMDir /r follows directory symlinks)' {
+  It 'unlinks a store project symlink without deleting the profile target' {
+    $root = New-TestRoot
+    try {
+      $profile = Join-Path $root 'profile'
+      $projects = Join-Path $root 'payload\pnpm-store\v11\projects'
+      [void](New-Item -ItemType Directory -Force -Path $profile, $projects)
+      $marker = Join-Path $profile 'package.json'
+      [IO.File]::WriteAllText($marker, '{"keep":true}')
+      $link = Join-Path $projects 'deadbeef'
+      cmd /c "mklink /D `"$link`" `"$profile`"" | Out-Null
+      if (-not (Test-Path -LiteralPath $link)) { cmd /c "mklink /J `"$link`" `"$profile`"" | Out-Null }
+      (Test-Path -LiteralPath $link) | Should Be $true
+      $removed = Remove-WerdenReparsePoints -Root (Join-Path $root 'payload')
+      $removed | Should BeGreaterThan 0
+      (Test-Path -LiteralPath $link) | Should Be $false
+      (Test-Path -LiteralPath $marker) | Should Be $true
+      ([IO.File]::ReadAllText($marker)) | Should Be '{"keep":true}'
+    } finally {
+      if (Test-Path -LiteralPath $root) {
+        [void](Remove-WerdenReparsePoints -Root $root)
+        Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+      }
+    }
   }
 }
 

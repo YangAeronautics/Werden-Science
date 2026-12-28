@@ -11,7 +11,7 @@
 
 ## 准备（联网机器上完成，然后拷进 QA 账户）
 
-1. 研发提供一个 payload 目录：`dsh\` 下是官方 rc.5 installer，`plugins\` 下是 24 个 tgz 加 `SHA256SUMS`，另有 `pnpm-store\`（离线 store）。
+1. 研发提供一个 payload 目录：`dsh\` 下是官方 rc.5 installer，`plugins\` 下是 24 个 tgz 加 `SHA256SUMS`，另有 `pnpm-store\`（离线 store）和 `pnpm-cache\`（离线 registry metadata）。
 2. 在 `werden-qa-01` 中：先装好 rc.5 Desktop，首启一次后完全退出，确认 `%USERPROFILE%\.dsh\profiles\desktop\package.json` 已生成。
 3. **断网**：拔网线或禁用网卡，并记录 `Test-NetConnection registry.npmjs.org -Port 443` 失败的输出。
 
@@ -20,7 +20,7 @@
 | # | 操作 | 记录 | 通过标准 |
 |---|---|---|---|
 | S0 | 查看 rc.5 自带 pnpm 的版本：`resources\runtime\primary-runtime\dependencies\pnpm\package.json` | 版本号 | — |
-| S1 | `"<Desktop>\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "<payload>\plugins\werden-science-dsh-science-0.2.0.tgz" --offline --store-dir "<payload>\pnpm-store"` | 完整 stdout/stderr、退出码、耗时 | 退出码 0 |
+| S1 | `"<Desktop>\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "<payload>\plugins\werden-science-dsh-science-0.2.0.tgz" --offline --store-dir "%LOCALAPPDATA%\WerdenScience\Installer\offline\pnpm-store" --cache-dir "%LOCALAPPDATA%\WerdenScience\Installer\offline\pnpm-cache"` | 完整 stdout/stderr、退出码、耗时 | 退出码 0 |
 | S2 | 若 S1 因内部包（`@werden-science/dsh-*@0.2.0`）解析失败：在 profile 的 `package.json` 里加 `pnpm.overrides`，把 23 个内部包指向 `file:<payload>\plugins\<tgz>`，再重跑 S1 | 改动的 diff、输出 | 退出码 0 |
 | S3 | 检查 `profiles\desktop\node_modules\@werden-science\dsh-science\package.json` 的版本，以及 `node_modules` 中第三方依赖是否齐全（`pdfjs-dist`、`react`、`openid-client`） | 列表 | 版本 0.2.0，依赖齐全 |
 | S4 | 启动 Desktop，确认左下角「科研工作台」入口出现，并且能进入 | 截图 | 能进入 |

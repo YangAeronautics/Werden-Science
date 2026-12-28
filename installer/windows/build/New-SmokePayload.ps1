@@ -16,7 +16,7 @@ $ErrorActionPreference = 'Stop'
 if (-not $RepoRoot) { $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path }
 $win = Join-Path $RepoRoot 'installer\windows'
 if (Test-Path -LiteralPath $OutDir) { Remove-Item -LiteralPath $OutDir -Recurse -Force }
-foreach ($d in 'dsh', 'plugins', 'pnpm-store\v10', 'scripts', 'licenses') { [void](New-Item -ItemType Directory -Force -Path (Join-Path $OutDir $d)) }
+foreach ($d in 'dsh', 'plugins', 'pnpm-store\v10', 'pnpm-cache\v12\metadata', 'scripts', 'licenses') { [void](New-Item -ItemType Directory -Force -Path (Join-Path $OutDir $d)) }
 $pins = Get-Content -LiteralPath (Join-Path $win 'pins.json') -Raw | ConvertFrom-Json
 [IO.File]::WriteAllBytes((Join-Path $OutDir ("dsh\" + $pins.dsh.file)), [byte[]](1..255))
 $tgz = Join-Path $OutDir 'plugins\werden-science-dsh-science-0.0.0-test.tgz'
@@ -24,6 +24,7 @@ $tgz = Join-Path $OutDir 'plugins\werden-science-dsh-science-0.0.0-test.tgz'
 Set-Content -LiteralPath (Join-Path $OutDir 'plugins\SHA256SUMS') -Value ('{0}  {1}' -f (Get-FileHash -LiteralPath $tgz -Algorithm SHA256).Hash.ToLowerInvariant(), (Split-Path -Leaf $tgz))
 Set-Content -LiteralPath (Join-Path $OutDir 'plugins\release-manifest.json') -Value '{"version":"0.0.0-test","dsh":">=0.3.0-rc.1 <0.4.0-0","packages":[{"name":"@werden-science/dsh-science","tarball":"werden-science-dsh-science-0.0.0-test.tgz"}]}'
 Set-Content -LiteralPath (Join-Path $OutDir 'pnpm-store\v10\placeholder.txt') -Value 'synthetic store'
+Set-Content -LiteralPath (Join-Path $OutDir 'pnpm-cache\v12\metadata\placeholder.jsonl') -Value 'synthetic cache'
 Copy-Item -Path (Join-Path $win 'scripts\*') -Destination (Join-Path $OutDir 'scripts')
 Copy-Item -LiteralPath (Join-Path $RepoRoot 'LICENSE') -Destination (Join-Path $OutDir 'licenses\LICENSE-WerdenScience.txt')
 Copy-Item -LiteralPath $NsisLicense -Destination (Join-Path $OutDir 'licenses\LICENSE-NSIS.txt')

@@ -115,12 +115,16 @@ try {
 
   if ($pluginAction -ne 'Skip') {
     $entry = Join-Path $PayloadRoot ("plugins\werden-science-dsh-science-{0}.tgz" -f $release.version)
-    $store = Join-Path $PayloadRoot 'pnpm-store'
     $snapshotDir = Join-Path (Get-WerdenInstallerRoot) ("snapshots\" + $RunId)
     $saved = Save-WerdenProfileSnapshot -ProfileDir $profileDir -SnapshotDir $snapshotDir
     try {
       Invoke-WerdenStep -Log $log -Name 'plugin-add' -Action {
-        $r = Invoke-WerdenDesktopCli -CliPath $paths.Cli -Arguments (Get-WerdenPluginAddArguments -EntryTarball $entry -StoreDir $store) -DshHome $dshHomeResolved -Log $log
+        $offline = Publish-WerdenOfflineStore -PayloadRoot $PayloadRoot
+        if (-not (Test-Path -LiteralPath $offline.CacheDir -PathType Container)) {
+          throw (New-WerdenError -CodeName 'PluginInstallFailed' -Message "离线 pnpm 元数据缓存缺失：$($offline.CacheDir)")
+        }
+        Write-WerdenLog -Log $log -Message "offline: store=$($offline.StoreDir) cache=$($offline.CacheDir)"
+        $r = Invoke-WerdenDesktopCli -CliPath $paths.Cli -Arguments (Get-WerdenPluginAddArguments -EntryTarball $entry -StoreDir $offline.StoreDir -CacheDir $offline.CacheDir) -DshHome $dshHomeResolved -Log $log
         if ($r.ExitCode -ne 0) { throw (New-WerdenError -CodeName 'PluginInstallFailed' -Message "插件安装命令退出码 $($r.ExitCode)") }
       }
       Invoke-WerdenStep -Log $log -Name 'plugin-verify' -Action {
@@ -168,6 +172,12 @@ try {
     Write-WerdenLog -Log $log -Message ("unexpected: {0}" -f $_.Exception.ToString())
   }
 } finally {
+  try {
+    $unlinked = Remove-WerdenReparsePoints -Root $PayloadRoot
+    if ($log) { Write-WerdenLog -Log $log -Message "payload: unlinked $unlinked reparse point(s) before cleanup" }
+  } catch {
+    if ($log) { Write-WerdenLog -Log $log -Message ("payload: reparse unlink failed: {0}" -f $_.Exception.Message) }
+  }
   Complete-WerdenRunLog -Log $log -ExitCode $exit
   if ($lock) { Exit-WerdenRunLock -LockPath $lock -RunId $RunId }
 }

@@ -36,7 +36,13 @@ try {
         if ($running) { throw (New-WerdenError -CodeName 'DesktopNotExited' -Message '请先完全退出 DeepSeek Harness 后重试卸载') }
       }
       Invoke-WerdenStep -Log $log -Name 'plugin-remove' -Action {
-        $r = Invoke-WerdenDesktopCli -CliPath $paths.Cli -Arguments (Get-WerdenPluginRemoveArguments) -DshHome $dshHomeResolved -Log $log
+        $offline = Get-WerdenOfflineStorePaths
+        $removeArgs = if ((Test-Path -LiteralPath $offline.StoreDir -PathType Container) -and (Test-Path -LiteralPath $offline.CacheDir -PathType Container)) {
+          Get-WerdenPluginRemoveArguments -StoreDir $offline.StoreDir -CacheDir $offline.CacheDir
+        } else {
+          Get-WerdenPluginRemoveArguments
+        }
+        $r = Invoke-WerdenDesktopCli -CliPath $paths.Cli -Arguments $removeArgs -DshHome $dshHomeResolved -Log $log
         if ($r.ExitCode -ne 0) { throw (New-WerdenError -CodeName 'PluginInstallFailed' -Message "插件移除命令退出码 $($r.ExitCode)") }
       }
     } else {
@@ -50,6 +56,8 @@ try {
     $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\WerdenScience'
     if (Test-Path -LiteralPath $key) { Remove-Item -LiteralPath $key -Recurse -Force }
   }
+
+  Remove-WerdenOfflineStore
 
   $exit = Get-WerdenExitCode -Name 'Success'
 } catch {

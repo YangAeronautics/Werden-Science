@@ -436,20 +436,44 @@ function Compare-WerdenSemVer {
   return [Math]::Sign($x.Pre.Count - $y.Pre.Count)
 }
 
-# Supported range comes from the plugin's engines.dsh, e.g. ">=0.3.0-rc.1 <0.4.0-0". Only >=, >, <=, < and = are accepted.
+# Supported range comes from the plugin's engines.dsh.
+# Accepts a single conjunction such as ">=0.3.0-rc.1 <0.4.0-0", or a bounded union
+# such as ">=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1".
+# Only >=, >, <=, < and = are accepted. Unbounded OR is rejected by requiring every
+# union arm to contain both a lower and an upper bound.
 function Test-WerdenVersionInRange {
   param([Parameter(Mandatory = $true)][string]$Version, [Parameter(Mandatory = $true)][string]$Range)
-  $clauses = @($Range.Trim() -split '\s+' | Where-Object { $_ })
-  if ($clauses.Count -eq 0) { throw "Empty range" }
-  foreach ($c in $clauses) {
-    $m = [regex]::Match($c, '^(?<op>>=|<=|>|<|=)?(?<v>v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.\-]+)?)$')
-    if (-not $m.Success) { throw "Unsupported range clause: $c" }
-    $op = if ($m.Groups['op'].Success -and $m.Groups['op'].Value) { $m.Groups['op'].Value } else { '=' }
-    $cmp = Compare-WerdenSemVer -A $Version -B $m.Groups['v'].Value
-    $ok = switch ($op) { '>=' { $cmp -ge 0 } '>' { $cmp -gt 0 } '<=' { $cmp -le 0 } '<' { $cmp -lt 0 } '=' { $cmp -eq 0 } }
-    if (-not $ok) { return $false }
+  $trimmed = $Range.Trim()
+  if (-not $trimmed) { throw "Empty range" }
+  $arms = @($trimmed -split '\s*\|\|\s*' | Where-Object { $_ })
+  if ($arms.Count -eq 0) { throw "Empty range" }
+  if ($arms.Count -gt 1) {
+    foreach ($arm in $arms) {
+      $armClauses = @($arm.Trim() -split '\s+' | Where-Object { $_ })
+      $hasLower = $false
+      $hasUpper = $false
+      foreach ($c in $armClauses) {
+        if ($c -match '^(>=|>)') { $hasLower = $true }
+        if ($c -match '^(<=|<)') { $hasUpper = $true }
+      }
+      if (-not $hasLower -or -not $hasUpper) { throw "Unbounded union arm: $arm" }
+    }
   }
-  return $true
+  foreach ($arm in $arms) {
+    $clauses = @($arm.Trim() -split '\s+' | Where-Object { $_ })
+    if ($clauses.Count -eq 0) { throw "Empty range" }
+    $armOk = $true
+    foreach ($c in $clauses) {
+      $m = [regex]::Match($c, '^(?<op>>=|<=|>|<|=)?(?<v>v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.\-]+)?)$')
+      if (-not $m.Success) { throw "Unsupported range clause: $c" }
+      $op = if ($m.Groups['op'].Success -and $m.Groups['op'].Value) { $m.Groups['op'].Value } else { '=' }
+      $cmp = Compare-WerdenSemVer -A $Version -B $m.Groups['v'].Value
+      $ok = switch ($op) { '>=' { $cmp -ge 0 } '>' { $cmp -gt 0 } '<=' { $cmp -le 0 } '<' { $cmp -lt 0 } '=' { $cmp -eq 0 } }
+      if (-not $ok) { $armOk = $false; break }
+    }
+    if ($armOk) { return $true }
+  }
+  return $false
 }
 
 # Returns one of: Install (no Desktop), Keep (installed version usable), Upgrade (older than bundled), TooNew (above range).
@@ -572,14 +596,76 @@ function Get-WerdenPluginAddArguments {
   param(
     [Parameter(Mandatory = $true)][string]$EntryTarball,
     [Parameter(Mandatory = $true)][string]$StoreDir,
+    [Parameter(Mandatory = $true)][string]$CacheDir,
     [string]$Profile = 'desktop'
   )
-  return @('plugin', '--profile', $Profile, 'add', $EntryTarball, '--offline', '--store-dir', $StoreDir)
+  # pnpm --offline resolves version ranges from the metadata cache, not from the content store.
+  return @('plugin', '--profile', $Profile, 'add', $EntryTarball, '--offline', '--store-dir', $StoreDir, '--cache-dir', $CacheDir)
 }
 
 function Get-WerdenPluginRemoveArguments {
-  param([string]$PackageName = '@werden-science/dsh-science', [string]$Profile = 'desktop')
-  return @('plugin', '--profile', $Profile, 'remove', $PackageName)
+  param(
+    [string]$PackageName = '@werden-science/dsh-science',
+    [string]$Profile = 'desktop',
+    [string]$StoreDir,
+    [string]$CacheDir
+  )
+  $removeArgs = @('plugin', '--profile', $Profile, 'remove', $PackageName)
+  if (-not [string]::IsNullOrWhiteSpace($StoreDir) -and -not [string]::IsNullOrWhiteSpace($CacheDir)) {
+    # pnpm remove rejects --offline; store-dir/cache-dir keep the install linked to the persisted offline store.
+    $removeArgs += @('--store-dir', $StoreDir, '--cache-dir', $CacheDir)
+  }
+  return $removeArgs
+}
+
+function Get-WerdenOfflineStorePaths {
+  param([string]$LocalAppData = $env:LOCALAPPDATA)
+  $root = Join-Path (Get-WerdenInstallerRoot -LocalAppData $LocalAppData) 'offline'
+  return [pscustomobject]@{
+    Root = $root
+    StoreDir = Join-Path $root 'pnpm-store'
+    CacheDir = Join-Path $root 'pnpm-cache'
+  }
+}
+
+function Copy-WerdenOfflineTree {
+  param(
+    [Parameter(Mandatory = $true)][string]$From,
+    [Parameter(Mandatory = $true)][string]$To
+  )
+  if (-not (Test-Path -LiteralPath $From -PathType Container)) {
+    throw (New-WerdenError -CodeName 'PluginInstallFailed' -Message "离线目录缺失：$From")
+  }
+  if (Test-Path -LiteralPath $To) {
+    [void](Remove-WerdenReparsePoints -Root $To)
+    Remove-Item -LiteralPath $To -Recurse -Force
+  }
+  [void](New-Item -ItemType Directory -Force -Path $To)
+  foreach ($child in Get-ChildItem -LiteralPath $From -Force) {
+    $isReparse = [bool]($child.Attributes -band [IO.FileAttributes]::ReparsePoint)
+    if ($isReparse) { continue }
+    Copy-Item -LiteralPath $child.FullName -Destination (Join-Path $To $child.Name) -Recurse -Force
+  }
+}
+
+function Publish-WerdenOfflineStore {
+  param(
+    [Parameter(Mandatory = $true)][string]$PayloadRoot,
+    [string]$LocalAppData = $env:LOCALAPPDATA
+  )
+  $paths = Get-WerdenOfflineStorePaths -LocalAppData $LocalAppData
+  Copy-WerdenOfflineTree -From (Join-Path $PayloadRoot 'pnpm-store') -To $paths.StoreDir
+  Copy-WerdenOfflineTree -From (Join-Path $PayloadRoot 'pnpm-cache') -To $paths.CacheDir
+  return $paths
+}
+
+function Remove-WerdenOfflineStore {
+  param([string]$LocalAppData = $env:LOCALAPPDATA)
+  $paths = Get-WerdenOfflineStorePaths -LocalAppData $LocalAppData
+  if (Test-Path -LiteralPath $paths.Root) {
+    [void](Remove-WerdenReparsePoints -Root $paths.Root)
+    Remove-Item -LiteralPath $paths.Root -Recurse -Force
+  }
 }
 
 function Invoke-WerdenDesktopCli {
@@ -635,6 +721,40 @@ function Restore-WerdenProfileSnapshot {
     if ($Saved -contains $name) { Copy-Item -LiteralPath (Join-Path $SnapshotDir $name) -Destination $dst -Force }
     elseif (Test-Path -LiteralPath $dst) { Remove-Item -LiteralPath $dst -Force }
   }
+}
+
+# ---------------------------------------------------------------------------------------------------------------
+# Payload cleanup: pnpm writes <store>/v*/projects/<hash> as a directory symlink/junction back to the profile.
+# NSIS RMDir /r follows those reparse points and would delete the installed profile. Unlink them first; never
+# recurse into a reparse point while walking.
+# ---------------------------------------------------------------------------------------------------------------
+function Remove-WerdenReparsePoints {
+  param([Parameter(Mandatory = $true)][string]$Root)
+  if (-not (Test-Path -LiteralPath $Root)) { return 0 }
+  $pending = New-Object System.Collections.Stack
+  $pending.Push((Get-Item -LiteralPath $Root -Force))
+  $links = New-Object System.Collections.Generic.List[object]
+  while ($pending.Count -gt 0) {
+    $dir = $pending.Pop()
+    foreach ($child in @(Get-ChildItem -LiteralPath $dir.FullName -Force -ErrorAction SilentlyContinue)) {
+      $isReparse = [bool]($child.Attributes -band [IO.FileAttributes]::ReparsePoint)
+      if ($isReparse) {
+        [void]$links.Add($child)
+        continue
+      }
+      if ($child.PSIsContainer) { $pending.Push($child) }
+    }
+  }
+  $removed = 0
+  foreach ($link in $links) {
+    if ($link.PSIsContainer) {
+      $null = & $env:ComSpec /d /c ('rmdir "' + $link.FullName + '"')
+    } else {
+      Remove-Item -LiteralPath $link.FullName -Force
+    }
+    if (-not (Test-Path -LiteralPath $link.FullName)) { $removed++ }
+  }
+  return $removed
 }
 
 Export-ModuleMember -Function * -Variable ExitCodes

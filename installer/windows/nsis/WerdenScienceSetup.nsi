@@ -17,6 +17,7 @@
 ;                      dsh\<official DeepSeek Harness installer>.exe
 ;                      plugins\*.tgz, plugins\SHA256SUMS, plugins\release-manifest.json
 ;                      pnpm-store\...            (offline pnpm store tree)
+;                      pnpm-cache\...            (offline pnpm registry metadata cache)
 ;                      scripts\*.ps1, scripts\*.psm1
 ;                      licenses\*.txt            (must contain LICENSE-WerdenScience.txt)
 ;                      payload-manifest.json, pins.json
@@ -332,11 +333,17 @@ FunctionEnd
 
 ; Deletes this run's payload dir (and the parent payload\ dir if now empty).
 ; Never deletes logs\ or anything outside payload\<run-id>.
+; Unlink pnpm project reparse points first: RMDir /r follows directory symlinks.
 Function WsCleanupPayload
   ${If} $RunId != ""
   ${AndIf} $PayloadDir != ""
     SetOutPath "$TEMP"
     DetailPrint "$(STR_CLEANING)"
+    ${If} ${FileExists} "$PayloadDir\scripts\Clear-WerdenPayloadLinks.ps1"
+      ${DisableX64FSRedirection}
+      ExecWait '"${POWERSHELL_EXE}" ${POWERSHELL_ARGS} "$PayloadDir\scripts\Clear-WerdenPayloadLinks.ps1" -PayloadRoot "$PayloadDir"'
+      ${EnableX64FSRedirection}
+    ${EndIf}
     RMDir /r "$PayloadDir"
     RMDir "$LOCALAPPDATA\${WS_DATA_REL}\payload"
     StrCpy $PayloadDir ""
@@ -378,6 +385,8 @@ Section "-Main" SecMain
   File "${PAYLOAD_DIR}\plugins\*.tgz"
   SetOutPath "$PayloadDir\pnpm-store"
   File /r "${PAYLOAD_DIR}\pnpm-store\*"
+  SetOutPath "$PayloadDir\pnpm-cache"
+  File /r "${PAYLOAD_DIR}\pnpm-cache\*"
   SetCompress auto
 
   ; Small text content: LZMA (non-solid).

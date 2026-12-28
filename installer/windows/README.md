@@ -47,6 +47,8 @@
 - `%LOCALAPPDATA%\WerdenScience\Installer\payload\<run-id>\`，不使用 `%TEMP%`
 - `run-id` 格式是 `yyyyMMddHHmmss` 加 4 位十六进制随机数
 - 无论成功还是失败，结束时都删除该 run 的目录；`logs\` 保留
+- 删除前先解开 payload 内 pnpm store 的 `projects` 目录符号链接 / 交接点。NSIS `RMDir /r` 会跟随这些链接，否则会删掉已装好的 Desktop profile
+- 安装时把离线 store/cache 复制到 `%LOCALAPPDATA%\WerdenScience\Installer\offline\`，插件安装和卸载都使用该持久目录。payload 清理后 node_modules 仍指向这份 store，否则卸载会报 `ERR_PNPM_UNEXPECTED_STORE`
 - 单实例锁：
   - 命名互斥体 `Local\WerdenScience.Installer`，安装与卸载共用
   - 兜底文件锁 `%LOCALAPPDATA%\WerdenScience\Installer\run.lock`，内容为 `{pid, runId, acquiredAt}`；若记录的 PID 已不存在，视为陈旧锁，可以接管
@@ -84,7 +86,7 @@
 
 ```powershell
 # 1) 准备输入（CI 负责下载）：官方 installer、Release 附件目录、离线 pnpm store、DSH LICENSE、第三方许可清单（build/gen-third-party.cjs 生成）、NSIS 许可
-./build/New-InstallerPayload.ps1 -DshInstaller <exe> -ReleaseDir <dir> -PnpmStore <dir> `
+./build/New-InstallerPayload.ps1 -DshInstaller <exe> -ReleaseDir <dir> -PnpmStore <dir> -PnpmCache <dir> `
   -DshLicense <txt> -ThirdPartyLicenses <txt> -NsisLicense <txt> -OutDir build/payload
 # 2) 编译
 <nsis-3.13>\makensis.exe /DPRODUCT_VERSION=<x.y.z> /DPAYLOAD_DIR=<payload> nsis/WerdenScienceSetup.nsi
