@@ -259,7 +259,7 @@ H83 里有一句已经过时：它仍写“本仓 `packages/global/calc/package.
 | 应用内更新 npm + GitHub 路径 | PASS（代码） | `a7fe6df2` 允许 npm 与 GitHub 源。`47c673be` 修复 npm 恢复命令改写与 dispose 期间探测中止。Bugbot 两条线程已按该提交关闭。候选把 npm 裸版本识别为 registry，单测覆盖 `0.3.0` → `0.3.1` |
 | 脚本模型最小科研路径 | PASS | 冒烟改为从 `webserver/entry-url` 收集登录 URL（`8dbe01e6`）。rc.1–rc.5、`0.4.0-alpha.1`、`0.4.0-alpha.2`、`0.4.0-rc.1` 的 `--backend-only --scripted-model` 均 PASS。真实外部模型对话仍为 EXTERNAL_REQUIRED |
 | 已验证范围扩到通过验收的 0.4 预览 | PASS | `eec612b5` 将 verified 扩为 `0.3.0-rc.1`–`0.3.0-rc.5`、`0.4.0-alpha.1`、`0.4.0-alpha.2`、`0.4.0-rc.1`。`0.4.0-alpha.3` 仍在声明与已验证范围外 |
-| PR #70 CI | PASS | head `01019f7ef43983e112b0f300463070fd6e614624`：Gate Python deps SUCCESS，Validate prebuilt bundle tooling SUCCESS。其后若再推文档提交，需重核 CI |
+| PR #70 CI | PASS | head `1295f0b4156e031941ead40ca78c7db18f2c356b`：Gate Python deps SUCCESS，Validate prebuilt bundle tooling SUCCESS。其后若再推文档提交，需重核 CI |
 | pack / 预构建 D | PASS | 与 head `eec612b5` 一致。26 tarball。manifest SHA256 `928c8ed870b507b1fc6ab6ac7a58f6c3657eb0e8958b2e476fdab3ba76555ee5`。本地 D `082e2788f037ce50e9fff57d9b8e41c89956aa9b`，tree `f0d54cf821586989baf2e2899eaf3792777df860`，12803 文件，未推送。`github-bundle-source.json` 的 source commit 为 `eec612b5` |
 | 0.4 宿主按已验证重装复测 | PASS | 用上述 D 无豁免重装。真实 Edge 与真实 Desktop：`0.4.0-rc.1`、`0.4.0-alpha.2`、`0.4.0-alpha.1` 首启与重启的关于与更新均显示已验证范围 `0.3.0-rc.1 ～ 0.3.0-rc.5、0.4.0-alpha.1 ～ 0.4.0-alpha.2、0.4.0-rc.1` 与「已验证」，`sawUnverified=false`。卸载后 Web / Desktop 入口消失。本地/link 安装仍显示不提供应用内自动更新 |
 | rc.5→rc.1 完整 Web+Desktop UI 验收 | PASS（界面） | 先前对 D `22f0b1e9` / 源 `47c673be` 的完整矩阵仍有效。rc.1–rc.5 当时已显示已验证。本轮未重做该五版矩阵 |
@@ -269,8 +269,8 @@ H83 里有一句已经过时：它仍写“本仓 `packages/global/calc/package.
 | Web CLI 安装本地 0.3.0 候选 | PASS | 完整 Web 矩阵用本地 D 树 `dsh plugin --profile web add`，无豁免 |
 | Desktop CLI 安装本地 0.3.0 候选 | PASS | 完整 Desktop 矩阵用 Desktop 自带 CLI `plugin --profile desktop add`，无豁免 |
 | Web / Desktop 提示词安装 | NOT_RUN | 公开 0.3.0 尚未发布，提示词必须先停。本地候选提示词执行需要模型，当前界面为「暂无可用模型」 |
-| Windows 安装包构建 | PASS | 未签名 `WerdenScienceSetup-0.3.0.exe` 已从 `eec612b5` pack 重建。payload 插件 `release-manifest.json` SHA256 与 pack 一致，为 `928c8ed870b507b1fc6ab6ac7a58f6c3657eb0e8958b2e476fdab3ba76555ee5`。安装包源码不在本 PR，修补留在侧工作树 `Werden-Science-wt-installer-030`。当前 exe 672559547 字节，SHA256 `9916F8EC285A43004B27379DA0013133966054DAA9FBE389A0AD095AFCC6F03B`。payload 同时带 pnpm 11 v11 store 与 `pnpm-cache`，并为尚未发布的 `@werden-science/*@0.3.0` 写入离线 metadata |
-| Windows 安装包真机验收 | PASS | 仅在 `werden-qa-01` 运行，未改 Docker 的 Desktop `0.3.0-rc.5`，也未动 `dsh-web-prompt` pid 4592。首轮失败是 packaging：`--offline` 读用户 cache，payload 当时只带 store；随后补 cache、未发布包 metadata、registry 键 store。第四轮安装日志成功，但 NSIS `RMDir /r` 跟随 pnpm `projects` 符号链接，删掉了 QA profile。修复后：安装 `install-20261228-145243-5212d4c7.log` 退出 0，离线 add 下载 0，`@werden-science/dsh-science 0.3.0` 写入 profile，payload 清理后 profile 仍在。卸载 `uninstall-20261228-145315-53157c51.log` 退出 0，science 已移除，QA Desktop 仍在，Werden 安装目录与持久 offline store 已删。T15 全程断网仍为 NOT_RUN：本机不能断网，否则会中断 standing 会话 |
+| Windows 安装包构建 | PASS | 未签名 `WerdenScienceSetup-0.3.0.exe` 已从 `eec612b5` pack 与安装包分支 `cursor/windows-installer-offline-store-0cc9` head `5f01858` 重建。payload 插件 `release-manifest.json` SHA256 与 pack 一致，为 `928c8ed870b507b1fc6ab6ac7a58f6c3657eb0e8958b2e476fdab3ba76555ee5`。安装包源码在 PR https://github.com/YangAeronautics/Werden-Science/pull/71 ，不在本 PR。当前 exe 672574076 字节，SHA256 `F2811812B6ECDDD4C73085C988DF5362B6277C0387BAD90C954EC9443D36D0AE`。payload 同时带 pnpm 11 v11 store 与 `pnpm-cache`，并为尚未发布的 `@werden-science/*@0.3.0` 写入离线 metadata。安装后 profile 的 `file:` 规格指向持久目录 `Installer\offline\plugins\werden-science-dsh-science-0.3.0.tgz` |
+| Windows 安装包真机验收 | PASS | 仅在 `werden-qa-01` 运行，未改 Docker 的 Desktop `0.3.0-rc.5`，也未动 `dsh-web-prompt` pid 4592。首轮失败是 packaging：`--offline` 读用户 cache，payload 当时只带 store；随后补 cache、未发布包 metadata、registry 键 store。第四轮安装日志成功，但 NSIS `RMDir /r` 跟随 pnpm `projects` 符号链接，删掉了 QA profile。run8 安装日志成功且真实 QA Desktop 打开了科研工作台，但 profile 仍指向已删除 payload tarball。`ebb6aed` / `5f01858` 把 tarball 持久化到 offline plugins 后：安装 `install-20261228-151159-1128c935.log` 退出 0，离线 add 下载 0，`science_spec=file:.../Installer/offline/plugins/werden-science-dsh-science-0.3.0.tgz` 且文件仍在，payload 已清理。真实 QA Desktop 经 Set up later 后打开科研工作台，可见 `科研工作台`、`全部课题`、`新建课题`、`返回 DSH 对话` 与首启引导。卸载 `uninstall-20261228-152033-20332a51.log` 退出 0，science 已移除，QA Desktop 仍在，Werden 安装目录与持久 offline 目录已删。T15 全程断网仍为 NOT_RUN：本机不能断网，否则会中断 standing 会话 |
 | OBS 上传 | NOT_RUN | 本轮禁止上传 |
 | 公开 v0.2.0 GitHub 源：Web 检查更新 | PASS（检查） | DSH `0.3.0-rc.5` 真实 Edge。来源 `github:YangAeronautics/Werden-Science#v0.2.0`，当前版本 `0.2.0`，检查后「已是最新版本」，未提供 0.3.0 |
 | 公开 v0.2.0 GitHub 源：Desktop 检查更新 | PASS（检查） | 真实 Desktop `0.3.0-rc.5`，profile `desktop`。同样显示已是最新版本。Desktop CDP 截图为黑屏，以 JSON/DOM 回执为准 |
@@ -295,5 +295,5 @@ H83 里有一句已经过时：它仍写“本仓 `packages/global/calc/package.
 
 **已知限制草稿：**
 - 真实外部模型对话本轮未验收。
-- Windows 安装包已在 `werden-qa-01` 完成安装与卸载验收，但本轮未上传 OBS。T15 全程断网仍未跑。
+- Windows 安装包已在 `werden-qa-01` 完成安装、真实 Desktop 工作台打开与卸载验收，但本轮未上传 OBS。T15 全程断网仍未跑。
 - 公开 Latest 到 0.3.0 的一键更新要等 Release 发布后复测。
