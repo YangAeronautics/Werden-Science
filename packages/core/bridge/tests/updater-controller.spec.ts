@@ -85,6 +85,7 @@ async function makeFixture(options: {
   cacheTtlMs?: number
   disposeDrainMs?: number
   npmAvailable?: boolean
+  holdNpmProbe?: Promise<void>
 } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'werden-updater-ctl-'))
   tempDirs.push(root)
@@ -128,6 +129,8 @@ async function makeFixture(options: {
       return json(manifests[tag])
     }
     if (url.startsWith('https://registry.npm.test/')) {
+      if (options.holdNpmProbe) await options.holdNpmProbe
+      if (_init?.signal?.aborted) throw new DOMException('Aborted', 'AbortError')
       if (options.npmAvailable === false) return json({ error: 'Not found' }, 404)
       return json({ name: UPDATER_PACKAGE_NAME, version: url.split('/').at(-1) })
     }
@@ -706,6 +709,32 @@ describe('UpdaterController source/profile edge cases', () => {
     expect((await controller.getStatus()).phase).toBe('restart-required')
     expect(fx.runs[0]?.args).toEqual(['add', 'github:YangAeronautics/Werden-Science#v0.3.0'])
     await controller.dispose()
+  })
+
+  it('aborts a registry npm probe on dispose and does not mutate the profile afterwards', async () => {
+    let releaseProbe!: () => void
+    const holdNpmProbe = new Promise<void>(resolve => {
+      releaseProbe = resolve
+    })
+    const fx = await makeFixture({
+      version: '0.2.0',
+      source: '0.2.0',
+      latest: release('v0.3.0'),
+      manifests: { 'v0.2.0': manifestFor('0.2.0'), 'v0.3.0': manifestFor('0.3.0') },
+      holdNpmProbe,
+    })
+    const controller = new UpdaterController(fx.controllerOptions)
+    await controller.check(true)
+    const installPromise = controller.install({ expectedVersion: '0.3.0' })
+    await vi.waitFor(() => {
+      expect(fx.fetchUrls.some(url => url.startsWith('https://registry.npm.test/'))).toBe(true)
+    })
+    const disposePromise = controller.dispose()
+    releaseProbe()
+    await disposePromise
+    await expectRequestError(installPromise, 503, 'UPDATER_DISPOSED')
+    expect(fx.runs).toHaveLength(0)
+    expect(JSON.parse(await fx.read('package.json')).dependencies[UPDATER_PACKAGE_NAME]).toBe('0.2.0')
   })
 
   it('falls back to the profile dependency when pluginManager has no source, and strips credentials from displayed sources', async () => {

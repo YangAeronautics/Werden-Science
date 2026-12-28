@@ -547,10 +547,11 @@ function pnpmBaseOptions(profile: UpdaterProfileInfo, managerPnpm: string | unde
   }
 }
 
-function safeRecoveryCommand(profile: UpdaterProfileInfo, oldSpec: string | null): string | null {
+function safeRecoveryCommand(profile: UpdaterProfileInfo, oldSpec: string | null, fromVersion: string): string | null {
   if (!oldSpec) return null
-  if (!isSafeRecoverySpec(oldSpec)) return null
-  return `dsh plugin --profile ${profile.name} add ${oldSpec}`
+  const recoverySpec = repairInstallSpec(oldSpec, fromVersion)
+  if (!recoverySpec || !isSafeRecoverySpec(recoverySpec)) return null
+  return `dsh plugin --profile ${profile.name} add ${recoverySpec}`
 }
 
 async function removeDirectoryWithRetry(target: string, attempts = 5, delayMs = 150): Promise<boolean> {
@@ -827,7 +828,7 @@ export async function runUpdaterTransaction(
           void error
         })
         finalJournal = failedJournal
-        const recoveryCommand = safeRecoveryCommand(options.profile, snapshot.oldSpec)
+        const recoveryCommand = safeRecoveryCommand(options.profile, snapshot.oldSpec, snapshot.fromVersion)
         progress('failed', failedJournal.error?.message ?? '更新失败。')
         result = {
           ...base,

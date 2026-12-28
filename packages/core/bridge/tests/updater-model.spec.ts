@@ -7,7 +7,9 @@ import {
   discoverUpdaterRelease,
   isCandidateEligible,
   parseUpdaterSource,
+  isSafeRecoverySpec,
   registryInstallSpec,
+  repairInstallSpec,
   sanitizeReleaseText,
   updaterSpecsMatch,
 } from '../src/updater-model.ts'
@@ -126,6 +128,13 @@ describe('updater source parsing', () => {
     expect(updaterSpecsMatch('0.3.0', registryInstallSpec('0.3.0'))).toBe(true)
     expect(updaterSpecsMatch('github:YangAeronautics/Werden-Science#v0.3.0', 'github:YangAeronautics/Werden-Science#v0.3.0')).toBe(true)
     expect(updaterSpecsMatch('0.2.0', registryInstallSpec('0.3.0'))).toBe(false)
+  })
+
+  it('rewrites a bare npm profile version into an official recovery spec and rejects the bare version as a CLI argument', () => {
+    expect(repairInstallSpec('0.2.0', '0.2.0')).toBe('@werden-science/dsh-science@0.2.0')
+    expect(isSafeRecoverySpec('0.2.0')).toBe(false)
+    expect(isSafeRecoverySpec('@werden-science/dsh-science@0.2.0')).toBe(true)
+    expect(isSafeRecoverySpec('github:YangAeronautics/Werden-Science#v0.2.0')).toBe(true)
   })
 })
 

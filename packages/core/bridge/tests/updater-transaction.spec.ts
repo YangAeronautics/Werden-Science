@@ -510,4 +510,34 @@ describe('updater startup journal recovery', () => {
     expect(runs).toHaveLength(1)
     expect(JSON.parse(await fx.read('package.json')).dependencies[UPDATER_PACKAGE_NAME]).toBe('0.3.0')
   })
+
+  it('rewrites a bare npm profile version in the repair-failed recovery command', async () => {
+    const fx = await makeFixture()
+    await fx.setInstalled('0.2.0', 'export const version = "0.2.0"\n', '0.2.0', '0.2.0')
+    const { operations, runs } = makeOperations(async (_record, index) => {
+      if (index === 1) {
+        await fx.write(`${PKG_DIR}/lib/index.js`, 'broken-new\n')
+        await fx.setInstalled('0.3.0', 'broken-new\n', '0.3.0', '0.3.0')
+        return { exitCode: 1 }
+      }
+      expect(_record.args).toEqual(['add', `${UPDATER_PACKAGE_NAME}@0.2.0`])
+      await fx.write(`${PKG_DIR}/lib/index.js`, 'still broken\n')
+      return { exitCode: 1 }
+    })
+    const result = await runUpdaterTransaction(
+      { profile: fx.profile, stateDir: fx.stateDir, operations, pluginManager: fx.pluginManager },
+      {
+        fromVersion: '0.2.0',
+        toVersion: '0.3.0',
+        spec: `${UPDATER_PACKAGE_NAME}@0.3.0`,
+        channel: 'stable',
+        oldSource: '0.2.0',
+        signal: new AbortController().signal,
+      },
+    )
+    expect(result).toMatchObject({ ok: false, failureCode: 'UPDATE_REPAIR_FAILED', repairFailed: true })
+    expect(result.recoveryCommand).toBe(`dsh plugin --profile web add ${UPDATER_PACKAGE_NAME}@0.2.0`)
+    expect(result.recoveryCommand).not.toMatch(/ add 0\.2\.0$/)
+    expect(runs).toHaveLength(2)
+  })
 })

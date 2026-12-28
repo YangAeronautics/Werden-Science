@@ -29,7 +29,7 @@
 - 调用 `runProfilePnpm(context, ['add', spec], { execution:'service', ...profile.packageManager, outputBytes:16384, signal, activateNewBundles:true, idleTimeoutMs:30*60_000, expected:{name,version} })`；**不先卸载旧包、不绕过 pluginManager、不使用 DSH 内置 `updateBundle` 处理 tag 源**。安装 spec 只由宿主构造：GitHub 源使用固定前缀 `github:YangAeronautics/Werden-Science#` + 已严格校验的 tag；npm 源使用 `@werden-science/dsh-science@目标版本`，仅当该 npm 版本 404 时回退到同一版本的官方 GitHub tag。客户端不能提交任意 spec。
 - 成功后独立核验已装包名/版本、入口文件、bundle patch、receipt（若存在）、profile 依赖以及 `pluginManager.listBundles()` 的 version/source；全部通过才写 completed journal 并返回「重启生效」。
 - 失败/取消/超时：持锁恢复快照的 `package.json`、`pnpm-lock.yaml` 与 receipt；如安装目录版本/入口/哈希不一致或缺失，则有界重试删除损坏目录并用旧 spec 重新安装修复（独立 2 分钟超时、`activateNewBundles:false`），再次核验旧版本/入口/来源。旧版本完整且未被破坏时只恢复 manifest，不重装。
-- 修复失败：不谎称回滚成功；journal 标记 `repair-failed`、保留快照路径，界面给出安全诊断（错误码、profile 名、当前/目标版本，不暴露原始 pnpm 日志/凭据/本地完整路径）及手动修复命令 `dsh plugin --profile <实际profile> add <旧来源>`（仅当旧来源是官方 GitHub spec 时显示）；也可在 DSH Plugins 页面重装。
+- 修复失败：不谎称回滚成功；journal 标记 `repair-failed`、保留快照路径，界面给出安全诊断（错误码、profile 名、当前/目标版本，不暴露原始 pnpm 日志/凭据/本地完整路径）及手动修复命令 `dsh plugin --profile <实际profile> add <旧来源>`。GitHub 安装显示官方 tag spec；npm 安装即使 profile 里是裸版本 `0.2.0`，也改写成 `@werden-science/dsh-science@<旧版本>`，不把裸版本当作 CLI 参数。也可在 DSH Plugins 页面重装。
 - 启动恢复：`initialize()` 非阻塞读取未完成 journal；completed 且实际版本等于目标版本时清理 journal 并显示一次性 updated 提示；installing 且新版本完整时收尾为 completed；installing 不完整时尝试从快照恢复旧版本，无法自动修复则标记 `repair-failed` 并提示 CLI/Plugins 修复。
 - rc.4 的约 15.1s 文件重链接窗口仍然存在：本实现**不宣称零空窗原子替换**；旧版本进程内继续持有 + profile bundle 不提前卸载 + 快照/锁/回滚/修复是安全边界。
 

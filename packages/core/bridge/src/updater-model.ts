@@ -151,8 +151,7 @@ export function repairInstallSpec(oldSource: string | null | undefined, fromVers
 export function isSafeRecoverySpec(spec: string): boolean {
   if (/^github:YangAeronautics\/Werden-Science#[A-Za-z0-9._-]+$/i.test(spec)) return true
   if (spec === UPDATER_PACKAGE_NAME) return true
-  if (spec.startsWith(`${UPDATER_PACKAGE_NAME}@`) && isValidReleaseVersion(spec.slice(`${UPDATER_PACKAGE_NAME}@`.length))) return true
-  return isValidReleaseVersion(spec)
+  return spec.startsWith(`${UPDATER_PACKAGE_NAME}@`) && isValidReleaseVersion(spec.slice(`${UPDATER_PACKAGE_NAME}@`.length))
 }
 
 /** Probe whether a published npm version of the entry package exists. */

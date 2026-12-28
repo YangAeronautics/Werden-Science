@@ -755,7 +755,9 @@ export class UpdaterController {
         fetchImpl: this.fetchImpl,
         registryUrl: this.options.npmRegistryUrl,
         timeoutMs: this.options.requestTimeoutMs ?? 8000,
+        signal: this.lifetimeAbort.signal,
       })
+      if (this.disposed) throw new UpdaterRequestError(503, 'UPDATER_DISPOSED', '更新器已停止。')
       if (npmStatus === 'missing') {
         installSpec = candidate.spec
         this.message = `npm 尚未发布 ${candidate.version}，将改用官方 GitHub 标签源安装。`
@@ -769,7 +771,9 @@ export class UpdaterController {
     let operations: UpdaterOperations
     try {
       operations = await this.resolveOperations(profile)
+      if (this.disposed) throw new UpdaterRequestError(503, 'UPDATER_DISPOSED', '更新器已停止。')
     } catch (error) {
+      if (error instanceof UpdaterRequestError) throw error
       void error
       const message = '当前 DSH 宿主未提供原地更新所需的包管理能力；请在 DSH Plugins 页面或使用 DSH CLI 手动更新。'
       const recoveryCommand = candidate ? `dsh plugin --profile ${profile.name} add ${installSpec}` : null
