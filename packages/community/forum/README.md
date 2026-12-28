@@ -18,7 +18,7 @@ The bridge does not call an LLM and does not register tools or prompts; it only 
 
 ## Known Limitations and Deferred Work
 
-- The package is registered in `packages/bundle/science/cordis.patch.yml` as `werden-forum` and currently ships `disabled: true`. It is a public release package, so `pnpm run release:check` / `release:pack` now cover 25 public packages. Enabling the forum shell in the default bundle remains a separate product switch.
+- The package is registered in `packages/bundle/science/cordis.patch.yml` as `werden-forum` and is enabled by default; `ForumEntry` probes the bridge and degrades in-shell when the upstream or credentials are unavailable. It is a public release package, so `pnpm run release:check` / `release:pack` cover all 26 public packages.
 - `contentHtml` sanitization/allowlisting and rich content rendering are deferred to the UI phase; the bridge returns the host-validated content fields only.
 - Discussion list pagination currently uses offset/limit with `page.total` left `null`; full pagination metadata is a P2 follow-up.
 - Automatic session refresh is triggered by the 401 probe path; proactive refresh based on the Flarum token's `expiresIn` is not implemented yet.

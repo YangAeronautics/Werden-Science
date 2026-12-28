@@ -3,6 +3,9 @@
 > 本文件是本轮流程试跑的唯一工作日志。每完成一步就更新，避免上下文过长后丢失事实。
 > 本轮目标：按已拍板的 Next / Stable 流程尽量往下走，记录 PASS / FAIL / NOT_RUN / EXTERNAL_REQUIRED。
 > 本轮不做对外真发：不打公开 tag、不发 GitHub Release、不切 Latest、不发 npm、不切 OBS latest、不改官网 / 论坛 / 公告栏。
+> 2026-12-27 21:17 北京时间：`#49` 已合入 `main`（`464c042`）。随后确认 `main` 实际有 26 个公开包；本文件继续作为唯一工作日志，记录真发阻塞、安装包优化验收，以及后续正式 Stable 全流程要自动化的缺口。
+> 2026-12-27 23:05 北京时间：下次 Stable 要把独立 calc bundle 一起发出去。社区 `werden-plugin.v2` 清单必须等这次发版、并用新版本复测 H83 之后才能上架。当前不真发，也不改 H83 / 市场就绪状态。
+> 2026-12-28：`#51` 已合入 `main`（`6c297da`），`#50` 被 `#51` 取代并关闭。下文中 21:17 之后由 `#50` 试跑分支记录的内容保留为试跑证据；其中 26 包接线的剩余收尾（预构建审计计数、Release 资产检查、文档与本日志）并入收尾 PR（#52），当前 `main` 已包含全部 26 包发布接线。
 
 核对起点：试跑开始时 `origin/main` = `60539bfc75fcbaf396097d0da81bbfe134c16c8d`（`ci(release): remove the Next Release schedule trigger (#45)`）。
 2026-12-27 17:49 北京时间之后，`origin/main` 前进到 `108fed12e0923767b93008b102eb23d6737b28b1`（`#10`）。
@@ -19,6 +22,7 @@
 | Stable 用户路径 | Web / Desktop 命令行与提示词、Windows 安装包，外加右上角更新提示 |
 | 安装包分发 | 只有 Stable 上传华为云 OBS；官网固定 latest 地址 |
 | 官网 / 论坛 / 公告栏 | 只有 Stable 更新；文案先和用户打磨 |
+| 独立 calc bundle | 下次 Stable 与锁步包一起发新版本；不复用已发布的 `0.2.0`。社区清单等发版并复测 H83 后再上架 |
 | 本轮范围 | 走通流程，不立刻对外真发 |
 
 ## 当前仓库事实（试跑开始时）
@@ -37,12 +41,11 @@
 | --- | --- | --- |
 | [#46](https://github.com/YangAeronautics/Werden-Science/pull/46) | 已合入 `main`（`1d3e2cc`） | OBS 上传 workflow 现已在 `main`。本环境仍不能 `workflow_dispatch`。 |
 | [#48](https://github.com/YangAeronautics/Werden-Science/pull/48) | 已合入 `main`（`0991880`） | 修正 publish Summary 步在 `dry_run=false` 时误失败。 |
-| [#49](https://github.com/YangAeronautics/Werden-Science/pull/49) | 开放，本试跑分支 | 从当前 `main` 重建 25 包接线，并保存本日志。提交 `41cb644` 的 Release Tooling 两道检查 PASS，`mergeable_state=clean`。不对外真发，本轮不合并。 |
-| [#39](https://github.com/YangAeronautics/Werden-Science/pull/39) | 草稿，base 仍是旧分支 `feat/forum-shell-f2`，dirty | 把 dsh-forum 接成第 25 个公开包。不能直接合。本轮不关闭。 |
-| [#31](https://github.com/YangAeronautics/Werden-Science/pull/31) | 草稿 | Windows 离线安装包。真机 D1 FAIL。本机已能跑其 Pester 与 NSIS 编译。 |
-| [#24](https://github.com/YangAeronautics/Werden-Science/pull/24) / [#27](https://github.com/YangAeronautics/Werden-Science/pull/27) / [#30](https://github.com/YangAeronautics/Werden-Science/pull/30) / [#47](https://github.com/YangAeronautics/Werden-Science/pull/47) | 开放 | 插件市场功能链，不阻塞本轮发布试跑。 |
-| [#25](https://github.com/YangAeronautics/Werden-Science/pull/25) | 开放 | dsh-calc 独立包，不阻塞本轮。 |
-| [#26](https://github.com/YangAeronautics/Werden-Science/pull/26) | 开放 | 文档，不阻塞本轮。 |
+| [#49](https://github.com/YangAeronautics/Werden-Science/pull/49) | 已合入 `main`（`464c042`，21:17 北京时间） | 25 包接线与本日志已进 `main`。合入后 `main` 实际是 26 个公开包，因为插件市场包也已公开。 |
+| [#50](https://github.com/YangAeronautics/Werden-Science/pull/50) | 已关闭，未合并（被 `#51` 取代） | 26 包接线草稿。`#51` 合入 `main` 后已补上 25→26 发布脚本与 `plugin-market` 预构建目录表；其余收尾由 #52 承接。本日志的 calc 发版顺序与试跑记录保留在此。 |
+| [#39](https://github.com/YangAeronautics/Werden-Science/pull/39) | 已关闭，未合并 | 旧 25 包草稿。关闭动作不是本试跑执行的。 |
+| [#31](https://github.com/YangAeronautics/Werden-Science/pull/31) | 草稿，仍开放 | 旧 Windows 离线安装包。真机 D1 FAIL。不要把它当成正式 Stable 安装包。 |
+| [#24](https://github.com/YangAeronautics/Werden-Science/pull/24) / [#25](https://github.com/YangAeronautics/Werden-Science/pull/25) / [#26](https://github.com/YangAeronautics/Werden-Science/pull/26) / [#27](https://github.com/YangAeronautics/Werden-Science/pull/27) / [#30](https://github.com/YangAeronautics/Werden-Science/pull/30) / [#47](https://github.com/YangAeronautics/Werden-Science/pull/47) | 已合入 `main` | 插件市场与独立 calc 包已在 `main`。因此公开包从 25 变成 26。 |
 | [#29](https://github.com/YangAeronautics/Werden-Science/pull/29) | 已合入 `main`（`fd115d1`） | 论坛 OIDC 注册门。 |
 | [#10](https://github.com/YangAeronautics/Werden-Science/pull/10) | 已合入 `main`（`108fed1`） | 论坛主题/auth 源。 |
 
@@ -142,3 +145,104 @@
 - 2026-12-27 18:49 北京时间：本地打出未签名 `WerdenScienceSetup-0.3.0.exe`，632498782 字节。未运行。
 - 2026-12-27 18:57 北京时间：`npm view @werden-science/dsh-forum` 仍 404。确认 Trusted Publishing 不能创建新包。Stable npm job 增加存在性检查。
 - 2026-12-27 19:01 北京时间：[#49](https://github.com/YangAeronautics/Werden-Science/pull/49) 提交 `41cb644` 的 [Release Tooling #52098311576](https://github.com/YangAeronautics/Werden-Science/actions/runs/52098311576) 两道检查全部 PASS。Validate prebuilt bundle tooling：5 个测试文件、69 个测试 PASS。Gate Python deps and runner specs：20/20 PASS。PR `mergeable_state=clean`。本轮仍不合并、不真发。Bugbot 对 OIDC 首次发布的意见已回复：dry-run 警告，真发失败；`dsh-forum` bootstrap 仍是维护者步骤。
+- 2026-12-27 21:17 北京时间：负责人合并 `#49`。`main` = `464c042`。随后 [Release Tooling #52114327438](https://github.com/YangAeronautics/Werden-Science/actions/runs/52114327438) PASS。`#39` 已关闭未合并。开放 PR 只剩草稿 `#31`。
+- 2026-12-27 23:05 北京时间：核对下次 Stable 的独立 calc 口径。当前 `main` calc 源码已是 bundle。本地 pack tarball 含 `dsh.bundle.patch`、`cordis.patch.yml` 和 `lib/`。已发布 npm `0.2.0` 不是 bundle，不能复用。forum / plugin-market 仍 404。H83 与市场继续 UNKNOWN / 未就绪。社区仓尚无 calc 清单。本轮不真发、不改 H83、不上架社区清单。
+
+## `#49` 合入后的当前事实（2026-12-27 21:29 北京时间）
+
+- `main` 上 26 个 `packages/*/*/package.json` 全部公开，0 个 `private: true`。
+- 新增公开包：`@werden-science/dsh-forum`、`@werden-science/dsh-plugin-market`。
+- `@werden-science/dsh-science` 依赖 25 个内部 `@werden-science/*` 包。
+- `werden-forum` 仍 `disabled: true`。`werden-plugin-market` 已在 bundle patch 中启用。
+- 合入后的发布脚本仍按 25 包 / 24 个内部依赖写死，且预构建清单没有 `plugin-market`。按当时的 `main` 打包会失败。
+- 试跑分支把计数改成 26 / 25，并把 `plugin-market` 补进预构建目录表。`#51` 合入后 `main` 已含这些改动；#52 再补上预构建审计计数、Release 资产检查与文档。
+- 试跑分支验证：定向测试 60/60 PASS；`validate-github-bundle-tool` 36/36 PASS；`typecheck` PASS；`pnpm run build` PASS；`release:check --dsh 0.3.0-rc.5` PASS（26 公开包）；`release:pack` PASS（26 tarball，含 `dsh-forum` 与 `dsh-plugin-market`）；`verify-dir` PASS（28 文件）。预构建 D 本步 `NOT_RUN`。
+- 当前 `main` 与试跑分支的 `@werden-science/dsh-calc` 已声明 `dsh.bundle.patch: ./cordis.patch.yml`，`files` 含 `cordis.patch.yml`。`#25` 已合入，不用再单独开 calc 准备 PR。
+
+## 为什么现在还不能真发
+
+上一轮不能真发，首先是因为当时拍板“只试流程、不对外发布”。即便现在改口要真发，下面这些硬阻塞仍在。以后要定期自动发布，必须先把它们变成可重复步骤，不能靠口头绕过。
+
+| 阻塞 | 状态 | 为什么挡住真发 / 自动化 | 谁来处理 |
+| --- | --- | --- | --- |
+| 公开包计数 25 / 预构建清单缺 `dsh-plugin-market` | 已修 | `#51` 已把 26 包接线合入 `main`；#52 补齐预构建审计计数、Release 资产检查与文档（此前 `main` 上 `release:check` / pack / 预构建 D 会失败；试跑分支 `release:check` 与 pack 已 PASS） | 已完成 |
+| `@werden-science/dsh-forum` 在 npm 上 404 | EXTERNAL_REQUIRED | OIDC Trusted Publishing 不能创建新包。Stable `dry_run=false` 会在存在性检查失败 | 维护者在 npm 先发一个占位/首版，再给该包配置 trusted publisher：`Werden-Science` / `stable-release.yml` / environment `npm-publish` / `npm publish` |
+| `@werden-science/dsh-plugin-market` 在 npm 上 404 | EXTERNAL_REQUIRED | 同上。26 包真发前两个新包都要 bootstrap | 同上 |
+| 本 Agent 不能 `workflow_dispatch`，`gh` 只读 | EXTERNAL_REQUIRED | 不能替你点 Next/Stable/OBS workflow，也不能写 tag / Release / npm / OBS | 负责人 dispatch，或以后给自动化一条可写、可审计的发布通道 |
+| Next 定时触发已在 `#45` 去掉 | 现状 | 现在 Next 也不会自己每天发。要恢复定期自动出版，需要重新打开 schedule，并先修好 `v0.2.0` tag 不在 `main` 历史上导致 changelog 不传 `--from` 的问题 | 仓库 workflow |
+| Windows 安装包脚本不在 `main` | 现状 | `#31` 仍是草稿，且是旧的 24 包 + 解包 `pnpm-store` 方案。正式 Stable 不能拿它当安装包 | 先把已验收的提速安装包源码合入，再按 26 包 / 新版本重打 |
+| 当前 OBS `latest` 仍是 `0.2.0-preflight` | 现状 | 该包 614303616 字节，且旧方案真机 D1 FAIL。不能当成新 Stable 安装包 | 新包装好并真机通过后再上传 versions/，最后才切 latest |
+| Desktop CLI / 提示词、干净机安装、右上角更新 | NOT_RUN | 正式 Stable 要求这些用户路径。本环境没有 Desktop 真机矩阵，也还没有新 Release 可测更新提示 | QA / 发布后验收 |
+| 官网 / 论坛 / 公告栏文案 | NOT_RUN | 只在 Stable 更新，且必须先和用户打磨确认 | 用户确认后才能改 |
+
+结论：现在缺的是“能重复执行的真发条件”，包括 26 包接线、两个新 npm 包 bootstrap、可 dispatch 的发布权限、已合入并验收的安装包。流程试跑本身已经证明 pack / 本地 D / 公开 0.2.0 Web 安装可以走通。
+
+## 安装包优化验收（用户提供的 `REPORT.md`，0.2.1-fast）
+
+这是 `WerdenScienceSetup-0.2.1-fast.exe` 的真机报告，不是 `#31` 旧包，也不是本试跑本地打的 `0.3.0` 试编译包。
+
+| 项 | 事实 |
+| --- | --- |
+| 被测包 | `WerdenScienceSetup-0.2.1-fast.exe`，371645211 字节，sha256 `1c1ac7f1e2fa2aa9379e6d81c2331565c43b830ac1ab9f8999869ce4180ae2b8`，未签名 |
+| 内置内容 | 官方 DSH `0.3.0-rc.5` + Werden 插件 `0.2.0`（报告写 24 个包） |
+| 对照旧包 | `0.2.0-preflight` 614303616 字节；新包小 39.5% |
+| 提速做法 | 去掉约 433 MB 解包 `pnpm-store`；payload 改为 24 个插件 tgz + 99 个外部依赖 tgz；安装时临时 overrides + `--offline` |
+| 真机主路径 | A1 / A2 / A4 / Final / D7 PASS。已装 DSH 时 Keep，不改 DSH；卸载保留 DSH 和科研数据 |
+| 已修缺陷 | D1 离线安装失败、D4 解包/清理过慢和 snapshots 残留、D7 完成页不能立即启动 |
+| 仍开放 | D2 取消无效、D3 先解包后查磁盘、D5 坏包英文弹窗、D6 重复启动无日志 |
+| 未跑 | N1/N2 干净机、A3 旧版升级、A6–A11 最终包回归、签名 / SmartScreen 复测 |
+| 源码位置 | 报告指向测试机本地 `installer-src-0.2.1-fast/`，不在当前 `main`，也不在 `#31` |
+
+对正式 Stable 的含义：
+
+1. 旧 `#31` / OBS `0.2.0-preflight` 不能再当候选。D1 已在 0.2.1-fast 上修好，但那是 0.2.0 / 24 包安装包。
+2. 正式 Stable 需要用同一套提速方案，按当时的公开包数和新版本重打。`main` 现在是 26 包，不能继续按 24 包 payload 验收。
+3. 干净机一键安装（没装 DSH）仍是 NOT_RUN。报告还写明 NSIS 未传 `-SilentDesktopInstall`，无 DSH 时会弹出官方安装向导。
+4. 安装包仍未签名。A8 SmartScreen 要用最终包复测。
+5. 本仓库目前拿不到 0.2.1-fast 源码，所以还不能在仓库内重打正式安装包。
+
+## 下次 Stable 的独立 calc bundle（2026-12-27 23:05 北京时间）
+
+用户拍板：下次 Stable 把独立 calc bundle 一起发出去。社区清单要等这次发版之后才能上架。本轮仍不真发。
+
+| 核对项 | 状态 | 证据 |
+| --- | --- | --- |
+| 当前 `main` 的 calc 源码已是 bundle | PASS | `packages/global/calc/package.json` 有 `dsh.bundle.patch: ./cordis.patch.yml`，`files` 含 `cordis.patch.yml`。`packages/global/calc/cordis.patch.yml` 插入 `id: werden-calc` / `name: '@werden-science/dsh-calc'`。不用再单独开 calc 准备 PR |
+| 试跑分支本地 pack 的 calc tarball | PASS | `dist/release/0.2.0/werden-science-dsh-calc-0.2.0.tgz` 含 `package/cordis.patch.yml`、`package/lib/index.js`、`package/lib/types/index.d.ts`；打包后的 `package.json` 含 `dsh.bundle.patch: ./cordis.patch.yml`。这是当前源码的本地 0.2.0 试打包，不是即将发布的 Stable 版本 |
+| 已发布 npm `@werden-science/dsh-calc@0.2.0` | 不能复用 | `npm pack` 2026-12-27：30 个文件，无 `cordis.patch.yml`；发行 `package.json` 无 `dsh.bundle`。`latest` 仍是 `0.2.0`。下次 Stable 必须发新版本 |
+| `@werden-science/dsh-forum` / `@werden-science/dsh-plugin-market` | EXTERNAL_REQUIRED | 2026-12-27 23:02 北京时间 `npm view` 仍 404。OIDC 不能创建新包，真发前必须先 bootstrap 并配置 trusted publisher |
+| 新版本上 npm 后复测 `inspect` / `installBundle` | NOT_RUN | 必须用发版后的精确版本复测，并把结果写回宿主契约 H83 |
+| 社区仓 `werden-plugin.v2` calc 清单 | NOT_RUN | `YangAeronautics/werden-science-community` 当前 `registry.json` 没有 plugin 条目。复测通过前不上架 |
+| 独立 calc 安装 spec / 市场就绪 | 保持 UNKNOWN / 未就绪 | H83 仍写独立 calc spec 为 `UNKNOWN`。市场 README 与编排器仍把未装配的独立 calc 标为未就绪。本轮不改这些文件 |
+
+H83 里有一句已经过时：它仍写“本仓 `packages/global/calc/package.json` 都没有 `dsh.bundle`”。当前 `main` 源码已经有 `dsh.bundle`。在新版本发布并复测之前，不改 H83 正文，也不把市场 spec 从 `UNKNOWN` 改掉。已发布的 `0.2.0` 仍然不是 bundle，这条失败证据继续有效。
+
+下次 Stable 的 calc 顺序：
+
+1. 发版打包时确认 calc tarball 含 `dsh.bundle.patch`、`cordis.patch.yml` 和构建后的 `lib/`。缺一项就停，不能拿已发布的 `0.2.0` 顶上。
+2. npm 正式发布前，先在 npm 建好 `@werden-science/dsh-forum` 与 `@werden-science/dsh-plugin-market`，并配好 trusted publisher。否则 OIDC 发不了新包。
+3. 新版本上 npm 之后，用这个精确版本复测宿主 `inspect` 和 `installBundle`，把结果写回 H83。
+4. 复测通过后，再提交社区仓的 `werden-plugin.v2` calc 清单。
+5. 在此之前，独立 calc 的安装 spec 继续标为 `UNKNOWN`，市场里保持未就绪。
+
+## 正式 Stable 全流程前还要具备的条件
+
+用户下一步会先处理各种 PR，再正式跑一次 Stable 全流程，并继续改这份 MD，好让以后能自动化。建议顺序：
+
+1. 先合入 26 包发布接线，确认 `release:check` / pack / 预构建 D 在当前 `main` 能过。
+2. 维护者 bootstrap `dsh-forum` 与 `dsh-plugin-market`，并配置 trusted publisher。
+3. 把 0.2.1-fast 安装包源码合入，按 26 包和新版本重打，再做真机 A1/A2/A4 与干净机 N1/N2。
+4. 再 dispatch Stable `dry_run=true`，核对 pack、D、npm dry-run。打包时确认 calc tarball 含 `dsh.bundle.patch`、`cordis.patch.yml` 和构建后的 `lib/`，且版本不是已发布的 `0.2.0`。
+5. 用户确认后，才 `dry_run=false` 真发 tag / Release / npm / OBS，并做五条 Stable 用户路径和右上角更新。独立 calc bundle 随这次 Stable 的新版本一起上 npm。
+6. 新版本上 npm 后，用该精确版本复测 `inspect` / `installBundle`，把结果写回 H83。复测通过后再提交社区仓 `werden-plugin.v2` calc 清单。在此之前市场保持未就绪。
+7. 官网 / 论坛 / 公告栏文案必须先和用户打磨。
+
+自动化缺口（写进后续 MD 优化清单）：
+
+- 发布 Agent 需要可审计的 workflow dispatch 与只读回读，不能只靠本地 dry-run。
+- 新包首次出现时，流程要自动停在 bootstrap，而不是让 OIDC 半发布。
+- Stable pack 后自动检查 calc tarball 是否含 `dsh.bundle.patch`、`cordis.patch.yml` 和构建后的 `lib/`，并拒绝把已发布的非 bundle `0.2.0` 当成独立 calc 发行物。
+- 新 calc 版本上 npm 后，H83 的 `inspect` / `installBundle` 复测和社区清单上架必须排在发版之后，不能提前改市场就绪状态。
+- 安装包构建、真机验收、OBS versions/ → latest 必须串进 Stable，且 Next 不走安装包。
+- Next 若要恢复定期出版，先恢复 schedule，并修好稳定 tag 不在 `main` 历史上的 changelog 起点。
+- 每一步继续只在本文件记账，状态仍只用 PASS / FAIL / NOT_RUN / EXTERNAL_REQUIRED / IN_PROGRESS。

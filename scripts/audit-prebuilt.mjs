@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
+import { EXPECTED_PUBLIC_PACKAGES } from './npm-publish-plan.mjs'
 
 const tree = realpathSync(resolve(process.argv[2]))
 const auditOut = resolve(process.argv[3])
@@ -139,8 +140,8 @@ if (receipt.source?.commit !== sourceCommit || receipt.source?.manifestSha256 !=
 if (receipt.dsh !== range || receipt.compat?.dshRange !== range || receipt.compat?.compileBaseline !== baseline) failures.push('receipt compat metadata mismatch')
 if (receipt.tool?.version !== '1.0.0-compat.20261222') failures.push('tool identity missing')
 if (entry.engines?.dsh !== range || entry.dsh?.bundle?.patch !== './cordis.patch.yml') failures.push('root candidate engines/bundle mismatch')
-if (internalNames.length !== 24 || allInternal.length !== 25) failures.push('expected 25 packages')
-if (engineMatches !== 25) failures.push('engines.dsh range mismatch')
+if (internalNames.length !== EXPECTED_PUBLIC_PACKAGES - 1 || allInternal.length !== EXPECTED_PUBLIC_PACKAGES) failures.push(`expected ${EXPECTED_PUBLIC_PACKAGES} packages`)
+if (engineMatches !== EXPECTED_PUBLIC_PACKAGES) failures.push('engines.dsh range mismatch')
 if (dshPeerRangeMatches !== dshPeerCount) failures.push('DSH peer range mismatch')
 if (dshPeerDevBaselineMatches !== dshPeerDevCount) failures.push('DSH peer dev baseline mismatch')
 if (hostDevBaselineMatches !== hostDevCount) failures.push('host dev baseline mismatch')

@@ -30,12 +30,13 @@ name: Stable Release
 #   dry_run=false, auto_publish=true  -> download the published Release assets,
 #     verify SHA256SUMS + manifest, `npm publish <tgz> --provenance --access public`
 #     in dependency order, then read back version + integrity for all 26.
-#   No NPM_TOKEN is used. dsh-forum is packed and published with the other public packages.
+#   No NPM_TOKEN is used. dsh-forum and dsh-plugin-market are packed and published
+#   with the other public packages.
 #   npm trusted publisher per package: YangAeronautics / Werden-Science /
 #   stable-release.yml / environment npm-publish / allowed action: npm publish.
-#   OIDC cannot create a package that does not yet exist on npm. A new public
-#   package such as @werden-science/dsh-forum must be bootstrapped once, then
-#   given a trusted publisher, before dry_run=false.
+#   OIDC cannot create a package that does not yet exist on npm. New public
+#   packages such as @werden-science/dsh-forum and @werden-science/dsh-plugin-market
+#   must be bootstrapped once, then given a trusted publisher, before dry_run=false.
 
 on:
   workflow_dispatch:
@@ -791,6 +792,7 @@ jobs:
           dir="$RUNNER_TEMP/release-assets"
           (cd "$dir" && sha256sum --check --strict SHA256SUMS)
           if ! ls "$dir" | grep -q 'dsh-forum'; then echo "::error::public dsh-forum tarball is missing from the Release assets"; exit 1; fi
+          if ! ls "$dir" | grep -q 'dsh-plugin-market'; then echo "::error::public dsh-plugin-market tarball is missing from the Release assets"; exit 1; fi
           node scripts/npm-publish-plan.mjs --dir "$dir" --version "$VERSION" > "$RUNNER_TEMP/publish-order.txt"
           test "$(wc -l < "$RUNNER_TEMP/publish-order.txt")" -eq 26
           echo "[PASS] 26 tarballs match SHA256SUMS and release-manifest.json"
