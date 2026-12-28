@@ -251,22 +251,50 @@ H83 里有一句已经过时：它仍写“本仓 `packages/global/calc/package.
 
 工作树：`C:\agent\repos\Werden-Science-wt-stable-030`，分支 `cursor/stable-0-3-0-release-0cc9`。起点 `origin/main` = `3e052614f8fb570743864f03606da197fb262581`。公开 Latest 仍是 `v0.2.0`。npm `@deepseek-ai/dsh` latest/next 仍是 `0.4.0-rc.1`，alpha 是 `0.4.0-alpha.3`。本轮不打 tag、不发 Release、不发 npm、不上传 OBS、不改官网 / 论坛 / 公告栏。
 
-验证口径：Web 必须真实浏览器操作界面；Desktop 必须控制真实 Desktop 应用。CLI、`--dump-config`、curl 或只拉 HTML 不算 PASS。先前 rc.5–rc.1 工作台打开截图只是冒烟，不是完整 Stable 验收。
+验证口径：Web 必须真实浏览器操作界面；Desktop 必须控制真实 Desktop 应用。CLI、`--dump-config`、curl 或只拉 HTML 不算 PASS。先前工作台打开截图只是冒烟，不是完整 Stable 验收。完整验收要求：隔离安装 → dump-config（仅诊断）→ 真实启动且不跳过/禁用 → 工作台进入/退出 → 最小科研路径 → 重启/刷新 → 卸载与残留检查。
 
 | 项 | 状态 | 证据 / 备注 |
 | --- | --- | --- |
 | 锁步版本 0.3.0 | PASS | 根与公开包已 bump。calc 作为独立 0.3.0 bundle，不复用已发布 npm `0.2.0` |
-| 应用内更新 npm + GitHub 路径 | PASS（代码） | `a7fe6df2`。旧版从公开 `v0.2.0` 原地更新仍 NOT_RUN：尚无更新的 Next/Stable Release |
-| `3e8f0aeb` 完整 gate | PASS | 替换工人在干净 `3e8f0aeb` 上跑通六道门禁，exit 0，2026-12-29 02:09 北京时间。该结果不覆盖其后的兼容范围改动 |
-| `03292e04` 完整 gate | PASS | 干净树、`TZ=UTC`、Node 24.24.0。六道门禁全部 PASS，pipeline 554091ms，exit 0。结束约 2026-12-29 02:30 北京时间 |
-| 声明范围扩到可复测的 0.4 预览 | PASS | 候选声明改为 `>=0.3.0-rc.1 <0.4.0-alpha.3 \|\| >=0.4.0-rc.1 <=0.4.0-rc.1`。`0.4.0-alpha.3` 因官方 Desktop 安装包 404 留在范围外。verified 仍为 rc.1–rc.5 |
-| pack / 预构建 D | PASS | `GITHUB_SHA=03292e04aee2ab685e676c5179b685603c5a5c32`。26 tarball，verify-dir 28 文件。manifest SHA256 `73cc4107b042b6857129e9c176b065836b0fd8e147814ab5aa3d9cab847afa7f`。calc tarball 为 0.3.0 bundle，含 `dsh.bundle.patch`、`cordis.patch.yml` 与 `lib/`。本地 D `25646e759537344b15657f54ffb7c5316db1dfe4`，12803 文件，未推送 |
-| 0.4.0-rc.1 / alpha.1 / alpha.2 无豁免复测 | PASS（冒烟） | 新 D 树、全新隔离 home、无豁免。真实 Edge 与真实 Desktop 打开工作台引导层。不是完整 Stable 验收 |
+| 应用内更新 npm + GitHub 路径 | PASS（代码） | `a7fe6df2` 允许 npm 与 GitHub 源。`47c673be` 修复 npm 恢复命令改写与 dispose 期间探测中止。Bugbot 两条线程已按该提交关闭 |
+| `47c673be` 完整 gate | PASS | 干净树、`TZ=UTC`、Node 24.24.0。六道门禁全部 PASS，pipeline 545964ms，exit 0。结束 2026-12-29 03:09 北京时间。该结果覆盖 `03292e04` 之后的 updater 改动 |
+| PR #70 CI | PASS | head `47c673be1c6b3987ef48edd96f9e2ab50f20c3ec`：Gate Python deps SUCCESS，Validate prebuilt bundle tooling SUCCESS |
+| 声明范围扩到可复测的 0.4 预览 | PASS | 候选声明 `>=0.3.0-rc.1 <0.4.0-alpha.3 \|\| >=0.4.0-rc.1 <=0.4.0-rc.1`。`0.4.0-alpha.3` 留在范围外。verified 仍为 rc.1–rc.5 |
+| pack / 预构建 D | PASS | 源提交 `47c673be`。26 tarball。manifest SHA256 `7cdd24ec9dd687ea5fbec8b3b37d4695dc5449946ea5f0ba454642c3a2007ae3`。本地 D `22f0b1e9c6cd1447f69d988f9be77cfe9b6599c0`，tree `3b55880edde7b03409c58cfe51e5c313da854c09`，12803 文件，未推送 |
+| 0.4.0-rc.1 / alpha.2 / alpha.1 完整 Web+Desktop UI 验收 | PASS（界面） | 本地 D、无豁免。真实 Edge 与真实 Desktop：进入工作台、完成首启、创建课题、打开关于与更新、退出、重启后课题仍在。卸载后 Web dump 无 science、入口消失；Desktop 重启后入口消失，`desktop3.json` 均为 `pass=true`。界面显示「当前 DSH 版本尚未经过我们验证」。本地/link 安装显示不提供应用内自动更新 |
+| rc.5→rc.1 完整 Web+Desktop UI 验收 | PASS（界面） | 同上，无豁免。rc.1–rc.5 显示已验证。卸载后 Web 残留检查 PASS；Desktop 重启残留检查 PASS |
+| 真实外部模型对话 | EXTERNAL_REQUIRED | 各宿主界面均为「暂无可用模型」/「请选择模型」，无专用密钥 |
+| 脚本模型最小科研路径 | FAIL | rc.4 与 rc.5 `--backend-only --scripted-model`：host / native-sessions / science-bundle PASS；`scripted-model-cycle` FAIL，`ctx.connection.authenticatedUrl is not a function`。宿主 `BrowserAuth.authenticatedUrl` 仍在，冒烟脚本仍调用已不再暴露的 `ctx.connection.authenticatedUrl`。因此不把 0.4 宿主扩进 verified |
 | 0.4.0-alpha.3 Web 无豁免安装 | FAIL（预期拒绝） | `dsh plugin add` 退出 1：`engines.dsh` 不含 `0.4.0-alpha.3`。未申请豁免 |
 | 0.4.0-alpha.3 Desktop | NOT_RUN | 官方安装包与 GitHub Release 均无可用 Desktop 资产 |
-| rc.5→rc.1 Web / Desktop 无豁免冒烟 | PASS（冒烟） | 新 D 树上真实 Edge 与真实 Desktop 打开工作台。不是完整 Stable 验收 |
-| 五条安装路径 | NOT_RUN | 本地 D 树的 Web/Desktop CLI 加载已在兼容冒烟中做过。公开 0.3.0 尚未发布，Web/Desktop 提示词不能按已发布版本验收。Windows 安装包源码不在本候选树，且不得在本开发机运行 |
-| 旧版应用内更新 | NOT_RUN | GitHub Latest 仍是 `v0.2.0`，没有更新的 Next/Stable Release |
-| Windows 安装包 / OBS | NOT_RUN / EXTERNAL_REQUIRED | 本候选树没有 NSIS 安装包源。本机不运行 Werden 安装包；本 Agent 不能 dispatch OBS |
+| Web CLI 安装本地 0.3.0 候选 | PASS | 完整 Web 矩阵用本地 D 树 `dsh plugin --profile web add`，无豁免 |
+| Desktop CLI 安装本地 0.3.0 候选 | PASS | 完整 Desktop 矩阵用 Desktop 自带 CLI `plugin --profile desktop add`，无豁免 |
+| Web / Desktop 提示词安装 | NOT_RUN | 公开 0.3.0 尚未发布，提示词必须先停。本地候选提示词执行需要模型，当前无专用密钥 |
+| Windows 安装包构建 | PASS | 未签名 `WerdenScienceSetup-0.3.0.exe`，620240154 字节，SHA256 `C4500FC5895C234628639DB3E201207B43F62EE3C75C6603D662E454F09E4D1F`。payload 含官方 DSH `0.3.0-rc.5` 与 26 个 0.3.0 tarball，payload 619400982 字节 |
+| Windows 安装包真机验收 | NOT_RUN | 安装包 README 禁止在开发机运行安装/卸载。本机没有 `werden-qa-01` |
+| OBS 上传 | NOT_RUN | 安装包尚未通过 QA 验收，且本轮禁止上传 |
+| 公开 v0.2.0 GitHub 源：Web 检查更新 | PASS（检查） | DSH `0.3.0-rc.5` 真实 Edge。来源 `github:YangAeronautics/Werden-Science#v0.2.0`，当前版本 `0.2.0`，检查后「已是最新版本」，未提供 0.3.0 |
+| 公开 v0.2.0 GitHub 源：Desktop 检查更新 | PASS（检查） | 真实 Desktop `0.3.0-rc.5`，profile `desktop`。同样显示已是最新版本。Desktop CDP 截图为黑屏，以 JSON/DOM 回执为准 |
+| 公开 0.2.0 npm 源：Web / Desktop 检查更新 | PASS（观察限制） | 两端均显示「当前为 npm 注册表安装；npm 发布通道尚未启用，暂不提供应用内更新」。这是已发布 0.2.0 更新器的已知限制，不是 0.3.0 候选更新器行为 |
+| 公开 Latest → 0.3.0 一键更新 | NOT_RUN | GitHub Latest 仍是 `v0.2.0`。检查 → 点击更新 → 重启必须等 `v0.3.0` 发布后才能做。全新安装不能代替本项 |
 | npm forum / plugin-market 首次发布 | EXTERNAL_REQUIRED | 按指示推迟，不假装 26 包已发布 |
-| 公开文案 | NOT_RUN | 只起草，等用户打磨后再发 |
+| 公开文案 | NOT_RUN | 下方仅为草稿，等用户打磨后再发。未改官网 / 论坛 / 公告栏 |
+
+### 公开文案草稿（未发布，待用户打磨）
+
+状态：`draft`。不得写成已发布、已上线或已验证通过。
+
+**标题草稿：** Werden Science 0.3.0
+
+**摘要草稿：** 科研工作台 0.3.0 候选把锁步包升到 0.3.0，并把独立 calc 做成可安装 bundle。声明可加载的 DSH 范围为 `>=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1`。已验证范围仍是 Windows x64 上的 `0.3.0-rc.1`–`0.3.0-rc.5`。`0.4.0-rc.1`、`0.4.0-alpha.2`、`0.4.0-alpha.1` 可以加载，但尚未纳入已验证范围，界面会提示尚未验证。`0.4.0-alpha.3` 不在声明范围内。
+
+**安装草稿（发布后才能使用）：**
+- GitHub：`dsh plugin --profile <实际profile> add github:YangAeronautics/Werden-Science#v0.3.0`
+- npm：需等 26 个公开包都出现在 registry 后，再使用 `@werden-science/dsh-science@0.3.0`。`@werden-science/dsh-forum` 与 `@werden-science/dsh-plugin-market` 的首次 npm 发布仍推迟。
+- 从公开 `v0.2.0` GitHub 安装升级：发布后应能在「设置 → 关于与更新」检查并更新。从公开 `0.2.0` npm 安装升级：已发布 0.2.0 更新器不提供 npm 源应用内更新，需要先手动升级到 0.3.0。
+
+**已知限制草稿：**
+- 真实外部模型对话本轮未验收。
+- 脚本模型科研路径因冒烟脚本仍调用旧宿主 API 而未通过。
+- Windows 安装包已构建，尚未在 QA 账户验收，也未上传 OBS。
+- 公开 Latest 到 0.3.0 的一键更新要等 Release 发布后复测。
