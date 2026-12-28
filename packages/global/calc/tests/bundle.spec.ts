@@ -33,7 +33,7 @@ describe('@werden-science/dsh-calc installable bundle', () => {
     expect(manifest.name).toBe('@werden-science/dsh-calc')
     expect(manifest.dsh?.bundle?.patch).toBe('./cordis.patch.yml')
     expect(manifest.files).toContain('cordis.patch.yml')
-    expect(manifest.engines?.dsh).toBe('>=0.3.0-rc.1 <0.4.0-0')
+    expect(manifest.engines?.dsh).toBe('>=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1')
   })
 
   it('does not depend on any other @werden-science package', () => {

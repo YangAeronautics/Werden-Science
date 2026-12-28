@@ -134,7 +134,7 @@ export function resolveDshCompatibility(version: string | null | undefined): Dsh
   if (!value || semver.valid(value) === null) {
     return { ...base, status: 'unknown', version: null, notice: null }
   }
-  if (semver.satisfies(value, DSH_VERIFIED_RANGE, { includePrerelease: true })) {
+  if ((DSH_VERIFIED_VERSIONS as readonly string[]).includes(value)) {
     return { ...base, status: 'verified', version: value, notice: null }
   }
   if (semver.satisfies(value, DSH_DECLARED_RANGE, { includePrerelease: true })) {

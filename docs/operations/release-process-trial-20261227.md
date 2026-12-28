@@ -246,3 +246,24 @@ H83 里有一句已经过时：它仍写“本仓 `packages/global/calc/package.
 - 安装包构建、真机验收、OBS versions/ → latest 必须串进 Stable，且 Next 不走安装包。
 - Next 若要恢复定期出版，先恢复 schedule，并修好稳定 tag 不在 `main` 历史上的 changelog 起点。
 - 每一步继续只在本文件记账，状态仍只用 PASS / FAIL / NOT_RUN / EXTERNAL_REQUIRED / IN_PROGRESS。
+
+## Stable 0.3.0 候选（2026-12-29，未发布）
+
+工作树：`C:\agent\repos\Werden-Science-wt-stable-030`，分支 `cursor/stable-0-3-0-release-0cc9`。起点 `origin/main` = `3e052614f8fb570743864f03606da197fb262581`。公开 Latest 仍是 `v0.2.0`。npm `@deepseek-ai/dsh` latest/next 仍是 `0.4.0-rc.1`，alpha 是 `0.4.0-alpha.3`。本轮不打 tag、不发 Release、不发 npm、不上传 OBS、不改官网 / 论坛 / 公告栏。
+
+验证口径：Web 必须真实浏览器操作界面；Desktop 必须控制真实 Desktop 应用。CLI、`--dump-config`、curl 或只拉 HTML 不算 PASS。先前 rc.5–rc.1 工作台打开截图只是冒烟，不是完整 Stable 验收。
+
+| 项 | 状态 | 证据 / 备注 |
+| --- | --- | --- |
+| 锁步版本 0.3.0 | PASS | 根与公开包已 bump。calc 作为独立 0.3.0 bundle，不复用已发布 npm `0.2.0` |
+| 应用内更新 npm + GitHub 路径 | PASS（代码） | `a7fe6df2`。旧版从公开 `v0.2.0` 原地更新仍 NOT_RUN：尚无更新的 Next/Stable Release |
+| `3e8f0aeb` 完整 gate | PASS | 替换工人在干净 `3e8f0aeb` 上跑通六道门禁，exit 0，2026-12-29 02:09 北京时间。该结果不覆盖其后的兼容范围改动 |
+| 声明范围扩到可复测的 0.4 预览 | IN_PROGRESS | 候选声明改为 `>=0.3.0-rc.1 <0.4.0-alpha.3 \|\| >=0.4.0-rc.1 <=0.4.0-rc.1`。`0.4.0-alpha.3` 因官方 Desktop 安装包 404 留在范围外。verified 仍为 rc.1–rc.5 |
+| 0.4.0-rc.1 / alpha.1 / alpha.2 无豁免复测 | NOT_RUN | 旧候选只能靠精确版本豁免加载。扩大声明范围并重打包后，必须用真实 Edge 与真实 Desktop 再测 |
+| 0.4.0-alpha.3 Desktop | NOT_RUN | 官方安装包与 GitHub Release 均无可用 Desktop 资产 |
+| rc.5→rc.1 Web / Desktop 冒烟 | PASS（冒烟） | 真实 Edge 与真实 Desktop 打开工作台，无豁免。不是完整 Stable 验收 |
+| 五条安装路径 | NOT_RUN | Web CLI / Web 提示词 / Desktop CLI / Desktop 提示词 / Windows 安装包。安装包不得在本开发机运行 |
+| 旧版应用内更新 | NOT_RUN | 需要已发布的新 Next 或 Stable |
+| Windows 安装包 / OBS | NOT_RUN / EXTERNAL_REQUIRED | 本机不运行 Werden 安装包；本 Agent 不能 dispatch OBS |
+| npm forum / plugin-market 首次发布 | EXTERNAL_REQUIRED | 按指示推迟，不假装 26 包已发布 |
+| 公开文案 | NOT_RUN | 只起草，等用户打磨后再发 |

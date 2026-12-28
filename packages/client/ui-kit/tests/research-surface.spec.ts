@@ -1187,7 +1187,7 @@ describe('research surface mount', () => {
       dsh: {
         status: 'verified',
         version: '0.3.0-rc.4',
-        declaredRange: '>=0.3.0-rc.1 <0.4.0-0',
+        declaredRange: '>=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1',
         verifiedRange: '>=0.3.0-rc.1 <=0.3.0-rc.5',
         verifiedLabel: '0.3.0-rc.1 ～ 0.3.0-rc.5',
         verifiedVersions: ['0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4', '0.3.0-rc.5'],

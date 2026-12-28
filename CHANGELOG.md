@@ -3,7 +3,7 @@
 ## [0.3.0] - 2026-12-29
 
 - Channel: Stable
-- Supported DSH: `>=0.3.0-rc.1 <0.4.0-0`
+- Supported DSH: `>=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1`
 - DSH prerequisite: DSH must satisfy the declared engines.dsh range above. Below its lower bound the host disables this plugin before its UI can show upgrade guidance; use a complete installer or upgrade DSH first.
 
 ### Features

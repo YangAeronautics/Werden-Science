@@ -376,7 +376,7 @@ describe('UpdaterController status, discovery and channels', () => {
   it('rejects unknown DSH versions and incompatible newer hosts before installing', async () => {
     for (const [dshVersion, expectedCode, expectedStatus] of [
       [null, 'DSH_VERSION_UNKNOWN', 'unknown'],
-      ['0.4.0-alpha.1', 'DSH_INCOMPATIBLE', 'incompatible-dsh'],
+      ['0.4.0-alpha.3', 'DSH_INCOMPATIBLE', 'incompatible-dsh'],
     ] as const) {
       const fx = await makeFixture({ dshVersion, latest: release('v0.2.0') })
       const controller = new UpdaterController(fx.controllerOptions)

@@ -17,7 +17,7 @@
 
 ## 输入与固定来源
 
-`release-manifest.json` 必须声明规范 SemVer `version`（稳定版 `X.Y.Z` 或 Next `X.Y.Z-next.YYYYMMDD[.N]`，不接受 build metadata）、`commit` 等于传入的 `--source-commit`（40 位小写 SHA-1，不能全 0）、`dsh` 等于 `--dsh-range` 且为显式上下界并覆盖 `--compile-baseline`（当前声明的可加载范围为 `>=0.3.0-rc.1 <0.4.0-0`，编译基线为 `0.3.0-rc.4`）、`node: ^24.22.3 || >=26.13.1`、仓库为 `git+https://github.com/YangAeronautics/Werden-Science.git`，并恰好列出 26 个 `@werden-science/dsh-*` 包，目录与 `packages/*` 对应表一致。`SHA256SUMS` 与 manifest 中的 SHA-256 必须与实际 `.tgz` 一致（tarball 名按 manifest 版本校验）；额外文件或缺失文件都会被拒绝。
+`release-manifest.json` 必须声明规范 SemVer `version`（稳定版 `X.Y.Z` 或 Next `X.Y.Z-next.YYYYMMDD[.N]`，不接受 build metadata）、`commit` 等于传入的 `--source-commit`（40 位小写 SHA-1，不能全 0）、`dsh` 等于 `--dsh-range` 且为显式上下界并覆盖 `--compile-baseline`（当前 `0.3.0` 候选声明的可加载范围为 `>=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1`，编译基线为 `0.3.0-rc.4`；已发布 `v0.2.0` 仍是 `>=0.3.0-rc.1 <0.4.0-0`）、`node: ^24.22.3 || >=26.13.1`、仓库为 `git+https://github.com/YangAeronautics/Werden-Science.git`，并恰好列出 26 个 `@werden-science/dsh-*` 包，目录与 `packages/*` 对应表一致。`SHA256SUMS` 与 manifest 中的 SHA-256 必须与实际 `.tgz` 一致（tarball 名按 manifest 版本校验）；额外文件或缺失文件都会被拒绝。
 
 兼容策略 B 的 host 声明规则：所有 `@werden-science/*` 的 `engines.dsh` 与 `@deepseek-ai/dsh*` 的 `peerDependencies` 必须等于声明的可加载范围（有界且覆盖编译基线）；`@deepseek-ai/dsh*` 的 `devDependencies` 必须全部是精确编译基线（包括同时声明 peer 的包，不再要求 dev 镜像 peer 范围）；`@deepseek-ai/cordis` 仍保持 peer/dev 同范围；host 包不得进入运行时 `dependencies`。`--source-git-dir` 必须是干净的源提交检出（HEAD 等于 `--source-commit` 且 status 干净）。
 
@@ -32,32 +32,32 @@
 node scripts/github-bundle-delivery.mjs --plan `
   --release-dir dist/release/0.1.0 --source-commit <40位源码提交> `
   --manifest-sha256 <sha256> --lock-file pnpm-lock.yaml --lock-sha256 <sha256> `
-  --dsh-range ">=0.3.0-rc.1 <0.4.0-0" --compile-baseline 0.3.0-rc.4
+  --dsh-range ">=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1" --compile-baseline 0.3.0-rc.4
 
 # 2) 生成新的分发目录（--out 必须不存在，且位于输入目录之外）
 node scripts/github-bundle-delivery.mjs `
   --release-dir dist/release/0.1.0 --source-commit <40位源码提交> `
   --manifest-sha256 <sha256> --lock-file pnpm-lock.yaml --lock-sha256 <sha256> `
-  --source-git-dir <干净源提交检出> --dsh-range ">=0.3.0-rc.1 <0.4.0-0" --compile-baseline 0.3.0-rc.4 `
+  --source-git-dir <干净源提交检出> --dsh-range ">=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1" --compile-baseline 0.3.0-rc.4 `
   --vendor-dir <离线第三方 tarball 目录> --out <新目录> --python <Python 3.12+ 可执行文件> `
   --license-supplements scripts/github-bundle-license-supplements.json `
   --license-supplements-sha256 f8295c0fc58b422c33626237b73f5a84c7b176a7660b1fedd794b2c88087e592
 
 # 3) 独立审计生成树（失败时 exit 1）
-node scripts/audit-prebuilt.mjs <新目录> <audit.sha256sums> ">=0.3.0-rc.1 <0.4.0-0" 0.3.0-rc.4 `
+node scripts/audit-prebuilt.mjs <新目录> <audit.sha256sums> ">=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1" 0.3.0-rc.4 `
   <40位源码提交> <manifest-sha256> <lock-sha256>
 
 # 4) 下载/校验离线 vendor，然后一键构建 + 审计 + 创建无父分发提交
 node scripts/github-bundle-vendor.mjs `
   --release-dir dist/release/0.2.0 --source-commit <40位源码提交> `
   --manifest-sha256 <sha256> --lock-file pnpm-lock.yaml --lock-sha256 <sha256> `
-  --dsh-range ">=0.3.0-rc.1 <0.4.0-0" --compile-baseline 0.3.0-rc.4 `
+  --dsh-range ">=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1" --compile-baseline 0.3.0-rc.4 `
   --source-git-dir <干净源提交检出> --vendor-dir <vendor 目录>
 
 node scripts/github-bundle-distribute.mjs `
   --release-dir dist/release/0.2.0 --source-commit <40位源码提交> `
   --manifest-sha256 <sha256> --lock-file pnpm-lock.yaml --lock-sha256 <sha256> `
-  --dsh-range ">=0.3.0-rc.1 <0.4.0-0" --compile-baseline 0.3.0-rc.4 `
+  --dsh-range ">=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1" --compile-baseline 0.3.0-rc.4 `
   --source-git-dir <干净源提交检出> --vendor-dir <vendor 目录> `
   --python <Python 3.12+ 可执行文件> --work-dir <不存在的新工作目录> --repo-dir <当前 Git 仓库> `
   --out-json <结果 JSON>

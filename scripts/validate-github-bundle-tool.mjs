@@ -47,11 +47,12 @@ fail('version: build metadata rejected', () => validateReleaseVersion('0.2.0+bui
 // Range validation.
 pass('range: valid bounded rc.1..<0.4 includes rc.4 baseline', () => validateCompatRange(RANGE, BASELINE))
 pass('range: accepts baseline at lower bound inside range', () => validateCompatRange(RANGE, '0.3.0-rc.1'))
+pass('range: bounded union excluding unverified alpha.3 is accepted', () => validateCompatRange('>=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1', BASELINE))
 fail('range: exact rc.4 (old hardcode) is not a bounded candidate range', () => validateCompatRange('0.3.0-rc.4', BASELINE), 'explicit lower and upper|explicit bounded')
 fail('range: unbounded lower only rejected', () => validateCompatRange('>=0.3.0-rc.1', BASELINE), 'lower and upper|missing upper')
 fail('range: unbounded upper only rejected', () => validateCompatRange('<=0.3.0-rc.4', BASELINE), 'lower and upper|missing lower')
 fail('range: caret/tilde/wildcard rejected', () => validateCompatRange('^0.3.0', BASELINE), 'explicit bounded comparators')
-fail('range: OR range rejected', () => validateCompatRange('>=0.3.0-rc.1 <0.4.0-0 || >=1.0.0', BASELINE), 'explicit bounded comparators')
+fail('range: unbounded OR clause rejected', () => validateCompatRange('>=0.3.0-rc.1 <0.4.0-0 || >=1.0.0', BASELINE), 'explicit bounded|lower and upper')
 fail('range: compile baseline outside range rejected', () => validateCompatRange('>=0.3.0-rc.1 <0.4.0-0', '0.4.0-rc.1'), 'baseline outside')
 fail('range: build metadata baseline rejected', () => validateCompatRange(RANGE, '0.3.0-rc.4+build'), 'invalid compile')
 fail('range: baseline below lower bound rejected', () => validateCompatRange(RANGE, '0.3.0-rc.0'), 'baseline outside')

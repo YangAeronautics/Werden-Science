@@ -76,14 +76,18 @@ const normalizeRepo = value => typeof value === 'string'
 
 /** Strictly validate the bounded candidate DSH range and its exact compile baseline. */
 export function validateCompatRange(range, baseline) {
-  check(typeof range === 'string' && range === range.trim() && range.length <= 80, 'invalid candidate DSH range')
-  check(!range.includes('||') && !/[~^*xX]/.test(range), 'candidate DSH range must use explicit bounded comparators')
-  const parts = range.split(/\s+/)
+  check(typeof range === 'string' && range === range.trim() && range.length <= 120, 'invalid candidate DSH range')
+  check(!/[~^*xX]/.test(range), 'candidate DSH range must use explicit bounded comparators')
+  const clauses = range.split(/\s*\|\|\s*/)
+  check(clauses.length >= 1 && clauses.every(clause => clause.length > 0), 'invalid candidate DSH range')
   const comparator = /^(>=|<=|>|<)(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/
-  check(parts.length >= 2 && parts.every(part => comparator.test(part)),
-    'candidate DSH range must list explicit lower and upper bounds')
-  check(parts.some(part => part.startsWith('>')), 'candidate DSH range missing lower bound')
-  check(parts.some(part => part.startsWith('<')), 'candidate DSH range missing upper bound')
+  for (const clause of clauses) {
+    const parts = clause.split(/\s+/)
+    check(parts.length >= 2 && parts.every(part => comparator.test(part)),
+      'candidate DSH range must list explicit lower and upper bounds')
+    check(parts.some(part => part.startsWith('>')), 'candidate DSH range missing lower bound')
+    check(parts.some(part => part.startsWith('<')), 'candidate DSH range missing upper bound')
+  }
   check(typeof baseline === 'string' && semver.valid(baseline) === baseline && !baseline.includes('+'),
     'invalid compile DSH baseline')
   check(semver.validRange(range, { includePrerelease: true }) !== null, 'invalid candidate DSH range')

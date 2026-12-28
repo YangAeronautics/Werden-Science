@@ -53,8 +53,8 @@ describe('DSH compatibility classification (strategy B)', () => {
     }
   })
 
-  it('allows declared-but-unverified versions such as 0.3.0 and 0.3.1-rc.1 with a non-blocking notice', () => {
-    for (const version of ['0.3.0', '0.3.1-rc.1']) {
+  it('allows declared-but-unverified versions such as 0.3.0, 0.4.0-alpha.1 and 0.4.0-rc.1 with a non-blocking notice', () => {
+    for (const version of ['0.3.0', '0.3.1-rc.1', '0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-rc.1']) {
       const info = resolveDshCompatibility(version)
       expect(info, version).toMatchObject({
         status: 'unverified',
@@ -76,8 +76,8 @@ describe('DSH compatibility classification (strategy B)', () => {
     }
   })
 
-  it('classifies versions outside the declared 0.3 line (0.4+, older prereleases) as outside', () => {
-    for (const version of ['0.4.0-alpha.1', '0.4.0', '0.4.0-rc.1', '0.2.2-rc.5', '0.3.0-alpha.1']) {
+  it('classifies versions outside the declared range (unverified 0.4.0-alpha.3, 0.4.0, older prereleases) as outside', () => {
+    for (const version of ['0.4.0-alpha.3', '0.4.0', '0.2.2-rc.5', '0.3.0-alpha.1']) {
       const info = resolveDshCompatibility(version)
       expect(info, version).toMatchObject({ status: 'outside', version, notice: DSH_OUTSIDE_RANGE_NOTICE })
       const row = dshCompatibilityCheck(info)

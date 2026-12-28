@@ -21,6 +21,7 @@ import {
   DSH_DECLARED_RANGE,
   DSH_VERIFIED_LABEL,
   DSH_VERIFIED_RANGE,
+  DSH_VERIFIED_VERSIONS,
 } from '../packages/core/contracts/src/dsh-compatibility.ts'
 
 const INTERNAL_SCOPE = '@werden-science/'
@@ -120,7 +121,7 @@ export function checkReleaseReadiness(rootDir) {
   }
   if (publicEntries.length === 0) errors.push('no public packages found under packages/*/*')
 
-  // Strategy B manifest policy: engines.dsh + DSH peerDependencies declare the whole 0.3 line; devDependencies
+  // Strategy B manifest policy: engines.dsh + DSH peerDependencies declare the canonical load range; devDependencies
   // stay pinned to the exact build baseline. The canonical ranges live in
   // packages/core/contracts/src/dsh-compatibility.ts and are imported by both release and source gates.
   if (rootPkg.engines?.dsh !== DSH_DECLARED_RANGE) {
@@ -544,7 +545,7 @@ async function main() {
     console.log(`       declared DSH range: ${rootPkg.engines?.dsh ?? '(none)'}`)
     console.log(`       verified DSH range: ${DSH_VERIFIED_LABEL} (${DSH_VERIFIED_RANGE}); build baseline ${DSH_BUILD_BASELINE}`)
     if (options.dsh) {
-      const verified = semver.valid(options.dsh) && semver.satisfies(options.dsh, DSH_VERIFIED_RANGE, { includePrerelease: true })
+      const verified = semver.valid(options.dsh) && DSH_VERIFIED_VERSIONS.includes(options.dsh)
       console.log(`       DSH ${options.dsh}: all published package manifests accept it (${verified ? 'verified range' : 'declared range, unverified — runtime notice expected'})`)
     } else console.log('       pass --dsh <version> to verify the DSH compatibility rule')
   }

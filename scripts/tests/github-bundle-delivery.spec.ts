@@ -46,9 +46,10 @@ describe('github-bundle-delivery strategy B', () => {
   it('validates bounded declared ranges that cover the exact compile baseline', () => {
     expect(validateCompatRange(RANGE, BASELINE)).toBe(true)
     expect(validateCompatRange(RANGE, '0.3.0-rc.1')).toBe(true)
+    expect(validateCompatRange('>=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1', BASELINE)).toBe(true)
     expect(() => validateCompatRange('0.3.0-rc.4', BASELINE)).toThrow(/explicit/)
     expect(() => validateCompatRange('>=0.3.0-rc.1', BASELINE)).toThrow(/upper bound/)
-    expect(() => validateCompatRange('>=0.3.0-rc.1 <0.4.0-0 || >=1.0.0', BASELINE)).toThrow(/explicit bounded/)
+    expect(() => validateCompatRange('>=0.3.0-rc.1 <0.4.0-0 || >=1.0.0', BASELINE)).toThrow(/explicit bounded|lower and upper/)
     expect(() => validateCompatRange(RANGE, '0.4.0-rc.1')).toThrow(/baseline outside/)
     expect(() => validateCompatRange(RANGE, '0.3.0-rc.4+build')).toThrow(/invalid compile/)
   })

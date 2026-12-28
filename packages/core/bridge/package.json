@@ -30,8 +30,8 @@
   "license": "MIT",
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.2.1",
-    "@deepseek-ai/dsh-credentials": ">=0.3.0-rc.1 <0.4.0-0",
-    "@deepseek-ai/dsh-error": ">=0.3.0-rc.1 <0.4.0-0"
+    "@deepseek-ai/dsh-credentials": ">=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1",
+    "@deepseek-ai/dsh-error": ">=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "~4.2.1",
@@ -47,7 +47,7 @@
     "semver": "^7.8.6"
   },
   "engines": {
-    "dsh": ">=0.3.0-rc.1 <0.4.0-0",
+    "dsh": ">=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1",
     "node": "^24.22.3 || >=26.13.1"
   }
 }

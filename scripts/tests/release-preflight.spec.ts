@@ -165,10 +165,10 @@ describe('release preflight', () => {
       name: '@werden-science/dsh-demo',
       manifest: { name: '@werden-science/dsh-demo', engines: { dsh: DSH_DECLARED_RANGE } },
     }
-    for (const version of ['0.3.0-rc.1', '0.3.0-rc.4', '0.3.0-rc.5', '0.3.0']) {
+    for (const version of ['0.3.0-rc.1', '0.3.0-rc.4', '0.3.0-rc.5', '0.3.0', '0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-rc.1']) {
       expect(checkDshCompatibility([base], version), version).toEqual([])
     }
-    for (const version of ['0.3.0-alpha.1', '0.4.0-alpha.1', '0.4.0']) {
+    for (const version of ['0.3.0-alpha.1', '0.4.0-alpha.3', '0.4.0']) {
       expect(checkDshCompatibility([base], version), version).toHaveLength(1)
     }
   })

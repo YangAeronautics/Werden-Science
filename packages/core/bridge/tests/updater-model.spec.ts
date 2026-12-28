@@ -471,7 +471,7 @@ describe('updater DSH compatibility preflight', () => {
   })
 
   it('distinguishes hosts above/outside the target range from hosts that need upgrading', () => {
-    const tooNew = checkUpdaterCompatibility('0.4.0-alpha.1', { requiredDshRange: '>=0.3.0-rc.1 <0.4.0-0' })
+    const tooNew = checkUpdaterCompatibility('0.4.0-alpha.3', { requiredDshRange: '>=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1' })
     expect(tooNew.status).toBe('incompatible-dsh')
     expect(tooNew.message).not.toContain('需要先升级 DeepSeek Harness')
     expect(tooNew.upgradeMethod).toBeTruthy()

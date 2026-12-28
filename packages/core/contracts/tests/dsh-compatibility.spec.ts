@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import semver from 'semver'
 import {
   DSH_BUILD_BASELINE,
   DSH_DECLARED_RANGE,
@@ -21,7 +22,10 @@ describe('DSH compatibility canonical facts (strategy B)', () => {
     expect(DSH_VERIFIED_RANGE).toContain(first)
     expect(DSH_VERIFIED_RANGE).toContain(last)
     expect(DSH_DECLARED_RANGE).not.toBe(DSH_VERIFIED_RANGE)
-    expect(DSH_DECLARED_RANGE).not.toContain('<=')
+    expect(semver.satisfies('0.4.0-rc.1', DSH_DECLARED_RANGE, { includePrerelease: true })).toBe(true)
+    expect(semver.satisfies('0.4.0-alpha.1', DSH_DECLARED_RANGE, { includePrerelease: true })).toBe(true)
+    expect(semver.satisfies('0.4.0-alpha.2', DSH_DECLARED_RANGE, { includePrerelease: true })).toBe(true)
+    expect(semver.satisfies('0.4.0-alpha.3', DSH_DECLARED_RANGE, { includePrerelease: true })).toBe(false)
     expect(DSH_VERIFIED_VERSIONS.length).toBeGreaterThanOrEqual(1)
     expect(new Set(DSH_VERIFIED_VERSIONS).size).toBe(DSH_VERIFIED_VERSIONS.length)
   })
