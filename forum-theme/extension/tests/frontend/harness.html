@@ -15,14 +15,54 @@
   </style>
 </head>
 <body>
-  <main id="fake-page">
-    <h1>社区论坛（测试宿主页）</h1>
-    <p>这是用于验证正式前端脚本的宿主页，模拟 Flarum 提供的全局对象与同源接口。</p>
-    <div class="card"><strong>欢迎来到 Werden Science 社区</strong><p>发帖前请先读这三件事：把上下文写清楚、不要在公开贴贴敏感信息、用同一个科研账号登录。</p></div>
-    <div class="card"><strong>Windows 安装后 Desktop 插件页一直转圈</strong><p>已定位到代理设置问题，更新后恢复。</p></div>
-  </main>
+  <!--
+    W735: minimal Flarum 2.1 SPA simulation.
+    `#content > .IndexPage` = forum homepage discussion list (core index '/' and tags filter list '/t/:tags').
+    Other routes swap #content to DiscussionPage / TagsPage / UserPage / SettingsPage without a page reload,
+    mirroring Mithril's DOM swap and history pushState/popstate.
+  -->
+  <div id="content">
+    <div class="IndexPage">
+      <main id="fake-page">
+        <h1>社区论坛（测试宿主页）</h1>
+        <p>这是用于验证正式前端脚本的宿主页，模拟 Flarum 提供的全局对象与同源接口。</p>
+        <div class="card"><strong>欢迎来到 Werden Science 社区</strong><p>发帖前请先读这三件事：把上下文写清楚、不要在公开贴贴敏感信息、用同一个科研账号登录。</p></div>
+        <div class="card"><strong>Windows 安装后 Desktop 插件页一直转圈</strong><p>已定位到代理设置问题，更新后恢复。</p></div>
+      </main>
+    </div>
+  </div>
   <script>
     window.flarum = { core: { app: { forum: { attribute: function (k) { return k === 'baseUrl' ? '' : ''; } }, session: { csrfToken: 'harness-csrf', user: {} } } } };
+    (function () {
+      var content = document.getElementById('content');
+      var indexHtml = content.innerHTML;
+      function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+      function renderRoute(pathname) {
+        var c = document.getElementById('content');
+        if (pathname.indexOf('/d/') === 0) {
+          c.innerHTML = '<div class="DiscussionPage"><main id="fake-page"><h1>帖子详情（测试宿主页）</h1><p>这是讨论详情页：左侧「愿望清单」与右侧「开发进度」的按钮和面板在此页必须隐藏。</p><div class="card"><strong>Windows 安装后 Desktop 插件页一直转圈</strong><p>已定位到代理设置问题，更新后恢复。</p></div><div class="card"><strong>回复</strong><p>同意楼上的排查思路，更新后确实恢复了。</p></div></main></div>';
+          return;
+        }
+        if (pathname === '/t/' || pathname.indexOf('/t/') === 0) {
+          // Flarum tags extension: route `tag` (/t/:tags) renders the same IndexPage with the discussion list filtered.
+          c.innerHTML = '<div class="IndexPage"><main id="fake-page"><h1>标签筛选列表（测试宿主页）</h1><p>当前标签路径：' + esc(pathname) + '，仍是首页讨论列表（IndexPage）。</p><div class="card"><strong>标签：帮助</strong><p>筛选后的讨论列表。</p></div></main></div>';
+          return;
+        }
+        if (pathname === '/tags' || pathname.indexOf('/u/') === 0 || pathname === '/settings' || pathname === '/notifications' || pathname === '/posts') {
+          var cls = pathname === '/tags' ? 'TagsPage' : pathname.indexOf('/u/') === 0 ? 'UserPage' : pathname === '/settings' ? 'SettingsPage' : 'NotificationsPage';
+          c.innerHTML = '<div class="' + cls + '"><main id="fake-page"><h1>非首页页面（测试宿主页）</h1><p>路径 ' + esc(pathname) + ' 不是讨论列表页，按钮与面板必须隐藏。</p></main></div>';
+          return;
+        }
+        // '/' and the harness page itself render the homepage discussion list.
+        c.innerHTML = indexHtml;
+      }
+      window.__harnessGo = function (pathname, replace) {
+        if (replace) window.history.replaceState({}, '', pathname);
+        else window.history.pushState({}, '', pathname);
+        renderRoute(pathname);
+      };
+      window.addEventListener('popstate', function () { renderRoute(window.location.pathname); });
+    })();
   </script>
   <script src="/wishes-progress.js"></script>
 </body>

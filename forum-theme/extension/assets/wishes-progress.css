@@ -539,6 +539,8 @@ button.wp-tree-row:hover { background: var(--ws-paper-2, #f7f4ec); }
 }
 .wp-wish-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .wp-wish-avatar-fallback { width: 100%; height: 100%; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: var(--ws-muted, #5d6678); }
+/* W735: 愿望清单 / 开发进度只在论坛首页（讨论列表页，含标签筛选列表）显示；其他页面整体隐藏。 */
+#wp-root[data-wp-home="false"] { display: none !important; }
 .wp-wish-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 0; }
 .wp-wish-title-row { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .wp-wish-title {

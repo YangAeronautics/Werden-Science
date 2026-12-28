@@ -583,8 +583,86 @@
     ui.modalOpener = null
   }
 
+  // —— W735：愿望清单 / 开发进度只在论坛首页的讨论列表页显示 ——————————
+  // Flarum 2.1 中首页（index 路由，'/'）与标签筛选列表页（tags 的 tag 路由 '/t/:tags'）
+  // 都由 IndexPage 组件渲染；讨论详情（/d/...）、标签目录（/tags）、用户页、设置页等
+  // 都不是 IndexPage。这里以「#content 内当前渲染的 .IndexPage」为准（不写死路径，兼容
+  // 自定义默认首页路由），通过 MutationObserver + popstate 处理 SPA 无刷新切换。
+  let homeActive = null
+  let homeSyncQueued = false
+
+  function isHomeListPage() {
+    const content = document.getElementById('content')
+    if (!content) return false
+    const page = content.querySelector('.IndexPage')
+    if (!page) return false
+    if (page.hidden || page.getAttribute('aria-hidden') === 'true') return false
+    return true
+  }
+
+  function resetHomeDefaults() {
+    clearHoverTimer()
+    hideToast()
+    ui.modal = null
+    ui.submitError = ''
+    ui.modalOpener = null
+    document.documentElement.classList.remove('wp-modal-open')
+    if (elModalHost) elModalHost.innerHTML = ''
+    ui.wishOpen = false
+    ui.wishPinned = false
+    ui.wishSearchOpen = false
+    ui.wishQuery = ''
+    ui.wishFocusSearch = false
+    ui.wishResetScroll = true
+    ui.wishGroupCollapsed.clear()
+    ui.progressCollapsed.clear()
+    ui.progressGroupCollapsed.clear()
+    ui.expandedWishes.clear()
+    ui.progressOpen = !MOBILE_MQ.matches
+  }
+
+  function syncHomeVisibility(force = false) {
+    if (!root) return
+    const home = isHomeListPage()
+    if (!force && home === homeActive) return
+    homeActive = home
+    root.dataset.wpHome = home ? 'true' : 'false'
+    root.hidden = !home
+    root.setAttribute('aria-hidden', home ? 'false' : 'true')
+    resetHomeDefaults()
+    if (!home) {
+      applyPanels()
+      return
+    }
+    renderAll()
+  }
+
+  function scheduleHomeSync() {
+    if (homeSyncQueued) return
+    homeSyncQueued = true
+    const run = () => { homeSyncQueued = false; syncHomeVisibility() }
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run)
+    else setTimeout(run, 0)
+  }
+
+  function startHomeWatcher() {
+    if (typeof MutationObserver === 'function') {
+      const target = document.getElementById('content') || document.body
+      try {
+        new MutationObserver(() => scheduleHomeSync()).observe(target, { childList: true, subtree: true })
+      } catch (e) { /* 忽略 */ }
+    }
+    window.addEventListener('popstate', () => scheduleHomeSync())
+    window.addEventListener('hashchange', () => scheduleHomeSync())
+  }
+
   function applyPanels() {
     if (!elWishPanel) return
+    if (homeActive === false) {
+      ui.wishOpen = false
+      ui.wishPinned = false
+      ui.progressOpen = false
+    }
     const mobile = MOBILE_MQ.matches
     elWishPanel.dataset.open = ui.wishOpen ? 'true' : 'false'
     elWishPanel.setAttribute('aria-hidden', ui.wishOpen ? 'false' : 'true')
@@ -887,7 +965,7 @@
         ui.wishOpen = false
         ui.wishPinned = false
       } else {
-        ui.progressOpen = true
+        ui.progressOpen = homeActive === true
       }
       applyPanels()
     }
@@ -899,14 +977,16 @@
   function boot() {
     if (!mount()) return
     attachEvents()
-    renderAll()
+    startHomeWatcher()
+    syncHomeVisibility(true)
+    if (homeActive !== false) renderAll()
     refreshState().then(() => {
       renderAll()
       try {
-        if (!sessionStorage.getItem('werden-wishes-hint-seen')) {
+        if (homeActive === true && !sessionStorage.getItem('werden-wishes-hint-seen')) {
           sessionStorage.setItem('werden-wishes-hint-seen', '1')
           setTimeout(() => {
-            if (!ui.wishOpen && !isGuest()) {
+            if (homeActive === true && !ui.wishOpen && !isGuest()) {
               toast(MOBILE_MQ.matches ? '点两侧签条可以展开「愿望清单」与「开发进度」' : '鼠标移到左侧签条展开「愿望清单」；右侧「开发进度」可收起', 3600)
             }
           }, 700)
@@ -915,7 +995,7 @@
     }).catch((e) => {
       state.loadError = true
       renderAll()
-      toast((e && e.message) || '愿望清单加载失败，请刷新页面重试。', 3600)
+      if (homeActive === true) toast((e && e.message) || '愿望清单加载失败，请刷新页面重试。', 3600)
     })
   }
 
@@ -923,7 +1003,9 @@
   window.__werdenWishes = {
     get state() { return state },
     get ui() { return ui },
+    get home() { return homeActive },
     refresh: () => refreshAll(),
+    syncHome: () => syncHomeVisibility(),
     api,
   }
 

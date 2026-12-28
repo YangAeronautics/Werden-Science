@@ -2,6 +2,33 @@
 
 Werden Science 社区 Flarum 2.1 主题扩展「期刊目次」+ 默认头像 + OIDC 邮箱冲突守卫 + 仅 OIDC 建号闸门 + **愿望清单 / 开发进度（v1.3.0）**。
 
+## v1.4.1（W735，2026-12-28）：愿望清单/开发进度仅在论坛首页显示 + `/admin` 入口原生样式
+
+**W735（用户新要求）**：左右两侧入口「愿望清单」「开发进度」及面板**只在论坛首页的讨论列表页**出现；进入讨论详情页（`/d/...`）及其他非首页页面后全部隐藏；正确处理 Flarum SPA 无刷新路由切换。另一并修复 W730 反馈的深色 `/admin` 侧栏入口对比度问题。**无后端/接口/权限/数据/迁移变化，`/admin/werden` 与 AI 审查逻辑不变。**
+
+- **首页判定（按 Flarum 2.1 实际路由，URL 判定不写死）**：
+  - 首页：核心 `index` 路由（`/`；默认 `/all` 被 `ForumApplication::mount()` 改写为 `/`）渲染 `IndexPage`；tags 扩展的标签筛选列表 `tag` 路由（`/t/:tags`）同样渲染 `IndexPage` → **保留显示**；若站点自定义默认首页路由仍由 `IndexPage` 渲染（如默认到某标签页），也按首页处理。
+  - 非首页：讨论详情 `discussion` / `discussion.near`（`/d/:id`、`/d/:id/:near`）、标签目录 `tags`（`/tags`，`TagsPage`）、用户页 `/u/:username`、设置 `/settings`、通知 `/notifications`、`/posts` 等 → **全部隐藏**。
+  - 实现：`isHomeListPage()` 以当前 `#content` 内渲染的 `.IndexPage` 元素为准（不依赖 boot 时一次的 URL 判断）；`startHomeWatcher()` 用 `MutationObserver`（观察 `#content`，缺失时 `body`）+ `window.popstate` / `hashchange` + `requestAnimationFrame` 合并，处理 Mithril 无刷新路由切换与浏览器后退/前进。支持 `window.__werdenWishes.home` / `.syncHome()` 验收钩子。
+- **隐藏/恢复行为**：
+  - 离开首页：`syncHomeVisibility()` 立即把 `#wp-root` 置 `data-wp-home="false"`、`hidden`、`aria-hidden="true"`（CSS `#wp-root[data-wp-home="false"] { display: none !important; }` 双保险）；`resetHomeDefaults()` 关闭可能打开的提交弹窗、移除 `html.wp-modal-open`、清空 modal host、隐藏 toast/scrim、收起/取消钉住两侧面板、清空搜索与折叠/展开状态；`applyPanels()` 在非首页强制所有面板关闭，无残留遮罩/占位/滚动锁/横向溢出。按钮、面板、弹窗、toast 都在 `#wp-root` 内，整体不显示。
+  - 回到首页（含浏览器后退/链接返回）：`resetHomeDefaults()` 恢复默认——桌面端「开发进度」自动展开、「愿望清单」收起未钉住；手机端（≤1023.98px）两者均收起；搜索/分组折叠/说明展开/弹窗均复位；`renderAll()` 用已有/已加载数据重绘。SPA 切回不会整页刷新，也不重复初始化。
+  - 断点变化：`onBreakpoint` 在非首页不再自动展开进度（`ui.progressOpen = homeActive === true`）；手机抽屉同样遵守仅首页。
+- **`js/admin-nav.js`（W730 顺手修复）**：注入的入口由裸 `<a>` 改为原生结构 `<li id="werden-admin-nav-item" class="item-werden-admin"><a id="werden-admin-nav-link" class="LinkButton AdminNav-link werden-admin-nav" …>…</a></li>`，仍作为 `.Dropdown-menu` 的首个子元素并保持 MutationObserver 重绘补回。Flarum 原生规则 `.App-nav .AdminNav .Dropdown-menu > li > a { color: var(--text-color) }`、`> a:hover { background: var(--control-bg) }` 因此生效，深色 `/admin` 侧栏下文字对比度与 hover 高亮与原生菜单项一致（修复 W730 探测到的 `rgb(22,34,54)` 低对比；链接 id/href/data 属性不变）。
+- **改动文件**：`js/wishes-progress.js`、`assets/wishes-progress.css`、`js/admin-nav.js`、`composer.json`（**1.4.1**）、`README.md`、`tests/frontend/harness.html`（加入模拟 Flarum SPA 的 `#content > .IndexPage/.DiscussionPage/.TagsPage/.UserPage/.SettingsPage` 与 `__harnessGo(path)` / popstate 切换）、`tools/verify-wishes-frontend.mjs`（更新 admin-nav 结构断言 + 新增 9 条 W735 断言，共 **56** 条）。**PHP / AI 审查 / 迁移 / 权限 / 数据均未改**；v1.4.0 的 AI 审查内容包含在基座中。
+- **验证**：前端 `verify-wishes-frontend.mjs` **56/56 PASS**（`screenshots-live/verify-live-report.json`）：
+  - 首页默认可见（progress 展开 / wishlist 收起 / 进度签条可见）；
+  - 先打开并钉住愿望、打开提交弹窗，再 SPA 切到 `/d/24`（无刷新）：`#wp-root` display none / 尺寸 0 / 签条与面板 rect 0；`.wp-modal` 移除、`wp-modal-open` 类清除、scrim 隐藏、`ui.modal=null`、wish/progress 均关闭/取消钉住；无横向溢出；截图 `live-08-desktop-discussion-hidden.png`；
+  - `history.back()` 回首页：root 恢复显示、进度面板默认展开且签条可见、愿望收起未钉住、无搜索/折叠残留、无弹窗/遮罩/滚动锁；截图 `live-09-desktop-return-home.png`；
+  - `/t/help`（tags 的 `tag` 路由 IndexPage 标签筛选列表）→ 保持显示与进度面板展开；
+  - `/tags`（TagsPage）、`/u/alice`（UserPage）、`/settings`（SettingsPage）→ 全部隐藏；`__harnessGo('/')` 回首页恢复默认；
+  - 手机 390：从首页打开愿望抽屉 → `/d/24` 隐藏全部（root 尺寸 0、scrim 隐藏、无弹窗、无横向溢出，截图 `live-10-mobile-discussion-hidden.png`）；`history.back()` 回首页 → 两侧默认都收起、签条可见、无遮罩/溢出（截图 `live-11-mobile-return-home.png`）；
+  - admin-nav 结构断言：`<li class="item-werden-admin">` 为 `.Dropdown-menu` 首个子元素，内为 `#werden-admin-nav-link`，模拟 Mithril 重绘移除 `li` 后 250ms 内重新置顶；
+  - 原有 47 条（论坛/管理页三标签/AI 审查标签/侧栏/手机抽屉）全部保持通过。
+  - 回归：包内 PHP lint 55/55、`verify-wishes.php` **179 PASS**、OIDC 守卫/建号闸门/默认头像全通过（`w735-php-tests.log`；后端未改，仅回归确认）。
+- **打包（v1.4.1）**：基座仍为线上 v1.2.8 包 + tracked 源；`js/forum.js` = direct-login + 本版 `wishes-progress.js`；`js/admin-nav.js`、`js/wishes-admin-page.js`、`views/admin-page.html`、`assets/wishes-*.css`、`src/**`（含 `AiReview`）、3 个迁移全部进包。构建脚本 `deliverables/forum-wishes-progress-20261228/build-extension-1.4.1.mjs`（输出 `build/werden-science-theme-1.4.1/` + `package-build-1.4.1.json`；新增 W735 静态守卫：`wishes-progress.js` 含 `isHomeListPage`/`data-wp-home`/`MutationObserver`/`popstate` 且不再无条件 `renderAll`、CSS 含 `#wp-root[data-wp-home="false"]`、`admin-nav.js` 生成 `item-werden-admin` 的 `li` 并保持 `insertBefore` 置顶、既有 AI/迁移/无 Key/CSS LESS 守卫保留）。
+- **部署 / 回滚**：`composer require werden-science/theme:1.4.1` → `cache:clear` → `assets:publish`（**无迁移、无数据变更**；若线上尚为 1.3.1，则此包同时包含 v1.4.0 AI 审查：需执行其 1 个新迁移并在官方 AI → Connections 配 DeepSeek Key，见下方 v1.4.0 段）。回滚：重装 `werden-science-theme-1.4.0.zip`（或 1.3.1）、`cache:clear`、`assets:publish`；表/数据保留。**真实环境验收**：首页 `/` 与标签筛选列表 `/t/...` 显示两侧签条/面板；点进任意帖子 `/d/...` 两侧按钮与面板立即消失、无遮罩残留；浏览器后退/站内返回首页重新出现且进度默认展开、愿望默认收起；直接打开 `/d/...` 也不显示；手机同；深色 `/admin` 侧栏「Werden 管理」颜色与 hover 高亮与原生项一致。
+
 ## v1.4.0（W729，2026-12-28）：AI 自动审查（复用官方 flarum/ai，管理页第四标签）
 
 在既有愿望清单/开发进度/`/admin/werden` 管理页之上新增 **AI 自动审查**：普通登录成员发布**新主题（标题+首帖正文）**或**新回复（正文）**时，在保存前把内容送官方 `flarum/ai` 已配置的连接（DeepSeek 官方 API）做合规审查；不合规**直接驳回、帖子不落库**并给用户中文提示；AI 不可用/超时/未配置/超上限时**默认放行并记录**（论坛不停摆）。**只写代码与测试，Key 由管理员在官方 AI 页面自行填；扩展不保存/不回显 Key。**
