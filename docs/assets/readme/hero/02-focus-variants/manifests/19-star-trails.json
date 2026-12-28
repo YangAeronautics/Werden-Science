@@ -1,0 +1,534 @@
+{
+  "family": "19-star-trails",
+  "task": "var-19",
+  "tree": "tree-d774f9df82eb9304",
+  "title": "README Hero — Star Trails 配色变体 a/b/c",
+  "created": "2026-12-17",
+  "base_candidate": "../../candidates/surreal-material/03-star-trails.png",
+  "base_candidate_note": "surreal-material / 03-star-trails.png (#19 Star Trails / 星轨与光绘; facts pass, fit 2.5, visual 8.0)",
+  "canvas": "1440x900",
+  "format": "PNG, sRGB ICC embedded",
+  "model": "beichenapi/gpt-image-2.6-flare",
+  "wordmark": "Werden Science",
+  "tagline": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+  "method": "Single-pass full-image generation for every final: magpie tool generate_image with the #19 base poster and the official logo PNG as --reference_images; the model painted the complete artwork — official logo, wordmark, verbatim three-line tagline and small labels — in one pass. No HTML/CSS or post-composited text/logo. Raw 2048x1280 outputs were downscaled to 1440x900 only with Pillow Image.Resampling.LANCZOS; sRGB ICC embedded. a was then quantised to a 256-colour palette PNG to get under 2 MiB; b and c remained 24-bit RGB (both already <2 MiB).",
+  "generation": {
+    "tool": "magpie tool generate_image",
+    "flags": "--quality high --resolution 2K --size 16:10 --reference_images <base poster> --reference_images <official logo PNG>",
+    "raw_size": "2048x1280",
+    "downscale": "Pillow Image.Resampling.LANCZOS to 1440x900",
+    "generate_image_calls": 6,
+    "by_variant": {
+      "a": 2,
+      "b": 1,
+      "c": 3
+    },
+    "limits": "≤3 per variant, ≤9 per round",
+    "cli_refusals_without_generation": 1,
+    "cli_note": "First launch passed the two reference paths after a single --reference_images; magpie refused before calling (list parameter once per item). Re-issued with repeated --reference_images flags; all 6 counted calls are listed in attempts."
+  },
+  "reference_assets": {
+    "base_poster": "../../candidates/surreal-material/03-star-trails.png",
+    "official_logo_1024": "../../brand-kit/logo-1024.png",
+    "official_logo_white_1024": "../../brand-kit/logo-white-1024.png",
+    "note": "Final attempts used logo-1024.png. a attempt 1 used logo-white-1024.png and was rejected for a power-button-like logo."
+  },
+  "shared_changes": [
+    "保留 #19 构图精髓：长曝光星轨绕峰旋转、山脊/湖岸光绘路径、左侧大字标 + 三行标语、左上官方 logo。",
+    "删除 PLATE 03 / 04、LONG EXPOSURE · STUDY 03 与 VISUAL RESEARCH CANVAS 等旧序号/旧案名小字；仅留真实小标签（a/b: EVIDENCE-FIRST + OPEN SOURCE · MIT；c: EVIDENCE-FIRST）。",
+    "字标与三行标语比 #19 原图更大、更亮、对比更高；三张最终图的 920×575 预览均确认可读。",
+    "每张最多 2 个色彩族 + 中性色（a/b 各 1 个冷色族；c 为靛蓝族 + 小面积玫瑰/杏色）；星轨、光绘与文字辉光均从同一色板推导，原图青绿霓虹已去除。a/b 的暖橙峰顶信标改成冷白点；c 改成淡暖白点，与晨光同属低饱和暖色相且面积极小。"
+  ],
+  "verification": {
+    "ocr_tool": "magpie tool analyze_image --image <final> --prompt '<full transcription + logo + stray text question>'",
+    "ocr_artifacts": [
+      "raw/ocr/a-arctic-silver-final.txt",
+      "raw/ocr/b-cobalt-night-final.txt",
+      "raw/ocr/c-dawn-indigo-final.txt"
+    ],
+    "agent_visual_checks": "read_image full-frame at 1440x900 and 920x575 previews; 2x logo crops; text crop; footer crop; contact sheet",
+    "verification_artifacts": [
+      "raw/verification/contact-sheet.png",
+      "raw/verification/preview-920-a-arctic-silver.png",
+      "raw/verification/preview-920-b-cobalt-night.png",
+      "raw/verification/preview-920-c-dawn-indigo.png",
+      "raw/verification/logo-a-2x.png",
+      "raw/verification/logo-b-2x.png",
+      "raw/verification/logo-c-2x.png"
+    ],
+    "dimensions": "all three: 1440x900 PNG",
+    "bytes": {
+      "a": 1000114,
+      "b": 2007035,
+      "c": 2051534,
+      "limit": 2097152,
+      "all_under_limit": true
+    },
+    "verbatim_text": "all three: 'Werden' / 'Science' on two lines + 'Your open-source' / 'multi-agent research lab' / 'inside DeepSeek Harness.' on three lines; small labels correct; no plate/study numbers, no stray text (c has no footer label).",
+    "ocr_verdict": "PASS on all three finals",
+    "logo_verdict": "PASS on all three: official orbit swoosh (open at top) + rising stylized numeral-1 pen, 1:1 proportions, not distorted. They are image-model repaints, not vector-identical (see known_issues).",
+    "palette_verdict": "a: near-monochrome ink/ice-blue + silver/white (official blue logo kept); b: deep indigo + cobalt→sky blue + cool white + official blue logo; c: indigo/periwinkle + rose/apricot horizon accent measured 1.92% + neutral white + official blue logo. All ≤3 families incl. neutrals; no cyan/turquoise neon.",
+    "accent_area_c": "1.92% by rose/apricot hue mask (H 290–360° or 0–45°, S>0.06, V>0.15) on the final; 5.58% for the rejected warmer c attempt 2 (still under 10%)."
+  },
+  "attempts": [
+    {
+      "variant": "a",
+      "attempt": 1,
+      "outcome": "rejected",
+      "reason": "Logo collapsed into a power-button icon (closed ring + straight vertical bar); text otherwise correct. Switched to logo-1024.png and a much more explicit official-silhouette description for attempt 2.",
+      "artifacts": [
+        "raw/rejected/a-attempt1-power-logo.png",
+        "raw/rejected/a-attempt1-ocr.txt"
+      ]
+    },
+    {
+      "variant": "a",
+      "attempt": 2,
+      "outcome": "FINAL",
+      "reason": "Official orbit-swoosh + rising stylized 1 restored; OCR verbatim pass; logo checked in 2x crop."
+    },
+    {
+      "variant": "b",
+      "attempt": 1,
+      "outcome": "FINAL",
+      "reason": "OCR verbatim pass; official blue logo correct; no retry needed."
+    },
+    {
+      "variant": "c",
+      "attempt": 1,
+      "outcome": "rejected",
+      "reason": "Footer read 'OPEN SOURCE · MIT ·' (extra trailing dot); warm-white logo looked slightly thin. Dawn was very subtle.",
+      "artifacts": [
+        "raw/rejected/c-attempt1-trailing-dot-raw.png",
+        "raw/rejected/c-attempt1-ocr.txt"
+      ]
+    },
+    {
+      "variant": "c",
+      "attempt": 2,
+      "outcome": "rejected",
+      "reason": "Warm-white typography and rose accent looked good, but magpie analyze_image again flagged a trailing dot after MIT and judged the white logo thin/slightly wobbly.",
+      "artifacts": [
+        "raw/rejected/c-attempt2-trailing-dot-raw.png",
+        "raw/rejected/c-attempt2-ocr.txt",
+        "raw/rejected/c-attempt2-final.png",
+        "raw/rejected/c-attempt2-prompt.txt"
+      ]
+    },
+    {
+      "variant": "c",
+      "attempt": 3,
+      "outcome": "FINAL",
+      "reason": "Dropped the optional footer label and kept the official blue gradient logo; OCR verbatim pass with no stray text or footer; logo coherent. Rose/apricot accent area 1.92% (<10%). Trade-off: text rendered near-neutral white."
+    }
+  ],
+  "known_issues": [
+    "All logos/wordmarks are single-pass image-model repaints from the official PNG reference; official orbit+rising-pen silhouette and spelling pass visual/OCR checks, but gradients are not pixel-identical to the SVG masters.",
+    "a: logo retains the official blue gradient instead of turning silver-white (brand anchor). Final is a 256-colour palette PNG (MAE 1.371/255, PSNR 40.04 dB) to stay under 2 MiB.",
+    "b: 2,007,035 B is only 90,117 B below the 2 MiB cap — do not re-save unoptimised. c: 2,051,534 B is 45,618 B below the cap.",
+    "c: typography actually rendered near-neutral white (#f3f3f4 sampled) rather than warm white; warmth lives in the rose/apricot horizon + reflection (~1.92% area). c's final also omits the optional OPEN SOURCE · MIT footer and keeps the official blue logo (instead of a warm-white logo) for fidelity; only EVIDENCE-FIRST remains as a small label.",
+    "The model may add a tiny star speck or punctuation near labels; c's earlier attempts were rejected for a trailing dot after MIT. The three finals were OCR-checked clean."
+  ],
+  "images": [
+    {
+      "file": "a-arctic-silver.png",
+      "slug": "arctic-silver",
+      "title": "Arctic Silver / 极地银",
+      "direction": "近单色冷银：深墨蓝底、银白/淡蓝星轨与光绘、冷白字",
+      "style": "Long-exposure astrophotography & light painting — near-monochrome arctic silver",
+      "concept": "把 #19 的霓虹青蓝收束为极地银：星轨、光绘与文字辉光同出一套冰蓝-银白，像一张冷调白金版天文摄影。",
+      "palette": {
+        "name": "Arctic Silver",
+        "families": [
+          "ink/ice blue (one desaturated cool family)",
+          "neutral silver/white"
+        ],
+        "swatches": [
+          {
+            "hex": "#060D18",
+            "role": "deepest ink-navy night base"
+          },
+          {
+            "hex": "#0B1626",
+            "role": "ink-navy night midtone"
+          },
+          {
+            "hex": "#263B52",
+            "role": "desaturated slate blue — snow shadow / lake reflection"
+          },
+          {
+            "hex": "#A9C6DE",
+            "role": "pale ice-blue — star-trail highlights, small labels, halo"
+          },
+          {
+            "hex": "#E8F0F6",
+            "role": "silver-white — bright star trails / light-path highlights"
+          },
+          {
+            "hex": "#F5F9FD",
+            "role": "cool white — wordmark and tagline (prompt target)"
+          },
+          {
+            "hex": "#1565EA → #58B1FF",
+            "role": "official brand blue gradient retained on the logo only (brand anchor inside the ice-blue family)"
+          }
+        ],
+        "observed_dominant": [
+          {
+            "hex": "#000b19",
+            "share": "14.1%"
+          },
+          {
+            "hex": "#1c3f62",
+            "share": "12.5%"
+          },
+          {
+            "hex": "#0e2945",
+            "share": "11.9%"
+          },
+          {
+            "hex": "#011123",
+            "share": "11.1%"
+          },
+          {
+            "hex": "#38618b",
+            "share": "10.9%"
+          },
+          {
+            "hex": "#00040e",
+            "share": "9.5%"
+          }
+        ],
+        "observed_type_hex": "#ecf5fb (mean of bright wordmark pixels, max-channel > 230)",
+        "constraint": "one cool hue family + neutrals; no cyan/turquoise neon; amber beacon replaced by silver-white."
+      },
+      "prompt_file": "raw/prompts/a-arctic-silver.txt",
+      "prompt": "Edit reference image 1 (the base poster) into ONE seamless, unified fine-art hero image in long-exposure astrophotography and light-painting style; reference image 2 is the official Werden Science logo. Keep the exact composition of reference image 1: a deep night sky filled with concentric star trails circling the pole star at upper right, the star trails wheeling around a snow-dusted dark alpine peak, a still alpine lake mirroring the sky and the peak below, and one continuous hand-painted light path winding from the foreground lake shore up the zigzag ridge to the summit. All typography stays in the same left column as reference image 1: top-left official logo, then the small label, the huge two-line wordmark, the three-line tagline, and one small footer label. Without this typography the picture must still read as a single astrophotograph.\n\nARCTIC SILVER PALETTE — near-monochrome cold silver, restrained and unified. Deep ink-navy night base (#060D18 to #0B1626); star trails in silver-white (#E8F0F6) and pale ice-blue (#A9C6DE); mountain snow, rock and lake reflection only in desaturated slate blue (#263B52) and silver. Recolor the light-painted path into one smooth glacial silver-white ribbon with only the faintest pale ice-blue edge — no cyan, no turquoise, no electric blue, no saturated neon. Replace the tiny warm amber summit beacon and its small warm reflection with a soft silver-white pinpoint, so the whole scene stays cool and almost monochrome. No other strong hues.\n\nEXACT TEXT — render only these words, letter for letter, with crisp clean edges and strong contrast:\n1. Top-left: the official Werden Science logo from reference image 2, same position and size as in reference image 1. It must reproduce the exact official mark: a bold orbit swoosh that is open at the top and wraps around a tall tapered rising pen shaped like a stylized numeral 1 — angled shoulder at its upper left, flat top on the right, a broad central stem whose lower end fades pale and is cut on a diagonal; the swoosh is thick and dark along the left and bottom. It is NOT a power-button icon and NOT a thin vertical bar inside a closed ring: keep the swoosh open at the top and the pen broad and tapered. Keep 1:1 square proportions, not stretched, not rotated, not cropped, not redrawn into another symbol. Take the exact logo form from reference image 2 and recolor its gradient into pale silver-white and faint ice-blue so it matches the starlight.\n2. Above the wordmark: a small letter-spaced label 'EVIDENCE-FIRST' in pale ice-blue.\n3. Large two-line wordmark: 'Werden' on the first line, 'Science' on the second line, in a thin elegant sans-serif, cool white (#F5F9FD), subtly luminous with a very faint ice-blue halo derived from the same ice-blue palette.\n4. Under the wordmark: a three-line tagline, exactly these line breaks, in a clean light sans-serif, noticeably LARGER and BRIGHTER than in reference image 1 — about 30% larger, around 36–40px tall at 1440×900 — in cool white with high contrast against a slightly darkened navy area behind it:\nYour open-source\nmulti-agent research lab\ninside DeepSeek Harness.\n5. Bottom-left: a small letter-spaced label 'OPEN SOURCE · MIT' in pale ice-blue.\n\nClean up reference image 1: completely remove the old top-right caption, the old bottom-right caption, and the third phrase of the old bottom-left caption. Leave those areas as clean star sky and clean dark water with no text. Do NOT render any plate numbers, study numbers, edition labels, dates, signatures, watermarks, logos other than the one official mark, or any other words. The only text in the final image is: 'Werden', 'Science', 'EVIDENCE-FIRST', 'Your open-source', 'multi-agent research lab', 'inside DeepSeek Harness.', 'OPEN SOURCE · MIT'. Do not add any other objects, people or animals. No misspellings. 16:10 widescreen.",
+      "reference_images": [
+        "../../candidates/surreal-material/03-star-trails.png",
+        "../../brand-kit/logo-1024.png"
+      ],
+      "raw_full": "raw/a-arctic-silver-raw.png",
+      "raw_bytes": 4619815,
+      "raw_sha256": "0fc2b46a19461d2b229b64cf0e3c65be225a86d7148ffb6c30a2a84204f342af",
+      "bytes": 1000114,
+      "sha256": "8e37ebf17781364f072643ad04d6ab7ae9280436a20dd4c17342719b12067b51",
+      "canvas": "1440x900",
+      "format": "PNG, 256-colour palette (P), sRGB ICC embedded",
+      "postprocess": "Pillow Image.Resampling.LANCZOS 2048x1280 → 1440x900; quantised to 256 colours (median cut; MAE 1.371/255, PSNR 40.04 dB) because the 24-bit PNG was 2,362,841 B (>2 MiB); sRGB ICC embedded.",
+      "generation_attempts_used": 2,
+      "ocr": {
+        "verification_file": "raw/ocr/a-arctic-silver-final.txt",
+        "tool": "magpie tool analyze_image --image <final> (full transcription + logo question)",
+        "transcription_lines": [
+          "EVIDENCE-FIRST",
+          "",
+          "Werden",
+          "Science",
+          "",
+          "Your open-source",
+          "multi-agent research lab",
+          "inside DeepSeek Harness.",
+          "",
+          "OPEN SOURCE · MIT"
+        ],
+        "wordmark": "PASS — Werden / Science",
+        "tagline_verbatim": "PASS — Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "small_labels": "PASS — EVIDENCE-FIRST; OPEN SOURCE · MIT",
+        "old_index_labels": "ABSENT — no plate number, study number, LONG EXPOSURE or VISUAL RESEARCH CANVAS",
+        "logo": "PASS — analyzer: orbit swoosh open at top wrapping a tall tapered stylized numeral 1, intact and undistorted; agent 2x crop compared with official logo-1024.png",
+        "verdict": "PASS"
+      },
+      "notes": "保留 #19 的峰顶星轨 + 湖岸光绘构图，改为近单色极地银：墨蓝底、银白星轨、冰白光绘、冷白字。删除两处旧序号小字及 VISUAL RESEARCH CANVAS，只留 EVIDENCE-FIRST 与 OPEN SOURCE · MIT；字标与三行标语更大更亮，920×575 预览清楚可读。官方 logo 蓝渐变保留作品牌锚点（未完全银化）。为 <2 MiB 存为 256 色 PNG。",
+      "known_issues": [
+        "Logo stays in the official blue gradient rather than pure silver-white (brand anchor; still within the cool blue family).",
+        "Final is a 256-colour palette PNG (MAE 1.371/255, PSNR 40.04 dB vs the 24-bit LANCZOS result); visually negligible but not 24-bit.",
+        "Logo, wordmark and tagline are single-pass image-model repaints from the official references, not vector-identical to the SVG masters."
+      ]
+    },
+    {
+      "file": "b-cobalt-night.png",
+      "slug": "cobalt-night",
+      "title": "Cobalt Night / 钴蓝夜",
+      "direction": "靛蓝底 + 品牌钴蓝→天蓝星轨/光绘 + 冷白字 + 官方蓝 logo",
+      "style": "Long-exposure astrophotography & light painting — disciplined brand cobalt-to-sky blue",
+      "concept": "把原图过亮的青绿霓虹收回品牌蓝域：深靛夜空、钴蓝到天蓝的星轨与光绘、冷白字与官方蓝 logo，同属一个蓝色家族。",
+      "palette": {
+        "name": "Cobalt Night",
+        "families": [
+          "deep indigo / brand cobalt / sky blue (one blue family)",
+          "cool white neutral"
+        ],
+        "swatches": [
+          {
+            "hex": "#070D24",
+            "role": "deep indigo night base"
+          },
+          {
+            "hex": "#0A1233",
+            "role": "deep indigo night midtone"
+          },
+          {
+            "hex": "#1B2748",
+            "role": "indigo-slate — mountain shadow"
+          },
+          {
+            "hex": "#33456B",
+            "role": "indigo-slate — mountain midtone"
+          },
+          {
+            "hex": "#1557D6",
+            "role": "brand cobalt — light-path start"
+          },
+          {
+            "hex": "#1565EA",
+            "role": "official brand blue — logo / light-path mid"
+          },
+          {
+            "hex": "#318CFA",
+            "role": "sky blue — light-path mid / star trails"
+          },
+          {
+            "hex": "#58A6FF",
+            "role": "sky blue — light-path end / star trails"
+          },
+          {
+            "hex": "#A8D2FF",
+            "role": "pale sky-blue — brightest star highlights"
+          },
+          {
+            "hex": "#F2F7FF",
+            "role": "cool white — wordmark and tagline"
+          },
+          {
+            "hex": "#1565EA → #318CFA → #58B1FF",
+            "role": "official blue logo gradient"
+          }
+        ],
+        "observed_dominant": [
+          {
+            "hex": "#083d83",
+            "share": "12.8%"
+          },
+          {
+            "hex": "#00102f",
+            "share": "12.5%"
+          },
+          {
+            "hex": "#032a64",
+            "share": "11.5%"
+          },
+          {
+            "hex": "#165bad",
+            "share": "11.5%"
+          },
+          {
+            "hex": "#021738",
+            "share": "11.4%"
+          },
+          {
+            "hex": "#000a1d",
+            "share": "9.6%"
+          },
+          {
+            "hex": "#011f53",
+            "share": "9.0%"
+          },
+          {
+            "hex": "#3783d8",
+            "share": "8.6%"
+          }
+        ],
+        "observed_type_hex": "#d4e8fa (mean of bright wordmark pixels, max-channel > 230)",
+        "constraint": "one blue family (indigo → cobalt → sky) + cool white neutral; cyan/turquoise neon removed; no amber."
+      },
+      "prompt_file": "raw/prompts/b-cobalt-night.txt",
+      "prompt": "Edit reference image 1 (the base poster) into ONE seamless, unified fine-art hero image in long-exposure astrophotography and light-painting style; reference image 2 is the official Werden Science logo. Keep the exact composition of reference image 1: a deep night sky filled with concentric star trails circling the pole star at upper right, the star trails wheeling around a snow-dusted dark alpine peak, a still alpine lake mirroring the sky and the peak below, and one continuous hand-painted light path winding from the foreground lake shore up the zigzag ridge to the summit. All typography stays in the same left column as reference image 1: top-left official logo, then the small label, the huge two-line wordmark, the three-line tagline, and one small footer label. Without this typography the picture must still read as a single astrophotograph.\n\nCOBALT NIGHT PALETTE — one disciplined blue family, no second hue. Deep indigo-navy night base (#070D24 to #0A1233); star trails rendered only in brand cobalt through sky blue (#1E56D6 → #318CFA → #58A6FF), with pale sky-blue highlights (#A8D2FF) at the brightest points; mountain snow, rock and lake reflection in desaturated indigo-slate (#1B2748 and #33456B). Recolor the light-painted path into one smooth unified ribbon that runs brand cobalt (#1557D6 / #1565EA) through sky blue (#318CFA) to soft sky blue (#58A6FF) — remove the over-bright electric cyan and turquoise neon of reference image 1 completely; the glow must stay blue and never green-cyan. Replace the tiny warm amber summit beacon and its warm reflection with a cool pale sky-blue pinpoint. No amber, no orange, no purple, no pink.\n\nEXACT TEXT — render only these words, letter for letter, with crisp clean edges and strong contrast:\n1. Top-left: the official Werden Science logo from reference image 2, same position and size as in reference image 1. Reproduce the exact official mark: a bold orbit swoosh that is open at the top and wraps around a tall tapered rising pen shaped like a stylized numeral 1 — angled shoulder at its upper left, flat top on the right, a broad central stem whose lower end fades pale and is cut on a diagonal; the swoosh is thick and dark along the left and bottom. It is NOT a power-button icon and NOT a thin vertical bar inside a closed ring: keep the swoosh open at the top and the pen broad and tapered. Keep the official blue gradient exactly as in reference image 2 (#1565EA → #318CFA → #58B1FF, dark navy #0E4DC6 at the left of the orbit, light #A8DCFF at the right), 1:1 square proportions, not stretched, not rotated, not cropped, not redrawn; optional faint restrained cobalt halo so it reads clearly against the indigo sky.\n2. Above the wordmark: a small letter-spaced label 'EVIDENCE-FIRST' in sky blue (#7FB4FF).\n3. Large two-line wordmark: 'Werden' on the first line, 'Science' on the second line, in a thin elegant sans-serif, cool white (#F2F7FF), subtly luminous with a restrained cobalt halo derived from the same cobalt palette.\n4. Under the wordmark: a three-line tagline, exactly these line breaks, in a clean light sans-serif, noticeably LARGER and BRIGHTER than in reference image 1 — about 30% larger, around 36–40px tall at 1440×900 — in cool white with high contrast against a slightly darkened indigo area behind it:\nYour open-source\nmulti-agent research lab\ninside DeepSeek Harness.\n5. Bottom-left: a small letter-spaced label 'OPEN SOURCE · MIT' in sky blue (#7FB4FF).\n\nClean up reference image 1: completely remove the old top-right caption, the old bottom-right caption, and the third phrase of the old bottom-left caption. Leave those areas as clean star sky and clean dark water with no text. Do NOT render any plate numbers, study numbers, edition labels, dates, signatures, watermarks, logos other than the one official mark, or any other words. The only text in the final image is: 'Werden', 'Science', 'EVIDENCE-FIRST', 'Your open-source', 'multi-agent research lab', 'inside DeepSeek Harness.', 'OPEN SOURCE · MIT'. Do not add any other objects, people or animals. No misspellings. 16:10 widescreen.",
+      "reference_images": [
+        "../../candidates/surreal-material/03-star-trails.png",
+        "../../brand-kit/logo-1024.png"
+      ],
+      "raw_full": "raw/b-cobalt-night-raw.png",
+      "raw_bytes": 4014388,
+      "raw_sha256": "735f9a58fdb3e39af0b64a043031104054ec0aa2f9eef8023542cf0a27b84ce2",
+      "bytes": 2007035,
+      "sha256": "9c97629e6bf4535a5d5185f9c9d19b7a1adf91b1efb11e2e894efbee00179cdb",
+      "canvas": "1440x900",
+      "format": "PNG, 24-bit RGB, sRGB ICC embedded",
+      "postprocess": "Pillow Image.Resampling.LANCZOS 2048x1280 → 1440x900; saved as 24-bit RGB PNG with optimize/compress_level 9 and sRGB ICC. No palette quantisation (2,007,035 B < 2,097,152 B).",
+      "generation_attempts_used": 1,
+      "ocr": {
+        "verification_file": "raw/ocr/b-cobalt-night-final.txt",
+        "tool": "magpie tool analyze_image --image <final> (full transcription + logo question)",
+        "transcription_lines": [
+          "EVIDENCE-FIRST",
+          "",
+          "Werden",
+          "Science",
+          "",
+          "Your open-source",
+          "multi-agent research lab",
+          "inside DeepSeek Harness.",
+          "",
+          "OPEN SOURCE · MIT"
+        ],
+        "wordmark": "PASS — Werden / Science",
+        "tagline_verbatim": "PASS — Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "small_labels": "PASS — EVIDENCE-FIRST; OPEN SOURCE · MIT",
+        "old_index_labels": "ABSENT — no plate number, study number, LONG EXPOSURE or VISUAL RESEARCH CANVAS",
+        "logo": "PASS — analyzer: blue orbit swoosh open at the top with tall tapered stylized numeral 1, clean and undistorted; agent 2x crop compared with official logo-1024.png",
+        "verdict": "PASS"
+      },
+      "notes": "Cobalt Night：深靛底、品牌钴蓝→天蓝的星轨与光绘，冷白字与官方蓝 logo；去掉原图过亮青绿霓虹；顶端暖橙信标改为冷白点。旧序号小字已删，只留 EVIDENCE-FIRST 与 OPEN SOURCE · MIT。2048×1280 一次生成后仅做 LANCZOS 缩小，保持 24-bit RGB，920×575 预览清楚可读。",
+      "known_issues": [
+        "File is 2,007,035 B — only 90,117 B below the 2 MiB (2,097,152 B) limit; do not re-encode or re-save unoptimised.",
+        "Logo, wordmark and tagline are single-pass image-model repaints from the official references, not vector-identical to the SVG masters."
+      ]
+    },
+    {
+      "file": "c-dawn-indigo.png",
+      "slug": "dawn-indigo",
+      "title": "Dawn Indigo / 黎明靛蓝",
+      "direction": "靛蓝/长春花蓝夜轨 + 地平线极淡玫瑰-杏色晨光 + 白字 + 官方蓝 logo",
+      "style": "Long-exposure astrophotography & light painting — indigo night with a restrained rose-apricot dawn",
+      "concept": "靛蓝夜空与长春花蓝星轨、光绘连成一体，远山后只留一线玫瑰-杏色晨光与湖面倒影；暖色仅是小面积点缀，冷夜仍是主角。",
+      "palette": {
+        "name": "Dawn Indigo",
+        "families": [
+          "indigo / periwinkle blue-violet (cool family)",
+          "rose/apricot accent ≤10% area",
+          "neutral white"
+        ],
+        "swatches": [
+          {
+            "hex": "#0B0E2A",
+            "role": "deep indigo-violet night base"
+          },
+          {
+            "hex": "#1A1B4A",
+            "role": "indigo night midtone"
+          },
+          {
+            "hex": "#2A2C5E",
+            "role": "indigo-slate — mountain shadow"
+          },
+          {
+            "hex": "#3A3F72",
+            "role": "indigo-slate — mountain midtone"
+          },
+          {
+            "hex": "#8E9BF0",
+            "role": "periwinkle — light-path start"
+          },
+          {
+            "hex": "#BFC4FF",
+            "role": "pale periwinkle — light-path end; EVIDENCE-FIRST label"
+          },
+          {
+            "hex": "#A9B0E8",
+            "role": "muted periwinkle — star trails"
+          },
+          {
+            "hex": "#D5D8F2",
+            "role": "indigo-silver — star-trail highlights"
+          },
+          {
+            "hex": "#F2B7A6",
+            "role": "dusty rose — thin far-horizon dawn glow (accent ≤10%)"
+          },
+          {
+            "hex": "#F6CFB0",
+            "role": "pale apricot — faintest horizon warmth / lake reflection"
+          },
+          {
+            "hex": "#FFF6EC",
+            "role": "warm white — prompt target for wordmark/tagline"
+          },
+          {
+            "hex": "#1565EA → #318CFA → #58B1FF",
+            "role": "official blue logo gradient retained as brand anchor"
+          }
+        ],
+        "observed_dominant": [
+          {
+            "hex": "#020a26",
+            "share": "14.2%"
+          },
+          {
+            "hex": "#1f2860",
+            "share": "12.6%"
+          },
+          {
+            "hex": "#384187",
+            "share": "11.8%"
+          },
+          {
+            "hex": "#0e1d54",
+            "share": "11.1%"
+          },
+          {
+            "hex": "#0b143c",
+            "share": "10.2%"
+          },
+          {
+            "hex": "#020c33",
+            "share": "9.7%"
+          },
+          {
+            "hex": "#00051c",
+            "share": "9.3%"
+          },
+          {
+            "hex": "#6265b3",
+            "share": "8.7%"
+          }
+        ],
+        "observed_type_hex": "#f3f3f4 (mean of bright wordmark pixels, max-channel > 230 — near-neutral/cool white in the actual render, not distinctly warm)",
+        "accent_area": "rose/apricot hue mask (H 290–360° or 0–45°, S>0.06, V>0.15): 1.92% of final pixels (1.89% at S>0.10) — well below the 10% cap",
+        "constraint": "indigo + one restrained warm accent + neutral; no cyan/turquoise/electric-blue neon; no bright red or yellow."
+      },
+      "prompt_file": "raw/prompts/c-dawn-indigo.txt",
+      "prompt": "Edit reference image 1 (the base poster) into ONE seamless, unified fine-art hero image in long-exposure astrophotography and light-painting style; reference image 2 is the official Werden Science logo. Keep the exact composition of reference image 1: a deep night sky filled with concentric star trails circling the pole star at upper right, the star trails wheeling around a snow-dusted dark alpine peak, a still alpine lake mirroring the sky and the peak below, and one continuous hand-painted light path winding from the foreground lake shore up the zigzag ridge to the summit. All typography stays in the same left column as reference image 1: top-left official logo, then the small label, the huge two-line wordmark, and the three-line tagline. There is NO footer label in the final image; the bottom-left corner stays clean dark rock and water with no text. Without this typography the picture must still read as a single astrophotograph.\n\nDAWN INDIGO PALETTE — indigo night with one restrained warm accent. Deep indigo-violet night sky (#0B0E2A to #1A1B4A); star trails in muted periwinkle and indigo-silver (#A9B0E8 and #D5D8F2); mountain snow, rock and lake reflection in desaturated indigo-slate (#2A2C5E and #3A3F72). Recolor the light-painted path into one soft periwinkle-lavender glowing ribbon (#8E9BF0 → #BFC4FF) — no cyan, no turquoise, no electric blue. Along the far horizon behind the mountain ridge add just ONE thin, very faint dusty-rose to pale-apricot dawn glow (#F2B7A6 → #F6CFB0) with a soft, very subtle reflection on the lake near the horizon; keep the warm accent confined to a narrow, low-saturation band near the far horizon only — the upper sky and the whole area behind the wordmark stay deep indigo. The rose/apricot band and its lake reflection together cover well under 10% of the picture — a delicate hint of dawn, not a sunrise, no visible sun disc, no orange sky. Replace the tiny warm amber summit beacon with a pale warm-white pinpoint. The picture must still read as a quiet indigo night; rose/apricot is only a thin horizon accent; no bright red, no yellow.\n\nEXACT TEXT — render only these words, letter for letter, with crisp clean edges and strong contrast:\n1. Top-left: the official Werden Science logo from reference image 2, same position and size as in reference image 1. Reproduce the exact official mark: a bold orbit swoosh that is open at the top and wraps around a tall tapered rising pen shaped like a stylized numeral 1 — angled shoulder at its upper left, flat top on the right, a broad central stem whose lower end fades pale and is cut on a diagonal; the swoosh is thick and dark along the left and bottom. It is NOT a power-button icon and NOT a thin vertical bar inside a closed ring: keep the swoosh open at the top and the pen broad and tapered. Keep the official blue gradient exactly as in reference image 2 (#1565EA → #318CFA → #58B1FF, dark navy #0E4DC6 at the left of the orbit, light #A8DCFF at the right), 1:1 square proportions, not stretched, not rotated, not cropped, not redrawn; optional faint restrained cobalt halo so it reads clearly against the indigo sky.\n2. Above the wordmark: a small letter-spaced label 'EVIDENCE-FIRST' in pale periwinkle (#BFC4FF).\n3. Large two-line wordmark: 'Werden' on the first line, 'Science' on the second line, in a thin elegant sans-serif, warm white (#FFF6EC), subtly luminous with a very faint warm ivory-rose halo derived from the same accent palette.\n4. Under the wordmark: a three-line tagline, exactly these line breaks, in a clean light sans-serif, noticeably LARGER and BRIGHTER than in reference image 1 — about 30% larger, around 36–40px tall at 1440×900 — in warm white with high contrast against a slightly darkened indigo area behind it:\nYour open-source\nmulti-agent research lab\ninside DeepSeek Harness.\n\nClean up reference image 1: completely remove the old top-right caption, the old bottom-right caption, and EVERY word of the old bottom-left caption. Leave the top-right sky, the bottom-right water and the whole bottom-left corner as clean star sky, rock and dark water with no text at all. There is no footer or credit line anywhere. Do NOT render any plate numbers, study numbers, edition labels, dates, signatures, watermarks, logos other than the one official mark, or any other words. The only text in the final image is: 'Werden', 'Science', 'EVIDENCE-FIRST', 'Your open-source', 'multi-agent research lab', 'inside DeepSeek Harness.' Do not add any other objects, people or animals. No misspellings. 16:10 widescreen.",
+      "reference_images": [
+        "../../candidates/surreal-material/03-star-trails.png",
+        "../../brand-kit/logo-1024.png"
+      ],
+      "raw_full": "raw/c-dawn-indigo-raw.png",
+      "raw_bytes": 4078274,
+      "raw_sha256": "a7ee8a14197153aded949e881e569c8f60baa8733add96281d36ebb80c13d970",
+      "bytes": 2051534,
+      "sha256": "c00e32b93882cd2d474a67f071babce9bafce502538913db96bf58aa624317c7",
+      "canvas": "1440x900",
+      "format": "PNG, 24-bit RGB, sRGB ICC embedded",
+      "postprocess": "Pillow Image.Resampling.LANCZOS 2048x1280 → 1440x900; saved as 24-bit RGB PNG with optimize/compress_level 9 and sRGB ICC. No palette quantisation (2,051,534 B < 2,097,152 B).",
+      "generation_attempts_used": 3,
+      "ocr": {
+        "verification_file": "raw/ocr/c-dawn-indigo-final.txt",
+        "tool": "magpie tool analyze_image --image <final> (full transcription + logo question)",
+        "transcription_lines": [
+          "EVIDENCE-FIRST",
+          "",
+          "Werden",
+          "Science",
+          "",
+          "Your open-source",
+          "multi-agent research lab",
+          "inside DeepSeek Harness."
+        ],
+        "wordmark": "PASS — Werden / Science",
+        "tagline_verbatim": "PASS — Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "small_labels": "PASS — EVIDENCE-FIRST only. The OPEN SOURCE · MIT footer label was intentionally dropped in the final attempt to eliminate a model-added trailing dot (see attempts).",
+        "old_index_labels": "ABSENT — no footer, no plate/study number, no watermark",
+        "logo": "PASS — analyzer: coherent, cleanly drawn blue open orbit ring + upright stylized numeral 1 rising through it, no obvious warping/melting; agent 2x crop compared with official logo-1024.png",
+        "verdict": "PASS"
+      },
+      "notes": "Dawn Indigo：靛蓝/长春花蓝夜轨，远山后的玫瑰-杏色晨光及湖面反照（实测暖色相掩膜约 1.92% 画面，远低于 10%）。第三版（最终）去掉页脚小标签、保留官方蓝 logo 后，magpie analyze_image 逐字核对通过、无多余文字；旧序号小字不存在。字标与三行标语在 920×575 预览清楚。注意：实际字色为近中性白（亮部均值 #f3f3f4），并非明显暖白；暖意主要来自地平线及其倒影。",
+      "known_issues": [
+        "Typography rendered near-neutral white (#f3f3f4 sampled) rather than a distinctly warm white; the warm accent lives in the rose/apricot horizon and its lake reflection (~1.92% of frame).",
+        "The final attempt keeps the official blue gradient logo (not warm-white) for brand fidelity, and drops the optional OPEN SOURCE · MIT footer label (only EVIDENCE-FIRST remains).",
+        "File is 2,051,534 B — 45,618 B below the 2 MiB (2,097,152 B) limit.",
+        "Logo, wordmark and tagline are single-pass image-model repaints from the official references, not vector-identical to the SVG masters."
+      ]
+    }
+  ]
+}

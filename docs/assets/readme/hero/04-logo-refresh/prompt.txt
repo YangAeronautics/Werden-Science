@@ -1,0 +1,9 @@
+Recompose the Werden Science README hero so the logo icon and the "Werden Science" headline sit on the SAME SINGLE HORIZONTAL ROW. Use reference image 1 (the current hero) as the exact style, palette, background, hairline, tagline, labels, guilloche rosette and typography source.
+
+Change ONLY the top brand row arrangement:
+- Left: the new blue-gradient feather/orbit numeral-1 icon (the icon from reference image 1, also in reference image 2). Move it DOWN from its current position above the wordmark.
+- Immediately to its right, on the SAME line: the huge "Werden Science" headline. Use the exact old 15B Didone / Bodoni-style serif typography from reference image 1 — "Werden" upright Roman and "Science" italic / slanted, "Werden" cool near-white, "Science" luminous ice-to-cobalt gradient. Do NOT use a sans-serif. Do NOT set the title in the sans-serif wordmark from reference image 2.
+- They must read as one horizontal logo lockup: [icon][Werden Science] on one line, vertically centered to each other, NOT stacked.
+- Scale the whole row just enough to fit: left margin about 6% of width, icon height about 170–190 px on a 1440 canvas, a small 25–45 px gap, then the headline filling the remaining width to roughly 6% right margin. Keep the headline large, bold, elegant and crisp.
+
+Keep below unchanged: thin ice-blue hairline; tagline in two lines "Your open-source multi-agent research lab" / "inside DeepSeek Harness."; bottom-left "EVIDENCE-FIRST · HONEST FALLBACK"; bottom-right "VISUAL RESEARCH CANVAS"; top-right "OPEN SOURCE · MIT"; deep ink-blue engraved certificate background and guilloche rosette in the lower right. Nothing overlaps the text. No extra text, badges or watermarks. 16:10 landscape, 1440×900 composition.

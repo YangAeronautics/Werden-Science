@@ -1,89 +1,109 @@
 {
   "project": "Werden Science",
-  "asset": "brand lockup (selected concept B2, refined with Magpie gpt-image-2.6-flare)",
-  "selectedFrom": "deliverables/brand-lockup/proposals/tech/B2-prism-crystal.png",
-  "modification": "equal heights (icon tile vs wordmark), all other elements removed, transparent background, dark-theme-safe variant",
-  "sourceGeneration": {
-    "tool": "magpie tool generate_image",
-    "model": "beichenapi/gpt-image-2.6-flare",
-    "mode": "text-to-image edit with reference guide; opaque white background -> matte to alpha",
-    "raw": "gpt-b2-equal-v6.png",
-    "guide": "guide-equal-height.html / guide-equal-height.png"
+  "asset": "horizontal brand lockup — new icon + single-line 'Werden Science' wordmark (light-theme + dark-theme)",
+  "revision": "2026-12-28 r2 — per user: one English line only, no Chinese; text is 'Werden Science', not 'WerdenAI'",
+  "supersedes": "2026-12-28 r1 (WerdenAI + 准有科技 wordmark, 1950×538) and the previous B2 'Werden Science' lockup (2026-12-17)",
+  "sourceIcon": {
+    "file": "deliverables/logo-v2/Logo-WerdenAI-横版-浅色底用.svg",
+    "viewBox": [
+      -12,
+      -12,
+      4074,
+      1076
+    ],
+    "ariaLabel": "WerdenAI 准有科技",
+    "note": "Only the left icon paths (wr orbit + wo rising nib) are kept unchanged from the user-provided logo. Original wordmark paths (we/wc, 'WerdenAI' + '准有科技') were removed."
+  },
+  "wordmark": {
+    "text": "Werden Science",
+    "lines": 1,
+    "font": "HarmonyOS Sans SC Bold",
+    "fontSizePx": 277,
+    "letterSpacing": "-0.01em",
+    "chinese": "removed",
+    "note": "Reset in one line with the same blue→cyan gradient family; no Chinese subtitle."
   },
   "files": {
     "light": {
       "file": "werden-science-lockup-light-theme.png",
+      "bytes": 207602,
+      "sha256": "3a5ed59d63dc58cc4df74b51f65f4c061c6b7dbed9fa783c43e56234122acc85",
       "size": [
-        1774,
-        201
+        2603,
+        538
       ],
-      "sha256": "aaec9a4804a5063c6a406de884df704e57d36d62c68a0dc38e28d4ff5282214d",
-      "background": "transparent"
+      "background": "transparent",
+      "variant": "浅色主题原色版"
     },
     "dark": {
       "file": "werden-science-lockup-dark-theme.png",
+      "bytes": 190488,
+      "sha256": "49ea16fe0e5992e4da77974a9c3f5eba2e21023e21d11c376c6ff7df3bb37a7b",
       "size": [
-        1774,
-        201
+        2603,
+        538
       ],
-      "sha256": "137a8a72fd18e1e29fef84219f5dfa7584e337fe221ee8537b34ab2594f7c34b",
-      "background": "transparent"
+      "background": "transparent",
+      "variant": "深色主题提亮版"
+    },
+    "lightSvg": {
+      "file": "werden-science-lockup-light-theme.svg",
+      "bytes": 14400,
+      "sha256": "3edda5dc4dec64bfe1629244b918e0a631514fd0e3781a847bf70fcd3090371b"
+    },
+    "darkSvg": {
+      "file": "werden-science-lockup-dark-theme.svg",
+      "bytes": 12996,
+      "sha256": "6107395bd440a2be058e984cd5c446baa987db252826ec02dc3bf025536f5efb"
     },
     "previewLight": "preview-light-theme.png",
     "previewDark": "preview-dark-theme.png",
     "previewBoth": "preview-both-themes.png"
   },
-  "geometry": {
-    "canvas": [
-      1774,
-      201
-    ],
-    "tileBox": [
-      17,
-      17,
-      183,
-      183
-    ],
-    "textBox": [
-      234,
-      17,
-      1756,
-      183
-    ],
-    "tileHeight": 167,
-    "textHeight": 167,
-    "gap": 48,
-    "crop": {
-      "sourceCanvas": [
-        2048,
-        512
-      ],
-      "box": [
-        137,
-        155,
-        1911,
-        356
-      ],
-      "padding": 16,
-      "tightAlphaBox": [
-        153,
-        171,
-        1894,
-        339
-      ]
+  "colourSystem": {
+    "light_theme": "original user-supplied gradient stops — wordmark #094AC9 → #58D7FA; icon unchanged",
+    "dark_theme": "wordmark #F2FAFF → #CDEBFF → #91DAFF → #52C7FF → #33B8F8 → #58D7FA; icon stops brightened for dark surfaces",
+    "backgrounds_used_for_preview": {
+      "light": "#F7F3EB",
+      "dark": "#071218"
     }
   },
-  "colours": {
-    "tile": "#1C45E0",
-    "logo": "#FFFFFF",
-    "lightThemeWerden": "#0C1733",
-    "darkThemeWerden": "#FFFFFF→#CFE5FF",
-    "science": "brand blue → violet → magenta → coral gradient (light theme: #1C45E0→#4B3DF0→#8439EF→#C33DCE→#F24593→#FF6A66; dark theme brightened)"
+  "geometry": {
+    "canvas": [
+      2603,
+      538
+    ],
+    "alphaContentBox": [
+      20,
+      20,
+      2582,
+      517
+    ],
+    "iconBox": [
+      20,
+      20,
+      441,
+      517
+    ],
+    "wordmarkBox": [
+      542,
+      167,
+      2582,
+      381
+    ],
+    "padding": 20,
+    "build": "deliverables/logo-v2/build_lockup_v3.py — icon PNG + Chrome text with local font + alpha crop"
+  },
+  "usage": {
+    "readme": "Root README.md and docs/readme/README.zh-CN.md use a <picture> element: prefers-color-scheme: dark → dark-theme PNG; default → light-theme PNG.",
+    "alt": "Werden Science",
+    "displayWidth": 400
   },
   "notes": [
-    "Tile and wordmark ink bounding heights are equal (both 167px), top and bottom edges aligned; trimmed to 1774×201 with 16px transparent padding.",
-    "Transparent PNG with proper alpha; matte derived from the model's white-background output.",
-    "Dark-theme variant recolours 'Werden' to ice white and brightens the Science gradient for contrast on dark backgrounds.",
-    "Logo is the official silhouette inside the cobalt tile (as selected in B2)."
+    "The icon geometry is unchanged from the user-provided logo; only the old wordmark text was replaced.",
+    "The right side is ONE English line: 'Werden Science'. No Chinese, no 'WerdenAI' wordmark.",
+    "Dark theme uses the same icon and geometry; only the gradient stops are lifted for dark backgrounds.",
+    "Both PNGs are RGBA, transparent background, 2603×538, under 2 MiB.",
+    "Older README Hero (15B) and exploration candidates were generated against the previous logo; they are historical archive, not part of this lockup asset set."
   ]
 }

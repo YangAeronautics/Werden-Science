@@ -1,0 +1,249 @@
+[
+  {
+    "file": "01-marginalia.png",
+    "title": "Marginalia — Didone Editorial",
+    "style": "极简品牌海报 / 大字排版 · 暖象牙纸 Didone 衬线 + 宝蓝斜体",
+    "concept": "暖象牙纸上的两行巨型 Didone 衬线字标，Science 以宝蓝斜体点题，细线圆环印章作点睛，把研究实验室排成一张设计工作室海报。",
+    "bg_prompt": "A refined museum-quality editorial typographic poster for the open-source research project Werden Science, wide 16:10 landscape. Warm ivory cotton-paper background (#f3eee2) with very subtle paper grain and a soft warm vignette. Reference image 1 is the official Werden Science logo (blue gradient orbit ring with a rising pen-nib form). Place that logo top-left, exactly as supplied, square 1:1, at about 100 px tall, crisp and unchanged — do not redraw it, do not recolor it, do not crop it, do not distort it. Beside the logo, small blue letterspaced monospaced caption \"OPEN SOURCE · MIT\". Top-right, tiny letterspaced monospaced caption \"VISUAL RESEARCH CANVAS\".\n\nThe wordmark is the hero and fills most of the poster as two gigantic flush-left lines in a high-contrast Didone serif (Bodoni / Didot style), tight elegant kerning:\n- Line 1: \"Werden\" in regular roman, deep ink navy #0e1b2c, enormous (about 336 px tall on a 1440 px canvas).\n- Line 2: \"Science\" directly beneath it, same huge size, in elegant italic, filled with a luminous royal-blue gradient from deep blue #0a47b8 to bright azure #318cfa.\n\nTo the right of \"Science\", a delicate understated seal made of three thin concentric cobalt-blue rings with a small blue dot at the centre (pure geometry, no lettering).\n\nUnder the wordmark, a thin horizontal ink hairline spanning the layout. Below the hairline, bottom-left, the tagline set in a readable elegant Georgia-style serif, dark navy, two lines, left aligned, large and crisp, EXACTLY:\nline 1: \"Your open-source multi-agent research lab\"\nline 2: \"inside DeepSeek Harness.\"\nSet the words \"DeepSeek Harness.\" in bold royal blue; the rest in dark navy. The period after Harness is required.\n\nBottom-right, tiny letterspaced monospaced caption \"EVIDENCE-FIRST · HONEST FALLBACK · TYPE STUDY 01 / 04\".\n\nStyle: high-end design studio poster, authoritative, calm, warm paper, editorial serif typography, immaculate spacing and baseline alignment, print quality. All text must be spelled and capitalised exactly as written in quotation marks. Do not add extra words, extra logos, signatures, or watermarks. Do not misspell \"Werden\"; it is W-e-r-d-e-n. The tagline must include the hyphen in \"open-source\" and the final period.",
+    "bg_prompt_note": "Field name kept from the original brief. Per the updated lead instruction there is NO separate background stage: this is the full one-shot prompt, which asks for the official logo, wordmark, tagline and labels inside the generated picture. No HTML/CSS overlay was used.",
+    "final_prompt": "A refined museum-quality editorial typographic poster for the open-source research project Werden Science, wide 16:10 landscape. Warm ivory cotton-paper background (#f3eee2) with very subtle paper grain and a soft warm vignette. Reference image 1 is the official Werden Science logo (blue gradient orbit ring with a rising pen-nib form). Place that logo top-left, exactly as supplied, square 1:1, at about 100 px tall, crisp and unchanged — do not redraw it, do not recolor it, do not crop it, do not distort it. Beside the logo, small blue letterspaced monospaced caption \"OPEN SOURCE · MIT\". Top-right, tiny letterspaced monospaced caption \"VISUAL RESEARCH CANVAS\".\n\nThe wordmark is the hero and fills most of the poster as two gigantic flush-left lines in a high-contrast Didone serif (Bodoni / Didot style), tight elegant kerning:\n- Line 1: \"Werden\" in regular roman, deep ink navy #0e1b2c, enormous (about 336 px tall on a 1440 px canvas).\n- Line 2: \"Science\" directly beneath it, same huge size, in elegant italic, filled with a luminous royal-blue gradient from deep blue #0a47b8 to bright azure #318cfa.\n\nTo the right of \"Science\", a delicate understated seal made of three thin concentric cobalt-blue rings with a small blue dot at the centre (pure geometry, no lettering).\n\nUnder the wordmark, a thin horizontal ink hairline spanning the layout. Below the hairline, bottom-left, the tagline set in a readable elegant Georgia-style serif, dark navy, two lines, left aligned, large and crisp, EXACTLY:\nline 1: \"Your open-source multi-agent research lab\"\nline 2: \"inside DeepSeek Harness.\"\nSet the words \"DeepSeek Harness.\" in bold royal blue; the rest in dark navy. The period after Harness is required.\n\nBottom-right, tiny letterspaced monospaced caption \"EVIDENCE-FIRST · HONEST FALLBACK · TYPE STUDY 01 / 04\".\n\nStyle: high-end design studio poster, authoritative, calm, warm paper, editorial serif typography, immaculate spacing and baseline alignment, print quality. All text must be spelled and capitalised exactly as written in quotation marks. Do not add extra words, extra logos, signatures, or watermarks. Do not misspell \"Werden\"; it is W-e-r-d-e-n. The tagline must include the hyphen in \"open-source\" and the final period.",
+    "model": "beichenapi/gpt-image-2.6-flare",
+    "fonts": "AI 一体渲染的 in-image 字体：高反差 Didone（Bodoni/Didot 感）衬线字标 Werden 正体 + Science 宝蓝斜体；Georgia 感衬线标语；宽字距等宽大写小标签。未使用 HTML/CSS 或外部字体叠字。",
+    "canvas": "1440x900 PNG, RGB, sRGB ICC embedded",
+    "notes": "最终选用 01-v1（raw/01-v1.png，2048×1280 → LANCZOS 1440×900，仅缩放，无任何叠字/贴图）。一次成图：官方 logo 以 brand-kit/logo-1024.png 作 reference，字标、逐字标语与小标签全部由图像模型同画面渲染。read_image 检查 2K 原稿、1440×900 成图与 920px 预览均清晰；magpie analyze_image 逐字转写通过：OPEN SOURCE · MIT / VISUAL RESEARCH CANVAS / Werden / Science / Your open-source multi-agent research lab / inside DeepSeek Harness. / EVIDENCE-FIRST · HONEST FALLBACK · TYPE STUDY 01 / 04。官方 logo（轨道环+上升 1/笔尖形）方形 1:1，目视比对与 reference 一致，无拉伸变形。",
+    "dimensions": {
+      "width": 1440,
+      "height": 900
+    },
+    "format": "PNG",
+    "mode": "RGB",
+    "icc_profile_bytes": 588,
+    "file_bytes": 1184365,
+    "sha256": "de04b196734f3d74433fd40fb057d2f9d77a8a442c8b13841156fd1910f4f3c8",
+    "generation": {
+      "tool": "magpie tool generate_image",
+      "mode": "one-shot full hero with integrated official-logo reference + all typography (no HTML/CSS overlay)",
+      "model": "beichenapi/gpt-image-2.6-flare",
+      "quality": "high",
+      "resolution": "2K",
+      "size": "16:10",
+      "provider_output_px": [
+        2048,
+        1280
+      ],
+      "reference_images": [
+        "deliverables/readme-hero/brand-kit/logo-1024.png"
+      ],
+      "chosen_attempt": "raw/01-v1.png",
+      "chosen_attempt_sha256": "0394cc386d1cc894c059ba3d25d8c4b366e633d2e1d8b5e9a533315d2ec28010",
+      "prompt_file": "raw/prompts/01.txt",
+      "finalize": "LANCZOS downscale 2048x1280 -> 1440x900 + embedded sRGB ICC only; no compositing/overlay. 03 additionally zopfli-lossless recompressed (pixels unchanged).",
+      "prompt_scope": "bg_prompt / final_prompt = the complete single-shot prompt sent to Magpie."
+    },
+    "ocr_transcription": [
+      "OPEN SOURCE · MIT",
+      "VISUAL RESEARCH CANVAS",
+      "Werden",
+      "Science",
+      "Your open-source multi-agent research lab",
+      "inside DeepSeek Harness.",
+      "EVIDENCE-FIRST · HONEST FALLBACK · TYPE STUDY 01 / 04"
+    ],
+    "verification": {
+      "read_image": "checked: 2K source attempt, 1440x900 final PNG and 920px-wide downscale; logo square + wordmark + tagline visually confirmed",
+      "analyze_image": "passed — verbatim transcription matched the required wordmark/tagline and all auxiliary captions",
+      "required_tagline": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+      "wordmark": "Werden Science",
+      "logo_reference": "deliverables/readme-hero/brand-kit/logo-1024.png"
+    },
+    "discarded_attempts": []
+  },
+  {
+    "file": "02-quiet-orbit.png",
+    "title": "Quiet Orbit — Minimal Geometry",
+    "style": "极简几何 / 深墨蓝同心轨道圆环 · 单点电光蓝",
+    "concept": "深墨蓝底上极简同心轨道圈住官方蓝渐变 logo，一颗电光蓝点停在轨道上；左侧白色 grotesque 大字与三行标语构成安静克制的几何构图。",
+    "bg_prompt": "A minimalist geometric typographic poster for the open-source research project Werden Science, wide 16:10 landscape, deep ink-navy background (#050b17 to #0b1c33) with very subtle film grain and a faint cold-blue glow in the right half. Reference image 1 is the OFFICIAL Werden Science logo: a blue-gradient circular orbit ring with an opening at the top and a rising vertical \"1\"/pen-nib shape in the middle. Reproduce this exact logo mark faithfully — same silhouette, same blue gradient colors, same orientation, square 1:1, no redesign, do not turn it into a compass, diamond, eye or other emblem. It is shown in full color on the dark background with a soft cool luminous glow around it so it stays clearly visible.\n\nOn the right half: five thin, precise concentric orbit rings (hairline strokes in pale icy blue at low opacity) centered at about 79% of the width and 51% of the height, like a quiet orbital diagram. At the exact centre of the rings, place the supplied official logo at about 150 px, unchanged, square 1:1. On the third ring from the centre, at about the one-thirty position in the upper right, put one small saturated electric-blue dot (#318cfa) with a subtle glow; give the ring a short luminous arc leading to that single blue dot. Restrained, precise, no other decoration.\n\nOn the left: the wordmark in a modern Swiss neo-grotesque sans-serif (Helvetica-like), two lines, flush left at about 6.5% margin, starting about 24% from the top:\n- \"Werden\" in near-white #f4f9ff, very large (about 150 px tall on a 1440 canvas), slightly tight tracking.\n- \"Science\" directly below, same size and same sans-serif, in a soft icy gradient from white to pale blue (#ffffff to #8ecbff).\nAbove the wordmark, tiny pale-blue letterspaced monospaced caption \"OPEN SOURCE · MIT\". Top-right corner, tiny caption \"DEEPSEEK HARNESS\".\n\nBelow the wordmark, around 66% from the top: the tagline in a light readable neo-grotesque sans, about 34 px, cool pale gray-blue, left-aligned, three lines, EXACTLY:\nline 1 \"Your open-source multi-agent\"\nline 2 \"research lab inside\"\nline 3 \"DeepSeek Harness.\"\nSet \"DeepSeek Harness.\" in bright white. The sentence must be word-for-word exact, including the hyphen in \"open-source\" and the final period after Harness.\n\nBottom-left, a tiny letterspaced monospaced footer: \"VISUAL RESEARCH CANVAS · EVIDENCE-FIRST · TYPE STUDY 02 / 04\".\n\nStyle: quiet luxury, minimal geometric poster, museum-quality, generous negative space, restrained palette of deep navy, near-white and one blue accent, pin-sharp linework, perfect alignment. All text spelled exactly as quoted; do not add any other words, numbers, logos, grid labels or watermarks. Correct spellings: W-e-r-d-e-n S-c-i-e-n-c-e, D-e-e-p-S-e-e-k H-a-r-n-e-s-s.",
+    "bg_prompt_note": "Field name kept from the original brief. Per the updated lead instruction there is NO separate background stage: this is the full one-shot prompt, which asks for the official logo, wordmark, tagline and labels inside the generated picture. No HTML/CSS overlay was used.",
+    "final_prompt": "A minimalist geometric typographic poster for the open-source research project Werden Science, wide 16:10 landscape, deep ink-navy background (#050b17 to #0b1c33) with very subtle film grain and a faint cold-blue glow in the right half. Reference image 1 is the OFFICIAL Werden Science logo: a blue-gradient circular orbit ring with an opening at the top and a rising vertical \"1\"/pen-nib shape in the middle. Reproduce this exact logo mark faithfully — same silhouette, same blue gradient colors, same orientation, square 1:1, no redesign, do not turn it into a compass, diamond, eye or other emblem. It is shown in full color on the dark background with a soft cool luminous glow around it so it stays clearly visible.\n\nOn the right half: five thin, precise concentric orbit rings (hairline strokes in pale icy blue at low opacity) centered at about 79% of the width and 51% of the height, like a quiet orbital diagram. At the exact centre of the rings, place the supplied official logo at about 150 px, unchanged, square 1:1. On the third ring from the centre, at about the one-thirty position in the upper right, put one small saturated electric-blue dot (#318cfa) with a subtle glow; give the ring a short luminous arc leading to that single blue dot. Restrained, precise, no other decoration.\n\nOn the left: the wordmark in a modern Swiss neo-grotesque sans-serif (Helvetica-like), two lines, flush left at about 6.5% margin, starting about 24% from the top:\n- \"Werden\" in near-white #f4f9ff, very large (about 150 px tall on a 1440 canvas), slightly tight tracking.\n- \"Science\" directly below, same size and same sans-serif, in a soft icy gradient from white to pale blue (#ffffff to #8ecbff).\nAbove the wordmark, tiny pale-blue letterspaced monospaced caption \"OPEN SOURCE · MIT\". Top-right corner, tiny caption \"DEEPSEEK HARNESS\".\n\nBelow the wordmark, around 66% from the top: the tagline in a light readable neo-grotesque sans, about 34 px, cool pale gray-blue, left-aligned, three lines, EXACTLY:\nline 1 \"Your open-source multi-agent\"\nline 2 \"research lab inside\"\nline 3 \"DeepSeek Harness.\"\nSet \"DeepSeek Harness.\" in bright white. The sentence must be word-for-word exact, including the hyphen in \"open-source\" and the final period after Harness.\n\nBottom-left, a tiny letterspaced monospaced footer: \"VISUAL RESEARCH CANVAS · EVIDENCE-FIRST · TYPE STUDY 02 / 04\".\n\nStyle: quiet luxury, minimal geometric poster, museum-quality, generous negative space, restrained palette of deep navy, near-white and one blue accent, pin-sharp linework, perfect alignment. All text spelled exactly as quoted; do not add any other words, numbers, logos, grid labels or watermarks. Correct spellings: W-e-r-d-e-n S-c-i-e-n-c-e, D-e-e-p-S-e-e-k H-a-r-n-e-s-s.",
+    "model": "beichenapi/gpt-image-2.6-flare",
+    "fonts": "AI 一体渲染的 in-image 字体：现代瑞士 neo-grotesque（Helvetica 感）无衬线字标 Werden 近白 + Science 冰蓝渐变；轻量无衬线三行标语；等宽宽字距小标签。未使用 HTML/CSS 或外部字体叠字。",
+    "canvas": "1440x900 PNG, RGB, sRGB ICC embedded",
+    "notes": "最终选用 02-v2（raw/02-v2.png）。02-v1 因官方 logo 被模型重画为近似笔尖/罗盘的非官方徽记而弃用，保留在 raw/02-v1.png。v2 改用官方彩色 logo-1024.png 作 reference 并明确要求原样复制后通过：方形 1:1 官方蓝渐变轨道+上升 1 logo 位于同心圆环中心，右上轨道处仅一颗电光蓝点。read_image 检查 2K 原稿、1440×900 成图、920px 预览；magpie analyze_image 逐字转写通过：DEEPSEEK HARNESS / OPEN SOURCE · MIT / Werden / Science / Your open-source multi-agent / research lab inside / DeepSeek Harness. / VISUAL RESEARCH CANVAS · EVIDENCE-FIRST · TYPE STUDY 02 / 04。三行标语拼合逐字等于规定标语（含 open-source 连字符与句末句点）。",
+    "dimensions": {
+      "width": 1440,
+      "height": 900
+    },
+    "format": "PNG",
+    "mode": "RGB",
+    "icc_profile_bytes": 588,
+    "file_bytes": 1220033,
+    "sha256": "9845cebc9d0b33efa528ca1e9b8247737d3af737f7f4cd721ddf99066462de06",
+    "generation": {
+      "tool": "magpie tool generate_image",
+      "mode": "one-shot full hero with integrated official-logo reference + all typography (no HTML/CSS overlay)",
+      "model": "beichenapi/gpt-image-2.6-flare",
+      "quality": "high",
+      "resolution": "2K",
+      "size": "16:10",
+      "provider_output_px": [
+        2048,
+        1280
+      ],
+      "reference_images": [
+        "deliverables/readme-hero/brand-kit/logo-1024.png"
+      ],
+      "chosen_attempt": "raw/02-v2.png",
+      "chosen_attempt_sha256": "ba2c0ee1d3640a134d9d03495947927408d03926ebda07d1299bc516916bbf7e",
+      "prompt_file": "raw/prompts/02.txt",
+      "finalize": "LANCZOS downscale 2048x1280 -> 1440x900 + embedded sRGB ICC only; no compositing/overlay. 03 additionally zopfli-lossless recompressed (pixels unchanged).",
+      "prompt_scope": "bg_prompt / final_prompt = the complete single-shot prompt sent to Magpie."
+    },
+    "ocr_transcription": [
+      "DEEPSEEK HARNESS",
+      "OPEN SOURCE · MIT",
+      "Werden",
+      "Science",
+      "Your open-source multi-agent",
+      "research lab inside",
+      "DeepSeek Harness.",
+      "VISUAL RESEARCH CANVAS · EVIDENCE-FIRST · TYPE STUDY 02 / 04"
+    ],
+    "verification": {
+      "read_image": "checked: 2K source attempt, 1440x900 final PNG and 920px-wide downscale; logo square + wordmark + tagline visually confirmed",
+      "analyze_image": "passed — verbatim transcription matched the required wordmark/tagline and all auxiliary captions",
+      "required_tagline": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+      "wordmark": "Werden Science",
+      "logo_reference": "deliverables/readme-hero/brand-kit/logo-1024.png"
+    },
+    "discarded_attempts": [
+      {
+        "file": "raw/02-v1.png",
+        "reason": "Logo was redrawn by the model into a non-official nib/compass emblem instead of the official orbit + rising 1 mark."
+      }
+    ]
+  },
+  {
+    "file": "03-aureate.png",
+    "title": "Aureate — Black & Gold Engraving",
+    "style": "单色黑金印刷 / 炭黑纸 guilloche 雕刻线 + 金箔 Didone 字标",
+    "concept": "炭黑纸面上的工笔金线 guilloche 玫瑰饰，与金箔渐变 Didone 字标 Werden Science 构成证书式黑金海报，官方蓝渐变 logo 作冷色点睛。",
+    "bg_prompt": "An opulent black-and-gold intaglio engraved typographic poster for the open-source research project Werden Science, wide 16:10 landscape. Deep matte charcoal-black paper (#0a0908) covers the whole frame with subtle fiber texture. Rich, very fine metallic-gold engraving linework: an intricate antique guilloche rosette of interlocking elliptical orbits, radiating hatch lines and concentric rings — like a classic banknote or share certificate — placed in the lower right quadrant and sweeping organically up the right edge; delicate and precise, low-key luminous gold on black. Keep the upper left and top two-thirds mostly clean, dark negative space for the typography. Reference image 1 is the OFFICIAL Werden Science logo: a blue-gradient circular orbit ring with an opening at the top and a rising vertical \"1\"/pen-nib form. Place this exact official logo top-left at about 96 px, square 1:1, unchanged, in its original official blue-gradient colors, crisp.\n\nAcross the upper-middle: one huge line of elegant high-contrast Didone serif (Bodoni / Didot style) in a warm luminous gold-foil gradient (#fff1cc → #ecc97f → #b88a3e → #e7c580): \"Werden Science\" — set \"Werden\" in roman and \"Science\" in italic, same size, with a normal space between them. Very large, about 175 px tall on a 1440-px canvas, spanning most of the width, flush left at about 6% margin, refined kerning, subtle antique-gold sheen. At the top-right, tiny letterspaced gold caps \"OPEN SOURCE · MIT\".\n\nBelow the huge title, a thin gold hairline across the layout. Under the hairline, the tagline in an elegant pale champagne serif, large and crisp (about 38 px on a 1440 canvas), left aligned, ONE line, EXACTLY:\n\"Your open-source multi-agent research lab inside DeepSeek Harness.\"\nThe word \"Harness.\" ends with a period. Keep the hyphen in \"open-source\". Do not rephrase.\n\nAt bottom-left, small gold letterspaced caps \"EVIDENCE-FIRST · HONEST FALLBACK\". At bottom-right, small gold letterspaced caps \"VISUAL RESEARCH CANVAS · TYPE STUDY 03 / 04\". Do not add any other text, numbers, signatures, or seals containing letters.\n\nStyle: museum-quality engraved certificate / luxury bookplate poster, restrained, dignified, luminous gold on deep black, pin-sharp hairlines, rich but not gaudy. All text spelled exactly as quoted; no misspellings, no gibberish, no watermarks. Correct spellings: W-e-r-d-e-n S-c-i-e-n-c-e, D-e-e-p-S-e-e-k H-a-r-n-e-s-s.",
+    "bg_prompt_note": "Field name kept from the original brief. Per the updated lead instruction there is NO separate background stage: this is the full one-shot prompt, which asks for the official logo, wordmark, tagline and labels inside the generated picture. No HTML/CSS overlay was used.",
+    "final_prompt": "An opulent black-and-gold intaglio engraved typographic poster for the open-source research project Werden Science, wide 16:10 landscape. Deep matte charcoal-black paper (#0a0908) covers the whole frame with subtle fiber texture. Rich, very fine metallic-gold engraving linework: an intricate antique guilloche rosette of interlocking elliptical orbits, radiating hatch lines and concentric rings — like a classic banknote or share certificate — placed in the lower right quadrant and sweeping organically up the right edge; delicate and precise, low-key luminous gold on black. Keep the upper left and top two-thirds mostly clean, dark negative space for the typography. Reference image 1 is the OFFICIAL Werden Science logo: a blue-gradient circular orbit ring with an opening at the top and a rising vertical \"1\"/pen-nib form. Place this exact official logo top-left at about 96 px, square 1:1, unchanged, in its original official blue-gradient colors, crisp.\n\nAcross the upper-middle: one huge line of elegant high-contrast Didone serif (Bodoni / Didot style) in a warm luminous gold-foil gradient (#fff1cc → #ecc97f → #b88a3e → #e7c580): \"Werden Science\" — set \"Werden\" in roman and \"Science\" in italic, same size, with a normal space between them. Very large, about 175 px tall on a 1440-px canvas, spanning most of the width, flush left at about 6% margin, refined kerning, subtle antique-gold sheen. At the top-right, tiny letterspaced gold caps \"OPEN SOURCE · MIT\".\n\nBelow the huge title, a thin gold hairline across the layout. Under the hairline, the tagline in an elegant pale champagne serif, large and crisp (about 38 px on a 1440 canvas), left aligned, ONE line, EXACTLY:\n\"Your open-source multi-agent research lab inside DeepSeek Harness.\"\nThe word \"Harness.\" ends with a period. Keep the hyphen in \"open-source\". Do not rephrase.\n\nAt bottom-left, small gold letterspaced caps \"EVIDENCE-FIRST · HONEST FALLBACK\". At bottom-right, small gold letterspaced caps \"VISUAL RESEARCH CANVAS · TYPE STUDY 03 / 04\". Do not add any other text, numbers, signatures, or seals containing letters.\n\nStyle: museum-quality engraved certificate / luxury bookplate poster, restrained, dignified, luminous gold on deep black, pin-sharp hairlines, rich but not gaudy. All text spelled exactly as quoted; no misspellings, no gibberish, no watermarks. Correct spellings: W-e-r-d-e-n S-c-i-e-n-c-e, D-e-e-p-S-e-e-k H-a-r-n-e-s-s.",
+    "model": "beichenapi/gpt-image-2.6-flare",
+    "fonts": "AI 一体渲染的 in-image 字体：高反差 Didone（Bodoni/Didot 感）金箔渐变衬线字标（Werden 正体 + Science 斜体）；香槟金衬线单行标语；宽字距大写小标签。未使用 HTML/CSS 或外部字体叠字。",
+    "canvas": "1440x900 PNG, RGB, sRGB ICC embedded",
+    "notes": "最终选用 03-v1（raw/03-v1.png）。一次成图：炭黑底 guilloche 金线玫瑰饰、金箔字标、单行标语与小标签均由图像模型同画面渲染；官方蓝渐变 logo 由 logo-1024.png reference 复制。read_image 检查 2K 原稿、1440×900 成图、920px 预览，标语一行完整可读；magpie analyze_image 逐字转写通过：OPEN SOURCE · MIT / Werden Science / Your open-source multi-agent research lab inside DeepSeek Harness. / EVIDENCE-FIRST · HONEST FALLBACK / VISUAL RESEARCH CANVAS · TYPE STUDY 03 / 04。图幅 1440×900 sRGB PNG 原为 2.03 MiB，经 zopfli 无损重压缩至 1.958 MiB（<2 MiB），像素未改动。已知观感细节：单行标语尾部与右下金线纹理略有交叠，仍清晰可辨。",
+    "dimensions": {
+      "width": 1440,
+      "height": 900
+    },
+    "format": "PNG",
+    "mode": "RGB",
+    "icc_profile_bytes": 588,
+    "file_bytes": 2053389,
+    "sha256": "4980395e38bb55e11ec02387cf30eb857bb9dbff61e9d7e07ff1ba972ec70de7",
+    "generation": {
+      "tool": "magpie tool generate_image",
+      "mode": "one-shot full hero with integrated official-logo reference + all typography (no HTML/CSS overlay)",
+      "model": "beichenapi/gpt-image-2.6-flare",
+      "quality": "high",
+      "resolution": "2K",
+      "size": "16:10",
+      "provider_output_px": [
+        2048,
+        1280
+      ],
+      "reference_images": [
+        "deliverables/readme-hero/brand-kit/logo-1024.png"
+      ],
+      "chosen_attempt": "raw/03-v1.png",
+      "chosen_attempt_sha256": "df4720eecc4ab5ee291e65d0eb5482eb71d06e351d082394f07b722b4ca65cd2",
+      "prompt_file": "raw/prompts/03.txt",
+      "finalize": "LANCZOS downscale 2048x1280 -> 1440x900 + embedded sRGB ICC only; no compositing/overlay. 03 additionally zopfli-lossless recompressed (pixels unchanged).",
+      "prompt_scope": "bg_prompt / final_prompt = the complete single-shot prompt sent to Magpie."
+    },
+    "ocr_transcription": [
+      "OPEN SOURCE · MIT",
+      "Werden Science",
+      "Your open-source multi-agent research lab inside DeepSeek Harness.",
+      "EVIDENCE-FIRST · HONEST FALLBACK",
+      "VISUAL RESEARCH CANVAS · TYPE STUDY 03 / 04"
+    ],
+    "verification": {
+      "read_image": "checked: 2K source attempt, 1440x900 final PNG and 920px-wide downscale; logo square + wordmark + tagline visually confirmed",
+      "analyze_image": "passed — verbatim transcription matched the required wordmark/tagline and all auxiliary captions",
+      "required_tagline": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+      "wordmark": "Werden Science",
+      "logo_reference": "deliverables/readme-hero/brand-kit/logo-1024.png"
+    },
+    "discarded_attempts": []
+  },
+  {
+    "file": "04-grid-manifest.png",
+    "title": "Grid Manifest — Swiss Constructivist",
+    "style": "瑞士国际主义网格 / 构成主义 · 巨型 grotesque 字标 + 钴蓝大色块",
+    "concept": "米白 12 栏瑞士网格上，巨大黑/蓝 grotesque 字标压住左翼，右侧钴蓝色块内反白四行标语与白色圆点，以构成主义秩序收束。",
+    "bg_prompt": "A bold Swiss International Style / constructivist typographic poster for the open-source research project Werden Science, wide 16:10 landscape. Warm off-white paper (#f1eee5) with subtle paper grain and a precise understated 12-column grid of very thin pale warm-grey vertical hairlines running top to bottom. Clean flat print.\n\nTop-left: place the OFFICIAL Werden Science logo from reference image 1 — the blue-gradient circular orbit ring with an opening at the top and a rising vertical \"1\"/pen-nib form — at about 150 px tall, square 1:1. Copy it as a clean, sharp, vector-quality icon: it is exactly the solid orbit arc plus the solid rising \"1\" shape. The inside of the orbit ring must be perfectly clean off-white paper with nothing in it. NO ghost shapes, NO blurred duplicate, NO extra inner strokes, NO shadow, NO glow, NO distortion, NO redrawing. Just the crisp official logo as supplied, in its original blue gradient colors.\n\nTop-right: small letterspaced monospaced caps \"OPEN SOURCE · MIT\" in deep ink.\n\nLeft two-thirds: a massive neo-grotesque Helvetica-style BOLD sans-serif wordmark, flush left at about 4.7% margin, two stacked lines, tight tracking and tight leading:\n- \"Werden\" in deep near-black ink #101820, enormous (about 230 px font size on a 1440 canvas),\n- \"Science\" directly below at the same huge size and weight, in the brand blue #1565ea.\nThese two lines occupy the left side from about 23% to about 62% of the height. Crisp flat colors.\n\nRight side: a solid saturated cobalt-blue #1565ea vertical rectangle spanning from about 68% to 94% of the width and from about 23% to 87% of the height (top aligned with the top of the wordmark). Inside the block near its top-left, a large flat white circle about 110 px in diameter — pure geometry. In the lower half of the blue block, the tagline reversed out in clean white neo-grotesque sans-serif, about 32 px on a 1440 canvas, flush left, four lines, EXACTLY:\nline 1 \"Your open-source\"\nline 2 \"multi-agent research\"\nline 3 \"lab inside\"\nline 4 \"DeepSeek Harness.\"\nTogether they read: Your open-source multi-agent research lab inside DeepSeek Harness. — with the final period.\n\nBelow the wordmark at the left, a short thick blue horizontal bar. Bottom-left, small letterspaced dark-ink monospaced caps: \"ONE COORDINATOR, 14 BUILT-IN ROLES · EVIDENCE-FIRST · HONEST FALLBACK\". Bottom-right, small dark-ink letterspaced monospaced caps: \"VISUAL RESEARCH CANVAS · TYPE STUDY 04 / 04\".\n\nStyle: museum-quality Swiss graphic design / International Typographic Style poster, modular grid, one bold blue color block, enormous grotesque type, asymmetric balance, confident, clean, flat, no decorative gradients, no photography, no icons beyond the official logo. All text spelled exactly as quoted; no extra words, numbers, gibberish or watermarks. Correct spellings: W-e-r-d-e-n S-c-i-e-n-c-e, D-e-e-p-S-e-e-k H-a-r-n-e-s-s.",
+    "bg_prompt_note": "Field name kept from the original brief. Per the updated lead instruction there is NO separate background stage: this is the full one-shot prompt, which asks for the official logo, wordmark, tagline and labels inside the generated picture. No HTML/CSS overlay was used.",
+    "final_prompt": "A bold Swiss International Style / constructivist typographic poster for the open-source research project Werden Science, wide 16:10 landscape. Warm off-white paper (#f1eee5) with subtle paper grain and a precise understated 12-column grid of very thin pale warm-grey vertical hairlines running top to bottom. Clean flat print.\n\nTop-left: place the OFFICIAL Werden Science logo from reference image 1 — the blue-gradient circular orbit ring with an opening at the top and a rising vertical \"1\"/pen-nib form — at about 150 px tall, square 1:1. Copy it as a clean, sharp, vector-quality icon: it is exactly the solid orbit arc plus the solid rising \"1\" shape. The inside of the orbit ring must be perfectly clean off-white paper with nothing in it. NO ghost shapes, NO blurred duplicate, NO extra inner strokes, NO shadow, NO glow, NO distortion, NO redrawing. Just the crisp official logo as supplied, in its original blue gradient colors.\n\nTop-right: small letterspaced monospaced caps \"OPEN SOURCE · MIT\" in deep ink.\n\nLeft two-thirds: a massive neo-grotesque Helvetica-style BOLD sans-serif wordmark, flush left at about 4.7% margin, two stacked lines, tight tracking and tight leading:\n- \"Werden\" in deep near-black ink #101820, enormous (about 230 px font size on a 1440 canvas),\n- \"Science\" directly below at the same huge size and weight, in the brand blue #1565ea.\nThese two lines occupy the left side from about 23% to about 62% of the height. Crisp flat colors.\n\nRight side: a solid saturated cobalt-blue #1565ea vertical rectangle spanning from about 68% to 94% of the width and from about 23% to 87% of the height (top aligned with the top of the wordmark). Inside the block near its top-left, a large flat white circle about 110 px in diameter — pure geometry. In the lower half of the blue block, the tagline reversed out in clean white neo-grotesque sans-serif, about 32 px on a 1440 canvas, flush left, four lines, EXACTLY:\nline 1 \"Your open-source\"\nline 2 \"multi-agent research\"\nline 3 \"lab inside\"\nline 4 \"DeepSeek Harness.\"\nTogether they read: Your open-source multi-agent research lab inside DeepSeek Harness. — with the final period.\n\nBelow the wordmark at the left, a short thick blue horizontal bar. Bottom-left, small letterspaced dark-ink monospaced caps: \"ONE COORDINATOR, 14 BUILT-IN ROLES · EVIDENCE-FIRST · HONEST FALLBACK\". Bottom-right, small dark-ink letterspaced monospaced caps: \"VISUAL RESEARCH CANVAS · TYPE STUDY 04 / 04\".\n\nStyle: museum-quality Swiss graphic design / International Typographic Style poster, modular grid, one bold blue color block, enormous grotesque type, asymmetric balance, confident, clean, flat, no decorative gradients, no photography, no icons beyond the official logo. All text spelled exactly as quoted; no extra words, numbers, gibberish or watermarks. Correct spellings: W-e-r-d-e-n S-c-i-e-n-c-e, D-e-e-p-S-e-e-k H-a-r-n-e-s-s.",
+    "model": "beichenapi/gpt-image-2.6-flare",
+    "fonts": "AI 一体渲染的 in-image 字体：粗体 Helvetica 感 neo-grotesque 无衬线巨型字标（Werden 近黑 + Science 品牌蓝）；白色无衬线四行标语；等宽宽字距大写小标签。未使用 HTML/CSS 或外部字体叠字。",
+    "canvas": "1440x900 PNG, RGB, sRGB ICC embedded",
+    "notes": "最终选用 04-v2（raw/04-v2.png）。04-v1 因官方 logo 的轨道圆环内部出现模糊 ghost 重影/重复笔画而弃用，保留在 raw/04-v1.png；v2 强化“干净矢量级官方 logo、环内留白、无重影”后通过（方形 1:1 官方蓝渐变轨道+上升 1 形，目视干净无瑕疵）。read_image 检查 2K 原稿、1440×900 成图、920px 预览；magpie analyze_image 逐字转写通过：OPEN SOURCE · MIT / Werden / Science / Your open-source / multi-agent research / lab inside / DeepSeek Harness. / ONE COORDINATOR, 14 BUILT-IN ROLES · EVIDENCE-FIRST · HONEST FALLBACK / VISUAL RESEARCH CANVAS · TYPE STUDY 04 / 04。四行标语拼合逐字等于规定标语。已知：logo 高约 230px，略高于 brand-kit 的 96–180px 尺寸参考（为与巨型字标比例匹配），无变形且清晰。",
+    "dimensions": {
+      "width": 1440,
+      "height": 900
+    },
+    "format": "PNG",
+    "mode": "RGB",
+    "icc_profile_bytes": 588,
+    "file_bytes": 1412764,
+    "sha256": "c0c0baa71710c727a2e2d6ba811ec4f9ab0b11166a2ad3bc503cbb8c03128609",
+    "generation": {
+      "tool": "magpie tool generate_image",
+      "mode": "one-shot full hero with integrated official-logo reference + all typography (no HTML/CSS overlay)",
+      "model": "beichenapi/gpt-image-2.6-flare",
+      "quality": "high",
+      "resolution": "2K",
+      "size": "16:10",
+      "provider_output_px": [
+        2048,
+        1280
+      ],
+      "reference_images": [
+        "deliverables/readme-hero/brand-kit/logo-1024.png"
+      ],
+      "chosen_attempt": "raw/04-v2.png",
+      "chosen_attempt_sha256": "1d8a68f25614cb528e207277742af4949ade3727a185deca621afe500b59a022",
+      "prompt_file": "raw/prompts/04.txt",
+      "finalize": "LANCZOS downscale 2048x1280 -> 1440x900 + embedded sRGB ICC only; no compositing/overlay. 03 additionally zopfli-lossless recompressed (pixels unchanged).",
+      "prompt_scope": "bg_prompt / final_prompt = the complete single-shot prompt sent to Magpie."
+    },
+    "ocr_transcription": [
+      "OPEN SOURCE · MIT",
+      "Werden",
+      "Science",
+      "Your open-source",
+      "multi-agent research",
+      "lab inside",
+      "DeepSeek Harness.",
+      "ONE COORDINATOR, 14 BUILT-IN ROLES · EVIDENCE-FIRST · HONEST FALLBACK",
+      "VISUAL RESEARCH CANVAS · TYPE STUDY 04 / 04"
+    ],
+    "verification": {
+      "read_image": "checked: 2K source attempt, 1440x900 final PNG and 920px-wide downscale; logo square + wordmark + tagline visually confirmed",
+      "analyze_image": "passed — verbatim transcription matched the required wordmark/tagline and all auxiliary captions",
+      "required_tagline": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+      "wordmark": "Werden Science",
+      "logo_reference": "deliverables/readme-hero/brand-kit/logo-1024.png"
+    },
+    "discarded_attempts": [
+      {
+        "file": "raw/04-v1.png",
+        "reason": "Official logo had a blurred ghost duplicate inside the orbit ring."
+      }
+    ]
+  }
+]

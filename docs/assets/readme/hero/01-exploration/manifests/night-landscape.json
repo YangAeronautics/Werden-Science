@@ -1,0 +1,154 @@
+{
+  "family": "night-landscape",
+  "family_title": "夜色山水 / 东方意境",
+  "dir": "deliverables/readme-hero/candidates/night-landscape",
+  "date": "2026-12-17",
+  "canvas": "1440x900",
+  "format": "PNG, RGB, sRGB; under 2 MiB each",
+  "model": "beichenapi/gpt-image-2.6-flare",
+  "method": "按用户最终要求改为：magpie tool generate_image 一次生成含文字与 logo 的完整 Hero（image-to-image refinement from same-family text-free scene reference + official brand-kit logo plate as reference）；2048x1280 → LANCZOS → 1440x900。最终图不含任何 HTML/CSS 叠加文字。",
+  "generation_evidence": {
+    "successful_generate_image_calls": 9,
+    "breakdown": "4 text-free scene references + 1 rejected first hero (logo mis-rendered, raw/gen/gen-01.png) + 4 final one-shot hero generations (gen-01-v2, gen-02, gen-03, gen-04).",
+    "rejected": [
+      "raw/gen/gen-01.png — logo mis-rendered, not used"
+    ],
+    "superseded_explorations": "raw/void-html-overlay/ — earlier HTML/CSS text-overlay drafts, void per updated requirement, not candidates; src/ moved there too."
+  },
+  "brand_assets_used_as_reference": [
+    "deliverables/readme-hero/brand-kit/logo-white-1024.png (01-03 silhouette, composed on dark reference plates in raw/refs/)",
+    "deliverables/readme-hero/brand-kit/logo-1024.png (04 light gradient, composed on pale reference plate in raw/refs/)"
+  ],
+  "verification_summary": "All 4 finals: 1440x900 RGB PNG, 1.52-1.69 MiB, sha256 recorded. read_image full-frame + zoomed crops, and magpie tool analyze_image full transcription: 'Werden Science' exact; tagline exact across two lines including hyphens and final period; 'OPEN SOURCE · MIT' exact; no extra text or watermark. Logo is a model re-rendering from the official brand-kit reference (orbit ring + rising nib), visually consistent but not a pixel-exact vector composite (direct-generation requirement).",
+  "known_issues": [
+    "Logo is model-rendered from the official brand-kit reference rather than vector-pasted (consequence of the one-shot requirement); silhouette matches, micro-details may differ from the vector master.",
+    "Every final was produced in one generate_image call on top of a same-family text-free scene reference; no HTML/CSS typography is present in finals.",
+    "04 is a dawn scene (direction ④), not a night sky."
+  ],
+  "items": [
+    {
+      "file": "01-starlit-ridges.png",
+      "abs_path": "E:\\Documents\\08-AI研究\\2-产品线\\智能体开发\\Werden-Science\\deliverables\\readme-hero\\candidates\\night-landscape\\01-starlit-ridges.png",
+      "title": "星河夜山 · Starlit Ridges",
+      "style": "夜色山水 · 电影感冷蓝：银河星空 / 水墨层山 / 静湖倒影；居中的柔光轻无衬线字标 + 发光白 logo",
+      "concept": "银河斜贯深蓝夜空，水墨层山与静湖倒影之间，柔和发光的 logo 与字标悬于星河之上。",
+      "bg_prompt": "Breathtaking serene night landscape in a contemporary Chinese ink-wash (shanshui) spirit. A deep indigo starry sky fills the upper two thirds, with a delicate, softly glowing Milky Way band slanting low above the horizon from the left edge toward the upper right. Below, several layers of ink-wash mountain ridges recede into pale blue mist, the far ridges faint and ethereal; a mirror-still alpine lake fills the bottom quarter and reflects the stars and the ridgeline. Palette: midnight blue, indigo, ink black, silver-cyan starlight, a very faint warm ember on the far horizon. Generous quiet negative space in the upper center of the sky. Painterly, atmospheric, subtle film grain, ultra fine detail, elegant and tranquil, not busy. Wide 16:10 panoramic composition. No text, no lettering, no calligraphy, no seal, no watermark, no signature, no logo, no border or frame, no people, no boats, no buildings, no bright planets.",
+      "final_prompt": "Refine reference image 1 (the starry night landscape) into a finished README hero banner by adding brand typography and a logo to the empty upper sky. Keep the landscape — Milky Way, stars, ink-wash mountain ridges, mist, lake reflection, colors and composition — unchanged.\n\nReference image 2 is the official brand logo shown large on a dark square swatch. Copy ONLY the white emblem from it — the thick open circular orbit ring with gaps at the upper left and upper right, and the tall tapered vertical nib rising from the center through the ring. Reproduce this emblem accurately at its original square proportions, centered near the top of the sky, about 96 px wide on a 1440-wide canvas, rendered as a softly glowing pale ice-blue / white mark with a diffuse blue halo. Do NOT include the square swatch or its background; the emblem must sit directly in the sky. Do not alter, redesign or distort its shape.\n\nDirectly below the emblem, centered, set the wordmark \"Werden Science\" in a refined very light-weight humanist sans-serif, generously letter-spaced, about 108 px font size on a 1440-wide canvas, luminous ice-white with a gentle cyan-blue outer glow. Below it, centered, in a light sans-serif about 32 px font size, exactly these two lines:\nYour open-source multi-agent research lab\ninside DeepSeek Harness.\nUse exactly this spelling, capitalization and punctuation. Below that, a small wide-letter-spaced monospace line in pale blue, flanked by two thin hairlines:\nOPEN SOURCE · MIT\n\nAll lettering should look softly luminous, as if floating in the night sky and fully integrated into the atmosphere (delicate outer glow, no boxes or panels). Typography must be crisp, elegant and highly legible. Spell \"Werden Science\" exactly: W-e-r-d-e-n, never \"World Science\". The tagline must read exactly \"Your open-source multi-agent research lab inside DeepSeek Harness.\" Do not add, omit or change a single character. Do not add any other text, watermark, signature, caption, border or frame. Preserve the wide 16:10 composition.",
+      "model": "beichenapi/gpt-image-2.6-flare",
+      "fonts": "wordmark：极细的人文无衬线（Segoe UI Light 风格），大字距；tagline：细体无衬线；小字：等宽大写。全部由模型在画面内渲染。",
+      "canvas": "1440x900",
+      "notes": "一次 generate_image 直接生成完整画面（logo、字标、两行标语、小字均在画面内，无 HTML/CSS 后贴）；2048×1280 原图 LANCZOS 缩至 1440×900。read_image 放大目检 + magpie analyze_image 全文转录：'Werden Science'、'Your open-source multi-agent research lab inside DeepSeek Harness.'（两行，连字符与句点正确）、'OPEN SOURCE · MIT' 全部逐字正确，无多余文字/水印。Logo 由模型照 brand-kit 官方白色剪影参考板绘制（轨道环 + 上升笔尖，轮廓基本一致）；因一次生成约束为模型重绘，非矢量级像素一致。构图保留自同族纯背景参考图。",
+      "generation_mode": "direct one-shot generate_image: logo + wordmark + tagline + small label rendered inside the image; no HTML/CSS text overlay",
+      "reference_images": [
+        "raw/01-starlit-ridges.png",
+        "raw/refs/logo_plate_dark_white.png"
+      ],
+      "generated_raw_2048x1280": "raw/gen/gen-01-v2.png",
+      "bytes": 1776893,
+      "sha256": "dbbb9f88b5208fbec1853baf74ed38785112051cf9e3ddccfe92020327bf04d7",
+      "in_image_text": {
+        "wordmark": "Werden Science",
+        "tagline": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "tagline_lines": [
+          "Your open-source multi-agent research lab",
+          "inside DeepSeek Harness."
+        ],
+        "aux_label": "OPEN SOURCE · MIT"
+      },
+      "verification": "read_image visual check (full frame + zoomed text/logo crops) + magpie tool analyze_image exact transcription; wordmark, tagline and label exact; no stray text or watermark; Pillow confirms 1440x900 RGB."
+    },
+    {
+      "file": "02-moonlit-ink-peaks.png",
+      "abs_path": "E:\\Documents\\08-AI研究\\2-产品线\\智能体开发\\Werden-Science\\deliverables\\readme-hero\\candidates\\night-landscape\\02-moonlit-ink-peaks.png",
+      "title": "月夜墨岭 · Moonlit Ink Peaks",
+      "style": "夜色山水 · 古典极简：满月 / 墨峰 / 流雾；左上留白，暖象牙古典衬线 + 斜体标语 + 暖金细线",
+      "concept": "一轮满月悬于右上，墨峰与流雾隐现，左侧大片留白中的暖象牙古典衬线字标与斜体标语点题。",
+      "bg_prompt": "A minimalist moonlit ink-wash landscape, contemporary East Asian shanshui scroll aesthetic. Deep midnight-indigo sky occupies most of the frame. A huge, softly luminous full moon hangs in the upper right area, with pale silver-blue glow and faint mist drifting across its lower edge. At lower right, a single tall slender ink-black mountain peak rises from soft fog, with a few fainter ridgelines fading into the mist below; a thin band of pale mist glows at its base. The whole left half and upper-left are open, calm, almost empty dark-indigo sky, left as generous negative space for typography. Very restrained palette: ink black, midnight indigo, cool silver moonlight, with a tiny warm gold accent on the far horizon. Quiet, poetic, spacious, fine rice-paper grain, elegant brush softness, high detail. Wide 16:10 panoramic. No text, no characters, no calligraphy, no red seal, no watermark, no signature, no logo, no border, no frame, no people, no boats, no buildings, no foreground trees.",
+      "final_prompt": "Refine reference image 1 (the moonlit ink-wash landscape: a huge luminous full moon at upper right, a single dark ink peak rising from mist at lower right, deep indigo clouds, pale glow at the horizon) into a finished README hero banner. Keep the whole landscape — moon, peak, clouds, mist, colours and composition — intact.\n\nReference image 2 is the official brand logo shown on a dark square swatch. Copy ONLY the white emblem from it — the thick open circular orbit ring with a gap at the upper left and a small gap at the upper right, and the tall tapered vertical nib rising from its center through the ring. Reproduce this emblem accurately at its original square proportions, about 104 px wide on a 1440-wide canvas, in the upper-left area above the wordmark, left-aligned with the text block, rendered as a softly glowing pale silver-blue mark. Do NOT include the dark square swatch or its background; the emblem sits directly in the night sky. Do not redesign or distort it.\n\nSet a left-aligned typography block in the dark left sky, with the left edge at about x=100 px on a 1440-wide canvas, starting around y=110 px. All type is classical and warm against the moonlit blue:\n1. At the top, a tiny uppercase wide-letter-spaced serif line in antique gold, preceded by a short thin gold rule: OPEN SOURCE · MIT\n2. Below it, the glowing official logo emblem.\n3. Below the emblem, the wordmark \"Werden Science\" in an elegant classical serif (Georgia-like), regular weight, about 122 px font size, warm ivory, with a subtle pale silver-blue halo.\n4. Beneath the wordmark, a short thin antique-gold horizontal rule.\n5. Below the rule, the tagline in the same classical serif, italic, about 32 px, light silver-blue, set on exactly these two lines:\nYour open-source multi-agent research lab\ninside DeepSeek Harness.\nUse exactly this spelling, capitalization and punctuation.\n\nKeep the whole text block within the left part of the image, ending before the moon, so the moon and peak stay untouched. Typography must be crisp, refined, serene and highly legible. Spell \"Werden Science\" exactly: W-e-r-d-e-n, never \"World Science\". The tagline must read exactly \"Your open-source multi-agent research lab inside DeepSeek Harness.\" Do not add, omit or change a single character. No other text, no watermark, no signature, no border, no frame. Preserve the wide 16:10 composition.",
+      "model": "beichenapi/gpt-image-2.6-flare",
+      "fonts": "wordmark：古典衬线（Georgia 风格）常规体；tagline：同族衬线斜体；小字：暖金大写宽字距衬线 + 细金线。全部由模型在画面内渲染。",
+      "canvas": "1440x900",
+      "notes": "一次 generate_image 直接生成完整画面（含 logo、字标、标语与暖金小字，无 HTML/CSS 后贴）；2048×1280 原图 LANCZOS 缩至 1440×900。放大目检 + magpie analyze_image 全文转录：'Werden Science'、'Your open-source multi-agent research lab inside DeepSeek Harness.'（两行）、'OPEN SOURCE · MIT' 均逐字正确，无多余文字/水印；满月与墨峰未被文字遮挡。Logo 为模型依 brand-kit 官方白色剪影参考板重绘（轨道环 + 上升笔尖）；非矢量级像素一致。",
+      "generation_mode": "direct one-shot generate_image: logo + wordmark + tagline + small label rendered inside the image; no HTML/CSS text overlay",
+      "reference_images": [
+        "raw/02-moonlit-ink-peaks.png",
+        "raw/refs/logo_plate_dark_white.png"
+      ],
+      "generated_raw_2048x1280": "raw/gen/gen-02.png",
+      "bytes": 1701778,
+      "sha256": "c7f2faa46ab98ce49615484a267d44ec47c365f6b304d5f7927850b29f44af48",
+      "in_image_text": {
+        "wordmark": "Werden Science",
+        "tagline": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "tagline_lines": [
+          "Your open-source multi-agent research lab",
+          "inside DeepSeek Harness."
+        ],
+        "aux_label": "OPEN SOURCE · MIT"
+      },
+      "verification": "read_image visual check (full frame + zoomed text/logo crops) + magpie tool analyze_image exact transcription; wordmark, tagline and label exact; no stray text or watermark; Pillow confirms 1440x900 RGB."
+    },
+    {
+      "file": "03-aurora-snow-ridge.png",
+      "abs_path": "E:\\Documents\\08-AI研究\\2-产品线\\智能体开发\\Werden-Science\\deliverables\\readme-hero\\candidates\\night-landscape\\03-aurora-snow-ridge.png",
+      "title": "极光雪岭 · Aurora Snow Ridge",
+      "style": "夜色山水 · 现代冷静：青绿极光横过雪山与镜湖；克制的蓝白配色，冰白轻无衬线 + 极光青点缀",
+      "concept": "青绿极光横过深蓝星空与雪山镜湖，暗色左上留白处以冰白轻体无衬线和发光 logo 点题。",
+      "bg_prompt": "Serene aurora over snow mountains and a still lake. A sweeping ribbon of luminous teal-green aurora borealis arcs across the upper right of a deep navy starry sky, delicate and translucent, with a hint of cyan. Pristine snow-covered mountain ridges with soft blue shadows stretch across the middle-lower frame; a glassy dark lake in the bottom quarter mirrors the mountains and a faint reflection of the aurora. Restrained cold palette: deep navy, arctic blue, ice white, pale teal and a whisper of emerald. The left third of the composition is quiet dark sky and dark water, spacious negative space for typography. Crisp, atmospheric, photographic yet painterly, subtle fine grain, calm and majestic. Wide 16:10 panoramic. No text, no letters, no watermark, no signature, no logo, no border, no frame, no people, no houses, no boats, no trees.",
+      "final_prompt": "Refine reference image 1 (the aurora night landscape: a sweeping teal-green aurora across the upper right of a deep navy starry sky, snow-covered mountain ridges across the middle, and a glassy dark lake reflecting them below) into a finished README hero banner. Keep the whole landscape — aurora, stars, snowy ridges, lake reflections, colours and composition — intact.\n\nReference image 2 is the official brand logo shown on a dark square swatch. Copy ONLY the white emblem from it — the thick open circular orbit ring with a gap at the upper left and a small gap at the upper right, and the tall tapered vertical nib rising from its center through the ring. Reproduce this emblem accurately at its original square proportions, about 100 px wide on a 1440-wide canvas, in the dark upper-left sky, left-aligned with the text block, rendered as a crisp icy-white mark with a faint cyan-teal halo. Do NOT include the dark square swatch or its background; the emblem sits directly in the night sky. Do not redesign or distort it.\n\nSet a left-aligned typography block in the dark upper-left sky, with the left edge at about x=88 px on a 1440-wide canvas, starting around y=82 px. The style is modern, cool, restrained and clean:\n1. At the top, a tiny uppercase monospace line in pale aurora aqua, preceded by a short thin aqua rule: OPEN SOURCE · MIT\n2. Below it, the glowing official logo emblem.\n3. Below the emblem, the wordmark \"Werden Science\" in a very light-weight modern geometric sans-serif (DIN-like, Bahnschrift Light), about 100 px font size, wide letter-spacing, ice-white with a faint cyan-teal outer glow.\n4. Beneath the wordmark, a short thin aqua horizontal rule.\n5. Below the rule, the tagline in a light humanist sans-serif, about 31 px, pale ice-blue, set on exactly these two lines:\nYour open-source multi-agent research lab\ninside DeepSeek Harness.\nUse exactly this spelling, capitalization and punctuation.\n\nKeep the whole text block inside the dark upper-left sky, ending well before the brightest part of the aurora, so the aurora and the snow mountains stay prominent. Typography must be crisp, modern, restrained and highly legible. Spell \"Werden Science\" exactly: W-e-r-d-e-n, never \"World Science\". The tagline must read exactly \"Your open-source multi-agent research lab inside DeepSeek Harness.\" Do not add, omit or change a single character. No other text, no watermark, no signature, no border, no frame. Preserve the wide 16:10 composition.",
+      "model": "beichenapi/gpt-image-2.6-flare",
+      "fonts": "wordmark：轻体现代几何无衬线（Bahnschrift Light / DIN 风格），宽字距；tagline：细体人文无衬线；小字：等宽大写 + 青色细线。全部由模型在画面内渲染。",
+      "canvas": "1440x900",
+      "notes": "一次 generate_image 直接生成完整画面（含 logo、字标、标语与小字，无 HTML/CSS 后贴）；2048×1280 原图 LANCZOS 缩至 1440×900。放大目检 + magpie analyze_image 全文转录：'Werden Science'、'Your open-source multi-agent research lab inside DeepSeek Harness.'（两行）、'OPEN SOURCE · MIT' 均逐字正确，无多余文字/水印；极光主体与雪山未被文字遮挡。Logo 为模型依 brand-kit 官方白色剪影参考板重绘（轨道环 + 上升笔尖）；非矢量级像素一致。",
+      "generation_mode": "direct one-shot generate_image: logo + wordmark + tagline + small label rendered inside the image; no HTML/CSS text overlay",
+      "reference_images": [
+        "raw/03-aurora-snow-ridge.png",
+        "raw/refs/logo_plate_dark_teal.png"
+      ],
+      "generated_raw_2048x1280": "raw/gen/gen-03.png",
+      "bytes": 1588894,
+      "sha256": "145653e980a610866fdef56efe65ae938b4d57bd836265ba9f7b3eda21f6ea51",
+      "in_image_text": {
+        "wordmark": "Werden Science",
+        "tagline": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "tagline_lines": [
+          "Your open-source multi-agent research lab",
+          "inside DeepSeek Harness."
+        ],
+        "aux_label": "OPEN SOURCE · MIT"
+      },
+      "verification": "read_image visual check (full frame + zoomed text/logo crops) + magpie tool analyze_image exact transcription; wordmark, tagline and label exact; no stray text or watermark; Pillow confirms 1440x900 RGB."
+    },
+    {
+      "file": "04-verdigris-cloud-sea.png",
+      "abs_path": "E:\\Documents\\08-AI研究\\2-产品线\\智能体开发\\Werden-Science\\deliverables\\readme-hero\\candidates\\night-landscape\\04-verdigris-cloud-sea.png",
+      "title": "青绿云海 · Verdigris Cloud Sea",
+      "style": "东方意境 · 青绿云海：晨光中的青绿山水与云海，暖金轮廓光；淡青天空上的墨青古典衬线（ink-on-silk）+ 官方蓝渐变 logo",
+      "concept": "晨光为层叠青绿山峦与云海勾上暖金边，左上淡青天幕以墨青衬线与暖金细线写下字标和标语。",
+      "bg_prompt": "A luminous dawn over a sea of clouds in the spirit of classical Chinese blue-green (qinglv) shanshui painting, rendered as a refined contemporary cinematic illustration. Layered jade-blue and teal mountain peaks rise dramatically out of a vast rolling sea of soft white clouds, their upper edges rimmed with warm golden sunlight from a low sun rising at the upper right. Distant peaks fade into pale celadon and gold mist. Rich but restrained palette: deep teal, verdigris, celadon, jade blue-green, warm amber and gold highlights, soft ivory cloud light. The upper left sky is open and pale, with generous negative space for typography. Painterly mineral-pigment texture, fine grain, serene, spacious, elegant, intricate mountain detail. Wide 16:10 panoramic. No text, no characters, no calligraphy, no seal, no watermark, no signature, no logo, no border, no frame, no people, no boats, no pavilions, no buildings.",
+      "final_prompt": "Refine reference image 1 (the luminous dawn blue-green shanshui landscape: layered jade and teal mountain peaks rising out of a rolling sea of clouds, warm golden sunlight and a low sun at the upper right, a calm pale celadon-gold sky in the upper left) into a finished README hero banner. Keep the whole landscape — peaks, clouds, sunrise, colours and composition — intact.\n\nReference image 2 is the official brand logo shown on a pale green square swatch. Copy ONLY the blue-gradient emblem from it — the thick open circular orbit ring with a gap at the upper left and a small gap at the upper right, and the tall tapered vertical nib rising from its center through the ring. Reproduce this emblem accurately at its original square proportions, about 104 px wide on a 1440-wide canvas, in the upper-left area above the wordmark, left-aligned with the text block, in its official bright blue gradient, with a soft pale-ivory halo and a gentle shadow. Do NOT include the square swatch or its background; the emblem sits directly in the pale sky. Do not redesign or distort it.\n\nSet a left-aligned typography block in the calm pale sky at the upper left, with the left edge at about x=96 px on a 1440-wide canvas, starting around y=76 px. The style is ink-on-silk, serene and refined:\n1. At the top, a tiny uppercase wide-letter-spaced monospace line in deep teal, preceded by a short warm-gold rule: OPEN SOURCE · MIT\n2. Below it, the official blue logo emblem.\n3. Below the emblem, the wordmark \"Werden Science\" in an elegant classical book serif (Sitka Display / Georgia-like), regular weight, about 120 px font size, deep ink-teal, crisp like dark ink on pale silk.\n4. Beneath the wordmark, a short warm-gold horizontal rule.\n5. Below the rule, the tagline in a clean humanist sans-serif, regular weight, about 31 px, deep teal, set on exactly these two lines:\nYour open-source multi-agent research lab\ninside DeepSeek Harness.\nUse exactly this spelling, capitalization and punctuation.\n\nKeep the whole typography block inside the open pale sky at the upper left, ending well before the low sun, so the sun, central peaks and cloud sea stay prominent. Typography must be crisp, elegant and highly legible. Spell \"Werden Science\" exactly: W-e-r-d-e-n, never \"World Science\". The tagline must read exactly \"Your open-source multi-agent research lab inside DeepSeek Harness.\" Do not add, omit or change a single character. No other text, no watermark, no signature, no border, no frame. Preserve the wide 16:10 composition.",
+      "model": "beichenapi/gpt-image-2.6-flare",
+      "fonts": "wordmark：古典书卷衬线（Sitka Display / Georgia 风格）常规体；tagline：人文无衬线常规体；小字：等宽大写 + 暖金细线。全部由模型在画面内渲染。",
+      "canvas": "1440x900",
+      "notes": "一次 generate_image 直接生成完整画面（含 logo、字标、标语与小字，无 HTML/CSS 后贴）；2048×1280 原图 LANCZOS 缩至 1440×900。放大目检 + magpie analyze_image 全文转录：'Werden Science'、'Your open-source multi-agent research lab inside DeepSeek Harness.'（两行）、'OPEN SOURCE · MIT' 均逐字正确，无多余文字/水印；日出、主峰与云海未被遮挡。Logo 为官方浅色蓝渐变版本，由模型照 brand-kit logo 参考板重绘（轨道环 + 上升笔尖）；非矢量级像素一致。方向④为晨光而非夜景。",
+      "generation_mode": "direct one-shot generate_image: logo + wordmark + tagline + small label rendered inside the image; no HTML/CSS text overlay",
+      "reference_images": [
+        "raw/04-verdigris-cloud-sea.png",
+        "raw/refs/logo_plate_light.png"
+      ],
+      "generated_raw_2048x1280": "raw/gen/gen-04.png",
+      "bytes": 1772174,
+      "sha256": "9df351d835a092bc58d58f5e72403eab277bd8eafda40054b0d5826763b65d5e",
+      "in_image_text": {
+        "wordmark": "Werden Science",
+        "tagline": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "tagline_lines": [
+          "Your open-source multi-agent research lab",
+          "inside DeepSeek Harness."
+        ],
+        "aux_label": "OPEN SOURCE · MIT"
+      },
+      "verification": "read_image visual check (full frame + zoomed text/logo crops) + magpie tool analyze_image exact transcription; wordmark, tagline and label exact; no stray text or watermark; Pillow confirms 1440x900 RGB."
+    }
+  ]
+}

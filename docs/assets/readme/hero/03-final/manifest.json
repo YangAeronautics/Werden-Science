@@ -1,0 +1,106 @@
+{
+  "layer": "03-final",
+  "label": "最终选择",
+  "selected": "15B",
+  "selectedOn": "2026-12-17",
+  "title": "Aureate Cobalt — Cobalt Engraving",
+  "direction": "b) Cobalt Engraving",
+  "concept": "把整张证书收进同一个蓝色家族：深墨蓝底、钴蓝与冰蓝雕线、冷白字标，官方蓝渐变 logo 不再是外来色。",
+  "style": "全蓝单色：深墨蓝底 + 钴蓝/冰蓝 guilloche 雕刻线 + 冷白–冰蓝 Didone 字标；官方蓝渐变 logo 自然融入",
+  "palette": {
+    "direction": "Cobalt Engraving",
+    "color_families": [
+      "Ink Blue",
+      "Cobalt / Azure",
+      "Ice Blue / Cool White (neutral highlights)"
+    ],
+    "swatches": [
+      {
+        "name": "Ink Blue",
+        "hex": "#04101F",
+        "role": "主背景（目标值）",
+        "observed_on_final": "#00102A"
+      },
+      {
+        "name": "Ink Blue Lift",
+        "hex": "#071C3A",
+        "role": "右下方纹样后的柔和提亮"
+      },
+      {
+        "name": "Cool White",
+        "hex": "#F2F8FF",
+        "role": "Werden 正体与标语强调",
+        "observed_on_final": "#DAF0FB（字标亮部均值）"
+      },
+      {
+        "name": "Pale Ice",
+        "hex": "#BFE0FF",
+        "role": "标语主体"
+      },
+      {
+        "name": "Ice Blue",
+        "hex": "#A8DCFF",
+        "role": "冰蓝高光 / 细线亮部"
+      },
+      {
+        "name": "Brand Azure",
+        "hex": "#318CFA",
+        "role": "Science 渐变末端 / guilloche 主线",
+        "observed_on_final": "#56B5EF（纹样线均值）"
+      },
+      {
+        "name": "Brand Cobalt",
+        "hex": "#1565EA",
+        "role": "钴蓝线稿 / Science 渐变"
+      },
+      {
+        "name": "Deep Royal",
+        "hex": "#0D3A99",
+        "role": "线稿暗部"
+      },
+      {
+        "name": "Official Logo Gradient",
+        "hex": "#a8dcff -> #58b1ff -> #318cfa -> #1565ea (orbit); #008ef5 -> #0967e8 -> #1957cf (rise)",
+        "role": "官方 logo 渐变，原样保留"
+      }
+    ],
+    "notes": "全画面只含蓝色家族（墨蓝/钴蓝/冰蓝/冷白）；无金、无黄、无暖色。官方蓝渐变 logo 与画面同调，消除了原 #15 的蓝金冲撞。"
+  },
+  "logo": {
+    "treatment": "Official full-colour blue-gradient logo (official orbit + rising 1), unchanged gradient, square 1:1 at top-left.",
+    "shape_reference": "deliverables/readme-hero/brand-kit/logo-1024.png",
+    "colour_reference": "deliverables/readme-hero/brand-kit/logo-1024.png",
+    "approx_size_px_at_1440": 108
+  },
+  "colorsNote": "final PNG samples: bg #00102A, wordmark bright avg #DAF0FB, tagline ink avg #BAE2F5, rosette ink avg #56B5EF",
+  "ocr": [
+    "1",
+    "OPEN SOURCE · MIT",
+    "Werden Science",
+    "Your open-source multi-agent research lab inside DeepSeek Harness.",
+    "EVIDENCE-FIRST · HONEST FALLBACK",
+    "VISUAL RESEARCH CANVAS"
+  ],
+  "file": "15B-cobalt-engraving.png",
+  "bytes": 2049484,
+  "sha256": "acddd14d5d622af39a48bd70e07f1243317a4addf6e87926e5a98951bee69fae",
+  "dimensions": {
+    "width": 1440,
+    "height": 900
+  },
+  "format": "PNG",
+  "readmeHero": "../hero.png",
+  "derivedFrom": {
+    "layer": "02-focus-variants",
+    "key": "15B",
+    "baseId": "15",
+    "baseTitle": "Aureate — Black & Gold Engraving"
+  },
+  "promptFile": "prompt.txt",
+  "generatedWith": "Magpie generate_image / beichenapi/gpt-image-2.6-flare, one-shot full hero, 2K 16:10, quality high",
+  "notes": [
+    "图像模型一次性生成：官方 logo、Werden Science 字标、逐字标语与画内标签都在同一张画面中；无 HTML/CSS 叠字。",
+    "logo 与字体为模型参照官方 PNG 的近似重绘，非矢量级；字体不是可编辑文字层。",
+    "1440×900 PNG，< 2 MiB。"
+  ]
+}

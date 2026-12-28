@@ -1,0 +1,151 @@
+{
+  "family": "surreal-material",
+  "task": "cand-surreal",
+  "tree": "tree-d774f9df82eb9304",
+  "created": "2026-12-17",
+  "canvas": "1440x900",
+  "format": "PNG (sRGB ICC embedded)",
+  "model": "beichenapi/gpt-image-2.6-flare",
+  "tagline": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+  "wordmark": "Werden Science",
+  "method": "Single-pass full-image generation. A 1440x900 typography layout guide (HTML/CSS, never composited into the finals) and the official brand-kit logo PNG were passed to magpie tool generate_image as --reference_images. The image model repainted the entire poster — logo, wordmark, verbatim tagline, labels and artwork — as one cohesive image. No HTML/CSS logo or text layer is overlaid on the final pixels. Finals: 2048x1280 model output, Lanczos-downscaled to 1440x900; 02 and 04 stored with a 256-colour PNG palette to stay under 2 MiB.",
+  "magpie_generate_image_calls": 8,
+  "magpie_call_breakdown": "4 background-only explorations (now superseded by the user's full-image requirement, kept in raw/) + 4 final full-poster generations. 0 retries needed.",
+  "bg_prompt_field_note": "Per the brand-kit manifest contract each item keeps the field name bg_prompt. Under the final full-image method it holds the exact prompt of the one-pass full-poster generation (typography and logo included), not a text-free background prompt.",
+  "reference_assets": {
+    "logo_light_png": "../../brand-kit/logo-1024.png",
+    "logo_white_png": "../../brand-kit/logo-white-1024.png",
+    "logo_light_svg": "../../brand-kit/logo-light.svg",
+    "logo_dark_svg": "../../brand-kit/logo-dark.svg"
+  },
+  "label_note": "Small captions such as STUDY 0x — PRISM, PLATE 0x / 04 and LONG EXPOSURE · STUDY 03 are editorial art-plate labels, not product claims. Only README / brand-kit facts are used for product copy: OPEN SOURCE · MIT, EVIDENCE-FIRST, VISUAL RESEARCH CANVAS.",
+  "known_issues": [
+    "Logo, wordmark and tagline are painted by the image model from the official assets/layout guide rather than composited as vectors; shapes match the official orbit + rising-pen mark and every spelling was OCR- and eye-checked, but gradients are not pixel-identical to the SVG masters.",
+    "02 and 04 were quantised to a 256-colour PNG palette to stay under the 2 MiB repo guideline (mean absolute error ≈2.2 and ≈2.4 / 255 — visually negligible); 01 and 03 are full 24-bit RGB PNG.",
+    "Small decorative labels are ~15px at 1440 (≈9.6px at the 920px README display width) and are secondary; the wordmark and the 28–32px tagline stay clearly legible at 920px (see raw/verification/preview-920-*.png).",
+    "The HTML files in src/ are layout references only and are NOT the final images; the archived HTML-guide screenshots live in raw/layout-guides/ and the unused background explorations in raw/*-raw.png."
+  ],
+  "verification": {
+    "ocr_tool": "magpie tool analyze_image --prompt 'Transcribe every piece of visible text ...'",
+    "ocr_result": "all four finals: exact transcription pass, no misspelled or malformed glyphs",
+    "ocr_on_final_1440x900_files": "PASS — full transcription repeated on the 4 final PNGs: tagline verbatim + 'Werden Science' confirmed",
+    "human_visual_review": "all four read_image checks passed (full view + zoom crops in raw/verification/)",
+    "final_dimensions": "all four 1440x900",
+    "preview_920": "raw/verification/preview-920-*.png",
+    "contact_sheet": "raw/verification/contact-sheet.png"
+  },
+  "images": [
+    {
+      "file": "01-prism.png",
+      "title": "Prism Study / 玻璃棱镜",
+      "style": "Glass & crystal — floating optical panes, refraction caustics, dark museum still life",
+      "concept": "悬浮的玻璃板与三角棱镜在深墨夜色中承接一束冷光，字标像被玻璃的微光点亮——把研究写成可见的光谱。",
+      "bg_prompt": "Repaint the attached poster (reference image 1) as ONE seamless, unified fine-art hero image. Keep the exact composition: deep ink-navy negative space on the left with the typography, luminous floating glass panes and triangular prism on the right. All text must stay exactly as in reference image 1, with identical spelling, wording, line breaks and approximate placement, but make it feel physically part of the artwork instead of a flat overlay. Exact text to reproduce, letter for letter: \"Werden\" and \"Science\" as the large two-line serif wordmark, white with a faint ice-blue luminous glass sheen; \"Your open-source multi-agent research lab inside DeepSeek Harness.\" as a light sans-serif tagline in two lines, crisp and highly legible; small letter-spaced labels \"STUDY 01 — PRISM\", \"OPEN SOURCE · MIT\", \"EVIDENCE-FIRST · VISUAL RESEARCH CANVAS\", \"PLATE 01 / 04\". Include the official Werden Science logo from reference image 2 at the top-left, same size and position as in reference image 1 — the orbit ring with the upward rising pen beam, correct shape and proportions, not distorted, not redrawn. Make the lettering feel subtly lit by the glass sculpture: a soft cool glow on the wordmark and delicate caustic light touching the type, while keeping razor-sharp perfectly legible glyph edges and strong contrast. Do not add any other text, words, numbers, labels, watermarks, people or objects. No misspellings. 16:10 widescreen.",
+      "fonts": "Georgia serif (Science italic) · Segoe UI Light · Bahnschrift / Cascadia Mono small caps — letterforms painted by the image model from the layout guide",
+      "notes": "单次 gpt-image 整图生成（排版参考稿 + 官方白色 logo PNG）。OCR 与放大人工核对：Werden Science、逐字标语及全部小标签正确，无错字；logo 为官方 orbit + rise 形状，光感与玻璃统一。最终 1440×900 sRGB PNG，1.40 MB。",
+      "layout_guide": "raw/layout-guides/01-prism-guide.png",
+      "reference_images": [
+        "raw/layout-guides/01-prism-guide.png",
+        "../../brand-kit/logo-white-1024.png"
+      ],
+      "raw_full": "raw/01-prism-full-raw.png",
+      "verify_crop": "raw/verification/_crop01_a.png",
+      "bytes": 1400807,
+      "sha256": "0e235c0a802a020d4c0c70f3f2c361a650a3c037273a8779389e5bfae409fd5d",
+      "canvas": "1440x900",
+      "format": "PNG",
+      "model": "beichenapi/gpt-image-2.6-flare",
+      "verification": {
+        "ocr": "pass (magpie analyze_image full transcription + visual crop review)",
+        "tagline_verbatim": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "wordmark": "Werden Science",
+        "logo": "official orbit + rising-pen mark repainted from the official brand-kit PNG",
+        "preview_920": "raw/verification/preview-920-01-prism.png"
+      }
+    },
+    {
+      "file": "02-paper-ridge.png",
+      "title": "Paper Ridge / 纸雕山脊",
+      "style": "Layered paper-cut — warm ivory sky, midnight-blue paper mountains, gold sun, stage-set depth",
+      "concept": "暖象牙纸层叠出夜蓝群山与金色太阳，纸页成山、成川；压印的墨色字标沉入纸纹，像一本艺术科学出版物的封面。",
+      "bg_prompt": "Repaint the attached poster (reference image 1) as ONE seamless, unified fine-art hero image in handcrafted layered paper-cut style. Keep the exact composition: warm ivory paper sky at upper-left holding the typography; layered midnight-blue paper mountains, golden sun, paper pines and winding paper river at right and below. All text must stay exactly as in reference image 1, with identical spelling, wording, line breaks and approximate placement, but make it feel physically part of the artwork instead of a flat overlay. Exact text to reproduce, letter for letter: \"Werden Science\" as the large single-line dark ink serif wordmark; \"Your open-source multi-agent research\" / \"lab inside DeepSeek Harness.\" as dark navy sans-serif tagline in two lines, crisp and highly legible; small letter-spaced labels \"STUDY 02 — PAPER RIDGE\", \"OPEN SOURCE · MIT · EVIDENCE-FIRST\", \"PLATE 02 / 04\". Include the official Werden Science logo from reference image 2 at the top-left, same size and position as in reference image 1 — the blue orbit ring with the upward rising pen beam, correct shape and proportions, not distorted, not redrawn, with a faint printed-paper ink feel. Make the lettering feel part of the paper-craft world: deep ink printed and softly letterpressed into the ivory cotton paper, with subtle paper fibre and a hint of embossed depth, while keeping razor-sharp perfectly legible edges and strong contrast. Do not add any other text, words, numbers, labels, watermarks, people or objects. No misspellings. 16:10 widescreen.",
+      "fonts": "Georgia serif · Segoe UI · Bahnschrift / Cascadia Mono small caps — letterforms painted by the image model from the layout guide",
+      "notes": "单次 gpt-image 整图生成。OCR 与放大核对：字标、标语、小标签全对，无错字；官方蓝色 logo 以纸印墨感重绘（约 74px @1440，略小但 ≥64px 下限）。为压到 2 MiB 内，1440×900 后量化为 256 色（平均绝对误差约 2.2/255，肉眼近乎无差），最终 0.90 MB。",
+      "layout_guide": "raw/layout-guides/02-paper-ridge-guide.png",
+      "reference_images": [
+        "raw/layout-guides/02-paper-ridge-guide.png",
+        "../../brand-kit/logo-1024.png"
+      ],
+      "raw_full": "raw/02-paper-full-raw.png",
+      "verify_crop": "raw/verification/_crop02_a.png",
+      "bytes": 895928,
+      "sha256": "7fe2d8840dafcb437987c8d352545f56fbb83b1656e94e3d0b35ed8b98868fb0",
+      "canvas": "1440x900",
+      "format": "PNG",
+      "model": "beichenapi/gpt-image-2.6-flare",
+      "verification": {
+        "ocr": "pass (magpie analyze_image full transcription + visual crop review)",
+        "tagline_verbatim": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "wordmark": "Werden Science",
+        "logo": "official orbit + rising-pen mark repainted from the official brand-kit PNG",
+        "preview_920": "raw/verification/preview-920-02-paper-ridge.png"
+      }
+    },
+    {
+      "file": "03-star-trails.png",
+      "title": "Star Trails / 星轨与光绘",
+      "style": "Long-exposure astrophotography & light painting — star trails over an alpine lake, cobalt path to the summit",
+      "concept": "长曝光星轨环绕雪峰旋转，一条钴蓝光绘自湖岸蜿蜒上脊；字标如星光描出的观测版图，把研究路径写成夜空轨迹。",
+      "bg_prompt": "Repaint the attached poster (reference image 1) as ONE seamless, unified fine-art hero image in long-exposure astrophotography style. Keep the exact composition: deep ink-navy night sky with concentric silver-blue star trails circling the pole star at upper right, a dark alpine peak and its lake reflection, and a luminous cobalt light-painted path winding from the foreground lake up the ridge to a tiny warm amber summit beacon; all typography on the left. All text must stay exactly as in reference image 1, with identical spelling, wording, line breaks and approximate placement, but make it feel physically part of the artwork instead of a flat overlay. Exact text to reproduce, letter for letter: \"Werden\" / \"Science\" as the large two-line thin sans-serif wordmark in pale ice white; \"Your open-source\" / \"multi-agent research lab\" / \"inside DeepSeek Harness.\" as a light sans-serif tagline in three lines, crisp and highly legible; small letter-spaced labels \"EVIDENCE-FIRST\", \"LONG EXPOSURE · STUDY 03\", \"OPEN SOURCE · MIT · VISUAL RESEARCH CANVAS\", \"PLATE 03 / 04\". Include the official Werden Science logo from reference image 2 at the top-left, same size and position as in reference image 1 — the orbit ring with the upward rising pen beam, correct shape and proportions, not distorted, not redrawn. Make the lettering feel part of the night-sky observatory plate: softly luminous silver-white type as if traced by starlight, with the faintest blue halo and razor-sharp perfectly legible edges. Do not add any other text, words, numbers, labels, watermarks, people or objects. No misspellings. 16:10 widescreen.",
+      "fonts": "Bahnschrift Light (large wordmark) · Segoe UI Light · Bahnschrift / Cascadia Mono small caps — letterforms painted by the image model from the layout guide",
+      "notes": "单次 gpt-image 整图生成。OCR 与放大核对：Werden / Science、三行逐字标语与全部小标签正确，无错字；logo 形状与官方一致。最终 1440×900 sRGB PNG，1.96 MB（<2 MiB）。",
+      "layout_guide": "raw/layout-guides/03-star-trails-guide.png",
+      "reference_images": [
+        "raw/layout-guides/03-star-trails-guide.png",
+        "../../brand-kit/logo-white-1024.png"
+      ],
+      "raw_full": "raw/03-star-full-raw.png",
+      "verify_crop": "raw/verification/_crop03_a.png",
+      "bytes": 1960857,
+      "sha256": "01f2fede19670406d6c68db568293754adabf212d02e4f4f5cb47ff50101d17e",
+      "canvas": "1440x900",
+      "format": "PNG",
+      "model": "beichenapi/gpt-image-2.6-flare",
+      "verification": {
+        "ocr": "pass (magpie analyze_image full transcription + visual crop review)",
+        "tagline_verbatim": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "wordmark": "Werden Science",
+        "logo": "official orbit + rising-pen mark repainted from the official brand-kit PNG",
+        "preview_920": "raw/verification/preview-920-03-star-trails.png"
+      }
+    },
+    {
+      "file": "04-night-lake.png",
+      "title": "Night Lake / 水粉夜湖",
+      "style": "Gouache & watercolor on cold-press paper — midnight alpine lake, golden constellation, moonlit print",
+      "concept": "水粉与水彩在生棉纸上晕开夜色山湖、金色月与星座节点；靛蓝墨字沉入纸面，像一幅手工印制的研究者艺术版画。",
+      "bg_prompt": "Repaint the attached poster (reference image 1) as ONE seamless, unified fine-art hero image: a gouache and watercolor painting on heavy cold-press cotton paper. Keep the exact composition: cream unpainted paper at left holding the typography; a midnight-blue watercolor sky with a luminous golden constellation of connected nodes and a full golden moon at upper right; layered indigo watercolor mountains, dark pine forest, a still alpine lake with a golden moon reflection. All text must stay exactly as in reference image 1, with identical spelling, wording, line breaks and approximate placement, but make it feel physically part of the artwork instead of a flat overlay. Exact text to reproduce, letter for letter: \"Werden\" / \"Science\" as the large two-line dark ink serif wordmark, with \"Science\" in italic; \"Your open-source\" / \"multi-agent research lab\" / \"inside DeepSeek Harness.\" as a dark ink sans-serif tagline in three lines, crisp and highly legible; small letter-spaced labels \"OPEN SOURCE · MIT\" above the wordmark and \"EVIDENCE-FIRST\" at bottom left. Include the official Werden Science logo from reference image 2 at the top-left, same size and position as in reference image 1 — the blue orbit ring with the upward rising pen beam, correct shape and proportions, not distorted, not redrawn, looking like fine watercolor-and-ink illustration. Make the lettering feel part of the painterly paper: deep indigo ink absorbed into the cotton paper with a subtle granulated watercolor edge and a hint of hand-painted brush texture, while keeping razor-sharp perfectly legible edges and strong contrast. Do not add any other text, words, numbers, labels, signatures, watermarks, people or boats. No misspellings. 16:10 widescreen.",
+      "fonts": "Georgia serif (Science italic) · Segoe UI · Bahnschrift small caps — letterforms painted by the image model from the layout guide",
+      "notes": "单次 gpt-image 整图生成。OCR 与放大核对：字标、三行逐字标语、OPEN SOURCE · MIT、EVIDENCE-FIRST 全对；logo 官方形状一致。为压到 2 MiB 内，1440×900 后量化为 256 色（平均绝对误差约 2.4/255），最终 1.04 MB。",
+      "layout_guide": "raw/layout-guides/04-night-lake-guide.png",
+      "reference_images": [
+        "raw/layout-guides/04-night-lake-guide.png",
+        "../../brand-kit/logo-1024.png"
+      ],
+      "raw_full": "raw/04-water-full-raw.png",
+      "verify_crop": "raw/verification/_crop04_a.png",
+      "bytes": 1039285,
+      "sha256": "838dac5d6d840ca13189ae12371a4f374bee150d5be336b31fb688b09c549bb1",
+      "canvas": "1440x900",
+      "format": "PNG",
+      "model": "beichenapi/gpt-image-2.6-flare",
+      "verification": {
+        "ocr": "pass (magpie analyze_image full transcription + visual crop review)",
+        "tagline_verbatim": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "wordmark": "Werden Science",
+        "logo": "official orbit + rising-pen mark repainted from the official brand-kit PNG",
+        "preview_920": "raw/verification/preview-920-04-night-lake.png"
+      }
+    }
+  ]
+}

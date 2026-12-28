@@ -1,0 +1,228 @@
+{
+  "layer": "01-exploration",
+  "label": "发散探索",
+  "count": 20,
+  "note": "20 张初稿：5 个风格族 × 4 张；#01–#20 为后续挑选使用的编号。",
+  "items": [
+    {
+      "id": "01",
+      "family": "night-landscape",
+      "familyLabel": "A · 夜色山水",
+      "title": "星河夜山 · Starlit Ridges",
+      "concept": "银河斜贯深蓝夜空，水墨层山与静湖倒影之间，柔和发光的 logo 与字标悬于星河之上。",
+      "style": "夜色山水 · 电影感冷蓝：银河星空 / 水墨层山 / 静湖倒影；居中的柔光轻无衬线字标 + 发光白 logo",
+      "file": "01-starlit-ridges.png",
+      "bytes": 1776893,
+      "sha256": "dbbb9f88b5208fbec1853baf74ed38785112051cf9e3ddccfe92020327bf04d7"
+    },
+    {
+      "id": "02",
+      "family": "night-landscape",
+      "familyLabel": "A · 夜色山水",
+      "title": "月夜墨岭 · Moonlit Ink Peaks",
+      "concept": "一轮满月悬于右上，墨峰与流雾隐现，左侧大片留白中的暖象牙古典衬线字标与斜体标语点题。",
+      "style": "夜色山水 · 古典极简：满月 / 墨峰 / 流雾；左上留白，暖象牙古典衬线 + 斜体标语 + 暖金细线",
+      "file": "02-moonlit-ink-peaks.png",
+      "bytes": 1701778,
+      "sha256": "c7f2faa46ab98ce49615484a267d44ec47c365f6b304d5f7927850b29f44af48"
+    },
+    {
+      "id": "03",
+      "family": "night-landscape",
+      "familyLabel": "A · 夜色山水",
+      "title": "极光雪岭 · Aurora Snow Ridge",
+      "concept": "青绿极光横过深蓝星空与雪山镜湖，暗色左上留白处以冰白轻体无衬线和发光 logo 点题。",
+      "style": "夜色山水 · 现代冷静：青绿极光横过雪山与镜湖；克制的蓝白配色，冰白轻无衬线 + 极光青点缀",
+      "file": "03-aurora-snow-ridge.png",
+      "bytes": 1588894,
+      "sha256": "145653e980a610866fdef56efe65ae938b4d57bd836265ba9f7b3eda21f6ea51"
+    },
+    {
+      "id": "04",
+      "family": "night-landscape",
+      "familyLabel": "A · 夜色山水",
+      "title": "青绿云海 · Verdigris Cloud Sea",
+      "concept": "晨光为层叠青绿山峦与云海勾上暖金边，左上淡青天幕以墨青衬线与暖金细线写下字标和标语。",
+      "style": "东方意境 · 青绿云海：晨光中的青绿山水与云海，暖金轮廓光；淡青天空上的墨青古典衬线（ink-on-silk）+ 官方蓝渐变 logo",
+      "file": "04-verdigris-cloud-sea.png",
+      "bytes": 1772174,
+      "sha256": "9df351d835a092bc58d58f5e72403eab277bd8eafda40054b0d5826763b65d5e"
+    },
+    {
+      "id": "05",
+      "family": "deep-space",
+      "familyLabel": "B · 深空科技",
+      "title": "Research Constellation",
+      "concept": "深星野里的研究星座：星点连成书页、图表与曲线，左上以官方 logo、Werden Science 字标与标语点题。",
+      "style": "深空科技 / 产品原生 · 星座研究图",
+      "file": "05-constellation-map.png",
+      "bytes": 1453736,
+      "sha256": "4c93045b36179363576f5c58c825238e8e324ecd5e1a5f0e14576b895722e9bf"
+    },
+    {
+      "id": "06",
+      "family": "deep-space",
+      "familyLabel": "B · 深空科技",
+      "title": "Glass Lab Canvas",
+      "concept": "深墨蓝点阵画布上，雾面玻璃研究卡沿克制蓝光带排开，左侧锁扣式排版用两枚玻璃胶囊点出 Evidence-first 与 Researcher stays in charge。",
+      "style": "深空科技 / 产品原生 · 玻璃卡片画布",
+      "file": "06-glass-lab-canvas.png",
+      "bytes": 973395,
+      "sha256": "a70fb9c39f7f8cc356aa44e3545b3f7afc4700d5d91b1cc300b55207bbb7c8ae"
+    },
+    {
+      "id": "07",
+      "family": "deep-space",
+      "familyLabel": "B · 深空科技",
+      "title": "Orbital Wordmark",
+      "concept": "近黑空间里巨大的钴蓝→天蓝轨道光带环抱居中的 logo、字标与标语，文献页、图表与玻璃片沿轨道漂浮，底部小字 OPEN SOURCE · MIT。",
+      "style": "深空科技 / 产品原生 · 光带轨道",
+      "file": "07-orbital-wordmark.png",
+      "bytes": 1139976,
+      "sha256": "b2319572e2e983b9ff04bcc35602c94a26b3f0ce47573522e11845561df73766"
+    },
+    {
+      "id": "08",
+      "family": "deep-space",
+      "familyLabel": "B · 深空科技",
+      "title": "Data Ridgeline",
+      "concept": "星空之下，发光数据折线起伏成层叠山脊，顶部品牌 masthead 与居中标语悬在静谧天空上，让研究图表成为风景。",
+      "style": "深空科技 / 产品原生 · 数据山脉",
+      "file": "08-data-ridgeline.png",
+      "bytes": 1196873,
+      "sha256": "eff9fab173352fc325478a613dfdb2a4b0b9f8f70913ea578d70878e618a5349"
+    },
+    {
+      "id": "09",
+      "family": "paper-editorial",
+      "familyLabel": "C · 纸感社论",
+      "title": "The Research Lifecycle, Surveyed",
+      "concept": "米白制图纸上的等轴测研究生命周期：文献、数学、实验、评审四站沿一条钴蓝粗路径攀升，墨线量尺与瑞士式排字带出制图气质。",
+      "style": "Swiss cartographic blueprint: isometric research lifecycle on warm drafting paper with cobalt path, ink rulers and fine technical annotations",
+      "file": "09-swiss-lifecycle.png",
+      "bytes": 1742321,
+      "sha256": "896d242c01eb7484a9190aecc0c41f5ead5f5823945301c5b3ffecd8edff6b01"
+    },
+    {
+      "id": "10",
+      "family": "paper-editorial",
+      "familyLabel": "C · 纸感社论",
+      "title": "Naturalist's Plate: Ginkgo biloba",
+      "concept": "暖象牙色老纸上的 19 世纪银杏标本图版：铜版线描与鼠尾草绿、赭石淡彩间点一只钴蓝蝴蝶，天头以 Didone 衬线排字标与标语。",
+      "style": "19th-century natural-history plate: botanical copperplate engraving hand-tinted in sage green and ochre on warm ivory laid paper, with a cobalt blue butterfly and Didone masthead",
+      "file": "10-field-plate.png",
+      "bytes": 908712,
+      "sha256": "f86bec50abebaa57ebdc6c64ced3e7e8275e5833a05b8195889eab14674c4f03"
+    },
+    {
+      "id": "11",
+      "family": "paper-editorial",
+      "familyLabel": "C · 纸感社论",
+      "title": "Ink-Wash Horizon",
+      "concept": "象牙白宣纸上的淡墨山峦与云雾，钴蓝天日和瀑布点题，留白处用旧式衬线字标与斜体标语收束。",
+      "style": "Light ink-wash landscape (shan shui): pale blue-grey misty ridges on ivory rice paper, cobalt sun disc and fine-press serif typography in the empty sky",
+      "file": "11-ink-mountains.png",
+      "bytes": 1789673,
+      "sha256": "ea87ecfba0916074921680cfd7407a444eb40309e11f65351109d1b12d5b5a08"
+    },
+    {
+      "id": "12",
+      "family": "paper-editorial",
+      "familyLabel": "C · 纸感社论",
+      "title": "The Scholar's Working Notebook",
+      "concept": "暖米色手稿纸上满是手绘曲线、相图、证明三角、烧瓶与摆锤，钴蓝箭头点睛，衬线字标与蓝色手写批注压版。",
+      "style": "Hand-drawn manuscript / research atlas page: sepia and graphite sketches (curve, phase spiral, proof triangle, flask, pendulum) with cobalt ink accents on warm notebook paper",
+      "file": "12-research-notebook.png",
+      "bytes": 1079835,
+      "sha256": "0c13e76df190b4abc4ce5764f8cdc2e4157c4cad3525f76a4b5f74b3cb67cc1b"
+    },
+    {
+      "id": "13",
+      "family": "type-graphic",
+      "familyLabel": "D · 字体海报",
+      "title": "Marginalia — Didone Editorial",
+      "concept": "暖象牙纸上的两行巨型 Didone 衬线字标，Science 以宝蓝斜体点题，细线圆环印章作点睛，把研究实验室排成一张设计工作室海报。",
+      "style": "极简品牌海报 / 大字排版 · 暖象牙纸 Didone 衬线 + 宝蓝斜体",
+      "file": "13-marginalia.png",
+      "bytes": 1184365,
+      "sha256": "de04b196734f3d74433fd40fb057d2f9d77a8a442c8b13841156fd1910f4f3c8"
+    },
+    {
+      "id": "14",
+      "family": "type-graphic",
+      "familyLabel": "D · 字体海报",
+      "title": "Quiet Orbit — Minimal Geometry",
+      "concept": "深墨蓝底上极简同心轨道圈住官方蓝渐变 logo，一颗电光蓝点停在轨道上；左侧白色 grotesque 大字与三行标语构成安静克制的几何构图。",
+      "style": "极简几何 / 深墨蓝同心轨道圆环 · 单点电光蓝",
+      "file": "14-quiet-orbit.png",
+      "bytes": 1220033,
+      "sha256": "9845cebc9d0b33efa528ca1e9b8247737d3af737f7f4cd721ddf99066462de06"
+    },
+    {
+      "id": "15",
+      "family": "type-graphic",
+      "familyLabel": "D · 字体海报",
+      "title": "Aureate — Black & Gold Engraving",
+      "concept": "炭黑纸面上的工笔金线 guilloche 玫瑰饰，与金箔渐变 Didone 字标 Werden Science 构成证书式黑金海报，官方蓝渐变 logo 作冷色点睛。",
+      "style": "单色黑金印刷 / 炭黑纸 guilloche 雕刻线 + 金箔 Didone 字标",
+      "file": "15-aureate.png",
+      "bytes": 2053389,
+      "sha256": "4980395e38bb55e11ec02387cf30eb857bb9dbff61e9d7e07ff1ba972ec70de7"
+    },
+    {
+      "id": "16",
+      "family": "type-graphic",
+      "familyLabel": "D · 字体海报",
+      "title": "Grid Manifest — Swiss Constructivist",
+      "concept": "米白 12 栏瑞士网格上，巨大黑/蓝 grotesque 字标压住左翼，右侧钴蓝色块内反白四行标语与白色圆点，以构成主义秩序收束。",
+      "style": "瑞士国际主义网格 / 构成主义 · 巨型 grotesque 字标 + 钴蓝大色块",
+      "file": "16-grid-manifest.png",
+      "bytes": 1412764,
+      "sha256": "c0c0baa71710c727a2e2d6ba811ec4f9ab0b11166a2ad3bc503cbb8c03128609"
+    },
+    {
+      "id": "17",
+      "family": "surreal-material",
+      "familyLabel": "E · 超现实材质",
+      "title": "Prism Study / 玻璃棱镜",
+      "concept": "悬浮的玻璃板与三角棱镜在深墨夜色中承接一束冷光，字标像被玻璃的微光点亮——把研究写成可见的光谱。",
+      "style": "Glass & crystal — floating optical panes, refraction caustics, dark museum still life",
+      "file": "17-prism.png",
+      "bytes": 1400807,
+      "sha256": "0e235c0a802a020d4c0c70f3f2c361a650a3c037273a8779389e5bfae409fd5d"
+    },
+    {
+      "id": "18",
+      "family": "surreal-material",
+      "familyLabel": "E · 超现实材质",
+      "title": "Paper Ridge / 纸雕山脊",
+      "concept": "暖象牙纸层叠出夜蓝群山与金色太阳，纸页成山、成川；压印的墨色字标沉入纸纹，像一本艺术科学出版物的封面。",
+      "style": "Layered paper-cut — warm ivory sky, midnight-blue paper mountains, gold sun, stage-set depth",
+      "file": "18-paper-ridge.png",
+      "bytes": 895928,
+      "sha256": "7fe2d8840dafcb437987c8d352545f56fbb83b1656e94e3d0b35ed8b98868fb0"
+    },
+    {
+      "id": "19",
+      "family": "surreal-material",
+      "familyLabel": "E · 超现实材质",
+      "title": "Star Trails / 星轨与光绘",
+      "concept": "长曝光星轨环绕雪峰旋转，一条钴蓝光绘自湖岸蜿蜒上脊；字标如星光描出的观测版图，把研究路径写成夜空轨迹。",
+      "style": "Long-exposure astrophotography & light painting — star trails over an alpine lake, cobalt path to the summit",
+      "file": "19-star-trails.png",
+      "bytes": 1960857,
+      "sha256": "01f2fede19670406d6c68db568293754adabf212d02e4f4f5cb47ff50101d17e"
+    },
+    {
+      "id": "20",
+      "family": "surreal-material",
+      "familyLabel": "E · 超现实材质",
+      "title": "Night Lake / 水粉夜湖",
+      "concept": "水粉与水彩在生棉纸上晕开夜色山湖、金色月与星座节点；靛蓝墨字沉入纸面，像一幅手工印制的研究者艺术版画。",
+      "style": "Gouache & watercolor on cold-press paper — midnight alpine lake, golden constellation, moonlit print",
+      "file": "20-night-lake.png",
+      "bytes": 1039285,
+      "sha256": "838dac5d6d840ca13189ae12371a4f374bee150d5be336b31fb688b09c549bb1"
+    }
+  ]
+}

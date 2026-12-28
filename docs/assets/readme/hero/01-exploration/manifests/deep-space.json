@@ -1,0 +1,241 @@
+[
+  {
+    "file": "01-constellation-map.png",
+    "title": "Research Constellation",
+    "style": "深空科技 / 产品原生 · 星座研究图",
+    "concept": "深星野里的研究星座：星点连成书页、图表与曲线，左上以官方 logo、Werden Science 字标与标语点题。",
+    "bg_prompt": "Textless premium hero background, 16:10, deep space navy-black ink field (#050b18) with a fine subtle gradient and sparse pinprick star dust. A refined scientific constellation chart drawn in ultra-thin luminous ice-blue lines: constellations shaped like an open blank academic paper page, a small clean line chart, a smooth mathematical curve, a manuscript leaf, linked by delicate blue-grey filaments with small star nodes at the joints. Elegant editorial scientific infographic, sparse and restrained, with a large amount of dark negative space in the upper-left third for typography. Low-key palette of cobalt #1565ea, sky #58b1ff and pale #a8dcff with a tiny warm gold accent on two stars. High-end product-native design, crisp precise geometry, minimal glow. Absolutely no text, no letters, no numbers, no labels, no logos, no watermarks, no UI, no lens flare, no random particle noise.",
+    "model": "beichenapi/gpt-image-2.6-flare",
+    "fonts": "AI 一体渲染的 in-image 字体：Segoe UI 感 semibold 人文无衬线字标、regular 无衬线标语、宽字距大写小标签（mono 感）；未使用 HTML/CSS 或外部字体文件。",
+    "canvas": "1440x900 PNG, RGB, sRGB ICC embedded",
+    "notes": "最终选用 01-v2（2K 原稿 raw/attempts/01-v2.png，经 LANCZOS 等比缩到 1440×900 并嵌入 sRGB ICC，仅缩放，无任何叠字/贴图）。v1 的 logo 右上有一小块深蓝矩形瑕疵，已重试修正；v1 留在 raw/attempts/ 作对照。一次成图（seed 背景 + 官方 logo reference）；read_image 与 magpie analyze_image 逐字核对通过：VISUAL RESEARCH CANVAS、Werden Science、逐字标语含 open-source 连字符与 Harness 后句点。",
+    "dimensions": {
+      "width": 1440,
+      "height": 900
+    },
+    "format": "PNG",
+    "mode": "RGB",
+    "icc_profile_bytes": 588,
+    "file_bytes": 1453736,
+    "sha256": "4c93045b36179363576f5c58c825238e8e324ecd5e1a5f0e14576b895722e9bf",
+    "generation": {
+      "tool": "magpie tool generate_image",
+      "mode": "one-pass full hero with integrated logo + typography (no HTML/CSS overlay)",
+      "quality": "high",
+      "resolution": "2K",
+      "size": "16:10",
+      "provider_output_px": [
+        2048,
+        1280
+      ],
+      "reference_images": [
+        "raw/01-constellation-bg.png",
+        "src/ref/logo-on-dark-1024.png"
+      ],
+      "chosen_attempt": "raw/attempts/01-v2.png",
+      "chosen_attempt_sha256": "17e9037733580b6a2dffe475465458dc8e18f5c08b8276874a17288b3cff6132",
+      "finalize": "LANCZOS downscale 2048x1280 -> 1440x900 + embedded sRGB ICC only (src/finalize.py)"
+    },
+    "provenance": {
+      "seed_background": "raw/01-constellation-bg.png",
+      "seed_background_model": "beichenapi/gpt-image-2.6-flare",
+      "logo_reference": "src/ref/logo-on-dark-1024.png",
+      "logo_reference_derived_from": "deliverables/readme-hero/brand-kit/logo-1024.png",
+      "final_prompt_file": "src/prompts/01-final.txt",
+      "background_prompt_file": "src/prompts/01-background.txt"
+    },
+    "final_prompt": "Use reference image 1 (the deep-space constellation artwork: stars, thin connected constellation lines, a glowing line chart, a sine-wave chart and a luminous open book) as the exact background; keep its artwork, palette and composition unchanged. Reference image 2 is the one and only official Werden Science logo. Reproduce that logo mark very faithfully and cleanly, with high geometric accuracy: a smooth blue-gradient circular orbital ring drawn as one tapered band, open across the top with two clean diagonal cut ends, plus an upright stylized numeral 1 in the middle with a slanted flag at upper-left and a straight vertical right edge. The orbit runs from deep cobalt at lower-left to pale sky-blue at upper-right; the numeral fades to deep navy at its lower tip. Keep its square 1:1 proportions, upright, not rotated, not stretched, not redesigned. Ignore only the flat navy background of the reference tile so the mark blends into the artwork. Important: no extra rectangles, no square glow patch, no blue block to the right of the top of the numeral, no outline, no border. Add the logo and typography directly into the empty dark top-left area so the result is one seamless, exceptionally crafted premium product hero poster.\n\nRender exactly these texts, without quotation marks, double-checking every letter:\n1. Small widely letter-spaced uppercase label above the lockup: VISUAL RESEARCH CANVAS\n2. Brand wordmark, very large modern semibold sans-serif, bright white with a faint cool-blue fade toward the bottom: Werden Science\n3. Tagline in clean regular sans-serif on two lines, pale ice-white with the second line in soft sky-blue:\nYour open-source multi-agent research lab\ninside DeepSeek Harness.\n(Keep the hyphen in open-source and the final period after Harness.)\n\nArrangement: a left-aligned editorial lockup in the upper-left dark area. First the small label. Below it a row with the official logo on the left and the big wordmark to its right, optically centered. Below that a thin icy-blue horizontal hairline fading to the right. Under the hairline, the two-line tagline. Generous margins, refined spacing, crisp anti-aliased typography with only a very subtle blue glow. The brand name is Werden Science, never 'World Science'. No other words, no extra labels, no watermark, no extra logos. 16:10 aspect ratio.",
+    "ocr_transcription": [
+      "VISUAL RESEARCH CANVAS",
+      "Werden Science",
+      "Your open-source multi-agent research lab",
+      "inside DeepSeek Harness."
+    ],
+    "verification": {
+      "read_image": "checked: 2K attempt, 1440x900 final, 920px-wide downscale; logo square + wordmark + tagline visually legible",
+      "analyze_image": "passed — verbatim transcription matches the required wordmark and tagline",
+      "required_tagline": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+      "wordmark": "Werden Science"
+    }
+  },
+  {
+    "file": "02-glass-lab-canvas.png",
+    "title": "Glass Lab Canvas",
+    "style": "深空科技 / 产品原生 · 玻璃卡片画布",
+    "concept": "深墨蓝点阵画布上，雾面玻璃研究卡沿克制蓝光带排开，左侧锁扣式排版用两枚玻璃胶囊点出 Evidence-first 与 Researcher stays in charge。",
+    "bg_prompt": "Textless premium 16:10 hero background: a quiet deep ink-blue (#071226) dot-grid product canvas with a single restrained cobalt-to-sky-blue light ribbon flowing horizontally through the lower-middle. Across the right half floats a loose editorial cascade of four frosted glass research object cards: a blank white paper page card, a card with a minimal clean scatter and line chart, a glass card with an elegant smooth mathematical curve, a slim manuscript card. Soft realistic glass edges, subtle inner highlights, gentle refraction, very soft shadows. The left 42 percent and the top band stay mostly empty dark canvas for typography. Refined understated Apple-keynote / Linear / Stripe style product aesthetic, premium dark-mode UI art, monochrome blue with a hint of warm gold. Absolutely no text, no letters, no numbers, no labels, no logos, no watermarks, no unrelated icons, no busy glow, no extra particles.",
+    "model": "beichenapi/gpt-image-2.6-flare",
+    "fonts": "AI 一体渲染的 in-image 字体：Segoe UI 感 semibold 人文无衬线字标、regular 无衬线三行标语、小号混合大小写胶囊标签；未使用 HTML/CSS 或外部字体文件。",
+    "canvas": "1440x900 PNG, RGB, sRGB ICC embedded",
+    "notes": "一次成图（seed 背景 + 官方 logo reference），全部元素（官方 logo、字标、逐字标语、两枚胶囊标签）都由图像模型在同一张画面里生成，无任何 HTML/CSS 后贴。read_image 与 magpie analyze_image 逐字核对通过：Werden Science、Your open-source multi-agent research lab inside DeepSeek Harness.、Evidence-first、Researcher stays in charge。logo 紧贴字标上方（紧凑 lockup，无重叠）；2K 原稿为 2048×1280。",
+    "dimensions": {
+      "width": 1440,
+      "height": 900
+    },
+    "format": "PNG",
+    "mode": "RGB",
+    "icc_profile_bytes": 588,
+    "file_bytes": 973395,
+    "sha256": "a70fb9c39f7f8cc356aa44e3545b3f7afc4700d5d91b1cc300b55207bbb7c8ae",
+    "generation": {
+      "tool": "magpie tool generate_image",
+      "mode": "one-pass full hero with integrated logo + typography (no HTML/CSS overlay)",
+      "quality": "high",
+      "resolution": "2K",
+      "size": "16:10",
+      "provider_output_px": [
+        2048,
+        1280
+      ],
+      "reference_images": [
+        "raw/02-glass-canvas-bg.png",
+        "src/ref/logo-on-dark-1024.png"
+      ],
+      "chosen_attempt": "raw/attempts/02-v1.png",
+      "chosen_attempt_sha256": "8534d8c7e70c64f8205c9a8369d3eb61eeaff76e27606ba05b15757fb2e328f8",
+      "finalize": "LANCZOS downscale 2048x1280 -> 1440x900 + embedded sRGB ICC only (src/finalize.py)"
+    },
+    "provenance": {
+      "seed_background": "raw/02-glass-canvas-bg.png",
+      "seed_background_model": "beichenapi/gpt-image-2.6-flare",
+      "logo_reference": "src/ref/logo-on-dark-1024.png",
+      "logo_reference_derived_from": "deliverables/readme-hero/brand-kit/logo-1024.png",
+      "final_prompt_file": "src/prompts/02-final.txt",
+      "background_prompt_file": "src/prompts/02-background.txt"
+    },
+    "final_prompt": "Use reference image 1 (the deep ink-blue dot-grid product canvas with a cobalt-to-sky-blue light ribbon and frosted glass research cards on the right) as the exact background; keep its artwork, palette and lighting unchanged. Reference image 2 is the official Werden Science logo: reproduce that logo mark faithfully — same shape, same blue gradient, square, upright, not rotated, not stretched, not redrawn — and ignore its flat navy reference background so it blends into the artwork. Integrate a complete, elegant, left-aligned brand block into the empty dark left side, turning the picture into one seamless premium product hero poster.\n\nRender exactly these texts, without quotation marks, and double-check every letter:\n1. Brand wordmark, very large modern semibold sans-serif, bright white with a faint cool-blue fade: Werden Science\n2. Tagline in clean regular sans-serif, three lines, pale ice-white with the last line in soft sky-blue:\nYour open-source\nmulti-agent research lab\ninside DeepSeek Harness.\n(Keep the hyphen in open-source and the final period after Harness.)\n3. Two small rounded glass pill labels side by side beneath the tagline, each with a thin pale-blue border, a faint translucent blue fill and a tiny glowing blue dot at the left; their text is small, clean, mixed-case sans-serif:\nEvidence-first\nResearcher stays in charge\n\nArrangement: near the upper-left, the official logo on its own, about 150 pixels wide; directly beneath the logo, the large wordmark; beneath it the three-line tagline; beneath the tagline the two glass pills side by side. Generous margin, crisp anti-aliased type with a very subtle blue glow. The brand name is Werden Science, never 'World Science'. No other words, no extra labels, no watermark, no extra logos. 16:10 aspect ratio.",
+    "ocr_transcription": [
+      "Werden Science",
+      "Your open-source",
+      "multi-agent research lab",
+      "inside DeepSeek Harness.",
+      "Evidence-first",
+      "Researcher stays in charge"
+    ],
+    "verification": {
+      "read_image": "checked: 2K attempt, 1440x900 final, 920px-wide downscale; logo square + wordmark + tagline visually legible",
+      "analyze_image": "passed — verbatim transcription matches the required wordmark and tagline",
+      "required_tagline": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+      "wordmark": "Werden Science"
+    }
+  },
+  {
+    "file": "03-orbital-wordmark.png",
+    "title": "Orbital Wordmark",
+    "style": "深空科技 / 产品原生 · 光带轨道",
+    "concept": "近黑空间里巨大的钴蓝→天蓝轨道光带环抱居中的 logo、字标与标语，文献页、图表与玻璃片沿轨道漂浮，底部小字 OPEN SOURCE · MIT。",
+    "bg_prompt": "Textless premium 16:10 hero artwork, near-black ink space. One enormous elegant elliptical orbital ribbon of luminous cobalt blue fading to sky blue sweeps across the full frame, like a slender Saturn ring seen in perspective; it frames a large calm empty dark void in the center. Along the ribbon orbit float four small restrained scientific objects: a white manuscript page, a small line-chart glass plate, a compact mathematical curve plate, a thin glass slide, positioned only along the outer edges. Low-key deep navy background with a faint sparse starfield. The central 56 percent stays clean, empty, dark space reserved for logo and typography. Restrained high-end product-native aesthetic, precise, minimal, no clutter. No text, no letters, no numbers, no labels, no logos, no watermarks, no lens flare, no random particles.",
+    "model": "beichenapi/gpt-image-2.6-flare",
+    "fonts": "AI 一体渲染的 in-image 字体：Segoe UI 感 semibold 人文无衬线字标、regular 无衬线两行标语、宽字距 mono 感大写小标签；未使用 HTML/CSS 或外部字体文件。",
+    "canvas": "1440x900 PNG, RGB, sRGB ICC embedded",
+    "notes": "一次成图（seed 背景 + 官方 logo reference）：官方 logo、字标、逐字标语与底部 OPEN SOURCE · MIT 小标签均由图像模型直接画进同一张画面，无任何 HTML/CSS 后贴。read_image 与 magpie analyze_image 逐字核对通过；logo 位于椭圆轨道暗部中央并带极淡蓝色径向 halo，orbit 光带与四件科研物件完整保留。2K 原稿为 2048×1280。",
+    "dimensions": {
+      "width": 1440,
+      "height": 900
+    },
+    "format": "PNG",
+    "mode": "RGB",
+    "icc_profile_bytes": 588,
+    "file_bytes": 1139976,
+    "sha256": "b2319572e2e983b9ff04bcc35602c94a26b3f0ce47573522e11845561df73766",
+    "generation": {
+      "tool": "magpie tool generate_image",
+      "mode": "one-pass full hero with integrated logo + typography (no HTML/CSS overlay)",
+      "quality": "high",
+      "resolution": "2K",
+      "size": "16:10",
+      "provider_output_px": [
+        2048,
+        1280
+      ],
+      "reference_images": [
+        "raw/03-orbit-bg.png",
+        "src/ref/logo-on-dark-1024.png"
+      ],
+      "chosen_attempt": "raw/attempts/03-v1.png",
+      "chosen_attempt_sha256": "eabc0e7d4e7fdf248c8a1a0e9ba78e8ec8eac441fb7266448edc6c6ca6c4c7e5",
+      "finalize": "LANCZOS downscale 2048x1280 -> 1440x900 + embedded sRGB ICC only (src/finalize.py)"
+    },
+    "provenance": {
+      "seed_background": "raw/03-orbit-bg.png",
+      "seed_background_model": "beichenapi/gpt-image-2.6-flare",
+      "logo_reference": "src/ref/logo-on-dark-1024.png",
+      "logo_reference_derived_from": "deliverables/readme-hero/brand-kit/logo-1024.png",
+      "final_prompt_file": "src/prompts/03-final.txt",
+      "background_prompt_file": "src/prompts/03-background.txt"
+    },
+    "final_prompt": "Use reference image 1 (the near-black space artwork with one enormous cobalt-to-sky-blue orbital light ribbon and four small scientific research objects floating along its rim) as the exact background; keep its ribbon, objects, stars and lighting unchanged. Reference image 2 is the official Werden Science logo: reproduce that logo mark faithfully — same shape, same blue gradient, square, upright, not rotated, not stretched, not redrawn — and ignore its flat navy reference background so it blends into the artwork. Add the complete centered brand lockup inside the calm dark interior of the orbit, turning the picture into one seamless premium product hero poster.\n\nFirst, a very subtle soft blue radial halo behind the logo. Then center this stack in the middle of the orbit:\n1. The official logo, about 210 pixels wide, upright and square.\n2. Directly below the logo, a huge modern semibold sans-serif wordmark, bright white with a slight cool-blue fade: Werden Science\n3. Directly below the wordmark, a two-line centered tagline in clean regular sans-serif, pale ice-white with the second line in soft sky-blue:\nYour open-source multi-agent research lab\ninside DeepSeek Harness.\n(Keep the hyphen in open-source and the final period after Harness.)\n4. Near the very bottom center of the poster, a tiny widely letter-spaced uppercase label with short faint hairlines on either side: OPEN SOURCE · MIT\n\nTypography must be crisp and anti-aliased with only a very faint blue glow; generous spacing. Everything else stays as in reference image 1. The brand name is Werden Science, never 'World Science'. No other words, no extra labels, no watermark, no extra logos. 16:10 aspect ratio.",
+    "ocr_transcription": [
+      "Werden Science",
+      "Your open-source multi-agent research lab",
+      "inside DeepSeek Harness.",
+      "OPEN SOURCE · MIT"
+    ],
+    "verification": {
+      "read_image": "checked: 2K attempt, 1440x900 final, 920px-wide downscale; logo square + wordmark + tagline visually legible",
+      "analyze_image": "passed — verbatim transcription matches the required wordmark and tagline",
+      "required_tagline": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+      "wordmark": "Werden Science"
+    }
+  },
+  {
+    "file": "04-data-ridgeline.png",
+    "title": "Data Ridgeline",
+    "style": "深空科技 / 产品原生 · 数据山脉",
+    "concept": "星空之下，发光数据折线起伏成层叠山脊，顶部品牌 masthead 与居中标语悬在静谧天空上，让研究图表成为风景。",
+    "bg_prompt": "Textless premium 16:10 hero background: a deep midnight navy starry sky above a layered mountain range formed from luminous fine data lines — continuous glowing line-chart ridgelines rising and falling like mountain silhouettes. Multiple layered ridges in cobalt, sky blue and dim distant slate-blue, with subtle vertical tick marks and tiny node dots along the crests. The mountains occupy the lower 52 percent of the frame, horizon low. The upper 42 percent is a quiet dark gradient sky with a few faint stars, left open for typography. One thin faint warm-gold line traces a single far ridge. Editorial scientific data visualization meets night landscape, minimal, restrained, high-end, crisp geometric linework, low-key glow. No axis labels, no numbers, no letters, no text, no logos, no watermarks, no UI panels, no clutter.",
+    "model": "beichenapi/gpt-image-2.6-flare",
+    "fonts": "AI 一体渲染的 in-image 字体：Segoe UI 感 semibold 人文无衬线字标、regular 无衬线两行标语、宽字距 mono 感大写小标签（VISUAL RESEARCH CANVAS / OPEN SOURCE · MIT）；未使用 HTML/CSS 或外部字体文件。",
+    "canvas": "1440x900 PNG, RGB, sRGB ICC embedded",
+    "notes": "一次成图（seed 背景 + 官方 logo reference）：logo、字标、居中标语、顶部小标签都是图像模型直接生成的画面文字，无任何 HTML/CSS 后贴。read_image 与 magpie analyze_image 逐字核对通过：Werden Science、Your open-source multi-agent research lab inside DeepSeek Harness.、VISUAL RESEARCH CANVAS、OPEN SOURCE · MIT；文字全部位于山脊上方的天空，不压山线。2K 原稿为 2048×1280。",
+    "dimensions": {
+      "width": 1440,
+      "height": 900
+    },
+    "format": "PNG",
+    "mode": "RGB",
+    "icc_profile_bytes": 588,
+    "file_bytes": 1196873,
+    "sha256": "eff9fab173352fc325478a613dfdb2a4b0b9f8f70913ea578d70878e618a5349",
+    "generation": {
+      "tool": "magpie tool generate_image",
+      "mode": "one-pass full hero with integrated logo + typography (no HTML/CSS overlay)",
+      "quality": "high",
+      "resolution": "2K",
+      "size": "16:10",
+      "provider_output_px": [
+        2048,
+        1280
+      ],
+      "reference_images": [
+        "raw/04-data-mountains-bg.png",
+        "src/ref/logo-on-dark-1024.png"
+      ],
+      "chosen_attempt": "raw/attempts/04-v1.png",
+      "chosen_attempt_sha256": "6d1be804bb526ff55ae934d2a85f27cb299e441a608fe434e3b649132c07aff7",
+      "finalize": "LANCZOS downscale 2048x1280 -> 1440x900 + embedded sRGB ICC only (src/finalize.py)"
+    },
+    "provenance": {
+      "seed_background": "raw/04-data-mountains-bg.png",
+      "seed_background_model": "beichenapi/gpt-image-2.6-flare",
+      "logo_reference": "src/ref/logo-on-dark-1024.png",
+      "logo_reference_derived_from": "deliverables/readme-hero/brand-kit/logo-1024.png",
+      "final_prompt_file": "src/prompts/04-final.txt",
+      "background_prompt_file": "src/prompts/04-background.txt"
+    },
+    "final_prompt": "Use reference image 1 (the deep midnight-blue starry sky above layered luminous line-chart data mountains) as the exact background; keep its mountains, glowing data lines, warm-gold ridge, stars, palette and composition unchanged. Reference image 2 is the official Werden Science logo: reproduce that logo mark faithfully — same shape, same blue gradient, square, upright, not rotated, not stretched, not redrawn — and ignore its flat navy reference background so it blends into the artwork. Add the complete brand typography to the quiet dark sky, turning the picture into one seamless premium product hero poster.\n\nRender exactly these texts, without quotation marks, and double-check every letter:\n1. Top-left masthead: the official logo about 110 pixels wide, followed immediately to its right on the same line by a large modern semibold sans-serif wordmark, bright white with a faint cool-blue fade: Werden Science\n2. Top-right: a tiny widely letter-spaced uppercase label with a short faint hairline to its left: OPEN SOURCE · MIT\n3. Centered below the masthead in the quiet dark sky: a small widely letter-spaced uppercase overline flanked by short thin hairlines: VISUAL RESEARCH CANVAS\n4. Directly beneath the overline, a large centered two-line tagline in clean regular sans-serif, pale ice-white with the second line in soft sky-blue:\nYour open-source multi-agent research lab\ninside DeepSeek Harness.\n(Keep the hyphen in open-source and the final period after Harness.)\n\nThe tagline must sit in the sky above the mountain ridgeline, not covering the mountains. Crisp anti-aliased typography, subtle blue glow, generous spacing, precise centered alignment for the statement. The brand name is Werden Science, never 'World Science'. No other words, no extra labels, no watermark, no extra logos. 16:10 aspect ratio.",
+    "ocr_transcription": [
+      "Werden Science",
+      "OPEN SOURCE · MIT",
+      "VISUAL RESEARCH CANVAS",
+      "Your open-source multi-agent research lab",
+      "inside DeepSeek Harness."
+    ],
+    "verification": {
+      "read_image": "checked: 2K attempt, 1440x900 final, 920px-wide downscale; logo square + wordmark + tagline visually legible",
+      "analyze_image": "passed — verbatim transcription matches the required wordmark and tagline",
+      "required_tagline": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+      "wordmark": "Werden Science"
+    }
+  }
+]

@@ -1,0 +1,283 @@
+{
+  "rows": [
+    {
+      "num": "01",
+      "family": "night-landscape",
+      "title": "星河夜山 · Starlit Ridges",
+      "verdict": "pass",
+      "fit": 2.8,
+      "visual": 7.0,
+      "mean": 4.9,
+      "facts_issues": [],
+      "fit_reason": "标签正确、夜色氛围安宁且亲近；但银河与湖山是通用风景，未传达科研、画布、多智能体或软件形态，除文字外可属于任何户外或观测品牌。",
+      "visual_reason": "银河镜湖对称电影感、冷蓝质感好，但最像通用 AI 风景壁纸；极细发光字标与标语压在星点上，920px 可读余量全场最小，白色剪影 logo 也丢了品牌渐变。"
+    },
+    {
+      "num": "02",
+      "family": "night-landscape",
+      "title": "月夜墨岭 · Moonlit Ink Peaks",
+      "verdict": "pass",
+      "fit": 3.0,
+      "visual": 8.0,
+      "mean": 5.5,
+      "facts_issues": [],
+      "fit_reason": "月光墨岭与暖象牙衬线有人文温度，克制、适合严肃品牌；仍是静态风景壁纸，没有研究行为或产品形态，和 README 的软件工具属性距离很远。",
+      "visual_reason": "满月与墨峰对望，左侧留白与暖金细线有书卷气，衬线字标和斜体标语在 920px 清晰；但气质保守，几乎没有产品/技术气息。"
+    },
+    {
+      "num": "03",
+      "family": "night-landscape",
+      "title": "极光雪岭 · Aurora Snow Ridge",
+      "verdict": "pass",
+      "fit": 2.5,
+      "visual": 7.3,
+      "mean": 4.9,
+      "facts_issues": [],
+      "fit_reason": "极光有视觉冲击、品牌元素齐全；青绿极光首先指向地学、天文或旅行题材，产品能力完全不可见。",
+      "visual_reason": "极光动势与深蓝对比漂亮、冷冽，但青绿抢品牌蓝，像高清风光摄影壁纸；主字标体量偏小，整体缺少版式设计感。"
+    },
+    {
+      "num": "04",
+      "family": "night-landscape",
+      "title": "青绿云海 · Verdigris Cloud Sea",
+      "verdict": "pass",
+      "fit": 2.3,
+      "visual": 8.1,
+      "mean": 5.2,
+      "facts_issues": [],
+      "fit_reason": "青绿山水温暖明亮，蓝 logo 与暖金有呼应；除字标与标语外没有科研或软件线索，画面更像文旅或东方美学品牌。",
+      "visual_reason": "青绿山水与暖金逆光有独立气质，墨青衬线、金线与画面统一；但标语约 18px@920 为最小一档，暖金/青绿比品牌蓝更抢眼，细节偏密。"
+    },
+    {
+      "num": "05",
+      "family": "deep-space",
+      "title": "Research Constellation",
+      "verdict": "pass",
+      "fit": 6.3,
+      "visual": 7.5,
+      "mean": 6.9,
+      "facts_issues": [],
+      "fit_reason": "书页、坐标图和曲线由星点串起，Visual research canvas 有研究感，是候选中最完整的科研隐喻之一；但只是星座插画，不是版本化节点与有向关系边的真实画布，没有总控／多角色、证据锚点或 DSH 插件，也可能被读成通用科研数据可视化。",
+      "visual_reason": "星点连成书页、图表与曲线的科研转译有想法，粗体字标有力；但霓虹描边加满屏线稿的 AI 模板味重，底部插画偏挤。"
+    },
+    {
+      "num": "06",
+      "family": "deep-space",
+      "title": "Glass Lab Canvas",
+      "verdict": "pass",
+      "fit": 7.0,
+      "visual": 7.6,
+      "mean": 7.3,
+      "facts_issues": [],
+      "fit_reason": "文档卡、散点拟合与分布曲线覆盖研究产出，Evidence-first 与 Researcher stays in charge 对应真实卖点，是最平衡地传达证据与研究者掌控的一张；但仍是无连线的玻璃概念卡，缺总控、多角色并行、DSH 宿主与真实工作台结构，不可冒充 UI 截图。",
+      "visual_reason": "左文右玻璃卡最像产品，主次稳、留白从容，主文案清晰；但下半幅过空，空白玻璃卡像未完成，两枚胶囊灰蓝字在 920px 对比偏弱。"
+    },
+    {
+      "num": "07",
+      "family": "deep-space",
+      "title": "Orbital Wordmark",
+      "verdict": "pass",
+      "fit": 4.6,
+      "visual": 6.8,
+      "mean": 5.7,
+      "facts_issues": [],
+      "fit_reason": "漂浮论文页、图表和曲线对研究产出有指示，轨道光带醒目并呼应 logo；巨型光环主导，像通用 AI／太空发布会主视觉，缺多智能体、证据流程与工作台，冷峻感大于对入门者的友好。",
+      "visual_reason": "环形光带撑满画面有仪式感，字标标语可读；但过曝抢字，漂浮卡片像素材拼贴，是通用太空发布会模板，视觉疲劳最快。"
+    },
+    {
+      "num": "08",
+      "family": "deep-space",
+      "title": "Data Ridgeline",
+      "verdict": "pass",
+      "fit": 5.8,
+      "visual": 7.5,
+      "mean": 6.65,
+      "facts_issues": [],
+      "fit_reason": "把多条数据折线化成山脊，明确写出 Visual research canvas，对量化研究和图表有辨识度；只覆盖数据图表一个切面，缺文献、盲审、数学、手稿、多角色与 DSH，也可能只是 BI／绘图工具的品牌图。",
+      "visual_reason": "数据折线化为山脊，概念干净、上部留白强；但标语成为最大主角、字标缩到左上，主次倒置，单一蓝色层次偏少。"
+    },
+    {
+      "num": "09",
+      "family": "paper-editorial",
+      "title": "The Research Lifecycle, Surveyed",
+      "verdict": "warn",
+      "fit": 2.0,
+      "visual": 9.0,
+      "mean": 5.5,
+      "facts_issues": [
+        "将研究过程表述为 01 LITERATURE → 02 MATH → 03 EXPERIMENTS → 04 REVIEW 的线性四步「RESEARCH LIFECYCLE」：README 没有此流程；README 写的是协调者并行调度 literature、ideation、math、experiments 等专家并有独立 blind review（L16、L44–L56、L89–L104、L149–L153），未把 REVIEW 固定为实验之后的终点，且漏掉 Research Ideation。属自行概括的流程叙事，建议改中性标题（如去掉 RESEARCH LIFECYCLE 或改为非流程性 caption）后再用。"
+      ],
+      "fit_reason": "四类科研活动与暖纸技术制图有工艺优点；但把生命周期写成 Literature → Math → Experiments → Review 的单向四步，与项目主张的 构想→证据→实验→质疑 闭环不符：漏掉构想、证据与质疑的迭代性，把 review 固定成终点，也无画布、agent、DSH、图稿或手稿。属于主动给出错误流程模型，并非普通不完整。",
+      "visual_reason": "等轴测四站沿钴蓝动线，暖纸、墨线、瑞士网格的工艺、叙事、留白兼得，字标标语与站名在 920px 清晰；细网格略成噪点，顶部锁扣贴边，流程标签另有事实口径风险（见 fit 审）。"
+    },
+    {
+      "num": "10",
+      "family": "paper-editorial",
+      "title": "Naturalist's Plate: Ginkgo biloba",
+      "verdict": "pass",
+      "fit": 1.5,
+      "visual": 8.5,
+      "mean": 5.0,
+      "facts_issues": [],
+      "fit_reason": "Ginkgo biloba 铜版植物图版做得漂亮，但它是植物学／自然史藏品图像，没有软件、科研工作流或多智能体线索；README 首图会先把项目认成植物分类、博物志或生物图鉴。",
+      "visual_reason": "银杏铜版图版与赭绿淡彩，纸、字、蓝蝶克制华贵，天头排字极雅；但标语体量偏小、顶端呼吸略局促，logo 环有涂抹，与软件关联最薄。"
+    },
+    {
+      "num": "11",
+      "family": "paper-editorial",
+      "title": "Ink-Wash Horizon",
+      "verdict": "pass",
+      "fit": 2.4,
+      "visual": 8.2,
+      "mean": 5.3,
+      "facts_issues": [],
+      "fit_reason": "纸感水墨山峦有文化气质，标语与 Evidence-first 正确；画面是通用山水，未把证据、假设、实验或产品呈现出来，标签像贴在无关背景上。",
+      "visual_reason": "淡墨层山、纸纹与大留白，宝蓝日轮点睛，斜体标语从容，920px 清晰；品牌蓝只作小点缀，气质偏静，产品线索弱。"
+    },
+    {
+      "num": "12",
+      "family": "paper-editorial",
+      "title": "The Scholar's Working Notebook",
+      "verdict": "warn",
+      "fit": 4.3,
+      "visual": 7.7,
+      "mean": 6.0,
+      "facts_issues": [
+        "Logo 右弧上段被重绘成灰色（实测约 RGB 106,132,158）并向纸色渐隐，官方的浅蓝渐变断裂；在 920px 宽预览中右半环很淡，观感接近缺半边。需将右弧重绘为官方浅蓝渐变。"
+      ],
+      "fit_reason": "手绘曲线、相图、证明、烧瓶、摆锤与 Every claim cites its source. 传达求真与多学科，暖纸很亲切；但这是单人、手写、物理笔记本，没有数字画布、多智能体、DSH 或自动化，易误读为笔记／教育工具。",
+      "visual_reason": "手稿曲线、烧瓶、摆锤与钴蓝手写句有温度与求真感，字标标语可读；但纸面偏满、做旧边界略重，logo 右弧发灰。"
+    },
+    {
+      "num": "13",
+      "family": "type-graphic",
+      "title": "Marginalia — Didone Editorial",
+      "verdict": "pass",
+      "fit": 4.9,
+      "visual": 8.9,
+      "mean": 6.9,
+      "facts_issues": [],
+      "fit_reason": "大字排版成熟，暖象牙、蓝斜体与 Evidence-first、Honest fallback、Visual research canvas 小字准确，亲和度与可读性好；纯品牌字海报没有产品或能力画面，与 README 的巨型 H1 重复，并带 TYPE STUDY 01 / 04 测试稿标记。",
+      "visual_reason": "巨型 Didone 与宝蓝斜体，编辑级字号对比与节奏，920px 可读性极佳，最像成熟设计工作室作品；但左上 logo 仅约 61px 宽@920 显得像脚注，无产品叙事，TYPE STUDY 自指标签多余。"
+    },
+    {
+      "num": "14",
+      "family": "type-graphic",
+      "title": "Quiet Orbit — Minimal Geometry",
+      "verdict": "pass",
+      "fit": 4.0,
+      "visual": 8.6,
+      "mean": 6.3,
+      "facts_issues": [],
+      "fit_reason": "最克制干净的一张，深墨蓝与单点蓝统一，副标题准确带出开源、多智能体和 DSH；同心圆没有任何科研含义，像通用安全／轨道／科技品牌，几乎不传达产品本身，并有 TYPE STUDY 02 / 04。",
+      "visual_reason": "深墨蓝、同心轨道与单点电光蓝，克制干净、主次清楚，920px 可读性最佳之一；但轨道语义中性、版式略通用，惊喜感不如 13。"
+    },
+    {
+      "num": "15",
+      "family": "type-graphic",
+      "title": "Aureate — Black & Gold Engraving",
+      "verdict": "pass",
+      "fit": 2.0,
+      "visual": 7.9,
+      "mean": 4.95,
+      "facts_issues": [],
+      "fit_reason": "金箔、guilloche 与证书式黑金排字精致；但奢华、庄重、炫耀性的观感与开源、零门槛、面向学生、反伪装的定位相反，几乎没有研究或软件内容，只有文案正确，另带 TYPE STUDY 03 / 04。",
+      "visual_reason": "黑金 guilloche 与金箔 Didone 华丽、工艺高；但单行标语满幅且尾部压金线，黑金证书/银行气质与开源亲和力相斥。"
+    },
+    {
+      "num": "16",
+      "family": "type-graphic",
+      "title": "Grid Manifest — Swiss Constructivist",
+      "verdict": "pass",
+      "fit": 5.2,
+      "visual": 8.1,
+      "mean": 6.65,
+      "facts_issues": [],
+      "fit_reason": "最明确写出 One coordinator, 14 built-in roles、Evidence-first、Honest fallback、Visual research canvas，文案在 README／brand-kit 口径内可核验，字体有力有秩序；但只是排版海报，完全没画出这些能力，构成主义的强硬冷峻不特别照顾入门者，并带 TYPE STUDY 04 / 04。",
+      "visual_reason": "瑞士网格、巨型 grotesque 与反白蓝块最有力量与记忆点；但蓝块文案密、行距紧，白圆空，底部卖点字仅 8–9px@920 等于失效。"
+    },
+    {
+      "num": "17",
+      "family": "surreal-material",
+      "title": "Prism Study / 玻璃棱镜",
+      "verdict": "pass",
+      "fit": 2.0,
+      "visual": 7.3,
+      "mean": 4.65,
+      "facts_issues": [],
+      "fit_reason": "玻璃与棱镜质感精美、冷蓝统一；棱镜至多抽象为多视角，画面没有研究证据、研究者、软件或多角色线索，读成光学硬件／设计工作室概念稿，Evidence-first 只是贴标。",
+      "visual_reason": "玻璃棱镜材质与倒影细腻、冷蓝统一；但晶体是通用 AI 素材，logo 偏小，研究关联靠文案硬挂，标语字重偏细。"
+    },
+    {
+      "num": "18",
+      "family": "surreal-material",
+      "title": "Paper Ridge / 纸雕山脊",
+      "verdict": "warn",
+      "fit": 2.2,
+      "visual": 7.8,
+      "mean": 5.0,
+      "facts_issues": [
+        "Logo 右弧上段被重绘成近纸色的浅灰（实测约 RGB 189,200,205）并与纸纹相融；920px 宽预览下右半环若隐若现，观感接近缺半边/掉色。需恢复官方浅蓝右弧的对比。"
+      ],
+      "fit_reason": "纸雕山脉温暖、手工感强，标语正确；纸页成山仍是纯风景隐喻，无研究活动或产品能力，容易归入文创、出版或地理品牌。",
+      "visual_reason": "纸雕山脊层次、纸纹、暖金与夜蓝高级，构图清爽；但字标底部有白色缺口，放大像受损，logo 重绘变形，细线断弱。"
+    },
+    {
+      "num": "19",
+      "family": "surreal-material",
+      "title": "Star Trails / 星轨与光绘",
+      "verdict": "pass",
+      "fit": 2.5,
+      "visual": 8.0,
+      "mean": 5.25,
+      "facts_issues": [],
+      "fit_reason": "星轨和通向峰顶的蓝色光轨有探索叙事与冲击力；但这是天文／登山式英雄旅程，不是证据推理或迭代科研流程，光路还暗示单向登顶，缺产品与多智能体信息。",
+      "visual_reason": "星轨、雪峰与钴蓝光路电影感强，字标醒目；但光路太亮略抢，偏震撼风光而非品牌格调，细体标语可读余量一般。"
+    },
+    {
+      "num": "20",
+      "family": "surreal-material",
+      "title": "Night Lake / 水粉夜湖",
+      "verdict": "pass",
+      "fit": 2.2,
+      "visual": 8.1,
+      "mean": 5.15,
+      "facts_issues": [],
+      "fit_reason": "水粉山湖与星座有艺术气质，暖纸平衡了冷蓝，Evidence-first 正确；除星点外没有研究、画布、agent、DSH 线索，更像图书封面或艺术版画。",
+      "visual_reason": "水彩夜色山湖与金色星座，暖纸到靛蓝的过渡有艺术出版物气质，版式舒服；但 logo 手绘轮廓歪，标语体量偏小，与 04/11 同类气质。"
+    }
+  ],
+  "factsTop": [
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "06",
+    "07",
+    "08",
+    "10",
+    "11",
+    "13",
+    "14",
+    "15",
+    "16",
+    "17",
+    "19",
+    "20"
+  ],
+  "fitTop": [
+    "06",
+    "05",
+    "08",
+    "16",
+    "13"
+  ],
+  "visualTop": [
+    "09",
+    "13",
+    "14",
+    "10",
+    "11"
+  ]
+}

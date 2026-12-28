@@ -1,0 +1,475 @@
+{
+  "family": "02-moonlit-ink-peaks",
+  "family_title": "月夜墨岭 · Moonlit Ink Peaks — 配色变体 a/b/c",
+  "tree": "tree-d774f9df82eb9304",
+  "task": "var-02",
+  "date": "2026-12-17",
+  "dir": "deliverables/readme-hero/variants/02-moonlit-ink-peaks",
+  "base_candidate": {
+    "num": "02",
+    "title": "月夜墨岭 · Moonlit Ink Peaks",
+    "file": "deliverables/readme-hero/candidates/night-landscape/02-moonlit-ink-peaks.png",
+    "abs_path": "E:\\Documents\\08-AI研究\\2-产品线\\智能体开发\\Werden-Science\\deliverables\\readme-hero\\candidates\\night-landscape\\02-moonlit-ink-peaks.png",
+    "review": {
+      "facts": "pass",
+      "fit": 3.0,
+      "visual": 8.0,
+      "mean": 5.5
+    },
+    "kept": "右上满月、右下墨峰流雾、左侧留白中的古典衬线字标 + 斜体标语、OPEN SOURCE · MIT 小标签",
+    "fixed": "字标加大至 ~132px、标语加大至 ~36px 并提高亮度/对比（920px 宽更清楚）；a/c 改用官方蓝渐变 logo；a 去暖、b 收紧暖色面积（9.2%）、c 青绿山水配色。"
+  },
+  "canvas": "1440x900",
+  "format": "PNG, RGB, sRGB, 16:10; each under 2 MiB",
+  "model": "beichenapi/gpt-image-2.6-flare",
+  "method": "每张均为 magpie tool generate_image 一次性生成完整画面（含品牌 logo、Werden Science 字标、逐字标语与 OPEN SOURCE · MIT 小标签）；reference_images = #02 基准原图 + 官方 brand-kit logo-1024.png；--quality high --resolution 2K --size 16:10；输出 2048×1280 后仅用 Pillow LANCZOS 缩到 1440×900。没有 HTML/CSS 后贴文字或 logo，也没有后处理改色/换字。",
+  "generation_evidence": {
+    "total_generate_image_calls": 4,
+    "per_variant": {
+      "a": 1,
+      "b": 2,
+      "c": 1
+    },
+    "attempts": [
+      {
+        "variant": "a",
+        "attempt": 1,
+        "raw": "raw/a-ink-silver-2048.png",
+        "status": "final"
+      },
+      {
+        "variant": "b",
+        "attempt": 1,
+        "raw": "raw/b-moonlight-champagne-v1-superseded-2048.png",
+        "status": "superseded",
+        "reason": "金色暖雾面积过大：暖像素实测 23.6%，超出 ≤10–15% 辅色预算；文字与 logo 本身正确。"
+      },
+      {
+        "variant": "b",
+        "attempt": 2,
+        "raw": "raw/b-moonlight-champagne-v2-2048.png",
+        "status": "final",
+        "reason": "收紧暖色：雾/云改回冷蓝灰，仅满月、文字/logo 与一线水光为香槟暖色；暖像素实测 9.2%。"
+      },
+      {
+        "variant": "c",
+        "attempt": 1,
+        "raw": "raw/c-celadon-ink-2048.png",
+        "status": "final"
+      }
+    ],
+    "cli_note": "magpie 的 --reference_images 是 list 参数，需重复 flag 两次：--reference_images <base> --reference_images <logo-1024.png>（单 flag 跟两个值会被 CLI 拒绝且不调用生成；不计入 generating calls）。",
+    "logs": {
+      "a": "raw/a-ink-silver.gen.log",
+      "b_v2": "raw/b-moonlight-champagne-v2.gen.log",
+      "c": "raw/c-celadon-ink.gen.log"
+    },
+    "all_raw_are_2048x1280": true,
+    "downscale": "Pillow Image.resize((1440, 900), Image.LANCZOS), save PNG optimize=True compress_level=9 (raw/tools/finalize.py)"
+  },
+  "reference_assets": {
+    "base": "E:\\Documents\\08-AI研究\\2-产品线\\智能体开发\\Werden-Science\\deliverables\\readme-hero\\candidates\\night-landscape\\02-moonlit-ink-peaks.png",
+    "logo": "E:\\Documents\\08-AI研究\\2-产品线\\智能体开发\\Werden-Science\\deliverables\\readme-hero\\brand-kit\\logo-1024.png",
+    "logo_note": "三张都传同一张官方 logo-1024.png 作为参考。a、c 直接沿用官方蓝渐变；b 为统一暖色香槟体系，将同一官方轮廓重绘为暖象牙—浅香槟单色。"
+  },
+  "palette_measurement": {
+    "heuristic": "warm_pixel_ratio = share of final 1440×900 pixels where R > B + 12 and R > G. A simple screening aid, not a colorimetric standard.",
+    "a": 0.0,
+    "b": 0.0918,
+    "c": 0.0058,
+    "b_superseded_v1": 0.236,
+    "note": "b 的暖色=香槟金/暖象牙（单一暖系）；c 的暖像素仅来自象牙文字；a 暖像素为 0，唯一饱和色为官方蓝渐变 logo。"
+  },
+  "verification_summary": "全部 3 张：1440×900 RGB PNG，1,456,370 / 1,406,526 / 1,649,289 bytes（1.389 / 1.341 / 1.573 MiB，均 <2 MiB）。每张均做 read_image 全图 + 最终 1440 原生放大 crop 逐字目检，并用 magpie tool analyze_image 对最终 1440 图全文转录：'Werden Science'、'Your open-source multi-agent research lab inside DeepSeek Harness.'（两行，连字符与句末句点正确）、'OPEN SOURCE · MIT' 全部逐字正确，无任何额外文字/数字/水印/乱码；logo 开口轨道环 + 上冲笔尖完整，无底板。920×575 预览中字标与标语均清楚可读。三张构图均保留 #02 右上满月、右下墨峰流雾、左侧衬线字标 + 斜体标语。",
+  "known_issues": [
+    "Logo 是模型依据官方 brand-kit logo-1024.png 参考在整图内重绘（非矢量粘贴）；轨道环/笔尖轮廓与官方一致但微观曲线为生成式近似，非像素级一致——这是『图像模型一次性生成完整画面』约束的固有边界。",
+    "文字同样为生成式渲染（Georgia 风格衬线近似），非真实字体文件排版；三张之间字号/字距有细微差异，但逐字核对正确且 920px 可读。",
+    "b 的 logo 使用香槟象牙色而非官方蓝渐变，以服从『logo 也要从同一色板推导』；若必须保留蓝渐变 logo，可改用 a 或 c 的 logo 处理。b 的品牌深墨蓝仍为主色场。",
+    "warm_pixel_ratio 是简单阈值统计（见 palette_measurement），只用于确认 b 的暖色占比从 v1 的 23.6% 收紧到 9.2%；不是严格色彩科学测量。",
+    "c 的整体色温为冷青绿（teal/celadon），与基准 #02 的靛蓝相比偏绿；月亮带淡青瓷晕而非纯银白。"
+  ],
+  "items": [
+    {
+      "id": "a",
+      "letter": "A",
+      "file": "a-ink-silver.png",
+      "slug": "ink-silver",
+      "title": "Ink & Silver · 墨银月夜",
+      "palette_name": "Ink & Silver",
+      "palette": "Ink & Silver — 深墨蓝 #06172B / 午夜蓝 #0B223C / 板岩蓝 #1D3B58 / 钢青 #5C7E9C / 月银 #DCE7F2 / 银白 #F4F8FC ＋ 官方蓝渐变 logo（#A8DCFF→#1565EA，唯一饱和点缀）",
+      "palette_table": [
+        {
+          "name": "Deep Ink 深墨蓝",
+          "hex": "#06172B",
+          "role": "夜空主色场",
+          "kind": "primary"
+        },
+        {
+          "name": "Midnight Navy 午夜蓝",
+          "hex": "#0B223C",
+          "role": "夜空渐变 / 云影",
+          "kind": "primary"
+        },
+        {
+          "name": "Slate Blue 板岩蓝",
+          "hex": "#1D3B58",
+          "role": "远山 / 雾影",
+          "kind": "primary"
+        },
+        {
+          "name": "Steel Blue 钢青",
+          "hex": "#5C7E9C",
+          "role": "山脊与雾的中间调",
+          "kind": "primary"
+        },
+        {
+          "name": "Moon Silver 月银",
+          "hex": "#DCE7F2",
+          "role": "满月 / 雾光 / 斜体标语",
+          "kind": "light"
+        },
+        {
+          "name": "Silver White 银白",
+          "hex": "#F4F8FC",
+          "role": "字标 / 月光高光",
+          "kind": "light"
+        },
+        {
+          "name": "Official brand-blue gradient",
+          "hex": "#A8DCFF → #1565EA",
+          "role": "官方蓝渐变 logo（唯一饱和品牌点缀，<5% 面积）",
+          "kind": "brand accent"
+        }
+      ],
+      "palette_budget": "纯冷色单色调，无任何暖色；唯一辅色是官方蓝渐变 logo（小面积品牌锚点）。",
+      "direction": "把原图暖象牙字与金色细节全部调冷为银白/月白，深墨蓝上的纯冷单色调，官方蓝渐变 logo 作为唯一品牌点缀。",
+      "concept": "深墨蓝夜空与银白满月、流雾之间，银白古典衬线字标与官方蓝渐变 logo 清冷对读。",
+      "style": "冷银单色调 · 深墨蓝 / 月银 / 银白；古典衬线字标 + 斜体标语 + 发丝银线；官方蓝渐变 logo",
+      "prompt_file": "raw/prompts/a-ink-silver.txt",
+      "raw_2048": "raw/a-ink-silver-2048.png",
+      "generation_attempts": 1,
+      "logo_check": "logo 为亮蓝渐变（浅蓝→深蓝），开口轨道环 + 中央上冲笔尖完整无缺；直接坐落夜空，无底板/方块；与 brand-kit logo-1024.png 轮廓一致（模型重绘，非矢量级像素一致）。",
+      "legibility_920": "920×575 预览：字标与两行斜体标语明显比 #02 更亮、更大、更锐，不需放大即可读清；小标签 OPEN SOURCE · MIT 亦清晰。",
+      "notes": "由 #02 原图一次 generate_image 重绘（base 原图 + 官方 logo-1024.png 为参考图），全程无 HTML/CSS 贴字或贴 logo；2048×1280 → Pillow LANCZOS → 1440×900。字标 ~132px、标语 ~36px 并提亮以修正 #02 在 920px 下偏细的问题；保留 OPEN SOURCE · MIT，无旧变体序号或任何额外小字。原图暖金地平线改为冷银蓝雾光，全图无暖色（暖像素实测 0.0%）。Logo 保留官方品牌蓝渐变。已知边界：logo/文字由模型在画面内重绘，不是矢量级一致。",
+      "measured": {
+        "warm_pixel_ratio": 0.0,
+        "mean_rgb": [
+          48.0,
+          76.5,
+          110.2
+        ],
+        "bright_lum_gt_120_ratio": 0.1991
+      },
+      "abs_path": "E:\\Documents\\08-AI研究\\2-产品线\\智能体开发\\Werden-Science\\deliverables\\readme-hero\\variants\\02-moonlit-ink-peaks\\a-ink-silver.png",
+      "canvas": "1440x900",
+      "dimensions": {
+        "width": 1440,
+        "height": 900
+      },
+      "format": "PNG, RGB (sRGB), 16:10",
+      "model": "beichenapi/gpt-image-2.6-flare",
+      "fonts": "wordmark：古典衬线（Georgia 风格），中等字重，约 132 px @1440；tagline：同族衬线斜体，约 36 px，两行；小标签：大写宽字距古典衬线 + 发丝细线；全部由图像模型在画面内一次性渲染，非 HTML/CSS 后贴。",
+      "prompt": "Refine reference image 1 (the moonlit ink-wash README hero: a huge luminous full moon at the upper right, a single tall dark ink peak rising from flowing mist at the lower right, deep indigo night sky, a left-aligned classical serif text block) into a finished README hero banner. Keep the exact composition: the full moon stays at the upper right; the ink-wash mountain peak and drifting mist stay at the lower right; the whole left half stays open dark sky holding the typography; same text block positions and same two-line tagline break. No new objects: no birds, boats, buildings, people, seals or frame.\n\nRestyle the entire scene into an \"Ink & Silver\" theme: a pure, cold, monochromatic palette on deep ink blue. Every colour must come from this cold palette only: deep ink blue #06172B, midnight navy #0B223C, slate blue #1D3B58, steel blue #5C7E9C, pale moon-silver #DCE7F2, silver-white #F4F8FC. Remove ALL warm tones: no gold, no amber, no ivory, no cream, no yellow anywhere. The faint glow at the mountain's base and on the horizon becomes cool silver-blue mist, not gold. The full moon is icy silver-white with a soft moon-silver halo. The mist and fog are pale silver-blue. The mountain is deep ink blue-black.\n\nReference image 2 is the official Werden Science logo, a bright blue-gradient emblem: a thick open circular orbit ring with a gap at the upper left and a small gap at the upper right, and a tall tapered vertical nib rising from its centre through the ring. Copy ONLY this emblem, at its original square 1:1 proportions, about 108 px wide on a 1440-wide canvas, in the upper-left area above the wordmark, left-aligned with the text block. Render it in its luminous official brand-blue gradient (#A8DCFF to #1565EA) with a soft ice-blue outer glow, so it reads as the single saturated brand accent on the dark ink sky. Do NOT include the square swatch, plate or any background behind it; the emblem sits directly on the night sky. Do not redesign, rotate, crop or distort its shape.\n\nSet a left-aligned typography block in the dark left sky, its left edge at about x=100 px on a 1440-wide canvas, starting near y=76 px. All typography is crisp, bright, cold silver-white for high legibility when the image is viewed 920 px wide:\n1. At the top, a tiny uppercase, wide-letter-spaced serif line in pale ice-silver (#B9D3EA), preceded by a short thin silver-blue rule: OPEN SOURCE · MIT\n2. Below it, the official blue-gradient logo emblem described above.\n3. Below the emblem, the wordmark \"Werden Science\" in an elegant classical serif (Georgia-like), medium weight for presence, about 132 px font size, pure silver-white (#F4F8FC) with a very subtle icy-blue halo. The wordmark must be clearly readable at 920 px wide.\n4. Beneath the wordmark, a thin pale silver-blue horizontal hairline rule (#8FB6D4), about 1.5 px thick, spanning roughly the width of the wordmark.\n5. Below the rule, the tagline in the same classical serif, italic, about 36 px font size, bright pale silver (#DCE9F5), set on exactly these two lines:\nYour open-source multi-agent research lab\ninside DeepSeek Harness.\nUse exactly this spelling, capitalisation, hyphenation and final period.\n\nKeep the whole text block inside the left part of the image; it must not overlap or cover the full moon or the mountain peak. All text is part of the same painted image, crisp and exact. Spell \"Werden Science\" exactly: W-e-r-d-e-n, never \"World Science\". The tagline must read exactly \"Your open-source multi-agent research lab inside DeepSeek Harness.\" Do not add, omit or change a single character. Do not add any other text, numbers, version labels, variant letters, badges, watermarks, signatures, calligraphy, Chinese characters or red seals. The only visible text is the wordmark, the two-line tagline, and the small label \"OPEN SOURCE · MIT\". Wide 16:10 panoramic composition.",
+      "reference_images": [
+        "E:\\Documents\\08-AI研究\\2-产品线\\智能体开发\\Werden-Science\\deliverables\\readme-hero\\candidates\\night-landscape\\02-moonlit-ink-peaks.png",
+        "E:\\Documents\\08-AI研究\\2-产品线\\智能体开发\\Werden-Science\\deliverables\\readme-hero\\brand-kit\\logo-1024.png"
+      ],
+      "generation_mode": "one-shot magpie tool generate_image (image-to-image refinement from #02 base + official logo-1024.png reference); logo + wordmark + tagline + label all rendered inside the same image; no HTML/CSS text overlay",
+      "bytes": 1456370,
+      "raw_bytes": 3065842,
+      "sha256": "ff712cfb2d43fdd18bdfd52ff67fc779856362584339524c083379cf27e2e6e2",
+      "raw_sha256": "cecbbc9ba2dc9466cbd8244630b6ce0f187e6f9a0ecec568b3255b8273457cb4",
+      "in_image_text": {
+        "wordmark": "Werden Science",
+        "tagline": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "tagline_lines": [
+          "Your open-source multi-agent research lab",
+          "inside DeepSeek Harness."
+        ],
+        "aux_label": "OPEN SOURCE · MIT"
+      },
+      "ocr": {
+        "method": "magpie tool analyze_image on the final 1440x900 PNG (full-frame transcription + stray-text check + legibility + logo check)",
+        "transcript": "OPEN SOURCE · MIT\nWerden Science\nYour open-source multi-agent research lab\ninside DeepSeek Harness.",
+        "wordmark_exact": true,
+        "tagline_exact": true,
+        "label_exact": true,
+        "extra_text": "none (no variant number, watermark, signature, seal, garbled characters)",
+        "legible": true,
+        "summary": "magpie analyze_image（最终 1440×900 图）：wordmark 'Werden Science'；tagline 两行 'Your open-source multi-agent research lab' / 'inside DeepSeek Harness.'；小标 'OPEN SOURCE · MIT'；无其他文字/数字/水印/乱码；字迹干净清晰可读。",
+        "log_file": "inspect/a-ink-silver.ocr.txt"
+      },
+      "raw_analysis_log": "raw/a-ink-silver.analyze.txt",
+      "qa_crops": {
+        "preview_920": "inspect/a-ink-silver-920.png",
+        "textblock": "inspect/a-ink-silver-textblock-crop.png",
+        "logo": "inspect/a-ink-silver-logo-crop.png",
+        "wordmark": "inspect/a-ink-silver-wordmark-crop.png",
+        "tagline": "inspect/a-ink-silver-tagline-crop.png"
+      }
+    },
+    {
+      "id": "b",
+      "letter": "B",
+      "file": "b-moonlight-champagne.png",
+      "slug": "moonlight-champagne",
+      "title": "Moonlight Champagne · 月下香槟",
+      "palette_name": "Moonlight Champagne",
+      "palette": "Moonlight Champagne — 深靛蓝 #071226 / #0B1B33 / #162A4A · 冷蓝灰雾 #5B7290 / #A9B8CB ＋ 香槟金 #C9A66B / 浅香槟 #E5C88E / 暖象牙 #F6ECD8 / 月乳 #FFF4DD（暖色实测 9.2%）",
+      "palette_table": [
+        {
+          "name": "Deep Indigo 深靛蓝",
+          "hex": "#071226",
+          "role": "夜空主色场",
+          "kind": "primary"
+        },
+        {
+          "name": "Midnight Indigo 午夜深靛",
+          "hex": "#0B1B33",
+          "role": "夜空渐变 / 山体阴影",
+          "kind": "primary"
+        },
+        {
+          "name": "Rich Indigo 浓靛",
+          "hex": "#162A4A",
+          "role": "云与远山中间调",
+          "kind": "primary"
+        },
+        {
+          "name": "Cool Slate Blue 冷板岩蓝",
+          "hex": "#5B7290",
+          "role": "流雾 / 云层（保持冷蓝灰）",
+          "kind": "primary"
+        },
+        {
+          "name": "Pale Blue-Grey 浅蓝灰",
+          "hex": "#A9B8CB",
+          "role": "雾的高光（冷）",
+          "kind": "primary"
+        },
+        {
+          "name": "Muted Champagne 香槟金",
+          "hex": "#C9A66B",
+          "role": "小标签 / 发丝细线 / 水面微光（细线级）",
+          "kind": "accent"
+        },
+        {
+          "name": "Pale Champagne 浅香槟",
+          "hex": "#E5C88E",
+          "role": "暖象牙 logo 渐变 / 月晕",
+          "kind": "accent"
+        },
+        {
+          "name": "Warm Ivory 暖象牙",
+          "hex": "#F6ECD8",
+          "role": "字标 / 标语 / 暖色文字",
+          "kind": "light accent"
+        },
+        {
+          "name": "Moon Cream 月乳",
+          "hex": "#FFF4DD",
+          "role": "满月月面与紧月晕",
+          "kind": "light accent"
+        }
+      ],
+      "palette_budget": "深靛蓝/冷蓝灰 >90%；唯一暖辅色香槟金—暖象牙体系实测暖像素 9.2%（预算 ≤10–15%）；雾/云为冷蓝灰，金只用于发丝细线、小标签、月晕与水面一线微光。",
+      "direction": "深靛蓝夜空 + 香槟金/暖象牙：把字色暖、月光暖与 logo 暖统一为同一香槟色温，金降为发丝细线；冷蓝灰雾保持沉静，暖色实测 9.2%。",
+      "concept": "深靛蓝与冷蓝灰流雾间，一轮暖香槟月、暖象牙衬线字与一线微金水光彼此同温。",
+      "style": "冷夜暖月 · 深靛蓝 + 香槟金/暖象牙；古典衬线暖象牙字标 + 斜体标语 + 发丝香槟线；暖象牙单色 logo（由同一色板推导）",
+      "prompt_file": "raw/prompts/b-moonlight-champagne-v2.txt",
+      "raw_2048": "raw/b-moonlight-champagne-v2-2048.png",
+      "generation_attempts": 2,
+      "logo_check": "暖象牙—浅香槟渐变单色 logo：开口轨道环（左右上方两处开口）+ 中央上冲笔尖完整；无底板/方块；由同一香槟色板推导，不取蓝色。轮廓与官方 logo 参考一致（模型重绘）。",
+      "legibility_920": "920×575 预览：暖象牙字标与斜体标语在深靛蓝上对比很强，清晰可读；小标签香槟金亦清楚。",
+      "notes": "由 #02 原图一次 generate_image 重绘（base 原图 + 官方 logo-1024.png 为参考图），无 HTML/CSS 贴字。此文件为第 2 次尝试（v2，采用）：第 1 次（raw/b-moonlight-champagne-v1-superseded-2048.png）暖雾铺得过大，暖像素实测 23.6% 超出 ≤10–15% 预算，故改用 v2 —— 雾/云收回冷蓝灰，香槟暖光只留满月、文字/logo 与一线水光，暖像素 9.2%。字标 ~132px、标语 ~36px 并提亮。保留 OPEN SOURCE · MIT，无变体序号/额外小字。Logo 为暖色主题按同一色板重绘为香槟象牙色（非官方蓝渐变）；品牌深墨蓝 #071226/#0B1B33 仍是主色场，a/c 保留官方蓝渐变 logo。",
+      "measured": {
+        "warm_pixel_ratio": 0.0918,
+        "mean_rgb": [
+          52.4,
+          72.1,
+          95.6
+        ],
+        "bright_lum_gt_120_ratio": 0.1785,
+        "superseded_v1_warm_pixel_ratio": 0.236
+      },
+      "abs_path": "E:\\Documents\\08-AI研究\\2-产品线\\智能体开发\\Werden-Science\\deliverables\\readme-hero\\variants\\02-moonlit-ink-peaks\\b-moonlight-champagne.png",
+      "canvas": "1440x900",
+      "dimensions": {
+        "width": 1440,
+        "height": 900
+      },
+      "format": "PNG, RGB (sRGB), 16:10",
+      "model": "beichenapi/gpt-image-2.6-flare",
+      "fonts": "wordmark：古典衬线（Georgia 风格），中等字重，约 132 px @1440；tagline：同族衬线斜体，约 36 px，两行；小标签：大写宽字距古典衬线 + 发丝细线；全部由图像模型在画面内一次性渲染，非 HTML/CSS 后贴。",
+      "prompt": "Refine reference image 1 (the moonlit ink-wash README hero: a huge luminous full moon at the upper right, a single tall dark ink peak rising from flowing mist at the lower right, deep indigo night sky, a left-aligned classical serif text block) into a finished README hero banner. Keep the exact composition: the full moon stays at the upper right; the ink-wash mountain peak and drifting mist stay at the lower right; the whole left half stays open dark sky holding the typography; same text block positions and same two-line tagline break. No new objects: no birds, boats, buildings, people, seals or frame.\n\nRestyle the scene into a restrained \"Moonlight Champagne\" theme. The picture is DOMINANTLY deep indigo and cool blue (at least 85 percent of its area): deep indigo #071226, midnight blue #0B1B33, rich indigo #162A4A, cool slate-blue #5B7290, pale blue-grey #A9B8CB. A single warm accent family — champagne gold and warm ivory — is strictly limited to about 12 to 15 percent of the picture: the full moon disc with a TIGHT warm halo, the typography, the small label with its hairline rule, and one very thin champagne glimmer along the low horizon waterline. Everything else stays cool: the drifting clouds, the broad fog banks and the mist are cool slate-blue and pale blue-grey, NOT beige, NOT cream, NOT gold. Do not wash the mist or clouds in champagne; no golden fog banks. The ink mountain is deep indigo.\n\nOnly these warm colours are allowed: muted champagne gold #C9A66B, pale champagne #E5C88E, warm ivory #F6ECD8, moon-cream #FFF4DD — all within one coherent champagne-to-ivory temperature. The full moon is a luminous warm cream-champagne moon with a tight champagne halo, glowing against the cool indigo sky. Warm light must remain a precious, restrained accent: no thick gold bars, no gold frames, no gold ornaments, no sparkles, no gold particles, no gold-tinted clouds.\n\nReference image 2 is the official Werden Science logo, a bright blue-gradient emblem: a thick open circular orbit ring with a gap at the upper left and a small gap at the upper right, and a tall tapered vertical nib rising from its centre through the ring. Copy ONLY the emblem's exact silhouette, at its original square 1:1 proportions, about 108 px wide on a 1440-wide canvas, in the upper-left area above the wordmark, left-aligned with the text block. For this warm theme, render the emblem as a luminous warm ivory-to-pale-champagne monochrome mark (#F6E7C8 to #E5C88E) with a very soft champagne halo, so it belongs to the same warm accent family; do not render it blue. Do NOT include the square swatch, plate or any background behind it; the emblem sits directly on the night sky. Do not redesign, rotate, crop or distort its shape.\n\nSet a left-aligned typography block in the dark left sky, its left edge at about x=100 px on a 1440-wide canvas, starting near y=76 px. All typography is crisp, warm and very bright for high legibility when the image is viewed 920 px wide:\n1. At the top, a tiny uppercase, wide-letter-spaced serif line in muted champagne (#D8B77D), preceded by a short thin champagne rule: OPEN SOURCE · MIT\n2. Below it, the warm ivory-champagne logo emblem described above.\n3. Below the emblem, the wordmark \"Werden Science\" in an elegant classical serif (Georgia-like), medium weight for presence, about 132 px font size, warm ivory (#F8EEDB) with a very subtle champagne halo. The wordmark must be clearly readable at 920 px wide.\n4. Beneath the wordmark, one very thin champagne-gold horizontal hairline rule (#D9B97F), about 1.5 px thick, spanning roughly the width of the wordmark.\n5. Below the rule, the tagline in the same classical serif, italic, about 36 px font size, bright warm ivory (#F1E3C9), set on exactly these two lines:\nYour open-source multi-agent research lab\ninside DeepSeek Harness.\nUse exactly this spelling, capitalisation, hyphenation and final period.\n\nKeep the whole text block inside the left part of the image; it must not overlap or cover the full moon or the mountain peak. All text is part of the same painted image, crisp and exact. Spell \"Werden Science\" exactly: W-e-r-d-e-n, never \"World Science\". The tagline must read exactly \"Your open-source multi-agent research lab inside DeepSeek Harness.\" Do not add, omit or change a single character. Do not add any other text, numbers, version labels, variant letters, badges, watermarks, signatures, calligraphy, Chinese characters or red seals. The only visible text is the wordmark, the two-line tagline, and the small label \"OPEN SOURCE · MIT\". Wide 16:10 panoramic composition.",
+      "reference_images": [
+        "E:\\Documents\\08-AI研究\\2-产品线\\智能体开发\\Werden-Science\\deliverables\\readme-hero\\candidates\\night-landscape\\02-moonlit-ink-peaks.png",
+        "E:\\Documents\\08-AI研究\\2-产品线\\智能体开发\\Werden-Science\\deliverables\\readme-hero\\brand-kit\\logo-1024.png"
+      ],
+      "generation_mode": "one-shot magpie tool generate_image (image-to-image refinement from #02 base + official logo-1024.png reference); logo + wordmark + tagline + label all rendered inside the same image; no HTML/CSS text overlay",
+      "bytes": 1406526,
+      "raw_bytes": 2986066,
+      "sha256": "d267074a36e56fdea2e5335fe52e8ae3f39e80397721eff3e18f326cc9629113",
+      "raw_sha256": "43bd8a5dfc675bd99fd3bde72a7e6dcdd4ae235cda91faa9aa1bac980ed84357",
+      "in_image_text": {
+        "wordmark": "Werden Science",
+        "tagline": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "tagline_lines": [
+          "Your open-source multi-agent research lab",
+          "inside DeepSeek Harness."
+        ],
+        "aux_label": "OPEN SOURCE · MIT"
+      },
+      "ocr": {
+        "method": "magpie tool analyze_image on the final 1440x900 PNG (full-frame transcription + stray-text check + legibility + logo check)",
+        "transcript": "OPEN SOURCE · MIT\nWerden Science\nYour open-source multi-agent research lab\ninside DeepSeek Harness.",
+        "wordmark_exact": true,
+        "tagline_exact": true,
+        "label_exact": true,
+        "extra_text": "none (no variant number, watermark, signature, seal, garbled characters)",
+        "legible": true,
+        "summary": "magpie analyze_image（最终 1440×900 图）：wordmark 'Werden Science'；tagline 两行 'Your open-source multi-agent research lab' / 'inside DeepSeek Harness.'（句点保留）；小标 'OPEN SOURCE · MIT'（中点正确）；无其他文字/数字/水印/乱码；字迹干净清晰可读。",
+        "log_file": "inspect/b-moonlight-champagne.ocr.txt"
+      },
+      "raw_analysis_log": "raw/b-moonlight-champagne-v2.analyze.txt",
+      "qa_crops": {
+        "preview_920": "inspect/b-moonlight-champagne-920.png",
+        "textblock": "inspect/b-moonlight-champagne-textblock-crop.png",
+        "logo": "inspect/b-moonlight-champagne-logo-crop.png",
+        "wordmark": "inspect/b-moonlight-champagne-wordmark-crop.png",
+        "tagline": "inspect/b-moonlight-champagne-tagline-crop.png"
+      }
+    },
+    {
+      "id": "c",
+      "letter": "C",
+      "file": "c-celadon-ink.png",
+      "slug": "celadon-ink",
+      "title": "Celadon Ink · 青瓷墨岭",
+      "palette_name": "Celadon Ink",
+      "palette": "Celadon Ink — 深蓝绿墨 #062024 / #0B2B2C / 石青 #123C40 / 矿青 #2F6562 / 青瓷 #A7CEC2 / #CBE3D9 / 月白 #F0F7F2 / 暖象牙 #F4EBD9 ＋ 官方蓝渐变 logo（#A8DCFF→#1565EA）",
+      "palette_table": [
+        {
+          "name": "Deep Teal Ink 深蓝绿墨",
+          "hex": "#062024",
+          "role": "夜空主色场",
+          "kind": "primary"
+        },
+        {
+          "name": "Dark Blue-Green 暗蓝绿",
+          "hex": "#0B2B2C",
+          "role": "夜空 / 山体阴影",
+          "kind": "primary"
+        },
+        {
+          "name": "Azurite 石青",
+          "hex": "#123C40",
+          "role": "云与山体中间调",
+          "kind": "primary"
+        },
+        {
+          "name": "Mineral Teal 矿青",
+          "hex": "#2F6562",
+          "role": "山脊 / 远山",
+          "kind": "primary"
+        },
+        {
+          "name": "Pale Celadon 青瓷",
+          "hex": "#A7CEC2",
+          "role": "流雾 / 月光雾晕",
+          "kind": "primary"
+        },
+        {
+          "name": "Mist Celadon 雾青瓷",
+          "hex": "#CBE3D9",
+          "role": "雾的高光 / 水面",
+          "kind": "light"
+        },
+        {
+          "name": "Moon White 月白",
+          "hex": "#F0F7F2",
+          "role": "满月 / 斜体标语",
+          "kind": "light"
+        },
+        {
+          "name": "Warm Ivory 暖象牙",
+          "hex": "#F4EBD9",
+          "role": "字标 / 发丝线（仅文字，≤10%）",
+          "kind": "accent light"
+        },
+        {
+          "name": "Official brand-blue gradient",
+          "hex": "#A8DCFF → #1565EA",
+          "role": "官方蓝渐变 logo（品牌锚点，<5% 面积）",
+          "kind": "brand accent"
+        }
+      ],
+      "palette_budget": "冷蓝绿单色体系（深蓝绿墨 + 青瓷 + 月白）；唯一暖辅色象牙仅用于文字（暖像素实测 0.6%）；官方蓝渐变 logo 为冷色邻近的品牌锚点。",
+      "direction": "深蓝绿（青瓷/青绿山水）墨峦 + 青瓷色流雾 + 月白与象牙衬线字；官方蓝渐变 logo 作冷色系品牌锚点，古意青绿但不乏品牌识别。",
+      "concept": "深蓝绿墨岭流出青瓷流雾，月白满月与暖象牙衬线、官方蓝渐变 logo 写成一帧青绿山水的夜。",
+      "style": "青绿山水夜色 · 深蓝绿墨 / 青瓷 / 月白 / 暖象牙；古典衬线象牙字标 + 斜体月白标语 + 发丝象牙线；官方蓝渐变 logo",
+      "prompt_file": "raw/prompts/c-celadon-ink.txt",
+      "raw_2048": "raw/c-celadon-ink-2048.png",
+      "generation_attempts": 1,
+      "logo_check": "官方亮蓝渐变 logo（浅天蓝→深蔚蓝），上方开口轨道环 + 中央上冲笔尖完整无缺、无断裂或变形；带柔和月白/青瓷外晕，直接坐落夜空。轮廓与 logo-1024.png 一致（模型重绘）。",
+      "legibility_920": "920×575 预览：暖象牙字标与月白斜体标语在深蓝绿夜空上清晰可读；青瓷小标签亦可辨。",
+      "notes": "由 #02 原图一次 generate_image 重绘（base 原图 + 官方 logo-1024.png 为参考图），无 HTML/CSS 贴字。字标 ~132px、标语 ~36px 并提亮以修正 #02 在 920px 下偏细的问题。青绿山水方向：深蓝绿墨峦/云/雾 + 青瓷色；无金无橙无霓虹青；象牙只用于文字；保留官方蓝渐变 logo 作品牌锚点；保留 OPEN SOURCE · MIT，无变体序号/额外小字。已知边界：logo/文字由模型重绘，非矢量级一致。",
+      "measured": {
+        "warm_pixel_ratio": 0.0058,
+        "mean_rgb": [
+          51.6,
+          101.6,
+          104.9
+        ],
+        "bright_lum_gt_120_ratio": 0.2947
+      },
+      "abs_path": "E:\\Documents\\08-AI研究\\2-产品线\\智能体开发\\Werden-Science\\deliverables\\readme-hero\\variants\\02-moonlit-ink-peaks\\c-celadon-ink.png",
+      "canvas": "1440x900",
+      "dimensions": {
+        "width": 1440,
+        "height": 900
+      },
+      "format": "PNG, RGB (sRGB), 16:10",
+      "model": "beichenapi/gpt-image-2.6-flare",
+      "fonts": "wordmark：古典衬线（Georgia 风格），中等字重，约 132 px @1440；tagline：同族衬线斜体，约 36 px，两行；小标签：大写宽字距古典衬线 + 发丝细线；全部由图像模型在画面内一次性渲染，非 HTML/CSS 后贴。",
+      "prompt": "Refine reference image 1 (the moonlit ink-wash README hero: a huge luminous full moon at the upper right, a single tall dark ink peak rising from flowing mist at the lower right, deep indigo night sky, a left-aligned classical serif text block) into a finished README hero banner. Keep the exact composition: the full moon stays at the upper right; the ink-wash mountain peak and drifting mist stay at the lower right; the whole left half stays open dark sky holding the typography; same text block positions and same two-line tagline break. No new objects: no birds, boats, buildings, people, seals or frame.\n\nRestyle the entire scene into a \"Celadon Ink\" theme: a traditional Chinese blue-green (qinglv) shanshui palette of deep blue-green ink, pale celadon mist, moon-white and ivory. Use ONLY this palette: deep teal ink #062024, dark blue-green #0B2B2C, azurite blue-green #123C40, muted mineral teal #2F6562, pale celadon #A7CEC2, mist celadon #CBE3D9, moon-white #F0F7F2, warm ivory #F4EBD9. The sky is a deep, calm blue-green ink field. The full moon is moon-white with a faint pale-celadon halo. The ink-wash mountains are deep blue-green ink with subtle azurite edges, and the flowing mist is pale celadon. No gold, no amber, no orange, no neon cyan, no purple. Warm ivory is only a restrained accent (about 10 percent or less) on the typography.\n\nReference image 2 is the official Werden Science logo, a bright blue-gradient emblem: a thick open circular orbit ring with a gap at the upper left and a small gap at the upper right, and a tall tapered vertical nib rising from its centre through the ring. Copy ONLY this emblem, at its original square 1:1 proportions, about 108 px wide on a 1440-wide canvas, in the upper-left area above the wordmark, left-aligned with the text block. Keep its official bright brand-blue gradient (#A8DCFF to #1565EA) with a very soft moon-white and pale-celadon outer glow, as the crisp brand anchor on the deep blue-green sky. Do NOT include the square swatch, plate or any background behind it; the emblem sits directly on the night sky. Do not redesign, rotate, crop or distort its shape.\n\nSet a left-aligned typography block in the dark left sky, its left edge at about x=100 px on a 1440-wide canvas, starting near y=76 px. All typography is crisp and bright for high legibility when the image is viewed 920 px wide:\n1. At the top, a tiny uppercase, wide-letter-spaced serif line in pale celadon (#B9D8CE), preceded by a short thin pale-celadon rule: OPEN SOURCE · MIT\n2. Below it, the official blue-gradient logo emblem described above.\n3. Below the emblem, the wordmark \"Werden Science\" in an elegant classical serif (Georgia-like), medium weight for presence, about 132 px font size, warm ivory (#F6EEDC) with a very subtle moon-white halo. The wordmark must be clearly readable at 920 px wide.\n4. Beneath the wordmark, a thin pale ivory-celadon horizontal hairline rule (#D6DCCB), about 1.5 px thick, spanning roughly the width of the wordmark.\n5. Below the rule, the tagline in the same classical serif, italic, about 36 px font size, moon-white (#E9F2EC), set on exactly these two lines:\nYour open-source multi-agent research lab\ninside DeepSeek Harness.\nUse exactly this spelling, capitalisation, hyphenation and final period.\n\nKeep the whole text block inside the left part of the image; it must not overlap or cover the full moon or the mountain peak. All text is part of the same painted image, crisp and exact. Spell \"Werden Science\" exactly: W-e-r-d-e-n, never \"World Science\". The tagline must read exactly \"Your open-source multi-agent research lab inside DeepSeek Harness.\" Do not add, omit or change a single character. Do not add any other text, numbers, version labels, variant letters, badges, watermarks, signatures, calligraphy, Chinese characters or red seals. The only visible text is the wordmark, the two-line tagline, and the small label \"OPEN SOURCE · MIT\". Wide 16:10 panoramic composition.",
+      "reference_images": [
+        "E:\\Documents\\08-AI研究\\2-产品线\\智能体开发\\Werden-Science\\deliverables\\readme-hero\\candidates\\night-landscape\\02-moonlit-ink-peaks.png",
+        "E:\\Documents\\08-AI研究\\2-产品线\\智能体开发\\Werden-Science\\deliverables\\readme-hero\\brand-kit\\logo-1024.png"
+      ],
+      "generation_mode": "one-shot magpie tool generate_image (image-to-image refinement from #02 base + official logo-1024.png reference); logo + wordmark + tagline + label all rendered inside the same image; no HTML/CSS text overlay",
+      "bytes": 1649289,
+      "raw_bytes": 3500858,
+      "sha256": "c2ba4cd42a6590c0c539e2f46d1bcda4df44e7e12f85be03425ab441384bc700",
+      "raw_sha256": "e102fdc5c2467ceaca5a93315a83fc8d06da29fd24323c95cf0b5fe044095c5a",
+      "in_image_text": {
+        "wordmark": "Werden Science",
+        "tagline": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "tagline_lines": [
+          "Your open-source multi-agent research lab",
+          "inside DeepSeek Harness."
+        ],
+        "aux_label": "OPEN SOURCE · MIT"
+      },
+      "ocr": {
+        "method": "magpie tool analyze_image on the final 1440x900 PNG (full-frame transcription + stray-text check + legibility + logo check)",
+        "transcript": "OPEN SOURCE · MIT\nWerden Science\nYour open-source multi-agent research lab\ninside DeepSeek Harness.",
+        "wordmark_exact": true,
+        "tagline_exact": true,
+        "label_exact": true,
+        "extra_text": "none (no variant number, watermark, signature, seal, garbled characters)",
+        "legible": true,
+        "summary": "magpie analyze_image（最终 1440×900 图）：wordmark 'Werden Science'；tagline 两行 'Your open-source multi-agent research lab' / 'inside DeepSeek Harness.'；小标 'OPEN SOURCE · MIT'；无其他文字/数字/水印/乱码；字迹干净清晰可读、无扭曲。",
+        "log_file": "inspect/c-celadon-ink.ocr.txt"
+      },
+      "raw_analysis_log": "raw/c-celadon-ink.analyze.txt",
+      "qa_crops": {
+        "preview_920": "inspect/c-celadon-ink-920.png",
+        "textblock": "inspect/c-celadon-ink-textblock-crop.png",
+        "logo": "inspect/c-celadon-ink-logo-crop.png",
+        "wordmark": "inspect/c-celadon-ink-wordmark-crop.png",
+        "tagline": "inspect/c-celadon-ink-tagline-crop.png"
+      }
+    }
+  ]
+}

@@ -1,0 +1,527 @@
+{
+  "family": "15-aureate",
+  "generated_at": "2026-12-17",
+  "base_candidate": {
+    "id": 15,
+    "family": "type-graphic",
+    "title": "Aureate — Black & Gold Engraving",
+    "file": "deliverables/readme-hero/candidates/type-graphic/03-aureate.png",
+    "manifest_entry": "deliverables/readme-hero/candidates/type-graphic/manifest.json",
+    "review": {
+      "facts": "pass",
+      "fit": 2.0,
+      "visual": 7.9,
+      "known_issues": [
+        "单行标语尾部压在右下金线纹理上",
+        "纯黑金 + 高饱和亮蓝 logo 的蓝金冲撞，配色不协调",
+        "黑金奢华气质背离开源低门槛",
+        "底部含旧序号小字 TYPE STUDY 03 / 04"
+      ]
+    }
+  },
+  "round_goal": "基于 #15 生成 3 张配色方向不同但各自协调的变体 a/b/c；保留巨大 Didone 字标（Werden 正体 + Science 斜体）、guilloche 椭圆雕刻纹样与证书式排版；修正标语压线与旧序号小字。",
+  "what_changed_from_base": [
+    "配色：a 午夜蓝黑 + 香槟金 + 暖象牙（logo 同色香槟金单色）；b 全蓝单色（深墨蓝底 + 钴蓝/冰蓝线稿 + 冷白字 + 官方蓝渐变 logo）；c 暖象牙纸 + 墨蓝字 + 古金细线 + 官方蓝渐变 logo。",
+    "标语：由原来压在纹上的单行改为两行，置于 hairline 下的干净负空间；右下 guilloche 上缘低于标语，所有文字与线稿完全分离；920px 下清晰可读。",
+    "旧序号：完全去掉 'TYPE STUDY 03 / 04'，仅保留真实小标签 OPEN SOURCE · MIT / EVIDENCE-FIRST · HONEST FALLBACK / VISUAL RESEARCH CANVAS。",
+    "其他：仍为图像模型一次性生成完整画面（官方 logo 作为参考图），无任何 HTML/CSS 后贴字或贴图。"
+  ],
+  "generation_summary": {
+    "tool": "magpie tool generate_image",
+    "model": "beichenapi/gpt-image-2.6-flare",
+    "quality": "high",
+    "resolution": "2K",
+    "size": "16:10",
+    "provider_output_px": [
+      2048,
+      1280
+    ],
+    "generate_image_calls_this_round": 3,
+    "per_variant_cap": 3,
+    "round_cap": 9,
+    "selection": "每张 1 次生成即通过 read_image + analyze_image 核对（无错字，无伪文字，无旧序号；logo 轮廓可辨），未丢弃任何尝试。",
+    "finalize": "LANCZOS 2048x1280 -> 1440x900, embed sRGB ICC 588 bytes, zopfli lossless recompress"
+  },
+  "verification_methods": {
+    "read_image": "inspected raw 2048x1280, final 1440x900 and 920x575 preview for each variant",
+    "magpie_analyze_image": "Transcribe every piece of text in this image exactly, line by line, preserving punctuation and capitalization. Do not add commentary.",
+    "logo_similarity": "manual visual comparison + normalised silhouette overlay vs brand-kit/logo-1024.png; the logo is always a reference-guided AI redraw, not vector-exact"
+  },
+  "known_limitations": [
+    "三张 logo 均为图像模型对官方 logo 的参考驱动近似重绘（轮廓掩膜 IoU 约 0.80–0.86，基线 #15 约 0.89），不是矢量级一致；细看有轻微边缘/比例差异，未重绘为其他符号。",
+    "a 的 logo 改为香槟金单色是配色方向的设计要求，不再是官方蓝渐变；b/c 保留官方蓝渐变。",
+    "证书 / guilloche 概念仍是品牌装饰主视觉，不是真实产品工作台；#15 的 fit 2.0（奢华气质与开源低门槛的错位）不能靠换色根治，c 的亮象牙 letterpress 方向相对更亲和。",
+    "底部辅助小标签在 920px 预览中偏小但可辨；规定的主字标与标语在 920px 下清晰可读。"
+  ],
+  "variants": [
+    {
+      "id": "a",
+      "slug": "midnight-champagne",
+      "file": "a-midnight-champagne.png",
+      "title": "Aureate Midnight — Midnight Navy & Champagne",
+      "direction": "a) Midnight Navy & Champagne",
+      "style": "午夜蓝黑底 + 香槟金 guilloche 雕刻线 + 暖象牙–香槟金箔 Didone 字标；官方 logo 改为同色系香槟金单色",
+      "concept": "#15 的证书雕刻构图保留，炭黑换成午夜蓝黑、亮蓝 logo 换成香槟金单色，香槟金线稿与暖象牙字标成为同一色系的重音。",
+      "palette": {
+        "direction": "Midnight Navy & Champagne",
+        "color_families": [
+          "Midnight Navy",
+          "Champagne Gold",
+          "Warm Ivory (neutral)"
+        ],
+        "swatches": [
+          {
+            "name": "Midnight Navy",
+            "hex": "#071226",
+            "role": "主背景（目标值）",
+            "observed_on_final": "#051426"
+          },
+          {
+            "name": "Midnight Navy Lift",
+            "hex": "#0B1C38",
+            "role": "右下方纹样后的柔和提亮"
+          },
+          {
+            "name": "Warm Ivory",
+            "hex": "#F6ECD3",
+            "role": "标语/暖象牙字色"
+          },
+          {
+            "name": "Champagne Gold",
+            "hex": "#E3CD9B",
+            "role": "Science 斜体金箔、小标签、logo 单色",
+            "observed_on_final": "#EFD5A8（字标亮部均值）"
+          },
+          {
+            "name": "Champagne Highlight",
+            "hex": "#F3E3BD",
+            "role": "guilloche 高光"
+          },
+          {
+            "name": "Antique Brass",
+            "hex": "#A98A55",
+            "role": "guilloche 暗部",
+            "observed_on_final": "#BA9B6D（纹样线均值）"
+          }
+        ],
+        "notes": "严格限定午夜蓝 + 香槟金 + 暖象牙三族（中性色为暖象牙），画面内无蓝/青/炭黑。为达成配色统一，官方 logo 在本方向按 brief 允许的方案重着色为香槟金单色（形状取自 brand-kit/logo-white-1024.png 的官方轮廓）。"
+      },
+      "logo": {
+        "treatment": "Official silhouette recoloured flat champagne gold (#E9D5A5) monochrome per the brief's option a; centred top-left, square 1:1, no blue.",
+        "shape_reference": "deliverables/readme-hero/brand-kit/logo-white-1024.png",
+        "colour_reference": "deliverables/readme-hero/brand-kit/logo-1024.png (shape only; blue gradient deliberately not used in a)",
+        "approx_size_px_at_1440": 108
+      },
+      "colors_note": "final PNG samples: bg #051426, wordmark bright avg #EFD5A8, tagline ink avg #F1DEBC, rosette ink avg #BA9B6D",
+      "ocr_final_raw": [
+        "1",
+        "OPEN SOURCE · MIT",
+        "Werden Science",
+        "Your open-source multi-agent research lab",
+        "inside DeepSeek Harness.",
+        "EVIDENCE-FIRST · HONEST FALLBACK",
+        "VISUAL RESEARCH CANVAS"
+      ],
+      "ocr_note": "The leading '1' is the rising numeral inside the official logo mark, not a caption; all captions are exact. No 'TYPE STUDY 03 / 04' or other serial text appears.",
+      "notes": "选用 a-v1（raw/a-v1.png，2048×1280）→ Pillow LANCZOS 1440×900 + 内嵌 sRGB ICC → zopfli 无损重压（逐像素与 ICC 比对一致）。一次成图：logo 轮廓参考 brand-kit/logo-white-1024.png 并在本方向按 brief 渲染为香槟金单色；Werden 正体 + Science 斜体 Didone 字标、guilloche 椭圆纹样、两行标语及小标签全部由图像模型同画面生成，无 HTML/CSS 叠字或贴图。read_image 逐查 2K 原稿、1440×900 成图与 920×575 预览：两行标语与所有金线/纹样完全分离，920 下清晰可读；旧序号 'TYPE STUDY 03 / 04' 已去除。magpie analyze_image 最终轮逐字转写通过（见 ocr）。配色统一为午夜蓝黑 + 香槟金 + 暖象牙，无亮蓝。已知：logo 为参考驱动的 AI 近似重绘（形似官方：顶部开口轨道环 + 上升 1，非矢量级一致；轮廓掩膜 IoU≈0.80，基线 #15 约 0.89）；a 的 logo 改为香槟金单色是本方向的设计要求，不再是官方彩色渐变；证书式奢华气质仍在，#15 的 fit 2.0（非真实工作台、偏奢华）问题仅被午夜蓝与暖象牙柔化、并未根治。",
+      "raw": {
+        "file": "raw/a-v1.png",
+        "provider_output_px": [
+          2048,
+          1280
+        ],
+        "bytes": 4162733,
+        "sha256": "e5c0fbb6c578472064360a7396454e6bc14607c624f1913b77882f7917ec752a"
+      },
+      "bytes": 1974520,
+      "file_bytes": 1974520,
+      "sha256": "bea9e293c50f0bb3a4eca2e3ead0af6b9b94b51982e1f4ab06935a931e84f554",
+      "dimensions": {
+        "width": 1440,
+        "height": 900
+      },
+      "format": "PNG",
+      "mode": "RGB",
+      "icc_profile_bytes": 588,
+      "canvas": "1440x900 PNG, RGB, sRGB ICC embedded",
+      "prompt": "A museum-quality intaglio-engraved certificate poster for the open-source research project Werden Science, wide 16:10 landscape (2048x1280, the proportions of a 1440x900 design). Reference image 1 is the approved \"Aureate\" composition: a charcoal-black engraving poster with a huge one-line Didone wordmark, a thin hairline, a tagline, tiny letterspaced labels and a guilloche rosette in the lower right. PRESERVE that layout, its typographic hierarchy, its Roman-plus-Italic Didone wordmark, its certificate character and its oval guilloche motif — but COMPLETELY REPLACE the colour scheme and the logo colour as specified below. Reference image 2 is the official Werden Science logo silhouette (an orbit ring open at the top with a rising \"1\" / pen-nib form in the middle): reproduce that exact silhouette, square 1:1, in a single flat champagne-gold colour.\n\nSTRICT COLOUR SYSTEM — midnight navy + champagne gold + warm ivory ONLY. NO electric blue, NO cyan, NO bright blue anywhere; do not carry over the bright blue logo or charcoal-black background from reference image 1.\n- Background: deep midnight navy-black, #071226 at the outer edges, gently lifted to #0b1c38 around the lower-right rosette, with very subtle matte dyed-paper grain and a soft vignette. Not charcoal, not brown, not pure black.\n- All engraving linework, the hairline and the guilloche: champagne gold, from warm ivory-gold highlights #f3e3bd through champagne #e3cd9b to antique brass shadow #a98a55. Luminous but restrained, fine engraved lathe lines.\n- Typography: warm ivory–champagne tones (#f6ecd3, #ecd7a6, #e3cd9b).\n\nLAYOUT:\n1) Top-left: the official logo silhouette reproduced in flat champagne gold (#e9d5a5), square 1:1, about 108 px tall on a 1440 canvas (at roughly 6% from the left and 5% from the top). Crisp, unaltered shape, same orientation and proportions as reference image 2; a single clean metallic monochrome mark with at most a very faint warm sheen — no blue, no glow halo, no extra ring, no redrawing. Top-right: tiny letterspaced champagne-gold capitals \"OPEN SOURCE · MIT\".\n2) Hero wordmark, upper-middle, one enormous line: \"Werden Science\" in a high-contrast Didone / Bodoni-Didot style serif — \"Werden\" in upright roman and \"Science\" in elegant italic, same size, one normal space between them, flush left at about 6% margin, about 175 px tall on a 1440-px canvas, spanning most of the width. Give \"Werden\" a warm ivory-champagne foil tone and \"Science\" a slightly deeper champagne-gold foil tone; refined kerning, crisp edges, subtle antique-gold sheen. Spelling exactly W-e-r-d-e-n S-c-i-e-n-c-e.\n3) Below the wordmark: one very thin champagne-gold hairline spanning the layout.\n4) Below the hairline, flush left at the same 6% margin: the tagline in a readable warm-ivory serif (Georgia-like) at about 42 px on a 1440-px canvas, in exactly TWO lines:\n\"Your open-source multi-agent research lab\"\n\"inside DeepSeek Harness.\"\nKeep the hyphen in \"open-source\" and the final period. The tagline must be completely CLEAR of all engraving linework — no gold lines may pass behind, through or near the letters.\n5) Lower-right: the signature guilloche — an exquisite banknote / share-certificate oval rosette built from many very fine interwoven ellipses, concentric elliptical rings and radiating lathe-hatch lines, in champagne-gold linework on the midnight navy. It occupies the lower-right quadrant and sweeps gently up the right edge, but its top edge begins BELOW the tagline and it NEVER overlaps or touches the wordmark, hairline, tagline or any label. Keep the upper-left and all text zones calm, clean navy negative space.\n6) Bottom-left: tiny letterspaced champagne-gold capitals \"EVIDENCE-FIRST · HONEST FALLBACK\". Bottom-right: tiny letterspaced champagne-gold capitals \"VISUAL RESEARCH CANVAS\".\nDo NOT reproduce any serial label, and specifically do NOT render \"TYPE STUDY 03 / 04\", \"TYPE STUDY\" or \"03 / 04\" anywhere. Do not add any other words, numbers, signatures, emblems or lettering.\n\nStyle: museum-quality engraved certificate / fine bookplate, dignified and restrained, luminous champagne gold on deep midnight navy, pin-sharp hairlines, coherent warm metallic palette. All text must be spelled, capitalised and punctuated exactly as quoted. Correct spellings: W-e-r-d-e-n S-c-i-e-n-c-e; D-e-e-p-S-e-e-k H-a-r-n-e-s-s. Render all text crisply and correctly; no gibberish, no watermarks, no extra logos.",
+      "final_prompt": "A museum-quality intaglio-engraved certificate poster for the open-source research project Werden Science, wide 16:10 landscape (2048x1280, the proportions of a 1440x900 design). Reference image 1 is the approved \"Aureate\" composition: a charcoal-black engraving poster with a huge one-line Didone wordmark, a thin hairline, a tagline, tiny letterspaced labels and a guilloche rosette in the lower right. PRESERVE that layout, its typographic hierarchy, its Roman-plus-Italic Didone wordmark, its certificate character and its oval guilloche motif — but COMPLETELY REPLACE the colour scheme and the logo colour as specified below. Reference image 2 is the official Werden Science logo silhouette (an orbit ring open at the top with a rising \"1\" / pen-nib form in the middle): reproduce that exact silhouette, square 1:1, in a single flat champagne-gold colour.\n\nSTRICT COLOUR SYSTEM — midnight navy + champagne gold + warm ivory ONLY. NO electric blue, NO cyan, NO bright blue anywhere; do not carry over the bright blue logo or charcoal-black background from reference image 1.\n- Background: deep midnight navy-black, #071226 at the outer edges, gently lifted to #0b1c38 around the lower-right rosette, with very subtle matte dyed-paper grain and a soft vignette. Not charcoal, not brown, not pure black.\n- All engraving linework, the hairline and the guilloche: champagne gold, from warm ivory-gold highlights #f3e3bd through champagne #e3cd9b to antique brass shadow #a98a55. Luminous but restrained, fine engraved lathe lines.\n- Typography: warm ivory–champagne tones (#f6ecd3, #ecd7a6, #e3cd9b).\n\nLAYOUT:\n1) Top-left: the official logo silhouette reproduced in flat champagne gold (#e9d5a5), square 1:1, about 108 px tall on a 1440 canvas (at roughly 6% from the left and 5% from the top). Crisp, unaltered shape, same orientation and proportions as reference image 2; a single clean metallic monochrome mark with at most a very faint warm sheen — no blue, no glow halo, no extra ring, no redrawing. Top-right: tiny letterspaced champagne-gold capitals \"OPEN SOURCE · MIT\".\n2) Hero wordmark, upper-middle, one enormous line: \"Werden Science\" in a high-contrast Didone / Bodoni-Didot style serif — \"Werden\" in upright roman and \"Science\" in elegant italic, same size, one normal space between them, flush left at about 6% margin, about 175 px tall on a 1440-px canvas, spanning most of the width. Give \"Werden\" a warm ivory-champagne foil tone and \"Science\" a slightly deeper champagne-gold foil tone; refined kerning, crisp edges, subtle antique-gold sheen. Spelling exactly W-e-r-d-e-n S-c-i-e-n-c-e.\n3) Below the wordmark: one very thin champagne-gold hairline spanning the layout.\n4) Below the hairline, flush left at the same 6% margin: the tagline in a readable warm-ivory serif (Georgia-like) at about 42 px on a 1440-px canvas, in exactly TWO lines:\n\"Your open-source multi-agent research lab\"\n\"inside DeepSeek Harness.\"\nKeep the hyphen in \"open-source\" and the final period. The tagline must be completely CLEAR of all engraving linework — no gold lines may pass behind, through or near the letters.\n5) Lower-right: the signature guilloche — an exquisite banknote / share-certificate oval rosette built from many very fine interwoven ellipses, concentric elliptical rings and radiating lathe-hatch lines, in champagne-gold linework on the midnight navy. It occupies the lower-right quadrant and sweeps gently up the right edge, but its top edge begins BELOW the tagline and it NEVER overlaps or touches the wordmark, hairline, tagline or any label. Keep the upper-left and all text zones calm, clean navy negative space.\n6) Bottom-left: tiny letterspaced champagne-gold capitals \"EVIDENCE-FIRST · HONEST FALLBACK\". Bottom-right: tiny letterspaced champagne-gold capitals \"VISUAL RESEARCH CANVAS\".\nDo NOT reproduce any serial label, and specifically do NOT render \"TYPE STUDY 03 / 04\", \"TYPE STUDY\" or \"03 / 04\" anywhere. Do not add any other words, numbers, signatures, emblems or lettering.\n\nStyle: museum-quality engraved certificate / fine bookplate, dignified and restrained, luminous champagne gold on deep midnight navy, pin-sharp hairlines, coherent warm metallic palette. All text must be spelled, capitalised and punctuated exactly as quoted. Correct spellings: W-e-r-d-e-n S-c-i-e-n-c-e; D-e-e-p-S-e-e-k H-a-r-n-e-s-s. Render all text crisply and correctly; no gibberish, no watermarks, no extra logos.",
+      "prompt_file": "raw/prompts/a.txt",
+      "model": "beichenapi/gpt-image-2.6-flare",
+      "fonts": "AI 一体渲染的 in-image 字体：高反差 Didone（Bodoni/Didot 感）衬线字标 Werden 正体 + Science 斜体；Georgia 感衬线两行标语；宽字距等宽大写小标签。未使用 HTML/CSS 或外部字体叠字。",
+      "ocr_prompt": "Transcribe every piece of text in this image exactly, line by line, preserving punctuation and capitalization. Do not add commentary.",
+      "ocr_transcription": [
+        "1",
+        "OPEN SOURCE · MIT",
+        "Werden Science",
+        "Your open-source multi-agent research lab",
+        "inside DeepSeek Harness.",
+        "EVIDENCE-FIRST · HONEST FALLBACK",
+        "VISUAL RESEARCH CANVAS"
+      ],
+      "ocr_transcription_note": "The '1' is the rising numeral inside the official logo mark, not a caption.",
+      "required_tagline": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+      "wordmark": "Werden Science",
+      "verification": {
+        "read_image": "checked 2048x1280 raw attempt, 1440x900 final PNG and 920x575 LANCZOS preview; wordmark, two-line tagline, labels, logo silhouette and palette reviewed visually",
+        "analyze_image": "magpie tool analyze_image verbatim transcription passed on the final 1440x900 PNG; no misspellings and no serial label",
+        "wordmark_check": "pass — Werden Science (Werden roman, Science italic)",
+        "tagline_check": "pass — verbatim, including the hyphen in open-source and the final period; set on two lines",
+        "tagline_clear_of_linework": true,
+        "readable_at_920px": true,
+        "serial_text_removed": true,
+        "logo_check": "manual side-by-side against the official PNG and normalised silhouette overlay; orbit ring open at top + rising 1 silhouette retained, square 1:1, not cropped; reference-driven AI redraw, not vector-exact",
+        "logo_mask_iou_vs_official": 0.795,
+        "logo_mask_iou_note": "diagnostic only: normalised binary silhouette IoU vs official logo alpha; baseline #15 measures about 0.89; thin-edge differences from image-model redraw",
+        "palette_coherence": "pass — see palette; no off-palette accent colour"
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "raw_file": "raw/a-v1.png",
+          "status": "selected"
+        }
+      ],
+      "discarded_attempts": [],
+      "generation": {
+        "tool": "magpie tool generate_image",
+        "mode": "one-shot full hero with integrated official-logo reference + all typography (no HTML/CSS overlay)",
+        "model": "beichenapi/gpt-image-2.6-flare",
+        "quality": "high",
+        "resolution": "2K",
+        "size": "16:10",
+        "provider_output_px": [
+          2048,
+          1280
+        ],
+        "calls_used": 1,
+        "reference_images": [
+          "deliverables/readme-hero/candidates/type-graphic/03-aureate.png",
+          "deliverables/readme-hero/brand-kit/logo-white-1024.png"
+        ],
+        "chosen_attempt": "raw/a-v1.png",
+        "chosen_attempt_sha256": "e5c0fbb6c578472064360a7396454e6bc14607c624f1913b77882f7917ec752a",
+        "prompt_file": "raw/prompts/a.txt",
+        "finalize": "Pillow LANCZOS downscale 2048x1280 -> 1440x900 + embedded sRGB ICC (588 bytes) + zopfli lossless recompression (pixels and ICC byte-identical); no compositing, no overlay, no retouching",
+        "prompt_scope": "prompt / final_prompt = the complete single-shot prompt sent to Magpie."
+      }
+    },
+    {
+      "id": "b",
+      "slug": "cobalt-engraving",
+      "file": "b-cobalt-engraving.png",
+      "title": "Aureate Cobalt — Cobalt Engraving",
+      "direction": "b) Cobalt Engraving",
+      "style": "全蓝单色：深墨蓝底 + 钴蓝/冰蓝 guilloche 雕刻线 + 冷白–冰蓝 Didone 字标；官方蓝渐变 logo 自然融入",
+      "concept": "把整张证书收进同一个蓝色家族：深墨蓝底、钴蓝与冰蓝雕线、冷白字标，官方蓝渐变 logo 不再是外来色。",
+      "palette": {
+        "direction": "Cobalt Engraving",
+        "color_families": [
+          "Ink Blue",
+          "Cobalt / Azure",
+          "Ice Blue / Cool White (neutral highlights)"
+        ],
+        "swatches": [
+          {
+            "name": "Ink Blue",
+            "hex": "#04101F",
+            "role": "主背景（目标值）",
+            "observed_on_final": "#00102A"
+          },
+          {
+            "name": "Ink Blue Lift",
+            "hex": "#071C3A",
+            "role": "右下方纹样后的柔和提亮"
+          },
+          {
+            "name": "Cool White",
+            "hex": "#F2F8FF",
+            "role": "Werden 正体与标语强调",
+            "observed_on_final": "#DAF0FB（字标亮部均值）"
+          },
+          {
+            "name": "Pale Ice",
+            "hex": "#BFE0FF",
+            "role": "标语主体"
+          },
+          {
+            "name": "Ice Blue",
+            "hex": "#A8DCFF",
+            "role": "冰蓝高光 / 细线亮部"
+          },
+          {
+            "name": "Brand Azure",
+            "hex": "#318CFA",
+            "role": "Science 渐变末端 / guilloche 主线",
+            "observed_on_final": "#56B5EF（纹样线均值）"
+          },
+          {
+            "name": "Brand Cobalt",
+            "hex": "#1565EA",
+            "role": "钴蓝线稿 / Science 渐变"
+          },
+          {
+            "name": "Deep Royal",
+            "hex": "#0D3A99",
+            "role": "线稿暗部"
+          },
+          {
+            "name": "Official Logo Gradient",
+            "hex": "#a8dcff -> #58b1ff -> #318cfa -> #1565ea (orbit); #008ef5 -> #0967e8 -> #1957cf (rise)",
+            "role": "官方 logo 渐变，原样保留"
+          }
+        ],
+        "notes": "全画面只含蓝色家族（墨蓝/钴蓝/冰蓝/冷白）；无金、无黄、无暖色。官方蓝渐变 logo 与画面同调，消除了原 #15 的蓝金冲撞。"
+      },
+      "logo": {
+        "treatment": "Official full-colour blue-gradient logo (official orbit + rising 1), unchanged gradient, square 1:1 at top-left.",
+        "shape_reference": "deliverables/readme-hero/brand-kit/logo-1024.png",
+        "colour_reference": "deliverables/readme-hero/brand-kit/logo-1024.png",
+        "approx_size_px_at_1440": 108
+      },
+      "colors_note": "final PNG samples: bg #00102A, wordmark bright avg #DAF0FB, tagline ink avg #BAE2F5, rosette ink avg #56B5EF",
+      "ocr_final_raw": [
+        "1",
+        "OPEN SOURCE · MIT",
+        "Werden Science",
+        "Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "EVIDENCE-FIRST · HONEST FALLBACK",
+        "VISUAL RESEARCH CANVAS"
+      ],
+      "ocr_note": "The leading '1' is the rising numeral inside the official logo mark, not a caption. The final OCR joined the two visually separate tagline lines into one line; the earlier raw-file OCR returned them as two lines. Both readings are verbatim (hyphen and terminal period present). No serial text appears.",
+      "notes": "选用 b-v1（raw/b-v1.png，2048×1280）→ Pillow LANCZOS 1440×900 + 内嵌 sRGB ICC → zopfli 无损重压（逐像素与 ICC 比对一致）。一次成图：官方蓝渐变 logo 由 brand-kit/logo-1024.png 参考复制，Werden 正体 + Science 斜体 Didone 字标、钴蓝/冰蓝 guilloche 椭圆纹样、两行标语及小标签全部同画面生成，无 HTML/CSS 叠字或贴图。read_image 逐查 2K 原稿、1440×900 成图与 920×575 预览：标语两行完全避开线稿/纹样，920 下清晰；旧序号已去除。magpie analyze_image 最终轮逐字转写通过。整画面收敛为单一蓝色家族（深墨蓝底 + 钴蓝/冰蓝线稿 + 冷白/冰蓝字标），官方蓝渐变 logo 成为同家族的一部分。已知：logo 为参考驱动的 AI 近似重绘（形似官方轨道环 + 上升 1，非矢量级一致；轮廓掩膜 IoU≈0.80，基线 #15 约 0.89）；analyze_image 曾将该生成式字形描述为“somewhat distorted”，人工对照官方图与掩膜叠加后判定轮廓可辨且未走形到另一个符号，保留选用；fit 2.0 的证书装饰概念问题未根治。",
+      "raw": {
+        "file": "raw/b-v1.png",
+        "provider_output_px": [
+          2048,
+          1280
+        ],
+        "bytes": 4271216,
+        "sha256": "29bb3c0ba156138e0618f207b34c36989547ce1e543592f6d3e51eef63ce7ce6"
+      },
+      "bytes": 2049484,
+      "file_bytes": 2049484,
+      "sha256": "acddd14d5d622af39a48bd70e07f1243317a4addf6e87926e5a98951bee69fae",
+      "dimensions": {
+        "width": 1440,
+        "height": 900
+      },
+      "format": "PNG",
+      "mode": "RGB",
+      "icc_profile_bytes": 588,
+      "canvas": "1440x900 PNG, RGB, sRGB ICC embedded",
+      "prompt": "A museum-quality cobalt-blue intaglio engraving poster for the open-source research project Werden Science, wide 16:10 landscape (2048x1280, the proportions of a 1440x900 design). Reference image 1 is the approved \"Aureate\" composition: a dark engraving poster with a huge one-line Didone wordmark, a thin hairline, a tagline, tiny letterspaced labels and an oval guilloche rosette in the lower right. PRESERVE that layout, its typographic hierarchy, its Roman-plus-Italic Didone wordmark, its certificate character and its oval guilloche motif — but COMPLETELY RECOLOUR the entire artwork into ONE monochromatic blue family as specified below. Reference image 2 is the official full-colour Werden Science logo: a blue-gradient orbit ring open at the top with a rising \"1\" / pen-nib form. Place it top-left in its official blue-gradient colours, square 1:1, exact silhouette.\n\nSTRICT COLOUR SYSTEM — blue monochrome only: deep ink-blue ground + cobalt/azure & ice-blue engraving linework + cool white typography. NO gold, NO yellow, NO orange, NO warm hue anywhere; do not carry over the gold lines from reference image 1.\n- Background: deep ink-blue / midnight blue, #04101f at the outer edges, gently lifted to #071c3a around the lower-right rosette, with very subtle matte paper grain and a soft vignette. Not black, not green.\n- Engraving linework: cobalt and azure blue, from pale ice-blue highlights #a8dcff and #8ecbff through brand azure #318cfa and brand cobalt #1565ea down to deep royal blue #0d3a99. Luminous fine engraved lines on deep ink-blue.\n- Typography: cool white #f2f8ff and pale ice blue #bfe0ff; gradients only within white → ice-blue → azure/cobalt.\n- Official logo: keep the official multi-step blue gradient exactly (orbit #a8dcff → #58b1ff → #318cfa → #1565ea; rise #008ef5 → #0967e8 → #1957cf), crisp and unchanged.\n\nLAYOUT:\n1) Top-left: the official logo from reference image 2 in its original official blue gradient, square 1:1, about 108 px tall on a 1440 canvas (at roughly 6% from the left and 5% from the top), crisp and unaltered. Top-right: tiny letterspaced ice-blue capitals \"OPEN SOURCE · MIT\".\n2) Hero wordmark, upper-middle, one enormous line: \"Werden Science\" in a high-contrast Didone / Bodoni-Didot style serif — \"Werden\" in upright roman, cool near-white #f2f8ff; \"Science\" in elegant italic, filled with a luminous ice-to-cobalt gradient (#eaf6ff → #a8dcff → #318cfa); same size, one normal space between them, flush left at about 6% margin, about 175 px tall on a 1440-px canvas, spanning most of the width. Refined kerning, crisp edges. Spelling exactly W-e-r-d-e-n S-c-i-e-n-c-e.\n3) Below the wordmark: one very thin icy-blue hairline spanning the layout.\n4) Below the hairline, flush left at the same 6% margin: the tagline in a readable pale ice-blue serif (Georgia-like) at about 42 px on a 1440-px canvas, in exactly TWO lines:\n\"Your open-source multi-agent research lab\"\n\"inside DeepSeek Harness.\"\nKeep the hyphen in \"open-source\" and the final period. Set \"DeepSeek Harness.\" in cool near-white. The tagline must be completely CLEAR of all engraving linework — no blue lines may pass behind, through or near the letters.\n5) Lower-right: the signature guilloche — an exquisite banknote / share-certificate oval rosette built from many very fine interwoven ellipses, concentric elliptical rings and radiating lathe-hatch lines, in cobalt and ice-blue linework on the deep ink-blue. It occupies the lower-right quadrant and sweeps gently up the right edge, but its top edge begins BELOW the tagline and it NEVER overlaps or touches the wordmark, hairline, tagline or any label. Keep the upper-left and all text zones calm, clean deep-blue negative space.\n6) Bottom-left: tiny letterspaced ice-blue capitals \"EVIDENCE-FIRST · HONEST FALLBACK\". Bottom-right: tiny letterspaced ice-blue capitals \"VISUAL RESEARCH CANVAS\".\nDo NOT reproduce any serial label, and specifically do NOT render \"TYPE STUDY 03 / 04\", \"TYPE STUDY\" or \"03 / 04\" anywhere. Do not add any other words, numbers, signatures, emblems or lettering.\n\nStyle: museum-quality engraved certificate / fine bookplate, luminous blue linework on deep ink-blue, restrained and precise, pin-sharp hairlines, a single coherent cold-blue palette with the official logo shining naturally as part of the same family. All text must be spelled, capitalised and punctuated exactly as quoted. Correct spellings: W-e-r-d-e-n S-c-i-e-n-c-e; D-e-e-p-S-e-e-k H-a-r-n-e-s-s. Render all text crisply and correctly; no gibberish, no watermarks, no extra logos.",
+      "final_prompt": "A museum-quality cobalt-blue intaglio engraving poster for the open-source research project Werden Science, wide 16:10 landscape (2048x1280, the proportions of a 1440x900 design). Reference image 1 is the approved \"Aureate\" composition: a dark engraving poster with a huge one-line Didone wordmark, a thin hairline, a tagline, tiny letterspaced labels and an oval guilloche rosette in the lower right. PRESERVE that layout, its typographic hierarchy, its Roman-plus-Italic Didone wordmark, its certificate character and its oval guilloche motif — but COMPLETELY RECOLOUR the entire artwork into ONE monochromatic blue family as specified below. Reference image 2 is the official full-colour Werden Science logo: a blue-gradient orbit ring open at the top with a rising \"1\" / pen-nib form. Place it top-left in its official blue-gradient colours, square 1:1, exact silhouette.\n\nSTRICT COLOUR SYSTEM — blue monochrome only: deep ink-blue ground + cobalt/azure & ice-blue engraving linework + cool white typography. NO gold, NO yellow, NO orange, NO warm hue anywhere; do not carry over the gold lines from reference image 1.\n- Background: deep ink-blue / midnight blue, #04101f at the outer edges, gently lifted to #071c3a around the lower-right rosette, with very subtle matte paper grain and a soft vignette. Not black, not green.\n- Engraving linework: cobalt and azure blue, from pale ice-blue highlights #a8dcff and #8ecbff through brand azure #318cfa and brand cobalt #1565ea down to deep royal blue #0d3a99. Luminous fine engraved lines on deep ink-blue.\n- Typography: cool white #f2f8ff and pale ice blue #bfe0ff; gradients only within white → ice-blue → azure/cobalt.\n- Official logo: keep the official multi-step blue gradient exactly (orbit #a8dcff → #58b1ff → #318cfa → #1565ea; rise #008ef5 → #0967e8 → #1957cf), crisp and unchanged.\n\nLAYOUT:\n1) Top-left: the official logo from reference image 2 in its original official blue gradient, square 1:1, about 108 px tall on a 1440 canvas (at roughly 6% from the left and 5% from the top), crisp and unaltered. Top-right: tiny letterspaced ice-blue capitals \"OPEN SOURCE · MIT\".\n2) Hero wordmark, upper-middle, one enormous line: \"Werden Science\" in a high-contrast Didone / Bodoni-Didot style serif — \"Werden\" in upright roman, cool near-white #f2f8ff; \"Science\" in elegant italic, filled with a luminous ice-to-cobalt gradient (#eaf6ff → #a8dcff → #318cfa); same size, one normal space between them, flush left at about 6% margin, about 175 px tall on a 1440-px canvas, spanning most of the width. Refined kerning, crisp edges. Spelling exactly W-e-r-d-e-n S-c-i-e-n-c-e.\n3) Below the wordmark: one very thin icy-blue hairline spanning the layout.\n4) Below the hairline, flush left at the same 6% margin: the tagline in a readable pale ice-blue serif (Georgia-like) at about 42 px on a 1440-px canvas, in exactly TWO lines:\n\"Your open-source multi-agent research lab\"\n\"inside DeepSeek Harness.\"\nKeep the hyphen in \"open-source\" and the final period. Set \"DeepSeek Harness.\" in cool near-white. The tagline must be completely CLEAR of all engraving linework — no blue lines may pass behind, through or near the letters.\n5) Lower-right: the signature guilloche — an exquisite banknote / share-certificate oval rosette built from many very fine interwoven ellipses, concentric elliptical rings and radiating lathe-hatch lines, in cobalt and ice-blue linework on the deep ink-blue. It occupies the lower-right quadrant and sweeps gently up the right edge, but its top edge begins BELOW the tagline and it NEVER overlaps or touches the wordmark, hairline, tagline or any label. Keep the upper-left and all text zones calm, clean deep-blue negative space.\n6) Bottom-left: tiny letterspaced ice-blue capitals \"EVIDENCE-FIRST · HONEST FALLBACK\". Bottom-right: tiny letterspaced ice-blue capitals \"VISUAL RESEARCH CANVAS\".\nDo NOT reproduce any serial label, and specifically do NOT render \"TYPE STUDY 03 / 04\", \"TYPE STUDY\" or \"03 / 04\" anywhere. Do not add any other words, numbers, signatures, emblems or lettering.\n\nStyle: museum-quality engraved certificate / fine bookplate, luminous blue linework on deep ink-blue, restrained and precise, pin-sharp hairlines, a single coherent cold-blue palette with the official logo shining naturally as part of the same family. All text must be spelled, capitalised and punctuated exactly as quoted. Correct spellings: W-e-r-d-e-n S-c-i-e-n-c-e; D-e-e-p-S-e-e-k H-a-r-n-e-s-s. Render all text crisply and correctly; no gibberish, no watermarks, no extra logos.",
+      "prompt_file": "raw/prompts/b.txt",
+      "model": "beichenapi/gpt-image-2.6-flare",
+      "fonts": "AI 一体渲染的 in-image 字体：高反差 Didone（Bodoni/Didot 感）衬线字标 Werden 正体 + Science 斜体；Georgia 感衬线两行标语；宽字距等宽大写小标签。未使用 HTML/CSS 或外部字体叠字。",
+      "ocr_prompt": "Transcribe every piece of text in this image exactly, line by line, preserving punctuation and capitalization. Do not add commentary.",
+      "ocr_transcription": [
+        "1",
+        "OPEN SOURCE · MIT",
+        "Werden Science",
+        "Your open-source multi-agent research lab",
+        "inside DeepSeek Harness.",
+        "EVIDENCE-FIRST · HONEST FALLBACK",
+        "VISUAL RESEARCH CANVAS"
+      ],
+      "ocr_transcription_note": "The '1' is the rising numeral inside the official logo mark, not a caption.",
+      "required_tagline": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+      "wordmark": "Werden Science",
+      "verification": {
+        "read_image": "checked 2048x1280 raw attempt, 1440x900 final PNG and 920x575 LANCZOS preview; wordmark, two-line tagline, labels, logo silhouette and palette reviewed visually",
+        "analyze_image": "magpie tool analyze_image verbatim transcription passed on the final 1440x900 PNG; no misspellings and no serial label",
+        "wordmark_check": "pass — Werden Science (Werden roman, Science italic)",
+        "tagline_check": "pass — verbatim, including the hyphen in open-source and the final period; set on two lines",
+        "tagline_clear_of_linework": true,
+        "readable_at_920px": true,
+        "serial_text_removed": true,
+        "logo_check": "manual side-by-side against the official PNG and normalised silhouette overlay; orbit ring open at top + rising 1 silhouette retained, square 1:1, not cropped; reference-driven AI redraw, not vector-exact",
+        "logo_mask_iou_vs_official": 0.796,
+        "logo_mask_iou_note": "diagnostic only: normalised binary silhouette IoU vs official logo alpha; baseline #15 measures about 0.89; thin-edge differences from image-model redraw",
+        "palette_coherence": "pass — see palette; no off-palette accent colour"
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "raw_file": "raw/b-v1.png",
+          "status": "selected"
+        }
+      ],
+      "discarded_attempts": [],
+      "generation": {
+        "tool": "magpie tool generate_image",
+        "mode": "one-shot full hero with integrated official-logo reference + all typography (no HTML/CSS overlay)",
+        "model": "beichenapi/gpt-image-2.6-flare",
+        "quality": "high",
+        "resolution": "2K",
+        "size": "16:10",
+        "provider_output_px": [
+          2048,
+          1280
+        ],
+        "calls_used": 1,
+        "reference_images": [
+          "deliverables/readme-hero/candidates/type-graphic/03-aureate.png",
+          "deliverables/readme-hero/brand-kit/logo-1024.png"
+        ],
+        "chosen_attempt": "raw/b-v1.png",
+        "chosen_attempt_sha256": "29bb3c0ba156138e0618f207b34c36989547ce1e543592f6d3e51eef63ce7ce6",
+        "prompt_file": "raw/prompts/b.txt",
+        "finalize": "Pillow LANCZOS downscale 2048x1280 -> 1440x900 + embedded sRGB ICC (588 bytes) + zopfli lossless recompression (pixels and ICC byte-identical); no compositing, no overlay, no retouching",
+        "prompt_scope": "prompt / final_prompt = the complete single-shot prompt sent to Magpie."
+      }
+    },
+    {
+      "id": "c",
+      "slug": "ivory-letterpress",
+      "file": "c-ivory-letterpress.png",
+      "title": "Aureate Ivory — Ivory Letterpress",
+      "direction": "c) Ivory Letterpress",
+      "style": "亮色版：暖象牙棉纸 + 墨蓝 Didone 字标/标语 + 古金 guilloche 细线 + 官方蓝渐变 logo；letterpress 证书印刷感",
+      "concept": "反转为暖象牙纸上的墨蓝 letterpress 证书，以纤细古金 guilloche 线保留 #15 的雕刻灵魂，官方蓝渐变 logo 成为唯一饱和色点睛。",
+      "palette": {
+        "direction": "Ivory Letterpress",
+        "color_families": [
+          "Warm Ivory (neutral paper)",
+          "Ink Navy",
+          "Antique Gold",
+          "Official Brand Blue (logo only accent)"
+        ],
+        "swatches": [
+          {
+            "name": "Warm Ivory Paper",
+            "hex": "#F5EFE1",
+            "role": "亮色棉纸主背景（目标值）",
+            "observed_on_final": "#FBF0DD"
+          },
+          {
+            "name": "Warm Edge",
+            "hex": "#ECE3CF",
+            "role": "纸面柔和暖边/微晕影"
+          },
+          {
+            "name": "Ink Navy",
+            "hex": "#0E1B2C",
+            "role": "字标、标语、小标签（墨蓝 letterpress）",
+            "observed_on_final": "#0F1931（字标暗部均值）"
+          },
+          {
+            "name": "Antique Gold",
+            "hex": "#B08B4F",
+            "role": "guilloche 细线 / 细分隔线",
+            "observed_on_final": "#B38D5A（纹样线均值）"
+          },
+          {
+            "name": "Antique Gold Light",
+            "hex": "#C9A86A",
+            "role": "古金线高光"
+          },
+          {
+            "name": "Official Logo Gradient",
+            "hex": "#a8dcff -> #58b1ff -> #318cfa -> #1565ea (orbit); #008ef5 -> #0967e8 -> #1957cf (rise)",
+            "role": "官方 logo 渐变，原样保留，作为唯一高饱和蓝点缀"
+          }
+        ],
+        "notes": "暖象牙为中性底，墨蓝与古金为两族主色，官方品牌蓝仅小面积用于 logo 渐变（与品牌 kit 一致），整体仍是浅底证书印刷感；画面完全去掉炭黑背景与金箔-on-black 的奢华感。"
+      },
+      "logo": {
+        "treatment": "Official full-colour blue-gradient logo (official orbit + rising 1), unchanged gradient, square 1:1 at top-left on ivory.",
+        "shape_reference": "deliverables/readme-hero/brand-kit/logo-1024.png",
+        "colour_reference": "deliverables/readme-hero/brand-kit/logo-1024.png",
+        "approx_size_px_at_1440": 108
+      },
+      "colors_note": "final PNG samples: bg ivory ~#FBF0DD, wordmark dark avg #0F1931, tagline ink avg #172035, rosette ink avg #B38D5A",
+      "ocr_final_raw": [
+        "OPEN SOURCE · MIT",
+        "Werden Science",
+        "Your open-source multi-agent research lab",
+        "inside DeepSeek Harness.",
+        "EVIDENCE-FIRST · HONEST FALLBACK",
+        "VISUAL RESEARCH CANVAS"
+      ],
+      "ocr_note": "All captions exact; no serial text appears. In this run the rising '1' inside the logo was not separately returned as a text line (it is a logo glyph, not a caption).",
+      "notes": "选用 c-v1（raw/c-v1.png，2048×1280）→ Pillow LANCZOS 1440×900 + 内嵌 sRGB ICC → zopfli 无损重压（逐像素与 ICC 比对一致）。一次成图：官方蓝渐变 logo 由 brand-kit/logo-1024.png 参考复制，墨蓝 Werden 正体 + Science 斜体 Didone 字标、墨蓝两行标语、古金 guilloche 椭圆纹样与小标签全部同画面生成，无 HTML/CSS 叠字或贴图。read_image 逐查 2K 原稿、1440×900 成图与 920×575 预览：标语两行清晰，与金线/纹样完全分离；古金细线在 920 下仍可见；旧序号已去除。magpie analyze_image 最终轮逐字转写通过。亮色象牙 + 墨蓝 + 细古金 + 官方蓝渐变 logo 构成浅底高级证书印刷感，比黑金版更贴近开源亲和，是三个方向里最轻的一款。已知：logo 为参考驱动的 AI 近似重绘（轨道环 + 上升 1 形似官方，非矢量级一致；轮廓掩膜 IoU≈0.86，基线 #15 约 0.89）；analyze_image 曾称该生成式字形“somewhat distorted”，人工对照官方图后判定轮廓可用、未走形为另一符号；证书概念仍非真实工作台，#15 的 fit 2.0 问题未根治。",
+      "raw": {
+        "file": "raw/c-v1.png",
+        "provider_output_px": [
+          2048,
+          1280
+        ],
+        "bytes": 4186236,
+        "sha256": "50587c3235b9da805e9d25972bc5b73a570ff067dca797ae075a7b1642a7fdcd"
+      },
+      "bytes": 2017694,
+      "file_bytes": 2017694,
+      "sha256": "90d361dd4ebc4d561fd46926b476af320939a5e55fbdac4a11f79e9ecd3bd645",
+      "dimensions": {
+        "width": 1440,
+        "height": 900
+      },
+      "format": "PNG",
+      "mode": "RGB",
+      "icc_profile_bytes": 588,
+      "canvas": "1440x900 PNG, RGB, sRGB ICC embedded",
+      "prompt": "A museum-quality ivory letterpress certificate poster for the open-source research project Werden Science, wide 16:10 landscape (2048x1280, the proportions of a 1440x900 design). Reference image 1 is the approved \"Aureate\" composition: a dark engraving poster with a huge one-line Didone wordmark, a thin hairline, a tagline, tiny letterspaced labels and an oval guilloche rosette in the lower right. PRESERVE that layout, its typographic hierarchy, its Roman-plus-Italic Didone wordmark, its certificate character and its oval guilloche motif — but COMPLETELY TRANSFORM the look from charcoal-black-and-gold into a LIGHT warm-ivory paper with deep ink-navy letterpress typography and delicate antique-gold engraving. Reference image 2 is the official full-colour Werden Science logo: a blue-gradient orbit ring open at the top with a rising \"1\" / pen-nib form. Place it top-left in its original official blue-gradient colours, square 1:1, exact silhouette.\n\nSTRICT COLOUR SYSTEM — warm ivory paper + ink navy + antique gold fine lines, with the official logo's brand-blue gradient as the single small blue accent. Light throughout; absolutely NOT a dark or black background; do not carry over the charcoal background or the gold-foil-on-black look of reference image 1.\n- Background: warm ivory cotton paper, #f5efe1 (soft warm white, close to #f7f2e8), with very subtle paper tooth and fibre grain, gentle warm edges #ece3cf and a soft light vignette. Airy, matte, light.\n- Typography: deep ink navy #0e1b2c (near-black blue) for the wordmark, tagline and small labels — crisp letterpress ink on paper.\n- Guilloche, hairline and ornamental rules: fine antique gold ink #b08b4f and #c9a86a, with lighter gold highlights #d9bd86. Thin, delicate engraved intaglio lines on ivory. These restrained gold lines are the only gold element.\n- Official logo: original official blue gradient, unchanged, top-left on the ivory paper; it is the only saturated blue in the picture.\n\nLAYOUT:\n1) Top-left: the official logo from reference image 2 in its original official blue gradient, square 1:1, about 108 px tall on a 1440 canvas (at roughly 6% from the left and 5% from the top), crisp and unaltered, sitting cleanly on the ivory paper. Top-right: tiny letterspaced ink-navy capitals \"OPEN SOURCE · MIT\".\n2) Hero wordmark, upper-middle, one enormous line: \"Werden Science\" in a high-contrast Didone / Bodoni-Didot style serif — \"Werden\" in upright roman and \"Science\" in elegant italic, both in deep ink navy #0e1b2c, same size, one normal space between them, flush left at about 6% margin, about 175 px tall on a 1440-px canvas, spanning most of the width. Crisp ink-on-paper letterpress impression with refined kerning and a strong dark-on-ivory contrast. Spelling exactly W-e-r-d-e-n S-c-i-e-n-c-e.\n3) Below the wordmark: one very thin antique-gold hairline spanning the layout, plus at most a second hairline as a subtle certificate rule.\n4) Below the hairline, flush left at the same 6% margin: the tagline in a readable ink-navy serif (Georgia-like) at about 42 px on a 1440-px canvas, in exactly TWO lines:\n\"Your open-source multi-agent research lab\"\n\"inside DeepSeek Harness.\"\nKeep the hyphen in \"open-source\" and the final period. The tagline must be completely CLEAR of all engraving linework — no lines may pass behind, through or near the letters.\n5) Lower-right: the signature guilloche — an exquisite banknote / share-certificate oval rosette built from many very fine interwoven ellipses, concentric elliptical rings and radiating lathe-hatch lines, drawn in thin antique-gold engraved linework on the ivory paper. It occupies the lower-right quadrant and rises gently up the right edge, but its top edge begins BELOW the tagline and it NEVER overlaps or touches the wordmark, hairline, tagline or any label. Keep the upper-left and all text zones calm, clean ivory negative space. The gold lines should stay delicate and sparse enough for a light, elegant composition.\n6) Bottom-left: tiny letterspaced ink-navy capitals \"EVIDENCE-FIRST · HONEST FALLBACK\". Bottom-right: tiny letterspaced ink-navy capitals \"VISUAL RESEARCH CANVAS\".\nDo NOT reproduce any serial label, and specifically do NOT render \"TYPE STUDY 03 / 04\", \"TYPE STUDY\" or \"03 / 04\" anywhere. Do not add any other words, numbers, signatures, emblems or lettering.\n\nStyle: refined ivory letterpress certificate / fine bookplate, light, airy, editorial, museum-quality print craft, ink navy on warm cotton paper with restrained antique-gold engraved hairlines, generous calm negative space, perfect alignment, crisp text. All text must be spelled, capitalised and punctuated exactly as quoted. Correct spellings: W-e-r-d-e-n S-c-i-e-n-c-e; D-e-e-p-S-e-e-k H-a-r-n-e-s-s. Render all text crisply and correctly; no gibberish, no watermarks, no extra logos.",
+      "final_prompt": "A museum-quality ivory letterpress certificate poster for the open-source research project Werden Science, wide 16:10 landscape (2048x1280, the proportions of a 1440x900 design). Reference image 1 is the approved \"Aureate\" composition: a dark engraving poster with a huge one-line Didone wordmark, a thin hairline, a tagline, tiny letterspaced labels and an oval guilloche rosette in the lower right. PRESERVE that layout, its typographic hierarchy, its Roman-plus-Italic Didone wordmark, its certificate character and its oval guilloche motif — but COMPLETELY TRANSFORM the look from charcoal-black-and-gold into a LIGHT warm-ivory paper with deep ink-navy letterpress typography and delicate antique-gold engraving. Reference image 2 is the official full-colour Werden Science logo: a blue-gradient orbit ring open at the top with a rising \"1\" / pen-nib form. Place it top-left in its original official blue-gradient colours, square 1:1, exact silhouette.\n\nSTRICT COLOUR SYSTEM — warm ivory paper + ink navy + antique gold fine lines, with the official logo's brand-blue gradient as the single small blue accent. Light throughout; absolutely NOT a dark or black background; do not carry over the charcoal background or the gold-foil-on-black look of reference image 1.\n- Background: warm ivory cotton paper, #f5efe1 (soft warm white, close to #f7f2e8), with very subtle paper tooth and fibre grain, gentle warm edges #ece3cf and a soft light vignette. Airy, matte, light.\n- Typography: deep ink navy #0e1b2c (near-black blue) for the wordmark, tagline and small labels — crisp letterpress ink on paper.\n- Guilloche, hairline and ornamental rules: fine antique gold ink #b08b4f and #c9a86a, with lighter gold highlights #d9bd86. Thin, delicate engraved intaglio lines on ivory. These restrained gold lines are the only gold element.\n- Official logo: original official blue gradient, unchanged, top-left on the ivory paper; it is the only saturated blue in the picture.\n\nLAYOUT:\n1) Top-left: the official logo from reference image 2 in its original official blue gradient, square 1:1, about 108 px tall on a 1440 canvas (at roughly 6% from the left and 5% from the top), crisp and unaltered, sitting cleanly on the ivory paper. Top-right: tiny letterspaced ink-navy capitals \"OPEN SOURCE · MIT\".\n2) Hero wordmark, upper-middle, one enormous line: \"Werden Science\" in a high-contrast Didone / Bodoni-Didot style serif — \"Werden\" in upright roman and \"Science\" in elegant italic, both in deep ink navy #0e1b2c, same size, one normal space between them, flush left at about 6% margin, about 175 px tall on a 1440-px canvas, spanning most of the width. Crisp ink-on-paper letterpress impression with refined kerning and a strong dark-on-ivory contrast. Spelling exactly W-e-r-d-e-n S-c-i-e-n-c-e.\n3) Below the wordmark: one very thin antique-gold hairline spanning the layout, plus at most a second hairline as a subtle certificate rule.\n4) Below the hairline, flush left at the same 6% margin: the tagline in a readable ink-navy serif (Georgia-like) at about 42 px on a 1440-px canvas, in exactly TWO lines:\n\"Your open-source multi-agent research lab\"\n\"inside DeepSeek Harness.\"\nKeep the hyphen in \"open-source\" and the final period. The tagline must be completely CLEAR of all engraving linework — no lines may pass behind, through or near the letters.\n5) Lower-right: the signature guilloche — an exquisite banknote / share-certificate oval rosette built from many very fine interwoven ellipses, concentric elliptical rings and radiating lathe-hatch lines, drawn in thin antique-gold engraved linework on the ivory paper. It occupies the lower-right quadrant and rises gently up the right edge, but its top edge begins BELOW the tagline and it NEVER overlaps or touches the wordmark, hairline, tagline or any label. Keep the upper-left and all text zones calm, clean ivory negative space. The gold lines should stay delicate and sparse enough for a light, elegant composition.\n6) Bottom-left: tiny letterspaced ink-navy capitals \"EVIDENCE-FIRST · HONEST FALLBACK\". Bottom-right: tiny letterspaced ink-navy capitals \"VISUAL RESEARCH CANVAS\".\nDo NOT reproduce any serial label, and specifically do NOT render \"TYPE STUDY 03 / 04\", \"TYPE STUDY\" or \"03 / 04\" anywhere. Do not add any other words, numbers, signatures, emblems or lettering.\n\nStyle: refined ivory letterpress certificate / fine bookplate, light, airy, editorial, museum-quality print craft, ink navy on warm cotton paper with restrained antique-gold engraved hairlines, generous calm negative space, perfect alignment, crisp text. All text must be spelled, capitalised and punctuated exactly as quoted. Correct spellings: W-e-r-d-e-n S-c-i-e-n-c-e; D-e-e-p-S-e-e-k H-a-r-n-e-s-s. Render all text crisply and correctly; no gibberish, no watermarks, no extra logos.",
+      "prompt_file": "raw/prompts/c.txt",
+      "model": "beichenapi/gpt-image-2.6-flare",
+      "fonts": "AI 一体渲染的 in-image 字体：高反差 Didone（Bodoni/Didot 感）衬线字标 Werden 正体 + Science 斜体；Georgia 感衬线两行标语；宽字距等宽大写小标签。未使用 HTML/CSS 或外部字体叠字。",
+      "ocr_prompt": "Transcribe every piece of text in this image exactly, line by line, preserving punctuation and capitalization. Do not add commentary.",
+      "ocr_transcription": [
+        "OPEN SOURCE · MIT",
+        "Werden Science",
+        "Your open-source multi-agent research lab",
+        "inside DeepSeek Harness.",
+        "EVIDENCE-FIRST · HONEST FALLBACK",
+        "VISUAL RESEARCH CANVAS"
+      ],
+      "ocr_transcription_note": "All lines are captions/wordmark; the logo's rising 1 was not separately transcribed.",
+      "required_tagline": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+      "wordmark": "Werden Science",
+      "verification": {
+        "read_image": "checked 2048x1280 raw attempt, 1440x900 final PNG and 920x575 LANCZOS preview; wordmark, two-line tagline, labels, logo silhouette and palette reviewed visually",
+        "analyze_image": "magpie tool analyze_image verbatim transcription passed on the final 1440x900 PNG; no misspellings and no serial label",
+        "wordmark_check": "pass — Werden Science (Werden roman, Science italic)",
+        "tagline_check": "pass — verbatim, including the hyphen in open-source and the final period; set on two lines",
+        "tagline_clear_of_linework": true,
+        "readable_at_920px": true,
+        "serial_text_removed": true,
+        "logo_check": "manual side-by-side against the official PNG and normalised silhouette overlay; orbit ring open at top + rising 1 silhouette retained, square 1:1, not cropped; reference-driven AI redraw, not vector-exact",
+        "logo_mask_iou_vs_official": 0.856,
+        "logo_mask_iou_note": "diagnostic only: normalised binary silhouette IoU vs official logo alpha; baseline #15 measures about 0.89; thin-edge differences from image-model redraw",
+        "palette_coherence": "pass — see palette; no off-palette accent colour"
+      },
+      "attempts": [
+        {
+          "attempt": 1,
+          "raw_file": "raw/c-v1.png",
+          "status": "selected"
+        }
+      ],
+      "discarded_attempts": [],
+      "generation": {
+        "tool": "magpie tool generate_image",
+        "mode": "one-shot full hero with integrated official-logo reference + all typography (no HTML/CSS overlay)",
+        "model": "beichenapi/gpt-image-2.6-flare",
+        "quality": "high",
+        "resolution": "2K",
+        "size": "16:10",
+        "provider_output_px": [
+          2048,
+          1280
+        ],
+        "calls_used": 1,
+        "reference_images": [
+          "deliverables/readme-hero/candidates/type-graphic/03-aureate.png",
+          "deliverables/readme-hero/brand-kit/logo-1024.png"
+        ],
+        "chosen_attempt": "raw/c-v1.png",
+        "chosen_attempt_sha256": "50587c3235b9da805e9d25972bc5b73a570ff067dca797ae075a7b1642a7fdcd",
+        "prompt_file": "raw/prompts/c.txt",
+        "finalize": "Pillow LANCZOS downscale 2048x1280 -> 1440x900 + embedded sRGB ICC (588 bytes) + zopfli lossless recompression (pixels and ICC byte-identical); no compositing, no overlay, no retouching",
+        "prompt_scope": "prompt / final_prompt = the complete single-shot prompt sent to Magpie."
+      }
+    }
+  ]
+}

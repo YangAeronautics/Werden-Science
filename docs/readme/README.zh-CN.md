@@ -18,8 +18,8 @@
   <a href="../../README.md">English</a> &nbsp;·&nbsp; <strong>简体中文</strong>
 </p>
 
-<!-- Hero：最终选择 15B（Aureate Cobalt · Cobalt Engraving），来源见 ../../docs/assets/readme/hero/README.md -->
-<p align="center"><a href="../../docs/assets/readme/hero.png"><img src="../../docs/assets/readme/hero.png" alt="Werden Science Hero：官方蓝渐变轨道笔尖 Logo 与 Werden Science 字标，深墨蓝底上的钴蓝雕刻轨道线，以及标语 Your open-source multi-agent research lab inside DeepSeek Harness." width="920" /></a></p>
+<!-- Hero：15B 构图的新 logo 版（Aureate Cobalt · Cobalt Engraving），2026-12-28 用 Magpie gpt-image-2.6-flare 基于新深色 lockup 生成；来源见 ../../docs/assets/readme/hero/README.md -->
+<p align="center"><a href="../../docs/assets/readme/hero.png"><img src="../../docs/assets/readme/hero.png" alt="Werden Science Hero：新蓝色渐变羽毛轨道「1」标识，配 Werden Science 字标、深墨蓝底上的钴蓝雕刻轨道线，以及标语 Your open-source multi-agent research lab inside DeepSeek Harness." width="920" /></a></p>
 
 <p align="center"><sub><a href="#在-deepseek-harness-中安装">安装与源码</a> · <a href="#兼容性">兼容性</a> · <a href="../README.md">架构文档</a> · <a href="../../packages/core/bridge/assets/onboarding/G01.gif">观看画布动图演示 ↗</a> · DSH <code>0.3.0-rc.1–rc.5</code> · Windows x64 已验证（Web 与 Desktop）· npm 尚未发布</sub></p>
 

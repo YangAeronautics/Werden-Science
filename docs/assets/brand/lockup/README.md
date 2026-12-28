@@ -1,42 +1,39 @@
-# Werden Science · 品牌 Lockup（选定 B2 精修版）
+# Werden Science · 品牌 Lockup（2026-12-28 修订：单行英文）
 
-用户从 16 个 Lockup 探索方案里选定了 **B2 · Prism & Crystal**，并做了三条修正：
-左 Logo 的「底」简化为**纯色圆角方框**、右侧 **`Werden Science` 单行**、**图标与字标等高**；去掉横线 / 背景等其余元素，背景 **透明**。
-另补：原 B2 的 `Werden` 是深墨蓝，在暗色主题下看不清 → 本目录同时提供 **light-theme / dark-theme 两个透明版本**。
+按用户确认的 README 用法调整：**保留新图形图标，右侧只放一行英文 `Werden Science`**。不再使用上一版的 `WerdenAI` / `准有科技` 两行字标，也没有中文行。
+
+- 左侧图标：用户提供的新 logo 左侧图形（蓝色渐变「开口轨道环 + 上升的 1 / 羽笔」），**几何不变**。
+- 右侧字标：单行 `Werden Science`（HarmonyOS Sans SC Bold，277 px，-0.01 em），沿用原 logo 的蓝→青渐变。
+- 几何/尺寸：2603×538，透明底 RGBA；alpha 内容盒 `(20, 20)–(2582, 517)`，四周 20 px 透明安全边。
+- 图标盒：`(20, 20)–(441, 517)`；字标墨迹盒：`(542, 167)–(2582, 381)`。
+
+来源：用户提供的浅色底矢量文件（复制件 `deliverables/logo-v2/Logo-WerdenAI-横版-浅色底用.svg`）。该源文件的 `WerdenAI` 与 `准有科技` 字标已移除，按用户要求重排为单行 `Werden Science`；图形 path 来自源文件。构建：`deliverables/logo-v2/build_lockup_v3.py`。
 
 ## 文件
 
 | 文件 | 用途 |
 | --- | --- |
-| `werden-science-lockup-light-theme.png` | 浅色主题用，透明底 RGBA，1774×201（已裁去透明多余边，留 16px 安全边） |
-| `werden-science-lockup-dark-theme.png` | 深色主题用，透明底 RGBA，1774×201（`Werden` 改为冰白、`Science` 渐变提亮） |
-| `preview-light-theme.png` / `preview-dark-theme.png` | 分别放在暖纸底 / 深墨底上的效果预览 |
-| `preview-both-themes.png` | 两版叠在一起的总览（上：浅色，下：深色） |
-| `manifest.json` | 机器可读的几何、颜色、文件哈希与来源信息 |
+| `werden-science-lockup-light-theme.png` | 浅色主题用，透明底 RGBA，2603×538（用用户提供的原始渐变） |
+| `werden-science-lockup-dark-theme.png` | 深色主题用，透明底 RGBA，2603×538（同几何，渐变提亮） |
+| `werden-science-lockup-light-theme.svg` / `werden-science-lockup-dark-theme.svg` | SVG 源（图标路径 + 单行英文已转为 path 轮廓，无字体依赖） |
+| `preview-light-theme.png` / `preview-dark-theme.png` | 暖纸底 / 深墨底预览 |
+| `preview-both-themes.png` | 上：浅色；下：深色 |
+| `manifest.json` | 尺寸、哈希、来源、几何、颜色 |
 
-## 设计
+## 主题差异
 
-- **左**：`#1C45E0` 纯色圆角方框（167×167，裁后画布 1774×201）+ 官方 Logo 的白色剪影（轨道 + 上升笔尖；形状来自官方 SVG，未重画）。
-- **右**：单行 `Werden Science`，Artifakt Element Black 风格，字距收紧；
-  - 浅色主题：`Werden` = `#0C1733`；`Science` = 钴蓝→紫→玫红→珊瑚渐变（`#1C45E0 → #4B3DF0 → #8439EF → #C33DCE → #F24593 → #FF6A66`）。
-  - 深色主题：`Werden` = 白→冰蓝竖向渐变（`#FFFFFF → #CFE5FF`）；`Science` = 提亮的蓝→紫→玫红→珊瑚渐变（`#5BB4FF → #7388FF → #A87AFF → #F06CDE → #FF7C8A → #FFA36F`）。
-- **等高**：alpha 实测 tile box `(17,17)–(183,183)` 与 wordmark box `(234,17)–(1756,183)`，两者 ink 高度均为 **167 px**，上下沿对齐。水平间距 48 px。已从 2048×512 画布裁到 1774×201（内容 bbox 1742×169 + 16px 透明留边）。
-- 其余元素（原先的渐变背景、grain、细横线、阴影、多余小字）已全部去掉；背景 alpha=0。
+- **浅色**：字标渐变沿用新 logo 的原渐变（`#094AC9 → #0854CD → #056AD7 → #0280E0 → #0094E6 → #00A4E7 → #00B3E8 → #27C5F0 → #58D7FA`）。
+- **深色**：同几何、同字标，仅把字标渐变提亮为 `#F2FAFF → #CDEBFF → #91DAFF → #52C7FF → #33B8F8 → #58D7FA`；图标蓝渐变同步提亮。
 
-## 来源（可复核）
-
-- 选题：`deliverables/brand-lockup/proposals/tech/B2-prism-crystal.png`（用户选定 B2）。
-- 用 **Magpie `generate_image` / `beichenapi/gpt-image-2.6-flare`** 按等高 Layout guide 生成：`deliverables/brand-lockup/final/gpt-b2-equal-v6.png`（2048×768，纯白底；prompt 在 `deliverables/brand-lockup/final/gpt-b2-equal-v6-prompt.txt`）。
-- 生成后用脚本做**技术性收尾**（非设计重做）：白底 → alpha 抠图（修掉 gpt-image 透明通道的抖动/半透明问题），补白 tile 内的白色 Logo 透明洞，对 tile 等比例缩放至与字标 ink 高度一致，并按暗色主题重着色。脚本：`deliverables/brand-lockup/final/make_final_lockup.py`。
-- 定稿日期：2026-12-17。
-
-## 用法（后续接入时）
+## 用法
 
 ```html
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/lockup/werden-science-lockup-dark-theme.png" />
-  <img src="docs/assets/brand/lockup/werden-science-lockup-light-theme.png" alt="Werden Science" width="520" />
+  <img src="docs/assets/brand/lockup/werden-science-lockup-light-theme.png" alt="Werden Science" width="400" />
 </picture>
 ```
 
-> 本目录只是选定 Lockup 的成品。16 个探索方案与四组 manifest 仍在 gitignored 的 `deliverables/brand-lockup/proposals/`（未纳入 git）。
+根 `README.md` 与 `docs/readme/README.zh-CN.md` 顶部均已同步（alt 为 `Werden Science`）。
+
+> 历史：2026-12-17 的 B2 `Werden Science` 旧 lockup 已被本次替换。`docs/assets/readme/hero/` 的 15B Hero 与探索候选是旧标识时期的历史归档；当前 lockup 以本目录为准。

@@ -18,8 +18,8 @@
   <strong>English</strong> &nbsp;·&nbsp; <a href="docs/readme/README.zh-CN.md">简体中文</a>
 </p>
 
-<!-- Hero: final selection 15B (Aureate Cobalt — Cobalt Engraving) from docs/assets/readme/hero/README.md -->
-<p align="center"><a href="docs/assets/readme/hero.png"><img src="docs/assets/readme/hero.png" alt="Werden Science hero: the official blue-gradient orbit-and-rising-nib logo beside the Werden Science wordmark, with the tagline and cobalt-blue engraved orbital linework on deep ink blue" width="920" /></a></p>
+<!-- Hero: 2026-12-28 new-logo refresh of 15B (Aureate Cobalt · Cobalt Engraving), generated with Magpie gpt-image-2.6-flare from the new dark lockup; provenance in docs/assets/readme/hero/README.md -->
+<p align="center"><a href="docs/assets/readme/hero.png"><img src="docs/assets/readme/hero.png" alt="Werden Science hero: the new blue-gradient feather-and-orbit numeral-1 mark beside the Werden Science wordmark, with the tagline and cobalt-blue engraved orbital linework on deep ink blue" width="920" /></a></p>
 
 <p align="center"><sub><a href="#install-in-deepseek-harness">Install &amp; Source</a> · <a href="#compatibility">Compatibility</a> · <a href="docs/README.md">Architecture Docs</a> · <a href="packages/core/bridge/assets/onboarding/G01.gif">Watch canvas demo (GIF) ↗</a> · DSH <code>0.3.0-rc.1–rc.5</code> · Windows x64 verified (Web &amp; Desktop) · npm not yet published</sub></p>
 

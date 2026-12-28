@@ -1,0 +1,206 @@
+{
+  "layer": "02-focus-variants",
+  "label": "聚焦变体",
+  "count": 18,
+  "note": "基于用户选中的 #01 / #02 / #07 / #15 / #19 / #20 各做 a/b/c 三张配色变体；键名 = 原图号 + 字母。",
+  "items": [
+    {
+      "key": "01A",
+      "baseId": "01",
+      "baseTitle": "星河夜山 · Starlit Ridges",
+      "title": "Cobalt Nocturne",
+      "palette": "Cobalt Nocturne — 深墨蓝 #071226 · #0B1B33 → 品牌钴蓝 #1565EA · #318CFA → 冰蓝 #58B1FF · #A8DCFF → 冰白 #F3F8FF；单一蓝色相，辅色 0%",
+      "concept": "将银河夜山整体收进深墨蓝→钴蓝→冰蓝的单一蓝色相，以官方蓝渐变 logo 与提亮的冰白字标定焦。",
+      "file": "01A-cobalt-nocturne.png",
+      "bytes": 1766724,
+      "sha256": "78691863f4d789f33c7440b331ff9431b5627dc6b35f3642418866b2d347bbc5"
+    },
+    {
+      "key": "01B",
+      "baseId": "01",
+      "baseTitle": "星河夜山 · Starlit Ridges",
+      "title": "Ink & Silver",
+      "palette": "Ink & Silver — 墨蓝黑 #071226 · #0B1B33 → 石墨银灰 #8A97A6 · #AAB6C4 → 银白 #C9D3DE · #F2F6FA；唯一着色为官方蓝 logo（#1565EA → #318CFA → #A8DCFF）",
+      "concept": "夜空、层山、谷雾与镜湖几乎完全去饱和为墨蓝＋银白双色，只留官方蓝渐变 logo 作为全场唯一品牌色。",
+      "file": "01B-ink-and-silver.png",
+      "bytes": 1757030,
+      "sha256": "aa973a3780729d21bd9865220b69d535423f36634545074465f85e55ce4f88cf"
+    },
+    {
+      "key": "01C",
+      "baseId": "01",
+      "baseTitle": "星河夜山 · Starlit Ridges",
+      "title": "Blue Hour Champagne",
+      "palette": "Blue Hour Champagne — 午夜蓝 #071226 · #0B1B33 · #102A4C · #1A3A66（≈90%+）＋ 冰蓝雾光 #A8DCFF · #B8CEE6 ＋ 唯一辅色香槟金 #E3C48C · #D9B77A（仅极窄地平线…",
+      "concept": "午夜蓝占据 ~90% 以上的画面，只有远山山隙的地平线与湖面倒影留一道极淡香槟金，暖白字标收住冷暖关系。",
+      "file": "01C-blue-hour-champagne.png",
+      "bytes": 1668686,
+      "sha256": "f45fa830719e07a09a03ea0eab418812650eb327dff8e73fe8a845f6ec2face8"
+    },
+    {
+      "key": "02A",
+      "baseId": "02",
+      "baseTitle": "月夜墨岭 · Moonlit Ink Peaks",
+      "title": "Ink & Silver · 墨银月夜",
+      "palette": "Ink & Silver — 深墨蓝 #06172B / 午夜蓝 #0B223C / 板岩蓝 #1D3B58 / 钢青 #5C7E9C / 月银 #DCE7F2 / 银白 #F4F8FC ＋ 官方蓝渐变 logo（#A8DCFF→#1565EA，唯一饱和点缀）",
+      "concept": "深墨蓝夜空与银白满月、流雾之间，银白古典衬线字标与官方蓝渐变 logo 清冷对读。",
+      "file": "02A-ink-silver.png",
+      "bytes": 1456370,
+      "sha256": "ff712cfb2d43fdd18bdfd52ff67fc779856362584339524c083379cf27e2e6e2"
+    },
+    {
+      "key": "02B",
+      "baseId": "02",
+      "baseTitle": "月夜墨岭 · Moonlit Ink Peaks",
+      "title": "Moonlight Champagne · 月下香槟",
+      "palette": "Moonlight Champagne — 深靛蓝 #071226 / #0B1B33 / #162A4A · 冷蓝灰雾 #5B7290 / #A9B8CB ＋ 香槟金 #C9A66B / 浅香槟 #E5C88E / 暖象牙 #F6ECD8 / 月乳 #FF…",
+      "concept": "深靛蓝与冷蓝灰流雾间，一轮暖香槟月、暖象牙衬线字与一线微金水光彼此同温。",
+      "file": "02B-moonlight-champagne.png",
+      "bytes": 1406526,
+      "sha256": "d267074a36e56fdea2e5335fe52e8ae3f39e80397721eff3e18f326cc9629113"
+    },
+    {
+      "key": "02C",
+      "baseId": "02",
+      "baseTitle": "月夜墨岭 · Moonlit Ink Peaks",
+      "title": "Celadon Ink · 青瓷墨岭",
+      "palette": "Celadon Ink — 深蓝绿墨 #062024 / #0B2B2C / 石青 #123C40 / 矿青 #2F6562 / 青瓷 #A7CEC2 / #CBE3D9 / 月白 #F0F7F2 / 暖象牙 #F4EBD9 ＋ 官方蓝渐变 logo（#A8…",
+      "concept": "深蓝绿墨岭流出青瓷流雾，月白满月与暖象牙衬线、官方蓝渐变 logo 写成一帧青绿山水的夜。",
+      "file": "02C-celadon-ink.png",
+      "bytes": 1649289,
+      "sha256": "c2ba4cd42a6590c0c539e2f46d1bcda4df44e7e12f85be03425ab441384bc700"
+    },
+    {
+      "key": "07A",
+      "baseId": "07",
+      "baseTitle": "Orbital Wordmark",
+      "title": "Quiet Cobalt",
+      "palette": "#06111F · #0A1C31 · #1565EA · #3C8BEA · #9CC8F2 · #F4F8FF",
+      "concept": "深墨蓝的静场里，一条收束过曝的钴蓝天蓝缎带环抱居中字标；冷白文字、低彩科研小物与同一蓝家族推导的光带让画面安静而有秩序。",
+      "file": "07A-quiet-cobalt.png",
+      "bytes": 1157518,
+      "sha256": "19b491c4032e73fb57bd294fe7b466fababa5423f88f384abd804ef4b24dce47"
+    },
+    {
+      "key": "07B",
+      "baseId": "07",
+      "baseTitle": "Orbital Wordmark",
+      "title": "Frozen Silver",
+      "palette": "#050B13 · #0B1624 · #F2F7FB · #B8D2E6 · #7FA7C4 · #F3F7FB",
+      "concept": "深蓝黑的静场中，银白到冰蓝的霜面细带像被冻结的铂金环；整幅近乎单色，只有官方 logo 的蓝渐变是清晰的品牌色锚点。",
+      "file": "07B-frozen-silver.png",
+      "bytes": 1300426,
+      "sha256": "da287fb99034c76554874e3296318ca1de290c8aed209400875772b39eacc90b"
+    },
+    {
+      "key": "07C",
+      "baseId": "07",
+      "baseTitle": "Orbital Wordmark",
+      "title": "Daylight Orbit",
+      "palette": "#F7F0E2 · #F1E8D6 · #1565EA · #3B8AF2 · #6FB2F5 · #0E2138",
+      "concept": "暖象牙纸上的昼间轨道：钴蓝印刷缎带环抱墨蓝字标，官方蓝渐变 logo 嵌在一枚深墨蓝圆形印章里，整张明亮而有编辑格调。",
+      "file": "07C-daylight-orbit.png",
+      "bytes": 1547158,
+      "sha256": "c4e4488d22c3f6a98c54e24903218bbd3310475e43aae91def14ad04cf4be8f3"
+    },
+    {
+      "key": "15A",
+      "baseId": "15",
+      "baseTitle": "Aureate — Black & Gold Engraving",
+      "title": "Aureate Midnight — Midnight Navy & Champagne",
+      "palette": "Midnight Navy & Champagne · Midnight Navy / Champagne Gold / Warm Ivory (neutral)",
+      "concept": "#15 的证书雕刻构图保留，炭黑换成午夜蓝黑、亮蓝 logo 换成香槟金单色，香槟金线稿与暖象牙字标成为同一色系的重音。",
+      "file": "15A-midnight-champagne.png",
+      "bytes": 1974520,
+      "sha256": "bea9e293c50f0bb3a4eca2e3ead0af6b9b94b51982e1f4ab06935a931e84f554"
+    },
+    {
+      "key": "15B",
+      "baseId": "15",
+      "baseTitle": "Aureate — Black & Gold Engraving",
+      "title": "Aureate Cobalt — Cobalt Engraving",
+      "palette": "Cobalt Engraving · Ink Blue / Cobalt / Azure / Ice Blue / Cool White (neutral highlights)",
+      "concept": "把整张证书收进同一个蓝色家族：深墨蓝底、钴蓝与冰蓝雕线、冷白字标，官方蓝渐变 logo 不再是外来色。",
+      "file": "15B-cobalt-engraving.png",
+      "bytes": 2049484,
+      "sha256": "acddd14d5d622af39a48bd70e07f1243317a4addf6e87926e5a98951bee69fae"
+    },
+    {
+      "key": "15C",
+      "baseId": "15",
+      "baseTitle": "Aureate — Black & Gold Engraving",
+      "title": "Aureate Ivory — Ivory Letterpress",
+      "palette": "Ivory Letterpress · Warm Ivory (neutral paper) / Ink Navy / Antique Gold / Official Brand Blue (logo only accent)",
+      "concept": "反转为暖象牙纸上的墨蓝 letterpress 证书，以纤细古金 guilloche 线保留 #15 的雕刻灵魂，官方蓝渐变 logo 成为唯一饱和色点睛。",
+      "file": "15C-ivory-letterpress.png",
+      "bytes": 2017694,
+      "sha256": "90d361dd4ebc4d561fd46926b476af320939a5e55fbdac4a11f79e9ecd3bd645"
+    },
+    {
+      "key": "19A",
+      "baseId": "19",
+      "baseTitle": "Star Trails / 星轨与光绘",
+      "title": "Arctic Silver / 极地银",
+      "palette": "Arctic Silver · ink/ice blue (one desaturated cool family) / neutral silver/white",
+      "concept": "把 #19 的霓虹青蓝收束为极地银：星轨、光绘与文字辉光同出一套冰蓝-银白，像一张冷调白金版天文摄影。",
+      "file": "19A-arctic-silver.png",
+      "bytes": 1000114,
+      "sha256": "8e37ebf17781364f072643ad04d6ab7ae9280436a20dd4c17342719b12067b51"
+    },
+    {
+      "key": "19B",
+      "baseId": "19",
+      "baseTitle": "Star Trails / 星轨与光绘",
+      "title": "Cobalt Night / 钴蓝夜",
+      "palette": "Cobalt Night · deep indigo / brand cobalt / sky blue (one blue family) / cool white neutral",
+      "concept": "把原图过亮的青绿霓虹收回品牌蓝域：深靛夜空、钴蓝到天蓝的星轨与光绘、冷白字与官方蓝 logo，同属一个蓝色家族。",
+      "file": "19B-cobalt-night.png",
+      "bytes": 2007035,
+      "sha256": "9c97629e6bf4535a5d5185f9c9d19b7a1adf91b1efb11e2e894efbee00179cdb"
+    },
+    {
+      "key": "19C",
+      "baseId": "19",
+      "baseTitle": "Star Trails / 星轨与光绘",
+      "title": "Dawn Indigo / 黎明靛蓝",
+      "palette": "Dawn Indigo · indigo / periwinkle blue-violet (cool family) / rose/apricot accent ≤10% area / neutral white",
+      "concept": "靛蓝夜空与长春花蓝星轨、光绘连成一体，远山后只留一线玫瑰-杏色晨光与湖面倒影；暖色仅是小面积点缀，冷夜仍是主角。",
+      "file": "19C-dawn-indigo.png",
+      "bytes": 2051534,
+      "sha256": "c00e32b93882cd2d474a67f071babce9bafce502538913db96bf58aa624317c7"
+    },
+    {
+      "key": "20A",
+      "baseId": "20",
+      "baseTitle": "Night Lake / 水粉夜湖",
+      "title": "Blue & Bone / 蓝与骨白",
+      "palette": "蓝 + 骨白 · 墨蓝 #053466 / 湖蓝 #165691 / 浅蓝 #8EB3D1 / 骨白 #F4EDE2 / 象牙月 #F4EDE3 · 无金",
+      "concept": "保留 #20 的左留白与右山湖，去掉金色与星座网：月亮改象牙白，月光是象牙白倒影，只由同一蓝调的浓淡和骨白纸说话。",
+      "file": "20A-blue-bone.png",
+      "bytes": 542279,
+      "sha256": "4fc20ddcd2452bc436bd672d9df2ad56bce8fae7bd91371e647fa68e1ffadc66"
+    },
+    {
+      "key": "20B",
+      "baseId": "20",
+      "baseTitle": "Night Lake / 水粉夜湖",
+      "title": "Indigo & Ochre / 靛青与赭金",
+      "palette": "深靛青 #031D3F + 暖象牙纸 #F9EBD4 + 赭金小辅色 #E9B769（仅月 / 星座 / 月影，暖色占 2.5%）",
+      "concept": "把夜空压深成靛青/墨蓝，赭金只留给月、星座连线与月面倒影，暖象牙纸承托——三色各司其职，对比比 #20 更稳。",
+      "file": "20B-indigo-ochre.png",
+      "bytes": 651087,
+      "sha256": "4b53b16cf29095d0c7e99950edf31fe0e7195a812d087c42177100e7bfff364b"
+    },
+    {
+      "key": "20C",
+      "baseId": "20",
+      "baseTitle": "Night Lake / 水粉夜湖",
+      "title": "Celadon Wash / 青瓷烟雨",
+      "palette": "青瓷蓝绿 + 象牙纸 #F8F1DC + 月白 #F8F1DC · 雾青 #D2DCC8 / 浅青瓷 #97BAA6 / 青瓷 #6FA08E / 松青 #275A4F / 墨青字 #062B24 · 无金（官方 logo 保留品牌蓝）",
+      "concept": "传统青绿设色的蓝绿夜湖：青瓷到松青的单一色系、象牙纸与月白月亮；官方蓝色 logo 是唯一的品牌蓝点缀。",
+      "file": "20C-celadon-wash.png",
+      "bytes": 539470,
+      "sha256": "d437218923f088c38b031cc5f0b3e4914b9eeb8520967e61527a482d3496a291"
+    }
+  ]
+}

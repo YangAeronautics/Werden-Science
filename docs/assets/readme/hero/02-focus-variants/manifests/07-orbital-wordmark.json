@@ -1,0 +1,852 @@
+{
+  "family": "07-orbital-wordmark",
+  "parent_tree": "tree-d774f9df82eb9304",
+  "task_id": "var-07",
+  "base_candidate": {
+    "id": "#07",
+    "title": "Orbital Wordmark",
+    "file": "deliverables/readme-hero/candidates/deep-space/03-orbital-wordmark.png",
+    "sha256": "b2319572e2e983b9ff04bcc35602c94a26b3f0ce47573522e11845561df73766",
+    "review": {
+      "facts": "pass",
+      "fit": 4.6,
+      "visual": 6.8,
+      "mean": 5.7
+    },
+    "known_critique": "光带高光过曝、压过字标；通用太空发布会感（visual 6.8 / fit 4.6）"
+  },
+  "logo_reference": {
+    "file": "deliverables/readme-hero/brand-kit/logo-1024.png",
+    "sha256": "706b6896a54e77bf0b52e4775ff163f345f5cf07adc36688366963ae211d237a",
+    "note": "官方 1024×1024 透明底 logo PNG（蓝渐变保持）"
+  },
+  "generated_at": "2026-12-17",
+  "design_goal": "基于 #07 生成 3 张配色方向不同、整体配色更协调的 README Hero 变体；每张至多 3 个色族 + 中性色，文字 / logo / 光带辉光从同一色板推导。",
+  "palette_rule": "每张 3 个色族（含中性色）：例如 Quiet Cobalt = 深墨蓝 + 钴→天蓝 + 冷白；Frozen Silver = 深蓝黑 + 银白/冰蓝 + 官方 logo 蓝（仅作焦点）；Daylight Orbit = 象牙纸 + 钴→天蓝 + 墨蓝。",
+  "preserved_from_base": [
+    "居中叠排：官方 logo → Werden Science 字标 → 两行标语",
+    "一条大椭圆光带环抱中央留白",
+    "沿轨道漂着四件科研小物：文献页、折线图玻璃板、曲线板、玻璃片",
+    "底部 OPEN SOURCE · MIT 小标签与两侧细线",
+    "DeepSeek Harness 官方宿主叙事与事实口径不变（facts pass）"
+  ],
+  "fixes_vs_base": [
+    "光带降曝 / 降霓虹：a 收束为缎面钴蓝天蓝渐变，b 改为银白冰蓝霜面，c 改为印刷感缎带；三张均无过曝白芯、无镜头光晕",
+    "字标放大至约 62% 画宽、标语放大至约 56% 画宽/行并增强对比，920×575 预览下清楚可读",
+    "官方 logo 用官方参考 PNG 重绘并保留蓝渐变与 1:1 比例（c 以深墨蓝圆形徽章托底保持浅蓝弧对比）",
+    "无旧变体序号类小字：三张都确认没有 PLATE / TYPE STUDY / 数字编号等额外标签",
+    "配色从同一色板推导：字标、标语、标签、光带、玻璃小物、底部细线同一色族"
+  ],
+  "model": "beichenapi/gpt-image-2.6-flare",
+  "tool": "magpie tool generate_image",
+  "generation_command_template": "magpie tool generate_image --prompt <prompt-file> --quality high --resolution 2K --size 16:10 --model beichenapi/gpt-image-2.6-flare --reference_images \"<base原图>\" --reference_images \"<官方logo PNG>\" -o \"<raw attempt path>\"",
+  "quality": "high",
+  "resolution": "2K",
+  "size": "16:10",
+  "provider_output_px": [
+    2048,
+    1280
+  ],
+  "final_canvas": [
+    1440,
+    900
+  ],
+  "final_format": "PNG, RGB, embedded sRGB ICC",
+  "finalize": "Pillow LANCZOS uniform downscale 2048x1280 -> 1440x900 only; no HTML/CSS, no text/logo overlay, no crop; see src/finalize.py",
+  "one_pass_generation": true,
+  "no_html_or_css_text_overlay": true,
+  "generation_calls_used": 3,
+  "generation_calls_budget": 9,
+  "per_variant_generation_calls": {
+    "a": 1,
+    "b": 1,
+    "c": 1
+  },
+  "per_variant_generation_budget": 3,
+  "attempt_evidence": "raw/attempts/{a,b,c}-v1.png (2048×1280 provider outputs); only v1 was generated for each variant and all three were chosen",
+  "reference_images_abs": [
+    "E:\\Documents\\08-AI研究\\2-产品线\\智能体开发\\Werden-Science\\deliverables\\readme-hero\\candidates\\deep-space\\03-orbital-wordmark.png",
+    "E:\\Documents\\08-AI研究\\2-产品线\\智能体开发\\Werden-Science\\deliverables\\readme-hero\\brand-kit\\logo-1024.png"
+  ],
+  "known_issues": [
+    "三张的 logo 与 in-image 字标均为图像模型参照官方 PNG 的近似复绘，不是矢量级一致（全部生成式候选的共同限制）；逐字注意力和 logo 主体结构、1:1 比例已肉眼 + analyze_image 核对通过。",
+    "Frozen Silver（b）的标语在 920px 宽下略小于 a/c，但仍清晰可读。",
+    "除此之外未发现错字、乱码、缺字、裁切、额外水印或额外序号小字。"
+  ],
+  "verification_summary": "每张生成后均用 read_image 看 2K 原稿 / 1440×900 成品 / 920×575 预览，并用 magpie tool analyze_image 对 2K 原稿与最终 1440×900 逐字转写核对：Werden Science、Your open-source multi-agent research lab、inside DeepSeek Harness.、OPEN SOURCE · MIT 全对；logo 完整无明显走形；无额外文字/数字/水印。",
+  "files": {
+    "finals": [
+      "a-quiet-cobalt.png",
+      "b-frozen-silver.png",
+      "c-daylight-orbit.png"
+    ],
+    "attempts": [
+      "raw/attempts/a-v1.png",
+      "raw/attempts/b-v1.png",
+      "raw/attempts/c-v1.png"
+    ],
+    "prompts": [
+      "src/prompts/a-quiet-cobalt.txt",
+      "src/prompts/b-frozen-silver.txt",
+      "src/prompts/c-daylight-orbit.txt"
+    ],
+    "finalize_script": "src/finalize.py",
+    "manifest_builder": "src/build_manifest.py",
+    "preview_920": [
+      "src/review/final-a-quiet-cobalt-920.png",
+      "src/review/final-b-frozen-silver-920.png",
+      "src/review/final-c-daylight-orbit-920.png"
+    ],
+    "stats": "src/review/final-stats.json",
+    "review_crops": "src/review/{a,b,c}-v1-logo-crop.png, {a,b,c}-v1-type-crop.png, {a,b,c}-v1-label-crop.png, {a,b,c}-v1-920.png"
+  },
+  "variants": [
+    {
+      "id": "a",
+      "file": "a-quiet-cobalt.png",
+      "title": "Quiet Cobalt",
+      "style": "深空科技 / 克制编辑感 · 单色蓝家族",
+      "direction": "保留 #07 构图；光带由电光蓝收束为深钴蓝→天蓝的缎面渐变，深墨蓝底、冷白字，去掉霓虹过曝。",
+      "concept": "深墨蓝的静场里，一条收束过曝的钴蓝天蓝缎带环抱居中字标；冷白文字、低彩科研小物与同一蓝家族推导的光带让画面安静而有秩序。",
+      "prompt_file": "src/prompts/a-quiet-cobalt.txt",
+      "raw": "raw/attempts/a-v1.png",
+      "preview_920": "src/review/final-a-quiet-cobalt-920.png",
+      "families": [
+        {
+          "name": "Deep ink blue",
+          "kind": "中性暗色（墨蓝）"
+        },
+        {
+          "name": "Cobalt → sky blue",
+          "kind": "唯一品牌色相：钴蓝→天蓝渐变"
+        },
+        {
+          "name": "Cool white / steel",
+          "kind": "中性亮色（冷白 / 钢蓝）"
+        }
+      ],
+      "tokens": [
+        {
+          "role": "Background · deep ink",
+          "hex": "#06111F",
+          "family": "Deep ink blue",
+          "usage": "背景主色"
+        },
+        {
+          "role": "Background · lifted ink",
+          "hex": "#0A1C31",
+          "family": "Deep ink blue",
+          "usage": "背景渐亮"
+        },
+        {
+          "role": "Ribbon · cobalt core",
+          "hex": "#1565EA",
+          "family": "Cobalt → sky blue",
+          "usage": "光带深钴蓝"
+        },
+        {
+          "role": "Ribbon · mid blue",
+          "hex": "#3C8BEA",
+          "family": "Cobalt → sky blue",
+          "usage": "光带中段"
+        },
+        {
+          "role": "Ribbon · pale sky highlight",
+          "hex": "#9CC8F2",
+          "family": "Cobalt → sky blue",
+          "usage": "细高光边"
+        },
+        {
+          "role": "Wordmark",
+          "hex": "#F4F8FF",
+          "family": "Cool white / steel",
+          "usage": "Werden Science"
+        },
+        {
+          "role": "Tagline",
+          "hex": "#D6E4F7",
+          "family": "Cool white / steel",
+          "usage": "两行标语"
+        },
+        {
+          "role": "Bottom label",
+          "hex": "#8FA9C4",
+          "family": "Cool white / steel",
+          "usage": "OPEN SOURCE · MIT 与细线"
+        }
+      ],
+      "notes": "一次成图（a-v1 即采用，本变体 generate_image 1 次）。保留 #07 的大椭圆环抱构图、居中叠排与四件科研小物（文献页、折线图玻璃板、曲线板、玻璃片）；调色板收束为深墨蓝 / 钴→天蓝 / 冷白 3 族：光带改为缎面钴蓝→天蓝渐变，去掉过曝白芯与霓虹晕，背景更沉，字标（约 62% 画宽）与两行标语放大并增强对比。官方 logo 蓝渐变保留。已 read_image 检查 2K 原稿、1440×900 成品与 920×575 预览，并用 magpie analyze_image 逐字核对：Werden Science / Your open-source multi-agent research lab / inside DeepSeek Harness. / OPEN SOURCE · MIT 全对，无额外小字。已知：生成式 logo 与字标为参照官方 PNG 的近似复绘，非矢量级一致。",
+      "bytes": 1157518,
+      "dimensions": [
+        1440,
+        900
+      ],
+      "format": "PNG",
+      "mode": "RGB",
+      "sha256": "19b491c4032e73fb57bd294fe7b466fababa5423f88f384abd804ef4b24dce47",
+      "icc_profile_bytes": 588,
+      "prompt": "Create ONE finished, self-contained premium README hero poster, 16:10 landscape. Use reference image 1 (the existing Orbital Wordmark design) for composition and reference image 2 (the official blue-gradient logo on transparent ground) for the logo mark. All logo, wordmark, tagline and label must be rendered by you inside this single generated picture.\n\nREDESIGN, NOT A COPY. Keep the exact layout and geometry of reference image 1: the enormous tilted elliptical orbital ribbon that sweeps around the frame and frames a calm central oval; the four small research objects drifting along the ribbon (manuscript page at upper left, line-chart glass plate at upper right, curve-chart plate at lower left, slim glass slide at lower right); the centered brand stack with logo above wordmark above two-line tagline; the tiny bottom-centre label with short hairlines. Do not add, remove or move elements. Completely restyle colour, light and finish into \"Quiet Cobalt\": a calm, disciplined, editorial monochrome-blue palette with at most three colour families — deep ink blue, cobalt-to-sky blue, cool white.\n\nBACKGROUND: deep ink blue, #06111F fading smoothly to #0A1C31, velvety matte; a very sparse dusting of tiny dim blue-white stars only. The central oval stays clean, dark and quiet behind the type.\nRIBBON: keep the same enormous ellipse, now a smooth satin band: deep cobalt #1565EA gliding into sky blue #3C8BEA and pale sky #9CC8F2. Controlled luminance; an even, rich blue gradient inside the band; a crisp thin pale-blue highlight along its outer edge; gentle tonal shading. NO blown-out white core, NO neon bloom, NO broad halo, NO lens flare, NO chromatic aberration, NO overexposed rim. It should feel like a precise, calm, printed-satin graphic — elegant and restrained.\nOBJECTS: quiet, small, low-chroma pieces embedded on the orbit — cool white manuscript page with fine blue-grey ruling (abstract lines, no letters), line-chart plate of pale frosted glass with a thin cobalt line, mathematical curve plate, small translucent glass slide. Soft natural shading, no sticker-like glow.\nOFFICIAL LOGO: reproduce reference image 2 faithfully — square 1:1, upright, not rotated, not stretched, not simplified, not redesigned. One tapered circular orbital ring open at the top around a stylised upright numeral-1 / rising-pen mark; left arc deep royal blue, right arc light sky blue, the stem a smooth blue gradient. Keep the official blue gradient exactly. Ignore only the reference tile's white/transparent ground: no white square, no tile, no border, no card behind the logo. Place it about 13% of the image width, centred above the wordmark, with only a very faint soft cobalt radial glow behind it.\nTYPOGRAPHY: clean modern humanist sans-serif, crisp anti-aliasing, strong contrast, restrained. \"Werden Science\" is very large, semibold, cool white #F4F8FF, spanning about 62% of the image width, with refined tight kerning and crisp letterforms. Directly beneath, a centred two-line tagline in regular weight, each line about 56% of the image width, pale ice-white #D6E4F7: line 1 \"Your open-source multi-agent research lab\", line 2 \"inside DeepSeek Harness.\" Keep the hyphen in open-source and the final period after Harness. Type is larger and clearer than in reference image 1; no heavy glow, at most an extremely faint cool halo so every letter stays sharp at 920px display width.\nBOTTOM LABEL: centred near the bottom edge, small, widely letter-spaced uppercase, muted steel blue #8FA9C4, with a short thin hairline on each side: OPEN SOURCE · MIT\n\nTEXT — exactly and only these strings may appear, spelled precisely:\nWerden Science\nYour open-source multi-agent research lab\ninside DeepSeek Harness.\nOPEN SOURCE · MIT\nNo other text, no captions, no numbers, no index labels, no edition labels, no watermark, no UI, no extra logos or symbols. Decorative marks on the manuscript and charts are abstract lines only, with no letters or digits. Horizontal 16:10 composition.",
+      "prompt_chars": 3986,
+      "ocr": {
+        "source": "magpie tool analyze_image on the final 1440x900 PNG (and again on the 2K source)",
+        "transcription": [
+          "Werden Science",
+          "Your open-source multi-agent research lab",
+          "inside DeepSeek Harness.",
+          "OPEN SOURCE · MIT"
+        ],
+        "required_tagline_single_line": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "wordmark": "Werden Science",
+        "spelling_punctuation_pass": true,
+        "logo_intact": true,
+        "extra_text_or_index_labels": false,
+        "analyzer_verdict": "Transcription matches the required wordmark, two-line tagline and optional OPEN SOURCE · MIT label verbatim; official-style circular orbit logo mark is intact and undistorted; no stray text, numbers, watermark, PLATE/TYPE STUDY label or malformed glyphs."
+      },
+      "generation": {
+        "tool": "magpie tool generate_image",
+        "mode": "one-pass full hero with in-image official logo + wordmark + tagline + label (no HTML/CSS overlay, no post-compositing)",
+        "model": "beichenapi/gpt-image-2.6-flare",
+        "quality": "high",
+        "resolution": "2K",
+        "size": "16:10",
+        "provider_output_px": [
+          2048,
+          1280
+        ],
+        "reference_images": [
+          "deliverables/readme-hero/candidates/deep-space/03-orbital-wordmark.png",
+          "deliverables/readme-hero/brand-kit/logo-1024.png"
+        ],
+        "generate_image_calls_for_this_variant": 1,
+        "chosen_attempt": "raw/attempts/a-v1.png",
+        "chosen_attempt_bytes": 2581420,
+        "chosen_attempt_sha256": "96e1334c65e07b02685645f4f22c854863a19d6be8a25f2fb2581b557fa3a831",
+        "provider_image_url": null,
+        "finalize": "Pillow LANCZOS uniform downscale 2048x1280 -> 1440x900, RGB PNG (optimize, compress_level=9) + embedded sRGB ICC only; no crop, no overlay, no text/logo addition (src/finalize.py)"
+      },
+      "verification": {
+        "read_image": "checked 2K attempt, 1440x900 final and 920x575 preview; logo square/orbit intact, wordmark clear, two-line tagline legible, bottom label legible",
+        "analyze_image": "passed on 2K attempt and on final 1440x900 — verbatim transcription, intact logo, no extra text/number/watermark",
+        "viewed_at_920px": true
+      },
+      "palette_families": [
+        {
+          "name": "Deep ink blue",
+          "kind": "中性暗色（墨蓝）"
+        },
+        {
+          "name": "Cobalt → sky blue",
+          "kind": "唯一品牌色相：钴蓝→天蓝渐变"
+        },
+        {
+          "name": "Cool white / steel",
+          "kind": "中性亮色（冷白 / 钢蓝）"
+        }
+      ],
+      "palette": [
+        {
+          "role": "Background · deep ink",
+          "hex": "#06111F",
+          "family": "Deep ink blue",
+          "usage": "背景主色"
+        },
+        {
+          "role": "Background · lifted ink",
+          "hex": "#0A1C31",
+          "family": "Deep ink blue",
+          "usage": "背景渐亮"
+        },
+        {
+          "role": "Ribbon · cobalt core",
+          "hex": "#1565EA",
+          "family": "Cobalt → sky blue",
+          "usage": "光带深钴蓝"
+        },
+        {
+          "role": "Ribbon · mid blue",
+          "hex": "#3C8BEA",
+          "family": "Cobalt → sky blue",
+          "usage": "光带中段"
+        },
+        {
+          "role": "Ribbon · pale sky highlight",
+          "hex": "#9CC8F2",
+          "family": "Cobalt → sky blue",
+          "usage": "细高光边"
+        },
+        {
+          "role": "Wordmark",
+          "hex": "#F4F8FF",
+          "family": "Cool white / steel",
+          "usage": "Werden Science"
+        },
+        {
+          "role": "Tagline",
+          "hex": "#D6E4F7",
+          "family": "Cool white / steel",
+          "usage": "两行标语"
+        },
+        {
+          "role": "Bottom label",
+          "hex": "#8FA9C4",
+          "family": "Cool white / steel",
+          "usage": "OPEN SOURCE · MIT 与细线"
+        }
+      ],
+      "colour_family_count": 3,
+      "observed_dominant": [
+        {
+          "hex": "#001634",
+          "share": 0.176
+        },
+        {
+          "hex": "#599DE7",
+          "share": 0.132
+        },
+        {
+          "hex": "#00132C",
+          "share": 0.124
+        },
+        {
+          "hex": "#001025",
+          "share": 0.106
+        },
+        {
+          "hex": "#001127",
+          "share": 0.093
+        },
+        {
+          "hex": "#00122A",
+          "share": 0.09
+        },
+        {
+          "hex": "#001128",
+          "share": 0.085
+        },
+        {
+          "hex": "#0C336A",
+          "share": 0.07
+        },
+        {
+          "hex": "#000E20",
+          "share": 0.069
+        },
+        {
+          "hex": "#000F22",
+          "share": 0.053
+        }
+      ],
+      "palette_table_markdown": "| Role | Hex | Family | Usage |\n| --- | --- | --- | --- |\n| Background · deep ink | `#06111F` | Deep ink blue | 背景主色 |\n| Background · lifted ink | `#0A1C31` | Deep ink blue | 背景渐亮 |\n| Ribbon · cobalt core | `#1565EA` | Cobalt → sky blue | 光带深钴蓝 |\n| Ribbon · mid blue | `#3C8BEA` | Cobalt → sky blue | 光带中段 |\n| Ribbon · pale sky highlight | `#9CC8F2` | Cobalt → sky blue | 细高光边 |\n| Wordmark | `#F4F8FF` | Cool white / steel | Werden Science |\n| Tagline | `#D6E4F7` | Cool white / steel | 两行标语 |\n| Bottom label | `#8FA9C4` | Cool white / steel | OPEN SOURCE · MIT 与细线 |"
+    },
+    {
+      "id": "b",
+      "file": "b-frozen-silver.png",
+      "title": "Frozen Silver",
+      "style": "深空科技 / 极简银白 · 近单色",
+      "direction": "银白/冰蓝霜面光带 + 深蓝黑底；官方品牌蓝渐变只作为 logo 的饱和焦点，极简高级。",
+      "concept": "深蓝黑的静场中，银白到冰蓝的霜面细带像被冻结的铂金环；整幅近乎单色，只有官方 logo 的蓝渐变是清晰的品牌色锚点。",
+      "prompt_file": "src/prompts/b-frozen-silver.txt",
+      "raw": "raw/attempts/b-v1.png",
+      "preview_920": "src/review/final-b-frozen-silver-920.png",
+      "families": [
+        {
+          "name": "Deep blue-black",
+          "kind": "中性暗色（蓝黑）"
+        },
+        {
+          "name": "Frosted silver / ice blue",
+          "kind": "冷中性色：银白→冰蓝"
+        },
+        {
+          "name": "Official brand cobalt",
+          "kind": "品牌蓝，仅用于 logo 与少量细节"
+        }
+      ],
+      "tokens": [
+        {
+          "role": "Background · deep blue-black",
+          "hex": "#050B13",
+          "family": "Deep blue-black",
+          "usage": "背景主色"
+        },
+        {
+          "role": "Background · lifted",
+          "hex": "#0B1624",
+          "family": "Deep blue-black",
+          "usage": "背景渐亮"
+        },
+        {
+          "role": "Ribbon · frost silver core",
+          "hex": "#F2F7FB",
+          "family": "Frosted silver / ice blue",
+          "usage": "缎带银白核心"
+        },
+        {
+          "role": "Ribbon edge · ice blue",
+          "hex": "#B8D2E6",
+          "family": "Frosted silver / ice blue",
+          "usage": "缎带冰蓝边缘"
+        },
+        {
+          "role": "Ribbon edge · grey-blue",
+          "hex": "#7FA7C4",
+          "family": "Frosted silver / ice blue",
+          "usage": "缎带冷灰蓝外缘"
+        },
+        {
+          "role": "Wordmark",
+          "hex": "#F3F7FB",
+          "family": "Frosted silver / ice blue",
+          "usage": "Werden Science"
+        },
+        {
+          "role": "Tagline",
+          "hex": "#B9CBDD",
+          "family": "Frosted silver / ice blue",
+          "usage": "两行标语"
+        },
+        {
+          "role": "Bottom label",
+          "hex": "#8AA0B5",
+          "family": "Frosted silver / ice blue",
+          "usage": "OPEN SOURCE · MIT 与细线"
+        },
+        {
+          "role": "Logo · cobalt",
+          "hex": "#1565EA",
+          "family": "Official brand cobalt",
+          "usage": "官方 logo 蓝渐变"
+        },
+        {
+          "role": "Logo · sky",
+          "hex": "#58B1FF",
+          "family": "Official brand cobalt",
+          "usage": "官方 logo 浅天蓝渐变"
+        }
+      ],
+      "notes": "一次成图（b-v1 即采用，本变体 generate_image 1 次）。Frozen Silver：深蓝黑底 + 银白/冰蓝霜面缎带（银白核心 → 冰蓝边缘、冷灰蓝外缘），唯一高饱和色是官方 logo 的蓝渐变，少量冰蓝细节；同一椭圆轨道与四件科研小物。字标冷银白、标语冰灰蓝，相比 #07 放大并去掉重 glow，克制无霓虹。920×575 预览可读。已 read_image 检查 2K 原稿、1440×900 成品与 920×575 预览，并用 magpie analyze_image 逐字核对通过（含 open-source 连字符与句末句点），无额外小字。已知：生成式 logo 与字标为近似复绘，非矢量级；标语在 920px 下略小于 a/c，但仍清晰可读。",
+      "bytes": 1300426,
+      "dimensions": [
+        1440,
+        900
+      ],
+      "format": "PNG",
+      "mode": "RGB",
+      "sha256": "da287fb99034c76554874e3296318ca1de290c8aed209400875772b39eacc90b",
+      "icc_profile_bytes": 588,
+      "prompt": "Create ONE finished, self-contained premium README hero poster, 16:10 landscape. Use reference image 1 (the existing Orbital Wordmark design) for composition and reference image 2 (the official blue-gradient logo on transparent ground) for the logo mark. All logo, wordmark, tagline and label must be rendered by you inside this single generated picture.\n\nREDESIGN, NOT A COPY. Keep the exact layout and geometry of reference image 1: the enormous tilted elliptical orbital ribbon that sweeps around the frame and frames a calm central oval; the four small research objects drifting along the ribbon (manuscript page at upper left, line-chart glass plate at upper right, curve-chart plate at lower left, slim glass slide at lower right); the centered brand stack with logo above wordmark above two-line tagline; the tiny bottom-centre label with short hairlines. Do not add, remove or move elements. Completely restyle colour, light and finish into \"Frozen Silver\": cool, near-monochrome, minimal and quietly luxurious — deep blue-black, frosted silver-white and pale ice blue — with brand blue reserved almost entirely for the official logo.\n\nBACKGROUND: deep blue-black #050B13 drifting to #0B1624, velvety and calm; only a sparse dusting of tiny frost-white pinpoints. No dense starfield, no warm tones. The central oval stays clean and dark behind the type.\nRIBBON: keep the same enormous ellipse but render it as a slender frosted-platinum ribbon. Its core is luminous silver-white #F2F7FB fading outward to pale ice-blue #B8D2E6 and cool grey-blue #7FA7C4 at the edges, with a cool satin brushed-metal sheen and one crisp thin bright edge. Controlled, restrained brightness: no electric blue, no saturated cobalt band, no neon bloom, no blown-out white, no lens flare, no halo. The band's body is cool grey-silver; the softness is frost, not glow.\nOBJECTS: desaturated frosted glass and silver-white research pieces embedded on the orbit — cool off-white manuscript page with fine graphite lines (abstract lines only, no letters), line-chart plate of translucent frosted glass with a silver-grey engraved line chart, mathematical curve plate, slim ice-glass slide. Tiny muted blue-grey details only; nothing saturated.\nOFFICIAL LOGO: reproduce reference image 2 faithfully — square 1:1, upright, not rotated, not stretched, not simplified, not redesigned. One tapered circular orbital ring open at the top around a stylised upright numeral-1 / rising-pen mark; left arc deep royal blue, right arc light sky blue, the stem a smooth blue gradient. Keep the official blue gradient exactly — the logo remains the single clear brand-blue accent in the whole picture. Ignore only the reference tile's white/transparent ground: no white square, no tile, no border, no card behind the logo. Place it about 13% of the image width, centred above the wordmark, with only a faint ice-white radial mist behind it.\nTYPOGRAPHY: clean modern humanist sans-serif, crisp anti-aliasing, high contrast, restrained. \"Werden Science\" is very large, semibold, bright frost silver-white #F3F7FB, spanning about 62% of the image width, with refined tight kerning and crisp letterforms. Directly beneath, a centred two-line tagline in regular weight, each line about 56% of the image width, pale ice-grey #B9CBDD: line 1 \"Your open-source multi-agent research lab\", line 2 \"inside DeepSeek Harness.\" Keep the hyphen in open-source and the final period after Harness. Type is larger and clearer than in reference image 1; no heavy glow, at most a very faint cool halo so every letter stays sharp at 920px display width.\nBOTTOM LABEL: centred near the bottom edge, small, widely letter-spaced uppercase, muted slate #8AA0B5, with a short thin hairline on each side: OPEN SOURCE · MIT\n\nTEXT — exactly and only these strings may appear, spelled precisely:\nWerden Science\nYour open-source multi-agent research lab\ninside DeepSeek Harness.\nOPEN SOURCE · MIT\nNo other text, no captions, no numbers, no index labels, no edition labels, no watermark, no UI, no extra logos or symbols. Decorative marks on the manuscript and charts are abstract lines only, with no letters or digits. Horizontal 16:10 composition.",
+      "prompt_chars": 4183,
+      "ocr": {
+        "source": "magpie tool analyze_image on the final 1440x900 PNG (and again on the 2K source)",
+        "transcription": [
+          "Werden Science",
+          "Your open-source multi-agent research lab",
+          "inside DeepSeek Harness.",
+          "OPEN SOURCE · MIT"
+        ],
+        "required_tagline_single_line": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "wordmark": "Werden Science",
+        "spelling_punctuation_pass": true,
+        "logo_intact": true,
+        "extra_text_or_index_labels": false,
+        "analyzer_verdict": "Transcription matches the required wordmark, two-line tagline and optional OPEN SOURCE · MIT label verbatim; official-style circular orbit logo mark is intact and undistorted; no stray text, numbers, watermark, PLATE/TYPE STUDY label or malformed glyphs."
+      },
+      "generation": {
+        "tool": "magpie tool generate_image",
+        "mode": "one-pass full hero with in-image official logo + wordmark + tagline + label (no HTML/CSS overlay, no post-compositing)",
+        "model": "beichenapi/gpt-image-2.6-flare",
+        "quality": "high",
+        "resolution": "2K",
+        "size": "16:10",
+        "provider_output_px": [
+          2048,
+          1280
+        ],
+        "reference_images": [
+          "deliverables/readme-hero/candidates/deep-space/03-orbital-wordmark.png",
+          "deliverables/readme-hero/brand-kit/logo-1024.png"
+        ],
+        "generate_image_calls_for_this_variant": 1,
+        "chosen_attempt": "raw/attempts/b-v1.png",
+        "chosen_attempt_bytes": 2853165,
+        "chosen_attempt_sha256": "5e691e8fce8163c5ec5f8295bccb8dfb3ce0bbb161b89fe62cd653ab66fbabfc",
+        "provider_image_url": null,
+        "finalize": "Pillow LANCZOS uniform downscale 2048x1280 -> 1440x900, RGB PNG (optimize, compress_level=9) + embedded sRGB ICC only; no crop, no overlay, no text/logo addition (src/finalize.py)"
+      },
+      "verification": {
+        "read_image": "checked 2K attempt, 1440x900 final and 920x575 preview; logo square/orbit intact, wordmark clear, two-line tagline legible, bottom label legible",
+        "analyze_image": "passed on 2K attempt and on final 1440x900 — verbatim transcription, intact logo, no extra text/number/watermark",
+        "viewed_at_920px": true
+      },
+      "palette_families": [
+        {
+          "name": "Deep blue-black",
+          "kind": "中性暗色（蓝黑）"
+        },
+        {
+          "name": "Frosted silver / ice blue",
+          "kind": "冷中性色：银白→冰蓝"
+        },
+        {
+          "name": "Official brand cobalt",
+          "kind": "品牌蓝，仅用于 logo 与少量细节"
+        }
+      ],
+      "palette": [
+        {
+          "role": "Background · deep blue-black",
+          "hex": "#050B13",
+          "family": "Deep blue-black",
+          "usage": "背景主色"
+        },
+        {
+          "role": "Background · lifted",
+          "hex": "#0B1624",
+          "family": "Deep blue-black",
+          "usage": "背景渐亮"
+        },
+        {
+          "role": "Ribbon · frost silver core",
+          "hex": "#F2F7FB",
+          "family": "Frosted silver / ice blue",
+          "usage": "缎带银白核心"
+        },
+        {
+          "role": "Ribbon edge · ice blue",
+          "hex": "#B8D2E6",
+          "family": "Frosted silver / ice blue",
+          "usage": "缎带冰蓝边缘"
+        },
+        {
+          "role": "Ribbon edge · grey-blue",
+          "hex": "#7FA7C4",
+          "family": "Frosted silver / ice blue",
+          "usage": "缎带冷灰蓝外缘"
+        },
+        {
+          "role": "Wordmark",
+          "hex": "#F3F7FB",
+          "family": "Frosted silver / ice blue",
+          "usage": "Werden Science"
+        },
+        {
+          "role": "Tagline",
+          "hex": "#B9CBDD",
+          "family": "Frosted silver / ice blue",
+          "usage": "两行标语"
+        },
+        {
+          "role": "Bottom label",
+          "hex": "#8AA0B5",
+          "family": "Frosted silver / ice blue",
+          "usage": "OPEN SOURCE · MIT 与细线"
+        },
+        {
+          "role": "Logo · cobalt",
+          "hex": "#1565EA",
+          "family": "Official brand cobalt",
+          "usage": "官方 logo 蓝渐变"
+        },
+        {
+          "role": "Logo · sky",
+          "hex": "#58B1FF",
+          "family": "Official brand cobalt",
+          "usage": "官方 logo 浅天蓝渐变"
+        }
+      ],
+      "colour_family_count": 3,
+      "observed_dominant": [
+        {
+          "hex": "#051628",
+          "share": 0.156
+        },
+        {
+          "hex": "#021120",
+          "share": 0.141
+        },
+        {
+          "hex": "#97B1C8",
+          "share": 0.124
+        },
+        {
+          "hex": "#010C19",
+          "share": 0.118
+        },
+        {
+          "hex": "#020E1C",
+          "share": 0.107
+        },
+        {
+          "hex": "#010D1B",
+          "share": 0.102
+        },
+        {
+          "hex": "#000A16",
+          "share": 0.084
+        },
+        {
+          "hex": "#1F3953",
+          "share": 0.082
+        },
+        {
+          "hex": "#00060F",
+          "share": 0.077
+        },
+        {
+          "hex": "#000C1A",
+          "share": 0.008
+        }
+      ],
+      "palette_table_markdown": "| Role | Hex | Family | Usage |\n| --- | --- | --- | --- |\n| Background · deep blue-black | `#050B13` | Deep blue-black | 背景主色 |\n| Background · lifted | `#0B1624` | Deep blue-black | 背景渐亮 |\n| Ribbon · frost silver core | `#F2F7FB` | Frosted silver / ice blue | 缎带银白核心 |\n| Ribbon edge · ice blue | `#B8D2E6` | Frosted silver / ice blue | 缎带冰蓝边缘 |\n| Ribbon edge · grey-blue | `#7FA7C4` | Frosted silver / ice blue | 缎带冷灰蓝外缘 |\n| Wordmark | `#F3F7FB` | Frosted silver / ice blue | Werden Science |\n| Tagline | `#B9CBDD` | Frosted silver / ice blue | 两行标语 |\n| Bottom label | `#8AA0B5` | Frosted silver / ice blue | OPEN SOURCE · MIT 与细线 |\n| Logo · cobalt | `#1565EA` | Official brand cobalt | 官方 logo 蓝渐变 |\n| Logo · sky | `#58B1FF` | Official brand cobalt | 官方 logo 浅天蓝渐变 |"
+    },
+    {
+      "id": "c",
+      "file": "c-daylight-orbit.png",
+      "title": "Daylight Orbit",
+      "style": "纸感编辑 / 明亮日间 · 象牙纸与墨蓝",
+      "direction": "亮色版：暖象牙纸底 + 钴蓝→天蓝印刷感缎带 + 墨蓝字；官方 logo 置于深墨蓝圆形徽章中保对比，同一轨道构图、完全不同的明亮配色。",
+      "concept": "暖象牙纸上的昼间轨道：钴蓝印刷缎带环抱墨蓝字标，官方蓝渐变 logo 嵌在一枚深墨蓝圆形印章里，整张明亮而有编辑格调。",
+      "prompt_file": "src/prompts/c-daylight-orbit.txt",
+      "raw": "raw/attempts/c-v1.png",
+      "preview_920": "src/review/final-c-daylight-orbit-920.png",
+      "families": [
+        {
+          "name": "Warm paper ivory",
+          "kind": "暖中性色（象牙纸）"
+        },
+        {
+          "name": "Cobalt → sky blue",
+          "kind": "品牌色相：钴蓝→天蓝渐变"
+        },
+        {
+          "name": "Ink blue",
+          "kind": "深墨蓝（字与徽章）"
+        }
+      ],
+      "tokens": [
+        {
+          "role": "Paper · warm ivory",
+          "hex": "#F7F0E2",
+          "family": "Warm paper ivory",
+          "usage": "纸底主色"
+        },
+        {
+          "role": "Paper · warm shade",
+          "hex": "#F1E8D6",
+          "family": "Warm paper ivory",
+          "usage": "纸底渐深"
+        },
+        {
+          "role": "Ribbon · cobalt",
+          "hex": "#1565EA",
+          "family": "Cobalt → sky blue",
+          "usage": "光带深钴蓝"
+        },
+        {
+          "role": "Ribbon · azure",
+          "hex": "#3B8AF2",
+          "family": "Cobalt → sky blue",
+          "usage": "光带中段"
+        },
+        {
+          "role": "Ribbon · sky highlight",
+          "hex": "#6FB2F5",
+          "family": "Cobalt → sky blue",
+          "usage": "光带浅天蓝高光"
+        },
+        {
+          "role": "Ink · wordmark & medallion",
+          "hex": "#0E2138",
+          "family": "Ink blue",
+          "usage": "Werden Science / 圆形徽章"
+        },
+        {
+          "role": "Ink · tagline",
+          "hex": "#17324E",
+          "family": "Ink blue",
+          "usage": "两行标语"
+        },
+        {
+          "role": "Ink · bottom label",
+          "hex": "#3E5975",
+          "family": "Ink blue",
+          "usage": "OPEN SOURCE · MIT 与细线"
+        },
+        {
+          "role": "Detail · glass & pinpoints",
+          "hex": "#9FCAE4",
+          "family": "Cobalt → sky blue",
+          "usage": "玻璃片与纸面钴蓝小点"
+        }
+      ],
+      "notes": "一次成图（c-v1 即采用，本变体 generate_image 1 次）。Daylight Orbit：暖象牙纸底（细纸纹、少量钴蓝小点）+ 钴蓝→天蓝印刷感缎带（细高光边 + 落在纸上的柔和冷灰蓝阴影，无霓虹无 glow）+ 墨蓝字；同一轨道构图与四件科研小物。官方 logo（官方蓝渐变、正方形 1:1）置于深墨蓝圆形徽章（细天蓝描边、柔和投影）中以保持浅蓝弧段的对比。字标墨蓝、标语深墨蓝，高对比、无 glow、无 outline。920×575 预览可读。已 read_image 检查 2K 原稿、1440×900 成品与 920×575 预览，并用 magpie analyze_image 逐字核对通过（含 open-source 连字符与句末句点），无额外小字。已知：圆徽章与 logo、字标均为生成式近似复绘，非矢量级一致。",
+      "bytes": 1547158,
+      "dimensions": [
+        1440,
+        900
+      ],
+      "format": "PNG",
+      "mode": "RGB",
+      "sha256": "c4e4488d22c3f6a98c54e24903218bbd3310475e43aae91def14ad04cf4be8f3",
+      "icc_profile_bytes": 588,
+      "prompt": "Create ONE finished, self-contained premium README hero poster, 16:10 landscape, a BRIGHT LIGHT-ON-PAPER edition. Reference image 1 (the existing Orbital Wordmark design) supplies the layout and geometry only. Reference image 2 is the official blue-gradient logo on transparent ground and supplies the logo mark. All logo, wordmark, tagline and label must be rendered by you inside this single generated picture.\n\nBRIGHT REDESIGN, NOT A DARK COPY. Keep the exact layout and geometry of reference image 1: the enormous tilted elliptical orbital ribbon that sweeps around the frame and frames a calm central oval; the four small research objects drifting along the ribbon (manuscript page at upper left, line-chart glass plate at upper right, curve-chart plate at lower left, slim glass slide at lower right); the centered brand stack with logo above wordmark above two-line tagline; the tiny bottom-centre label with short hairlines. Do not add, remove or move elements. Completely replace the night palette with \"Daylight Orbit\": warm ivory paper, cobalt-to-sky-blue ribbon, deep ink-blue typography. The whole poster must be airy, bright and warm — no black background, no dark space field, no neon glow anywhere.\n\nPALETTE — at most three harmonious families: warm paper neutrals, deep ink blue, cobalt-to-sky blue.\nBACKGROUND: warm ivory paper, #F7F0E2 drifting gently to #F1E8D6, bright and clean, with a faint natural fine paper grain and a subtle warm radial lightness. A handful of tiny pale cobalt pinpoints may appear as a delicate motif. The central oval stays light and calm behind the type.\nRIBBON: the same enormous ellipse, rendered as a smooth printed cobalt-to-sky-blue satin/foil band: deep cobalt #1565EA gliding through #3B8AF2 to light sky #6FB2F5. Rich and saturated but matte and crafted, with even tonal shading, a thin crisp pale highlight along its upper edge, and a delicate soft blue-grey shadow cast onto the paper. NO neon, NO glow, NO halo, NO lens flare, NO overexposure. It should read as a beautifully printed ribbon on warm paper.\nOBJECTS: small editorial collage pieces on the orbit in the same light palette — warm off-white manuscript page with fine ink-blue ruling (abstract lines only, no letters) and a soft paper shadow; line-chart plate in pale ice-blue translucent glass with a navy ink line; mathematical curve plate in the same glass; slim glass slide. Crisp, light, small, naturally shadowed.\nOFFICIAL LOGO: reproduce reference image 2 faithfully — square 1:1, upright, not rotated, not stretched, not simplified, not redesigned. One tapered circular orbital ring open at the top around a stylised upright numeral-1 / rising-pen mark; left arc deep royal blue, right arc light sky blue, the stem a smooth blue gradient. Keep the official blue gradient exactly. Ignore only the reference tile's white/transparent ground. Seat the logo centred on a small solid deep-ink-navy circular disc (a perfect circle, not a rounded square, not a pill, not a rectangle), diameter about 14% of the image width, with a hairline sky-blue rim and a very soft shadow; the logo itself stays about 11% of the image width. This ink-blue medallion gives the official pale-blue arc clear contrast.\nTYPOGRAPHY: deep ink navy #0E2138, clean modern humanist sans-serif, crisp anti-aliasing, strong contrast, solid ink. \"Werden Science\" is very large, semibold, ink navy, spanning about 62% of the image width, with refined tight kerning and crisp letterforms. Directly beneath, a centred two-line tagline in regular weight, each line about 56% of the image width, deep ink blue #17324E: line 1 \"Your open-source multi-agent research lab\", line 2 \"inside DeepSeek Harness.\" Keep the hyphen in open-source and the final period after Harness. Type is larger and clearer than in reference image 1. No glow, no outline, no heavy shadow — only a barely perceptible matte letterpress feel.\nBOTTOM LABEL: centred near the bottom edge, small, widely letter-spaced uppercase, muted ink blue #3E5975, with a short thin hairline on each side: OPEN SOURCE · MIT\n\nTEXT — exactly and only these strings may appear, spelled precisely:\nWerden Science\nYour open-source multi-agent research lab\ninside DeepSeek Harness.\nOPEN SOURCE · MIT\nNo other text, no captions, no numbers, no index labels, no edition labels, no watermark, no UI, no extra logos or symbols. Decorative marks on the manuscript and charts are abstract lines only, with no letters or digits. Horizontal 16:10 composition.",
+      "prompt_chars": 4489,
+      "ocr": {
+        "source": "magpie tool analyze_image on the final 1440x900 PNG (and again on the 2K source)",
+        "transcription": [
+          "Werden Science",
+          "Your open-source multi-agent research lab",
+          "inside DeepSeek Harness.",
+          "OPEN SOURCE · MIT"
+        ],
+        "required_tagline_single_line": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "wordmark": "Werden Science",
+        "spelling_punctuation_pass": true,
+        "logo_intact": true,
+        "extra_text_or_index_labels": false,
+        "analyzer_verdict": "Transcription matches the required wordmark, two-line tagline and optional OPEN SOURCE · MIT label verbatim; official-style circular orbit logo mark is intact and undistorted; no stray text, numbers, watermark, PLATE/TYPE STUDY label or malformed glyphs."
+      },
+      "generation": {
+        "tool": "magpie tool generate_image",
+        "mode": "one-pass full hero with in-image official logo + wordmark + tagline + label (no HTML/CSS overlay, no post-compositing)",
+        "model": "beichenapi/gpt-image-2.6-flare",
+        "quality": "high",
+        "resolution": "2K",
+        "size": "16:10",
+        "provider_output_px": [
+          2048,
+          1280
+        ],
+        "reference_images": [
+          "deliverables/readme-hero/candidates/deep-space/03-orbital-wordmark.png",
+          "deliverables/readme-hero/brand-kit/logo-1024.png"
+        ],
+        "generate_image_calls_for_this_variant": 1,
+        "chosen_attempt": "raw/attempts/c-v1.png",
+        "chosen_attempt_bytes": 3335727,
+        "chosen_attempt_sha256": "9af07ef52f8edfbcbbedf89bd0dab0ab4a432a90fcd63c3fe50cc7fe6954b4e1",
+        "provider_image_url": null,
+        "finalize": "Pillow LANCZOS uniform downscale 2048x1280 -> 1440x900, RGB PNG (optimize, compress_level=9) + embedded sRGB ICC only; no crop, no overlay, no text/logo addition (src/finalize.py)"
+      },
+      "verification": {
+        "read_image": "checked 2K attempt, 1440x900 final and 920x575 preview; logo square/orbit intact, wordmark clear, two-line tagline legible, bottom label legible",
+        "analyze_image": "passed on 2K attempt and on final 1440x900 — verbatim transcription, intact logo, no extra text/number/watermark",
+        "viewed_at_920px": true
+      },
+      "palette_families": [
+        {
+          "name": "Warm paper ivory",
+          "kind": "暖中性色（象牙纸）"
+        },
+        {
+          "name": "Cobalt → sky blue",
+          "kind": "品牌色相：钴蓝→天蓝渐变"
+        },
+        {
+          "name": "Ink blue",
+          "kind": "深墨蓝（字与徽章）"
+        }
+      ],
+      "palette": [
+        {
+          "role": "Paper · warm ivory",
+          "hex": "#F7F0E2",
+          "family": "Warm paper ivory",
+          "usage": "纸底主色"
+        },
+        {
+          "role": "Paper · warm shade",
+          "hex": "#F1E8D6",
+          "family": "Warm paper ivory",
+          "usage": "纸底渐深"
+        },
+        {
+          "role": "Ribbon · cobalt",
+          "hex": "#1565EA",
+          "family": "Cobalt → sky blue",
+          "usage": "光带深钴蓝"
+        },
+        {
+          "role": "Ribbon · azure",
+          "hex": "#3B8AF2",
+          "family": "Cobalt → sky blue",
+          "usage": "光带中段"
+        },
+        {
+          "role": "Ribbon · sky highlight",
+          "hex": "#6FB2F5",
+          "family": "Cobalt → sky blue",
+          "usage": "光带浅天蓝高光"
+        },
+        {
+          "role": "Ink · wordmark & medallion",
+          "hex": "#0E2138",
+          "family": "Ink blue",
+          "usage": "Werden Science / 圆形徽章"
+        },
+        {
+          "role": "Ink · tagline",
+          "hex": "#17324E",
+          "family": "Ink blue",
+          "usage": "两行标语"
+        },
+        {
+          "role": "Ink · bottom label",
+          "hex": "#3E5975",
+          "family": "Ink blue",
+          "usage": "OPEN SOURCE · MIT 与细线"
+        },
+        {
+          "role": "Detail · glass & pinpoints",
+          "hex": "#9FCAE4",
+          "family": "Cobalt → sky blue",
+          "usage": "玻璃片与纸面钴蓝小点"
+        }
+      ],
+      "colour_family_count": 3,
+      "observed_dominant": [
+        {
+          "hex": "#FBEFD9",
+          "share": 0.137
+        },
+        {
+          "hex": "#FCF1DC",
+          "share": 0.135
+        },
+        {
+          "hex": "#FDF5E5",
+          "share": 0.118
+        },
+        {
+          "hex": "#FCF0DA",
+          "share": 0.112
+        },
+        {
+          "hex": "#FDF3E0",
+          "share": 0.109
+        },
+        {
+          "hex": "#9FCAE4",
+          "share": 0.099
+        },
+        {
+          "hex": "#3570B1",
+          "share": 0.096
+        },
+        {
+          "hex": "#E6E6DD",
+          "share": 0.095
+        },
+        {
+          "hex": "#FDF2DE",
+          "share": 0.083
+        },
+        {
+          "hex": "#F8F2E3",
+          "share": 0.015
+        }
+      ],
+      "palette_table_markdown": "| Role | Hex | Family | Usage |\n| --- | --- | --- | --- |\n| Paper · warm ivory | `#F7F0E2` | Warm paper ivory | 纸底主色 |\n| Paper · warm shade | `#F1E8D6` | Warm paper ivory | 纸底渐深 |\n| Ribbon · cobalt | `#1565EA` | Cobalt → sky blue | 光带深钴蓝 |\n| Ribbon · azure | `#3B8AF2` | Cobalt → sky blue | 光带中段 |\n| Ribbon · sky highlight | `#6FB2F5` | Cobalt → sky blue | 光带浅天蓝高光 |\n| Ink · wordmark & medallion | `#0E2138` | Ink blue | Werden Science / 圆形徽章 |\n| Ink · tagline | `#17324E` | Ink blue | 两行标语 |\n| Ink · bottom label | `#3E5975` | Ink blue | OPEN SOURCE · MIT 与细线 |\n| Detail · glass & pinpoints | `#9FCAE4` | Cobalt → sky blue | 玻璃片与纸面钴蓝小点 |"
+    }
+  ]
+}

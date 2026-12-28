@@ -1,0 +1,133 @@
+{
+  "reviewer": "facts",
+  "scores": [
+    {
+      "num": "01",
+      "verdict": "pass",
+      "issues": [],
+      "notes": "Logo：顶部开口的白色轨道环 + 带旗「1」完整，左右弧俱在；深底白剪影是 brand-kit 允许的用法（模型重绘，非像素一致）。字标 Werden Science、两行标语（含连字符与句点）、OPEN SOURCE · MIT 全对，无其他文字。"
+    },
+    {
+      "num": "02",
+      "verdict": "pass",
+      "issues": [],
+      "notes": "Logo：白色轨道环顶部开口、带旗「1」完整，无明显走形。衬线字标、斜体标语、OPEN SOURCE · MIT 全对。"
+    },
+    {
+      "num": "03",
+      "verdict": "pass",
+      "issues": [],
+      "notes": "Logo：白色轨道环顶部开口、带旗「1」完整。字标、两行标语、OPEN SOURCE · MIT 全对。"
+    },
+    {
+      "num": "04",
+      "verdict": "pass",
+      "issues": [],
+      "notes": "Logo：彩色蓝渐变，轨道顶部开口、带旗「1」完整。字标、两行标语、OPEN SOURCE · MIT 全对。"
+    },
+    {
+      "num": "05",
+      "verdict": "pass",
+      "issues": [],
+      "notes": "Logo：蓝渐变轨道 + 带旗「1」完整，环左右两侧俱在（OCR 的「缺右半」是误判，放大可证）。VISUAL RESEARCH CANVAS、字标、两行标语全对。"
+    },
+    {
+      "num": "06",
+      "verdict": "pass",
+      "issues": [],
+      "notes": "Logo：蓝渐变轨道 + 带旗「1」完整。字标、四行标语、Evidence-first、Researcher stays in charge 全对（后两者是 README L145 原词）。"
+    },
+    {
+      "num": "07",
+      "verdict": "pass",
+      "issues": [],
+      "notes": "Logo：蓝渐变轨道 + 带旗「1」完整。字标、两行标语、OPEN SOURCE · MIT 全对。"
+    },
+    {
+      "num": "08",
+      "verdict": "pass",
+      "issues": [],
+      "notes": "Logo：蓝渐变轨道 + 带旗「1」完整。字标、OPEN SOURCE · MIT、VISUAL RESEARCH CANVAS、两行标语全对。"
+    },
+    {
+      "num": "09",
+      "verdict": "warn",
+      "issues": [
+        "将研究过程表述为 01 LITERATURE → 02 MATH → 03 EXPERIMENTS → 04 REVIEW 的线性四步「RESEARCH LIFECYCLE」：README 没有此流程；README 写的是协调者并行调度 literature、ideation、math、experiments 等专家并有独立 blind review（L16、L44–L56、L89–L104、L149–L153），未把 REVIEW 固定为实验之后的终点，且漏掉 Research Ideation。属自行概括的流程叙事，建议改中性标题（如去掉 RESEARCH LIFECYCLE 或改为非流程性 caption）后再用。"
+      ],
+      "notes": "字标、标语与站名拼写全对；Logo 彩色渐变完整。"
+    },
+    {
+      "num": "10",
+      "verdict": "pass",
+      "issues": [],
+      "notes": "Logo：蓝渐变，顶部开口轨道与带旗「1」完整（重绘边缘略软，不构成缺环）。字标、斜体标语、PLATE II、GINKGO BILOBA 全对；Ginkgo biloba 为正确物种名，属装饰题材，无功能/数字宣称。"
+    },
+    {
+      "num": "11",
+      "verdict": "pass",
+      "issues": [],
+      "notes": "Logo：蓝渐变轨道 + 带旗「1」完整（右弧浅蓝清晰）。字标、两行标语、EVIDENCE-FIRST · OPEN SOURCE · MIT 全对。"
+    },
+    {
+      "num": "12",
+      "verdict": "warn",
+      "issues": [
+        "Logo 右弧上段被重绘成灰色（实测约 RGB 106,132,158）并向纸色渐隐，官方的浅蓝渐变断裂；在 920px 宽预览中右半环很淡，观感接近缺半边。需将右弧重绘为官方浅蓝渐变。"
+      ],
+      "notes": "字标、两行标语、Every claim cites its source.（README L16 原句节选）全对。"
+    },
+    {
+      "num": "13",
+      "verdict": "pass",
+      "issues": [],
+      "notes": "Logo：蓝渐变轨道 + 带旗「1」完整。字标、两行标语、OPEN SOURCE · MIT、VISUAL RESEARCH CANVAS、EVIDENCE-FIRST · HONEST FALLBACK · TYPE STUDY 01 / 04 全对。TYPE STUDY 为设计系列自标，非产品事实/数字。"
+    },
+    {
+      "num": "14",
+      "verdict": "pass",
+      "issues": [],
+      "notes": "Logo：蓝渐变轨道 + 带旗「1」完整。DEEPSEEK HARNESS、OPEN SOURCE · MIT、两行字标、三行标语、VISUAL RESEARCH CANVAS · EVIDENCE-FIRST · TYPE STUDY 02 / 04 全对。"
+    },
+    {
+      "num": "15",
+      "verdict": "pass",
+      "issues": [],
+      "notes": "Logo：蓝渐变轨道 + 带旗「1」完整。OPEN SOURCE · MIT、字标、单行完整标语、EVIDENCE-FIRST · HONEST FALLBACK、VISUAL RESEARCH CANVAS · TYPE STUDY 03 / 04 全对；标语尾部略压金线但仍清晰可读。"
+    },
+    {
+      "num": "16",
+      "verdict": "pass",
+      "issues": [],
+      "notes": "Logo：蓝渐变轨道 + 带旗「1」完整。OPEN SOURCE · MIT、字标、四行完整标语、ONE COORDINATOR, 14 BUILT-IN ROLES · EVIDENCE-FIRST · HONEST FALLBACK、VISUAL RESEARCH CANVAS · TYPE STUDY 04 / 04 全对；14 built-in roles 与 README L44/L149 一致。"
+    },
+    {
+      "num": "17",
+      "verdict": "pass",
+      "issues": [],
+      "notes": "Logo：蓝渐变/发光重绘完整；右弧呈白蓝光，仍是同一标志。OPEN SOURCE · MIT、STUDY 01 — PRISM、字标、两行标语、EVIDENCE-FIRST · VISUAL RESEARCH CANVAS、PLATE 01 / 04 全对。"
+    },
+    {
+      "num": "18",
+      "verdict": "warn",
+      "issues": [
+        "Logo 右弧上段被重绘成近纸色的浅灰（实测约 RGB 189,200,205）并与纸纹相融；920px 宽预览下右半环若隐若现，观感接近缺半边/掉色。需恢复官方浅蓝右弧的对比。"
+      ],
+      "notes": "字标、两行标语、STUDY 02 — PAPER RIDGE、OPEN SOURCE · MIT · EVIDENCE-FIRST、PLATE 02 / 04 拼写全对；Werden 的 W 为压印做旧纹理，非错字。"
+    },
+    {
+      "num": "19",
+      "verdict": "pass",
+      "issues": [],
+      "notes": "Logo：蓝白发光重绘完整。EVIDENCE-FIRST、LONG EXPOSURE · STUDY 03、两行字标、三行标语、OPEN SOURCE · MIT · VISUAL RESEARCH CANVAS、PLATE 03 / 04 全对；放大确认无重复的 STUDY 03 文字（OCR 报的「重影」是星轨）。"
+    },
+    {
+      "num": "20",
+      "verdict": "pass",
+      "issues": [],
+      "notes": "Logo：单色蓝手绘版，顶部开口轨道环 + 带旗「1」完整，轮廓未明显走形（非官方蓝渐变，属重绘风格）。OPEN SOURCE · MIT、两行字标、三行标语、EVIDENCE-FIRST 全对。"
+    }
+  ],
+  "blockers": [],
+  "clean_top": ["01", "02", "03", "04", "05", "06", "07", "08", "10", "11", "13", "14", "15", "16", "17", "19", "20"]
+}

@@ -1,0 +1,29 @@
+{
+  "kind": "README hero logo refresh",
+  "date": "2026-12-28",
+  "output": "../../hero.png",
+  "outputSpec": {
+    "width": 1440,
+    "height": 900,
+    "format": "PNG",
+    "bytes": 1989964,
+    "sha256": "c7652b6348139f4835623c9ec4694bbd4b91d567e42e962081f164cde0f320f7",
+    "iccProfile": "preserved from the previous 15B hero"
+  },
+  "generator": {
+    "tool": "Magpie generate_image MCP",
+    "model": "beichenapi/gpt-image-2.6-flare",
+    "requested": "16:10 · 2K · high",
+    "sourceSize": [2048, 1280],
+    "postprocess": "PIL LANCZOS to 1440×900, sRGB ICC, zopfli PNG optimize"
+  },
+  "references": {
+    "composition": "deliverables/logo-v2/hero-before-new-icon.png (15B original)",
+    "newLogo": "../../../brand/lockup/werden-science-lockup-dark-theme.png"
+  },
+  "typography": "15B Didone wordmark retained: Werden upright Roman, Science italic; large title kept (not replaced by the sans lockup wordmark)",
+  "changed": "New logo icon and the Werden Science headline now share one horizontal row; the icon is at left and the old-style Didone wordmark at right (old orbit-ring mark removed)",
+  "preserved": "Deep ink-blue engraving background, hairline, tagline, top-right/bottom labels, guilloche rosette, all headline type",
+  "prompt": "prompt.txt",
+  "historicalOriginal": "../03-final/15B-cobalt-engraving.png"
+}

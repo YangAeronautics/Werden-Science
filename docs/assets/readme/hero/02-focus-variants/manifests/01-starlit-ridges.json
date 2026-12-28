@@ -1,0 +1,539 @@
+{
+  "schema": "werden-readme-hero-colour-variants/1.0",
+  "family": "variants",
+  "base_ref": {
+    "number": "01",
+    "title": "星河夜山 · Starlit Ridges",
+    "file": "deliverables/readme-hero/candidates/night-landscape/01-starlit-ridges.png",
+    "abs_path": "E:\\Documents\\08-AI研究\\2-产品线\\智能体开发\\Werden-Science\\deliverables\\readme-hero\\candidates\\night-landscape\\01-starlit-ridges.png",
+    "sha256": "dbbb9f88b5208fbec1853baf74ed38785112051cf9e3ddccfe92020327bf04d7",
+    "bytes": 1776893,
+    "review": {
+      "facts": "pass",
+      "fit": 2.8,
+      "visual": 7.0,
+      "mean": 4.9,
+      "issues_to_fix": [
+        "白色剪影 logo 丢了品牌渐变",
+        "极细发光字标与标语压在星点上，920px 可读余量全场最小"
+      ]
+    },
+    "source_manifest": "deliverables/readme-hero/candidates/night-landscape/manifest.json",
+    "source_review": "deliverables/readme-hero/review/SUMMARY.md",
+    "source_brand_kit": "deliverables/readme-hero/brand-kit/brand-kit.md"
+  },
+  "dir": "deliverables/readme-hero/variants/01-starlit-ridges",
+  "abs_dir": "E:\\Documents\\08-AI研究\\2-产品线\\智能体开发\\Werden-Science\\deliverables\\readme-hero\\variants\\01-starlit-ridges",
+  "date": "2026-12-17",
+  "canvas": "1440x900",
+  "aspect": "16:10",
+  "format": "PNG, RGB 8-bit (no alpha), under 2 MiB each",
+  "model": "beichenapi/gpt-image-2.6-flare",
+  "method": "每张先用 magpie tool generate_image 一次性生成完整画面（base #01 原图 + brand-kit/logo-1024.png 作 reference_images；prompt 逐字指定官方蓝渐变 logo、字标 Werden Science、两行标语、OPEN SOURCE · MIT 小标签），输出 2048×1280；随后只用 Pillow LANCZOS 缩至 1440×900 并以 optimize PNG 保存。无 HTML/CSS、无后贴字/后贴 logo、无重绘。",
+  "brand_assets_used_as_reference": [
+    {
+      "role": "base原图 #01（构图/山水/排版参考）",
+      "path": "deliverables/readme-hero/candidates/night-landscape/01-starlit-ridges.png",
+      "sha256": "dbbb9f88b5208fbec1853baf74ed38785112051cf9e3ddccfe92020327bf04d7"
+    },
+    {
+      "role": "官方 logo-1024.png（透明底、官方蓝渐变；只作参考，logo 由模型一次性重绘）",
+      "path": "deliverables/readme-hero/brand-kit/logo-1024.png",
+      "sha256": "706b6896a54e77bf0b52e4775ff163f345f5cf07adc36688366963ae211d237a"
+    }
+  ],
+  "brand_palette_axis": {
+    "brand_blues": [
+      "#1565EA",
+      "#318CFA",
+      "#58B1FF",
+      "#A8DCFF"
+    ],
+    "deep_inks": [
+      "#071226",
+      "#0B1B33"
+    ],
+    "cold_whites": [
+      "#F3F8FF",
+      "#F5F9FF",
+      "#DCECFF",
+      "#F2F6FA",
+      "#C9D3DE"
+    ],
+    "accent_rule": "至多一个 ≤10–15% 面积的辅色；文字/logo/辉光/雾气/线条同板推导，不出现冲突色相。",
+    "a_accent": "无（单一蓝色相）",
+    "b_accent": "无额外辅色；官方蓝渐变 logo 是唯一品牌色点缀",
+    "c_accent": "香槟金 #E3C48C / #D9B77A，仅地平线极窄光带 + 湖面倒影；像素实测 1.51%（强暖 1.10%），视觉估 3–5%，≤10%"
+  },
+  "fixed_from_01": [
+    "Logo：三张全部改用官方蓝渐变参考（brand-kit/logo-1024.png），不再是白色剪影；保持 1:1 的开放轨道环 + 上升笔尖轮廓，深色天空上有柔和轮廓光；无底框/白块。",
+    "字标/标语可读性：极细 → Medium/Semibold 字标、Regular 约 38px 标语；字区中央天空净空、星尘退到两侧，读字不被星点干扰；已目检 920×575 预览，连字符与句末句点可辨。",
+    "去掉旧序号类小字：三张均无 TYPE STUDY / PLATE 等自指标签（#01 原本也无）；仅保留允许的 OPEN SOURCE · MIT 小标签。",
+    "保留 #01 构图精髓：银河斜贯夜空、层叠山脊、山谷雾气、镜湖倒影、居中排版与官方 logo 在上/字标/两行标语/小标签的纵向次序。"
+  ],
+  "generation_budget": {
+    "total_budget_generate_image": 9,
+    "successful_generate_image_calls": 3,
+    "failed_before_dispatch": 2,
+    "per_variant_budget": 3,
+    "used": {
+      "a": 1,
+      "b": 1,
+      "c": 1
+    },
+    "rejected": [],
+    "note": "两条首轮命令因 --reference_images 列表参数写法报错（magpie 明确 nothing was called，未调用模型、未出图），改为逐项重复 --reference_images 后 a/b 各一次成功、c 一次成功；a/b/c 首稿全部验收通过，无重试、无被拒图。"
+  },
+  "verification_summary": "三张最终图均 1440×900、PNG RGB、sRGB 约定；字节数 a 1,766,724 / b 1,757,030 / c 1,668,686，全部 <2 MiB（2,097,152）。每张均经 read_image 全图、1:1 文字裁切、logo 3× 放大与 920×575 预览目检，并对最终 1440×900 文件跑 magpie tool analyze_image 全文转录：Werden Science、两行标语（open-source、multi-agent 连字符 + 句末句点）、OPEN SOURCE · MIT、无额外文字/水印/PLATE/TYPE STUDY —— 均逐字正确。三张 logo 均为蓝渐变官方形状、无底框；星点/银河未压字；配色分别为全钴蓝 / 墨蓝银白 + 蓝 logo / 午夜蓝 + 极淡香槟金，实测暖色面积 0% / 0% / 1.51%。证据在 raw/verify-{a,b,c}-transcription.txt、raw/inspect/。",
+  "known_issues": [
+    "按要求三张均为图像模型一次性生成：logo 由模型参照官方 logo-1024.png 重绘，是官方轮廓 + 蓝渐变的高保真近似，不是矢量级/像素级复合；开放轨道环与上升笔尖完整、渐变蓝正确，但弧缘、渐变节点与官方矢量有细微差异。",
+    "这是配色/可读性变体，不是真实产品截图：与 #01 相同，画面是品牌概念主视觉，原审查 fit 2.8 的低项未改变。",
+    "a 为三张中饱和度最高（y≥300 平均色度 ≈0.58，b ≈0.13、c ≈0.30、base≈0.34）；符合钴蓝方向但最热烈，如想更沉静需降低钴蓝亮度/饱和。b 的暗部保留极低饱和墨蓝而非纯灰黑（方向要求）。",
+    "c 的香槟金面积口径：像素抽样 ≈1.5%（强暖 1.10%），独立视觉模型目检估 3–5%；两种口径都 ≤10%，且仅在远山山隙地平线与其湖面倒影，没有太阳圆盘或大面积金云。",
+    "验证为脚本/视觉模型 + AI 自检；未含人类品牌方逐像素签核。所有最终图文本与事实仅取自 README/brand-kit，未添加 README 之外的宣称。"
+  ],
+  "items": [
+    {
+      "letter": "a",
+      "file": "a-cobalt-nocturne.png",
+      "abs_path": "E:\\Documents\\08-AI研究\\2-产品线\\智能体开发\\Werden-Science\\deliverables\\readme-hero\\variants\\01-starlit-ridges\\a-cobalt-nocturne.png",
+      "slug": "cobalt-nocturne",
+      "title": "Cobalt Nocturne",
+      "title_zh": "钴蓝夜曲",
+      "concept": "将银河夜山整体收进深墨蓝→钴蓝→冰蓝的单一蓝色相，以官方蓝渐变 logo 与提亮的冰白字标定焦。",
+      "style": "Cobalt Nocturne · 同色系钴蓝夜山：深墨蓝夜空 → 钴蓝湖山 → 冰蓝雾光；官方蓝渐变 logo；Medium/Semibold 冰白字标。",
+      "palette": "Cobalt Nocturne — 深墨蓝 #071226 · #0B1B33 → 品牌钴蓝 #1565EA · #318CFA → 冰蓝 #58B1FF · #A8DCFF → 冰白 #F3F8FF；单一蓝色相，辅色 0%",
+      "palette_table": [
+        {
+          "role": "深墨蓝 · 底色",
+          "hex": "#071226",
+          "usage": "夜空顶端、最近前景山影、湖底暗部"
+        },
+        {
+          "role": "午夜墨蓝 · 暗部",
+          "hex": "#0B1B33",
+          "usage": "夜空暗部、暗脊过渡"
+        },
+        {
+          "role": "品牌钴蓝 · 主色",
+          "hex": "#1565EA",
+          "usage": "天空辉光、中山脊、湖面反射；官方 logo 深端"
+        },
+        {
+          "role": "亮钴蓝 · 主色",
+          "hex": "#318CFA",
+          "usage": "天空亮部、远山雾光、湖面亮反射；官方 logo 中段"
+        },
+        {
+          "role": "星蓝 · 亮部",
+          "hex": "#58B1FF",
+          "usage": "银河与星点、雾缘、倒影高光"
+        },
+        {
+          "role": "冰蓝 · 亮部/小标签",
+          "hex": "#A8DCFF",
+          "usage": "银河亮尘、雾亮部、OPEN SOURCE · MIT 小标签与两侧细线；官方 logo 浅端"
+        },
+        {
+          "role": "冰白 · 字标",
+          "hex": "#F5F9FF",
+          "usage": "Werden Science 字标与最亮星点"
+        },
+        {
+          "role": "冰蓝白 · 标语",
+          "hex": "#DCECFF",
+          "usage": "两行标语"
+        },
+        {
+          "role": "辅色",
+          "hex": "none",
+          "usage": "无辅色；整幅仅钴蓝—冰蓝—冷白"
+        }
+      ],
+      "palette_measurements": {
+        "warm_area_pct": 0.0,
+        "strong_warm_area_pct": 0.0,
+        "blue_channel_dominant_pct": 99.45,
+        "mean_chroma_below_lockup": 0.581,
+        "method": "Pillow 像素抽样（每 3–4 px）于最终 1440×900 文件；暖色= R>B+4 且 R≥G−2 且 R>35；色度=(max−min)/255，统计 y≥300 区域均值。"
+      },
+      "typography": {
+        "wordmark": "Werden Science · 现代人文无衬线 Medium/Semibold · 约 116 px @1440 · 冰白 #F5F9FF · 字距适中",
+        "tagline": "同族 Regular（非细体）· 约 38 px · 冰蓝白 #DCECFF · 两行居中",
+        "aux_label": "OPEN SOURCE · MIT · 等宽大写宽字距 · 约 20 px · #A8DCFF · 左右各一条细线"
+      },
+      "fonts": "wordmark：现代人文无衬线 Medium/Semibold（Segoe UI Semibold / Bahnschrift 风格，模型渲染）；tagline：同族 Regular；小标签：等宽大写宽字距 + 左右细线。全部由图像模型在画面内一次性渲染。",
+      "prompt": "Edit reference image 1 into a refined README hero banner variant titled \"Cobalt Nocturne\": a complete recoloring and re-typesetting of the same scene. Preserve its composition exactly — the centered vertical lockup in the upper sky, the Milky Way band slanting across the night sky, the layered ink-wash mountain ridges, the mist pooling between ridges, and the mirror-still alpine lake reflection across the bottom quarter. The result must be one cohesive, single-palette artwork.\n\nRECOLOR INTO ONE COBALT-BLUE FAMILY ONLY. Replace the indigo/violet night and any warm horizon ember with a pure cobalt nocturne built from: deep ink #071226 and #0B1B33 at the top of the sky and in the darkest foreground ridges; rich brand cobalt #1565EA and #318CFA in the luminous sky glow, mid ridges and lake reflections; #58B1FF and #A8DCFF in the Milky Way, starlight, valley mist and highlights; ice-white #F3F8FF for the brightest points. The sky is deepest navy at the top, blooming into vivid cobalt above the horizon and ridges; the valley mist glows pale ice-blue. No purple, magenta, lavender, pink, teal, green, orange, gold, yellow or warm tones anywhere. Stars and Milky Way are cobalt and ice-blue only. The lake is cobalt and navy. Everything — atmosphere, ridges, mist, water, glow, reflection — belongs to this single blue family.\n\nREFERENCE IMAGE 2 is the official Werden Science logo with its authentic blue gradient. Reproduce ONLY its emblem — the thick open orbit ring with a gap at the upper left and a small gap at the upper right, and the tall tapered rising nib inside, the exact same silhouette and 1:1 square proportions — centered at the top of the hero, about 150 px wide on a 1440-wide canvas. Render it IN ITS OFFICIAL BLUE GRADIENT, matching reference image 2: deep cobalt #0D52D9 / #1565EA on the left side and in the nib, lightening smoothly to #318CFA and ice-blue #A8DCFF on the right side of the ring. It must NOT be a white or silver silhouette, and must not be recolored warm. Do not include any square background, white box, swatch, checkerboard or border from the reference: the colored emblem floats directly on the night sky. To keep the darker cobalt parts legible, put a very soft, diffuse pale ice-blue atmospheric halo behind the emblem (glow only — no disc, no panel, no outline, no box) and give the emblem a fine crisp ice-blue rim light. The whole emblem must be clearly visible and never too small or dim.\n\nTYPOGRAPHY — re-set a new, clearer intended typographic lockup centered on the vertical axis below the emblem, completely replacing the old thin lettering of reference image 1 (do not blend old and new text; only one wordmark, one tagline and one small label appear):\n1) Wordmark \"Werden Science\" in a clean modern humanist sans-serif at Medium/Semibold weight — noticeably stronger than reference image 1's hairline weight — about 116 px font size on a 1440-wide canvas, with modest letter spacing, crisp ice-white #F5F9FF and only a very subtle soft cobalt halo. Exact spelling and capitalization: Werden Science. Never \"World Science\".\n2) Tagline directly below, centered, in the same sans-serif family at Regular weight (not thin, not light), about 38 px, pale ice-blue #DCECFF, set on exactly these two lines:\nYour open-source multi-agent research lab\ninside DeepSeek Harness.\nUse exactly this spelling, capitalization, both hyphens and the final period.\n3) Below the tagline, a small label in wide-tracked uppercase monospace, about 20 px, color #A8DCFF, reading exactly:\nOPEN SOURCE · MIT\nwith one short thin ice-blue hairline flanking it on each side, centered.\n\nREADABILITY IS CRITICAL. The large central column of sky behind the entire lockup (roughly x=300–1140, y=30–520 on a 1440-wide canvas) must be a calm, smooth, deep cobalt-to-navy field with almost no visible stars. Clear the stars and star dust from behind the letters: no star points may touch, cross, sit inside or overlap any letter stroke. Keep the diagonal Milky Way clearly visible as a gorgeous cobalt band outside that central zone, sweeping from the mid-left / lower-left sky up toward the upper-right corner and softly veiling into the velvety dark cobalt behind the text. No star clusters behind the wordmark, tagline or label. The wordmark and tagline must read easily when the image is displayed only 920 px wide. No boxes, no panels, no dark rectangles, no underlines framing the text; the clean area must look like natural clear night sky.\n\nPainterly ink-wash cinematic texture, delicate film grain, serene and premium. Do not add any other text, letters, numbers, captions, watermark, signature, extra logo, border or frame. No \"TYPE STUDY\", no \"PLATE\", no edition number. Keep the wide 16:10 composition.\n",
+      "prompt_file": "raw/prompt-a-cobalt-nocturne.txt",
+      "model": "beichenapi/gpt-image-2.6-flare",
+      "canvas": "1440x900",
+      "width": 1440,
+      "height": 900,
+      "mode": "RGB",
+      "format": "PNG; RGB 8-bit; no alpha; sRGB-encoded (same convention as base)",
+      "bytes": 1766724,
+      "mib": 1.685,
+      "sha256": "78691863f4d789f33c7440b331ff9431b5627dc6b35f3642418866b2d347bbc5",
+      "generation": {
+        "mode": "one-shot generate_image, full artwork incl. official blue-gradient logo + wordmark + tagline + aux label; no HTML/CSS or post-composited text/logo",
+        "cli": "magpie tool generate_image --prompt <raw prompt file> --quality high --resolution 2K --size 16:10 --reference_images <base 01 PNG> --reference_images <brand-kit/logo-1024.png> -o <raw file>",
+        "attempts_used": 1,
+        "attempts_allowed": 3,
+        "rejected_attempts": [],
+        "raw_file": "raw/a-raw-01.png",
+        "raw_size": "2048x1280",
+        "raw_bytes": 3654518,
+        "raw_sha256": "f2a0e0d4a8a9e523b25f6fa15154272cf7989c9d0a28cc534ea39dd50d37952c",
+        "postprocess": "Pillow Image.open(raw).convert('RGB').resize((1440,900), Image.Resampling.LANCZOS).save(final, 'PNG', optimize=True) — no crop, no text/logo compositing, no repaint.",
+        "reference_images": [
+          {
+            "role": "base原图 #01（构图/山水/排版参考）",
+            "path": "deliverables/readme-hero/candidates/night-landscape/01-starlit-ridges.png",
+            "sha256": "dbbb9f88b5208fbec1853baf74ed38785112051cf9e3ddccfe92020327bf04d7"
+          },
+          {
+            "role": "官方 logo-1024.png（透明底、官方蓝渐变；只作参考，logo 由模型一次性重绘）",
+            "path": "deliverables/readme-hero/brand-kit/logo-1024.png",
+            "sha256": "706b6896a54e77bf0b52e4775ff163f345f5cf07adc36688366963ae211d237a"
+          }
+        ]
+      },
+      "ocr": {
+        "engine": "magpie tool analyze_image (vision) on the final 1440x900 PNG, cross-checked with read_image full frame + zoom crops + 920x575 preview",
+        "transcription": "Werden Science\n\nYour open-source multi-agent research lab\ninside DeepSeek Harness.\n\nOPEN SOURCE · MIT",
+        "transcription_note": "OPEN SOURCE · MIT 左右各有一条装饰性细线（hairline），非字符；全文无其它文字。",
+        "wordmark": "Werden Science",
+        "tagline_lines": [
+          "Your open-source multi-agent research lab",
+          "inside DeepSeek Harness."
+        ],
+        "tagline_joined": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "tagline_ends_with_period": true,
+        "hyphens_present": [
+          "open-source",
+          "multi-agent"
+        ],
+        "aux_label": "OPEN SOURCE · MIT",
+        "extra_text": [],
+        "exact": true,
+        "verification_file": "raw/verify-a-transcription.txt"
+      },
+      "verification": {
+        "final_read_image": "full 1440×900 frame inspected; raw/inspect/a-cobalt-nocturne-text.png (1:1 text crop) and raw/inspect/a-cobalt-nocturne-logo-3x.png (3× logo crop) inspected; raw/inspect/a-cobalt-nocturne-920.png (920×575 preview) inspected.",
+        "analyze_image_passed": true,
+        "logo_looks_official": true,
+        "stars_overlap_text": false,
+        "extra_text_or_watermark": false,
+        "palette_adherence": "全蓝同色相：深墨蓝天空 → 钴蓝山湖 → 冰蓝雾/银河；analyze_image 未检出紫/青绿/橙/金暖色；像素统计暖色 0.00%。",
+        "logo_check": "蓝色渐变官方轮廓（开放轨道环 + 上升笔尖，不是白剪影），无缺段、无底框；read_image 3× 放大复核。",
+        "stars_check": "中央字区为深钴蓝净空；银河在右上与左下两侧，无星点/银河尘压住字标、标语或小标签笔画（read_image 放大 + analyze_image 复核）。",
+        "readability_920": "920×575 预览目检：字标与两行标语清晰可读，连字符与句末句点可辨；小标签也可读。",
+        "evidence": [
+          "raw/verify-a-transcription.txt",
+          "raw/inspect/"
+        ]
+      },
+      "notes": "一次 generate_image 全画面生成（官方蓝渐变 logo、Medium 字标、两行标语、OPEN SOURCE · MIT 小标签均在画面内；无 HTML/CSS 后贴字），2048×1280 → Pillow LANCZOS → 1440×900。以 #01 base + 官方 logo-1024.png 为参考。相较 #01：白色剪影 logo 改为官方蓝渐变（深钴→亮钴→冰蓝），加柔和冰蓝轮廓光保持暗端可读；字标由极细改为 Medium/Semibold，标语提至约 38px，字区中央星空净空、银河退到两侧；920×575 预览下字标与标语逐字可读。配色为单一蓝色相：实测暖色像素 0%（蓝通道主导 99.45%）。read_image 全图/放大 + magpie analyze_image 对最终文件全文转录：Werden Science、Your open-source multi-agent research lab / inside DeepSeek Harness.、OPEN SOURCE · MIT 全部逐字正确；无多余文字/水印/PLATE/TYPE STUDY；星点未压字；logo 无底框。Logo 为模型照官方参考重绘的近似版（非矢量级像素一致，弧度与渐变节点有微小差异）。构图沿用 #01：斜贯银河、层叠山脊、镜湖倒影、居中排版。"
+    },
+    {
+      "letter": "b",
+      "file": "b-ink-and-silver.png",
+      "abs_path": "E:\\Documents\\08-AI研究\\2-产品线\\智能体开发\\Werden-Science\\deliverables\\readme-hero\\variants\\01-starlit-ridges\\b-ink-and-silver.png",
+      "slug": "ink-and-silver",
+      "title": "Ink & Silver",
+      "title_zh": "墨银夜山",
+      "concept": "夜空、层山、谷雾与镜湖几乎完全去饱和为墨蓝＋银白双色，只留官方蓝渐变 logo 作为全场唯一品牌色。",
+      "style": "Ink & Silver · 墨蓝银白双色夜景：近无饱和的墨蓝夜空、石墨层山、银白银河与雾光；蓝渐变 logo 是唯一品牌色点缀；银白无衬线字标。",
+      "palette": "Ink & Silver — 墨蓝黑 #071226 · #0B1B33 → 石墨银灰 #8A97A6 · #AAB6C4 → 银白 #C9D3DE · #F2F6FA；唯一着色为官方蓝 logo（#1565EA → #318CFA → #A8DCFF）",
+      "palette_table": [
+        {
+          "role": "深墨蓝 · 底色",
+          "hex": "#071226",
+          "usage": "夜空顶端、最暗前景山影、湖底"
+        },
+        {
+          "role": "午夜墨蓝 · 暗部",
+          "hex": "#0B1B33",
+          "usage": "夜空暗部、深湖、墨色前景"
+        },
+        {
+          "role": "石墨银灰 · 中间调",
+          "hex": "#8A97A6",
+          "usage": "远山、雾影、湖面暗反射（与 #0B1B33 之间自然渐变）"
+        },
+        {
+          "role": "银灰 · 远山/细线",
+          "hex": "#AAB6C4",
+          "usage": "远山、湖面反射、细线"
+        },
+        {
+          "role": "亮银 · 银河/雾",
+          "hex": "#C9D3DE",
+          "usage": "银河星尘、星点、谷雾亮部"
+        },
+        {
+          "role": "银白 · 字标/高光",
+          "hex": "#F2F6FA",
+          "usage": "Werden Science 字标、最亮星点、雾高光"
+        },
+        {
+          "role": "冷银 · 标语",
+          "hex": "#D6DEE8",
+          "usage": "两行标语"
+        },
+        {
+          "role": "灰银 · 小标签",
+          "hex": "#B4BFCC",
+          "usage": "OPEN SOURCE · MIT 小标签与两侧细线"
+        },
+        {
+          "role": "唯一品牌色 · 官方蓝渐变",
+          "hex": "#0D52D9 / #1565EA → #318CFA → #A8DCFF",
+          "usage": "仅用于官方 logo 本体（模型重绘）；不进入山、雾、水、文字或文字辉光"
+        },
+        {
+          "role": "辅色",
+          "hex": "none",
+          "usage": "无辅色；蓝 logo 本身即品牌主轴色，也是唯一有色相的元素"
+        }
+      ],
+      "palette_measurements": {
+        "warm_area_pct": 0.0,
+        "strong_warm_area_pct": 0.0,
+        "blue_channel_dominant_pct": 99.31,
+        "mean_chroma_below_lockup": 0.133,
+        "method": "Pillow 像素抽样（每 3–4 px）于最终 1440×900 文件；暖色= R>B+4 且 R≥G−2 且 R>35；色度=(max−min)/255，统计 y≥300 区域均值。#01 base 同法色度均值 0.339，a 0.581，c 0.299。"
+      },
+      "typography": {
+        "wordmark": "Werden Science · 现代人文无衬线 Medium · 约 116 px @1440 · 银白 #F2F6FA · 中性银辉光（非蓝）",
+        "tagline": "同族 Regular（非细体）· 约 38 px · 冷银 #D6DEE8 · 两行居中",
+        "aux_label": "OPEN SOURCE · MIT · 等宽大写宽字距 · 约 20 px · 灰银 #B4BFCC · 左右各一条银灰细线"
+      },
+      "fonts": "wordmark：现代人文无衬线 Medium（Segoe UI / Bahnschrift 风格，模型渲染）；tagline：同族 Regular；小标签：等宽大写宽字距 + 左右细线。全部由图像模型在画面内一次性渲染。",
+      "prompt": "Edit reference image 1 into a refined README hero banner variant titled \"Ink & Silver\": a complete recoloring and re-typesetting of the same scene. Preserve its composition exactly — the centered vertical lockup in the upper sky, the Milky Way band slanting across the night sky, the layered ink-wash mountain ridges, the mist pooling between ridges, and the mirror-still alpine lake reflection across the bottom quarter. The result must be one cohesive artwork.\n\nRECOLOR INTO A NEAR-MONOCHROME INK-BLUE AND SILVER DUOTONE. Desaturate the entire landscape almost completely. Use only: deep ink #071226, #0B1B33 and near-black ink-blue for the top sky, darkest foreground ridges and lake depths; graphite and pewter tones for mid ridges; cool neutral silver-grays #8A97A6 and #AAB6C4 for far ridges, mist shadows and fine reflections; bright silver #C9D3DE and silver-white #F2F6FA for starlight, the Milky Way, valley mist glow, water highlights and the brightest nebula dust. The sky reads as ink-blue-black velvet with fine silver stars; the Milky Way is a luminous silver-gray dust ribbon, not blue; the ridges are layered charcoal ink washes; the valley mist is luminous silver-white; the lake reflects graphite and silver. Absolutely no saturated blue, cyan, teal, violet, purple, lavender, pink, warm gold, orange, peach or magenta in the landscape. It should feel almost achromatic — an ink-and-silver night photograph with only a whisper of blue in the deepest blacks.\n\nREFERENCE IMAGE 2 is the official Werden Science logo. Its blue gradient is the ONLY chromatic accent in the whole image. Reproduce ONLY its emblem — the thick open orbit ring with a gap at the upper left and a small gap at the upper right, and the tall tapered rising nib inside, the exact same silhouette and 1:1 square proportions — centered at the top of the hero, about 150 px wide on a 1440-wide canvas. Render it in its authentic official blue gradient exactly as in reference image 2 — deep cobalt #1565EA on the left and nib, lightening to #318CFA and pale ice-blue #A8DCFF on the right. Keep the logo unmistakably BLUE; do not turn it silver, gray or white. Do not include any square background, white box, swatch, checkerboard or border from the reference: the blue emblem floats directly on the ink-dark sky. Give it a soft, diffuse neutral silver halo plus a fine ice-blue rim light so the gradient reads clearly against the dark. The whole emblem must be clearly visible and never too small or dim.\n\nTYPOGRAPHY — re-set a new, clearer typographic lockup centered on the vertical axis below the emblem, completely replacing the old thin lettering of reference image 1 (do not blend old and new text; only one wordmark, one tagline and one small label appear):\n1) Wordmark \"Werden Science\" in a clean modern humanist sans-serif at Medium weight — noticeably stronger than reference image 1's hairline weight — about 116 px font size on a 1440-wide canvas, modest letter spacing, crisp silver-white #F2F6FA with only a very subtle neutral silver halo (not a saturated blue glow). Exact spelling and capitalization: Werden Science. Never \"World Science\".\n2) Tagline directly below, centered, in the same sans-serif family at Regular weight (not thin, not light), about 38 px, cool silver #D6DEE8, set on exactly these two lines:\nYour open-source multi-agent research lab\ninside DeepSeek Harness.\nUse exactly this spelling, capitalization, both hyphens and the final period.\n3) Below the tagline, a small label in wide-tracked uppercase monospace, about 20 px, cool gray-silver #B4BFCC, reading exactly:\nOPEN SOURCE · MIT\nwith one short thin silver-gray hairline flanking it on each side, centered.\n\nREADABILITY IS CRITICAL. The large central column of sky behind the entire lockup (roughly x=300–1140, y=30–520 on a 1440-wide canvas) must be a calm, smooth, deep ink-blue field with almost no visible stars. Clear the stars and star dust from behind the letters: no star points may touch, cross, sit inside or overlap any letter stroke. Keep the diagonal Milky Way clearly visible as a gorgeous silver ribbon outside that central zone, sweeping from the mid-left / lower-left sky up toward the upper-right corner and softly veiling into ink-black behind the text. No star clusters behind the wordmark, tagline or label. The wordmark and tagline must read easily when the image is displayed only 920 px wide. No boxes, no panels, no dark rectangles around the text; the clean area must look like natural clear night sky.\n\nPainterly ink-wash cinematic texture, delicate film grain, serene and premium. Do not add any other text, letters, numbers, captions, watermark, signature, extra logo, border or frame. No \"TYPE STUDY\", no \"PLATE\", no edition number. Keep the wide 16:10 composition.\n",
+      "prompt_file": "raw/prompt-b-ink-and-silver.txt",
+      "model": "beichenapi/gpt-image-2.6-flare",
+      "canvas": "1440x900",
+      "width": 1440,
+      "height": 900,
+      "mode": "RGB",
+      "format": "PNG; RGB 8-bit; no alpha; sRGB-encoded (same convention as base)",
+      "bytes": 1757030,
+      "mib": 1.676,
+      "sha256": "aa973a3780729d21bd9865220b69d535423f36634545074465f85e55ce4f88cf",
+      "generation": {
+        "mode": "one-shot generate_image, full artwork incl. official blue-gradient logo + wordmark + tagline + aux label; no HTML/CSS or post-composited text/logo",
+        "cli": "magpie tool generate_image --prompt <raw prompt file> --quality high --resolution 2K --size 16:10 --reference_images <base 01 PNG> --reference_images <brand-kit/logo-1024.png> -o <raw file>",
+        "attempts_used": 1,
+        "attempts_allowed": 3,
+        "rejected_attempts": [],
+        "raw_file": "raw/b-raw-01.png",
+        "raw_size": "2048x1280",
+        "raw_bytes": 3623438,
+        "raw_sha256": "db972f7f87ff09316b7bf7fbf2d44b3385f58d3fccc619f25a7ad28f8a43b556",
+        "postprocess": "Pillow Image.open(raw).convert('RGB').resize((1440,900), Image.Resampling.LANCZOS).save(final, 'PNG', optimize=True) — no crop, no text/logo compositing, no repaint.",
+        "reference_images": [
+          {
+            "role": "base原图 #01（构图/山水/排版参考）",
+            "path": "deliverables/readme-hero/candidates/night-landscape/01-starlit-ridges.png",
+            "sha256": "dbbb9f88b5208fbec1853baf74ed38785112051cf9e3ddccfe92020327bf04d7"
+          },
+          {
+            "role": "官方 logo-1024.png（透明底、官方蓝渐变；只作参考，logo 由模型一次性重绘）",
+            "path": "deliverables/readme-hero/brand-kit/logo-1024.png",
+            "sha256": "706b6896a54e77bf0b52e4775ff163f345f5cf07adc36688366963ae211d237a"
+          }
+        ]
+      },
+      "ocr": {
+        "engine": "magpie tool analyze_image (vision) on the final 1440x900 PNG, cross-checked with read_image full frame + zoom crops + 920x575 preview",
+        "transcription": "Werden Science\n\nYour open-source multi-agent research lab\ninside DeepSeek Harness.\n\nOPEN SOURCE · MIT",
+        "transcription_note": "OPEN SOURCE · MIT 左右各有一条装饰性细线（hairline），非字符；全文无其它文字。",
+        "wordmark": "Werden Science",
+        "tagline_lines": [
+          "Your open-source multi-agent research lab",
+          "inside DeepSeek Harness."
+        ],
+        "tagline_joined": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "tagline_ends_with_period": true,
+        "hyphens_present": [
+          "open-source",
+          "multi-agent"
+        ],
+        "aux_label": "OPEN SOURCE · MIT",
+        "extra_text": [],
+        "exact": true,
+        "verification_file": "raw/verify-b-transcription.txt"
+      },
+      "verification": {
+        "final_read_image": "full 1440×900 frame inspected; raw/inspect/b-ink-and-silver-text.png (1:1 text crop) and raw/inspect/b-ink-and-silver-logo-3x.png (3× logo crop) inspected; raw/inspect/b-ink-and-silver-920.png (920×575 preview) inspected.",
+        "analyze_image_passed": true,
+        "logo_looks_official": true,
+        "stars_overlap_text": false,
+        "extra_text_or_watermark": false,
+        "palette_adherence": "景观近无饱和墨蓝—石墨—银白；analyze_image 确认无暖金/橙/青绿/紫；饱和蓝只在 logo；像素统计暖色 0.00%，字下区平均色度 0.133（base 0.339）。",
+        "logo_check": "全图唯一着色元素：蓝色渐变官方轮廓（开放轨道环 + 上升笔尖），无缺段、无底框；read_image 3× 放大复核。",
+        "stars_check": "中央字区为墨蓝净空；银河在右上与左侧两侧，无星点/银河尘压住字标、标语或小标签笔画（read_image 放大 + analyze_image 复核）。",
+        "readability_920": "920×575 预览目检：银白字标与冷银标语清晰可读，连字符与句末句点可辨；小标签也可读。",
+        "evidence": [
+          "raw/verify-b-transcription.txt",
+          "raw/inspect/"
+        ]
+      },
+      "notes": "一次 generate_image 全画面生成（官方蓝渐变 logo、Medium 字标、两行标语、OPEN SOURCE · MIT 小标签均在画面内；无 HTML/CSS 后贴字），2048×1280 → Pillow LANCZOS → 1440×900。以 #01 base + 官方 logo-1024.png 为参考。夜景整体去饱和为墨蓝—石墨—银白：银河变银灰尘带、山谷雾变银白、山脊为墨色层叠、湖面石墨镜面；文字为银白/冷银，中性银辉光与小标签细线均从同一灰银色板取色。唯一有色相的元素是官方蓝渐变 logo（参考官方 1:1 轮廓，蓝渐变未被洗成银白）。字标 Medium、标语约 38px，字区中央星空净空、银河退到两侧；920×575 预览下逐字可读。read_image 全图/放大 + magpie analyze_image 对最终文件全文转录：Werden Science、两行标语、OPEN SOURCE · MIT 逐字正确；无多余文字/水印/PLATE/TYPE STUDY；星点未压字；logo 无底框。Logo 为模型照官方参考重绘的近似版（非矢量级像素一致）。构图沿用 #01：斜贯银河、层叠山脊、镜湖倒影、居中排版。"
+    },
+    {
+      "letter": "c",
+      "file": "c-blue-hour-champagne.png",
+      "abs_path": "E:\\Documents\\08-AI研究\\2-产品线\\智能体开发\\Werden-Science\\deliverables\\readme-hero\\variants\\01-starlit-ridges\\c-blue-hour-champagne.png",
+      "slug": "blue-hour-champagne",
+      "title": "Blue Hour Champagne",
+      "title_zh": "蓝调香槟",
+      "concept": "午夜蓝占据 ~90% 以上的画面，只有远山山隙的地平线与湖面倒影留一道极淡香槟金，暖白字标收住冷暖关系。",
+      "style": "Blue Hour Champagne · 蓝调时刻：午夜蓝夜空/层山/镜湖 + 极窄香槟金地平线光带与淡淡倒影；暖白 Medium 字标、暖白标语、浅香槟小标签；官方蓝渐变 logo。",
+      "palette": "Blue Hour Champagne — 午夜蓝 #071226 · #0B1B33 · #102A4C · #1A3A66（≈90%+）＋ 冰蓝雾光 #A8DCFF · #B8CEE6 ＋ 唯一辅色香槟金 #E3C48C · #D9B77A（仅极窄地平线/倒影，实测 ≈1.5%）＋ 暖白字 #F5EFE3 / #EAE2D3",
+      "palette_table": [
+        {
+          "role": "午夜墨蓝 · 底色",
+          "hex": "#071226",
+          "usage": "夜空顶端、暗前景山影"
+        },
+        {
+          "role": "深墨蓝 · 暗部",
+          "hex": "#0B1B33",
+          "usage": "夜空/湖底暗部"
+        },
+        {
+          "role": "深蓝 · 主色",
+          "hex": "#102A4C",
+          "usage": "中山脊、深湖水面"
+        },
+        {
+          "role": "蓝调微光 · 近地平线冷蓝",
+          "hex": "#1A3A66",
+          "usage": "接近地平线的冷蓝过渡（非暖色）"
+        },
+        {
+          "role": "冰蓝 · 星/雾亮部",
+          "hex": "#A8DCFF / #DCEEFF",
+          "usage": "银河、星点、山谷雾亮缘（克制的冷色）"
+        },
+        {
+          "role": "蓝灰雾",
+          "hex": "#B8CEE6",
+          "usage": "山谷雾、水汽中间调"
+        },
+        {
+          "role": "暖白 · 字标",
+          "hex": "#F5EFE3",
+          "usage": "Werden Science 字标（暖象牙白），极淡暖白辉光"
+        },
+        {
+          "role": "暖白 · 标语",
+          "hex": "#EAE2D3",
+          "usage": "两行标语"
+        },
+        {
+          "role": "唯一辅色 · 香槟金",
+          "hex": "#E3C48C / #D9B77A",
+          "usage": "仅远山山隙的地平线极窄光带、最高远脊的极细暖边、湖面对应的极淡暖倒影；整图实测 ≈1.5% 面积（远 <10%）"
+        },
+        {
+          "role": "浅香槟 · 小标签",
+          "hex": "#D6C19A",
+          "usage": "OPEN SOURCE · MIT 小标签与两侧细线（极少量）"
+        },
+        {
+          "role": "官方蓝渐变 · logo",
+          "hex": "#1565EA → #318CFA → #A8DCFF",
+          "usage": "官方 logo 本体（模型重绘）；属于蓝色主轴，不占香槟辅色面积"
+        }
+      ],
+      "palette_measurements": {
+        "warm_area_pct": 1.51,
+        "strong_warm_area_pct": 1.1,
+        "blue_channel_dominant_pct": 98.15,
+        "mean_chroma_below_lockup": 0.299,
+        "warm_vision_estimate": "3–5%",
+        "method": "Pillow 像素抽样（每 3–4 px）于最终 1440×900 文件；暖色= R>B+4 且 R≥G−2 且 R>35；强暖色= R>B+12 且 R>G+4 且 R>50；色度=(max−min)/255，统计 y≥300 区域均值。独立 magpie analyze_image 目检估暖色覆盖约 3–5%，两种口径均 ≤10%。"
+      },
+      "typography": {
+        "wordmark": "Werden Science · 现代人文无衬线 Medium · 约 116 px @1440 · 暖白 #F5EFE3 · 极淡暖白辉光（非蓝霓虹）",
+        "tagline": "同族 Regular（非细体）· 约 38 px · 暖白 #EAE2D3 · 两行居中",
+        "aux_label": "OPEN SOURCE · MIT · 等宽大写宽字距 · 约 20 px · 浅香槟 #D6C19A · 左右各一条浅香槟细线"
+      },
+      "fonts": "wordmark：现代人文无衬线 Medium（Segoe UI / Bahnschrift 风格，模型渲染）；tagline：同族 Regular；小标签：等宽大写宽字距 + 左右浅香槟细线。全部由图像模型在画面内一次性渲染。",
+      "prompt": "Edit reference image 1 into a refined README hero banner variant titled \"Blue Hour Champagne\": a complete recoloring and re-typesetting of the same scene. Preserve its composition exactly — the centered vertical lockup in the upper sky, the Milky Way band slanting across the night sky, the layered ink-wash mountain ridges, the mist pooling between ridges, and the mirror-still alpine lake reflection across the bottom quarter. The result must be one cohesive, restrained artwork.\n\nRECOLOR INTO A BLUE-HOUR NOCTURNE. About 90% of the image is midnight blue family: deep ink #071226 and #0B1B33 at the top of the sky and in the dark foreground ridges; deep blue #102A4C through the mid ridges and lake; a dim blue-hour lightening toward #1A3A66 just above the horizon. The Milky Way and starlight are quiet pale blue-white #DCEEFF and #A8DCFF with a whisper of #58B1FF — subdued and silvery, not neon. Valley mist is pale cool blue-gray #B8CEE6; the lake reflection is deep midnight blue with a glassy gradation. Everything is cool, still, hushed.\n\nONLY ONE WARM ACCENT, VERY RESTRAINED: a faint, narrow champagne-gold glow along the distant horizon, in the far gaps between ridges just left and right of center — soft champagne #E3C48C and #D9B77A, low in contrast, like the last light long after sunset. Add only its barely visible warm champagne reflection streak on the lake glass directly beneath, and the thinnest warm rim-light on the highest far ridge edges. This warm accent occupies at most 10% of the image: no sun disc, no large gold area, no golden clouds, no warm tint in the main sky, mist or foreground mountains. It must read as a delicate restrained accent against the midnight blue, not a sunset. No orange, red, coral, pink, magenta, teal or green.\n\nREFERENCE IMAGE 2 is the official Werden Science logo with its authentic blue gradient. Reproduce ONLY its emblem — the thick open orbit ring with a gap at the upper left and a small gap at the upper right, and the tall tapered rising nib inside, the exact same silhouette and 1:1 square proportions — centered at the top of the hero, about 150 px wide on a 1440-wide canvas. Render it IN ITS OFFICIAL BLUE GRADIENT exactly as in reference image 2: deep cobalt #1565EA on the left and in the nib, lightening smoothly to #318CFA and pale ice-blue #A8DCFF on the right side of the ring. Do not turn it white or gold. Do not include any square background, white box, swatch, checkerboard or border from the reference: the emblem floats directly on the night sky. Give it a soft, diffuse pale ice-blue halo (glow only — no disc, no panel, no outline, no box) and a fine crisp ice-blue rim light so the whole gradient reads clearly. The whole emblem must be clearly visible and never too small or dim.\n\nTYPOGRAPHY — re-set a new, clearer typographic lockup centered on the vertical axis below the emblem, completely replacing the old thin lettering of reference image 1 (do not blend old and new text; only one wordmark, one tagline and one small label appear):\n1) Wordmark \"Werden Science\" in a clean modern humanist sans-serif at Medium weight — noticeably stronger than reference image 1's hairline weight — about 116 px font size on a 1440-wide canvas, modest letter spacing, warm white #F5EFE3 (ivory-white, not blue) with only a very subtle warm ivory halo. Exact spelling and capitalization: Werden Science. Never \"World Science\".\n2) Tagline directly below, centered, in the same sans-serif family at Regular weight (not thin, not light), about 38 px, warm off-white #EAE2D3, set on exactly these two lines:\nYour open-source multi-agent research lab\ninside DeepSeek Harness.\nUse exactly this spelling, capitalization, both hyphens and the final period.\n3) Below the tagline, a small label in wide-tracked uppercase monospace, about 20 px, muted champagne #D6C19A, reading exactly:\nOPEN SOURCE · MIT\nwith one short thin muted champagne hairline flanking it on each side, centered.\n\nREADABILITY IS CRITICAL. The large central column of sky behind the entire lockup (roughly x=300–1140, y=30–520 on a 1440-wide canvas) must be a calm, smooth, deep midnight-blue field with almost no visible stars. Clear the stars and star dust from behind the letters: no star points may touch, cross, sit inside or overlap any letter stroke. Keep the diagonal Milky Way clearly visible as a quiet pale blue-white band outside that central zone, sweeping from the mid-left / lower-left sky up toward the upper-right corner and softly veiling into velvety midnight blue behind the text. No star clusters behind the wordmark, tagline or label. The wordmark and tagline must read easily when the image is displayed only 920 px wide. No boxes, no panels, no dark rectangles around the text; the clean area must look like natural clear night sky.\n\nPainterly ink-wash cinematic texture, delicate film grain, serene and premium. Do not add any other text, letters, numbers, captions, watermark, signature, extra logo, border or frame. No \"TYPE STUDY\", no \"PLATE\", no edition number. Keep the wide 16:10 composition.\n",
+      "prompt_file": "raw/prompt-c-blue-hour-champagne.txt",
+      "model": "beichenapi/gpt-image-2.6-flare",
+      "canvas": "1440x900",
+      "width": 1440,
+      "height": 900,
+      "mode": "RGB",
+      "format": "PNG; RGB 8-bit; no alpha; sRGB-encoded (same convention as base)",
+      "bytes": 1668686,
+      "mib": 1.591,
+      "sha256": "f45fa830719e07a09a03ea0eab418812650eb327dff8e73fe8a845f6ec2face8",
+      "generation": {
+        "mode": "one-shot generate_image, full artwork incl. official blue-gradient logo + wordmark + tagline + aux label; no HTML/CSS or post-composited text/logo",
+        "cli": "magpie tool generate_image --prompt <raw prompt file> --quality high --resolution 2K --size 16:10 --reference_images <base 01 PNG> --reference_images <brand-kit/logo-1024.png> -o <raw file>",
+        "attempts_used": 1,
+        "attempts_allowed": 3,
+        "rejected_attempts": [],
+        "raw_file": "raw/c-raw-01.png",
+        "raw_size": "2048x1280",
+        "raw_bytes": 3502711,
+        "raw_sha256": "df5680175834a61b9c645829195b037aca1cf2e7b25c0fdaea28326e8cd28abd",
+        "postprocess": "Pillow Image.open(raw).convert('RGB').resize((1440,900), Image.Resampling.LANCZOS).save(final, 'PNG', optimize=True) — no crop, no text/logo compositing, no repaint.",
+        "reference_images": [
+          {
+            "role": "base原图 #01（构图/山水/排版参考）",
+            "path": "deliverables/readme-hero/candidates/night-landscape/01-starlit-ridges.png",
+            "sha256": "dbbb9f88b5208fbec1853baf74ed38785112051cf9e3ddccfe92020327bf04d7"
+          },
+          {
+            "role": "官方 logo-1024.png（透明底、官方蓝渐变；只作参考，logo 由模型一次性重绘）",
+            "path": "deliverables/readme-hero/brand-kit/logo-1024.png",
+            "sha256": "706b6896a54e77bf0b52e4775ff163f345f5cf07adc36688366963ae211d237a"
+          }
+        ]
+      },
+      "ocr": {
+        "engine": "magpie tool analyze_image (vision) on the final 1440x900 PNG, cross-checked with read_image full frame + zoom crops + 920x575 preview",
+        "transcription": "Werden Science\n\nYour open-source multi-agent research lab\ninside DeepSeek Harness.\n\nOPEN SOURCE · MIT",
+        "transcription_note": "OPEN SOURCE · MIT 左右各有一条装饰性细线（hairline），非字符；全文无其它文字。",
+        "wordmark": "Werden Science",
+        "tagline_lines": [
+          "Your open-source multi-agent research lab",
+          "inside DeepSeek Harness."
+        ],
+        "tagline_joined": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "tagline_ends_with_period": true,
+        "hyphens_present": [
+          "open-source",
+          "multi-agent"
+        ],
+        "aux_label": "OPEN SOURCE · MIT",
+        "extra_text": [],
+        "exact": true,
+        "verification_file": "raw/verify-c-transcription.txt"
+      },
+      "verification": {
+        "final_read_image": "full 1440×900 frame inspected; raw/inspect/c-blue-hour-champagne-text.png (1:1 text crop) and raw/inspect/c-blue-hour-champagne-logo-3x.png (3× logo crop) inspected; raw/inspect/c-blue-hour-champagne-920.png (920×575 preview) inspected.",
+        "analyze_image_passed": true,
+        "logo_looks_official": true,
+        "stars_overlap_text": false,
+        "extra_text_or_watermark": false,
+        "palette_adherence": "午夜蓝主导（蓝通道主导 98.15%，analyze_image 估 92–95% 深蓝）；暖香槟极窄，仅地平线远山山隙与湖面倒影；像素统计暖色 1.51%（强暖 1.10%），analyze_image 估 3–5%，均 ≤10%；字标暖白。",
+        "logo_check": "蓝色渐变官方轮廓（开放轨道环 + 上升笔尖，不是白/金剪影），无缺段、无底框；read_image 3× 放大复核。",
+        "stars_check": "中央字区为午夜蓝净空；银河在右上与左侧两侧，无星点/银河尘压住字标、标语或小标签笔画（read_image 放大 + analyze_image 复核）；银河尾段只在 Science 右侧天空、未破笔画。",
+        "readability_920": "920×575 预览目检：暖白字标与标语清晰可读，连字符与句末句点可辨；浅香槟小标签也可读。",
+        "evidence": [
+          "raw/verify-c-transcription.txt",
+          "raw/inspect/"
+        ]
+      },
+      "notes": "一次 generate_image 全画面生成（官方蓝渐变 logo、Medium 暖白字标、两行标语、OPEN SOURCE · MIT 浅香槟小标签均在画面内；无 HTML/CSS 后贴字），2048×1280 → Pillow LANCZOS → 1440×900。以 #01 base + 官方 logo-1024.png 为参考。午夜蓝主导（像素统计蓝通道主导 98.15%，视觉模型估 92–95% 深蓝）；暖香槟仅出现在远山山隙的极窄地平线、最高远脊细边与湖面对应倒影，无太阳圆盘/大面积金云，实测暖色像素 1.51%（强暖 1.10%，视觉估 3–5%），远低于 10%；蓝 logo 保持官方渐变。文字改暖白（字标 #F5EFE3、标语 #EAE2D3）与浅香槟小标签，辉光为极淡暖白；字标 Medium、标语约 38px，字区中央星空净空、银河退到两侧；920×575 预览下逐字可读。read_image 全图/放大 + magpie analyze_image 对最终文件全文转录：Werden Science、两行标语、OPEN SOURCE · MIT 逐字正确；无多余文字/水印/PLATE/TYPE STUDY；星点未压字；logo 无底框。Logo 为模型照官方参考重绘的近似版（非矢量级像素一致）。构图沿用 #01：斜贯银河、层叠山脊、镜湖倒影、居中排版。"
+    }
+  ]
+}

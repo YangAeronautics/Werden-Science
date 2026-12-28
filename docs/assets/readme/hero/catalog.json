@@ -1,0 +1,52 @@
+{
+  "schema": "werden-science/readme-hero-library/v1",
+  "created": "2026-12-17",
+  "canvas": {
+    "width": 1440,
+    "height": 900
+  },
+  "finalHero": {
+    "key": "15B",
+    "file": "../hero.png",
+    "manifest": "03-final/manifest.json"
+  },
+  "layers": [
+    {
+      "id": "01-exploration",
+      "label": "发散探索",
+      "dir": "01-exploration",
+      "count": 20,
+      "catalog": "01-exploration/catalog.json",
+      "contactSheet": "01-exploration/contact-sheet.jpg"
+    },
+    {
+      "id": "02-focus-variants",
+      "label": "聚焦变体",
+      "dir": "02-focus-variants",
+      "count": 18,
+      "catalog": "02-focus-variants/catalog.json",
+      "contactSheet": "02-focus-variants/contact-sheet.jpg"
+    },
+    {
+      "id": "03-final",
+      "label": "最终选择",
+      "dir": "03-final",
+      "count": 1,
+      "manifest": "03-final/manifest.json",
+      "key": "15B"
+    }
+  ],
+  "selectionPath": [
+    "20 张发散探索",
+    "用户选 6 张：#01 #02 #07 #15 #19 #20",
+    "18 张聚焦配色变体",
+    "用户选 15B → docs/assets/readme/hero.png"
+  ],
+  "reviews": "01-exploration/reviews/SUMMARY.md",
+  "currentHero": {
+    "file": "../hero.png",
+    "updated": "2026-12-28",
+    "manifest": "04-logo-refresh/manifest.json",
+    "note": "15B composition; Didone wordmark retained; new logo icon on same row; Magpie gpt-image-2.6-flare refresh"
+  }
+}

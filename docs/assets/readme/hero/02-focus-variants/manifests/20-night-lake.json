@@ -1,0 +1,581 @@
+{
+  "family": "20-night-lake-color-variants",
+  "variant_of": "#20 surreal-material/04-night-lake.png — Night Lake / 水粉夜湖",
+  "task": "var-20",
+  "tree": "tree-d774f9df82eb9304",
+  "created": "2026-12-17",
+  "count": 3,
+  "canvas": "1440x900",
+  "format": "PNG, 256-colour adaptive palette, sRGB ICC embedded (<2 MiB each)",
+  "model": "beichenapi/gpt-image-2.6-flare",
+  "wordmark": "Werden Science",
+  "tagline": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+  "tagline_line_breaks": [
+    "Your open-source",
+    "multi-agent research lab",
+    "inside DeepSeek Harness."
+  ],
+  "labels_kept": [
+    "OPEN SOURCE · MIT",
+    "EVIDENCE-FIRST"
+  ],
+  "client_headline": "README h3 tagline rendered verbatim inside the image",
+  "method": "Single-pass full-image generation via magpie tool generate_image (--quality high --resolution 2K --size 16:10) with two reference images: the #20 base PNG (composition/style anchor) and the official brand-kit logo PNG (shape/colour anchor). The model painted logo, wordmark, 3-line tagline, two real labels and the whole watercolour scene as one coherent image. No HTML/CSS or vector text/logo is composited. Raw 2048x1280 outputs were LANCZOS-downscaled with Pillow to 1440x900; to fit <2 MiB they were saved as FASTOCTREE 256-colour adaptive-palette PNGs with sRGB ICC. Crops/previews were regenerated from the saved final pixels.",
+  "magpie_generate_image_calls": 3,
+  "retries": 0,
+  "generation_budget": "3 attempts per variant / 9 per round; used 1 per variant (3 total)",
+  "generation_command": "magpie tool generate_image --prompt \"<contents of raw/prompts/<slug>.txt>\" --quality high --resolution 2K --size 16:10 --reference_images \"<base #20 PNG>\" --reference_images \"<brand-kit/logo-1024.png>\" -o \"<raw>/<slug>-raw.png\"",
+  "reference_images": {
+    "base_20": "../../candidates/surreal-material/04-night-lake.png",
+    "official_logo": "../../brand-kit/logo-1024.png"
+  },
+  "quantisation_note": "RGB PNGs after LANCZOS were slightly over 2 MiB (about 2.2-2.6 MiB). MEDIANCUT 256-colour was tried first but starved the small logo of palette entries and turned the celadon variant's logo teal/grey (median right-arc RGB 110,165,148); that build was rejected. FASTOCTREE 256-colour was then used: right-arc medians stayed blue (see each item), MAE vs resized RGB is 2.32 / 2.73 / 2.42 per channel. Final files reloaded and re-verified (read_image crops + OCR) after quantisation.",
+  "palette_convergence": {
+    "a": "Blue & Bone — single blue family + bone paper; zero warm accent pixels measured",
+    "b": "Indigo & Ochre — indigo family + warm ivory paper + one restrained ochre accent used only on moon/constellation/reflection (2.51% warm-share)",
+    "c": "Celadon Wash — one celadon/pine-teal family + ivory paper + moon white; official logo stays brand blue as the only blue accent",
+    "common_rule": "Variants share #20's skeleton (left 1/3 open paper typography, right 2/3 night lake/mountains/moon or faint constellation) and keep only the two verified real labels; old plate numbering is absent."
+  },
+  "verification": {
+    "ocr_tool": "magpie tool analyze_image (vision) — exact transcription request, twice per variant (raw 2048×1280 and final 1440×900)",
+    "ocr_result": "all three finals: transcription PASS, no misspellings, no extra text / pseudo-text, no 'PLATE 04 / 04' or old numbering",
+    "logo_check": "all three finals: both orbit arcs present, right arc light-blue and visible; NOT grey/faded/missing. Fixed from base #20's faded right arc.",
+    "palette_check": "a: no gold (warm-share 0.0%); b: ochre only on moon/constellation/reflection (warm-share 2.51%); c: no gold, celadon only + brand-blue logo",
+    "visual_review": "read_image checks on every final at 1440×900 + logo/wordmark/labels crops + 920×575 previews; all pass",
+    "final_dimensions": "3 × 1440×900 PNG",
+    "final_bytes": {
+      "a-blue-bone.png": 542279,
+      "b-indigo-ochre.png": 651087,
+      "c-celadon-wash.png": 539470
+    },
+    "under_2MiB": true,
+    "final_sha256": {
+      "a-blue-bone.png": "4fc20ddcd2452bc436bd672d9df2ad56bce8fae7bd91371e647fa68e1ffadc66",
+      "b-indigo-ochre.png": "4b53b16cf29095d0c7e99950edf31fe0e7195a812d087c42177100e7bfff364b",
+      "c-celadon-wash.png": "d437218923f088c38b031cc5f0b3e4914b9eeb8520967e61527a482d3496a291"
+    },
+    "preview_920_dir": "raw/verification/",
+    "palette_measurements": "raw/verification/palette-stats.json",
+    "ocr_logs": "raw/verification/{a,b,c}-ocr-raw.txt and {a,b,c}-ocr-final.txt"
+  },
+  "known_issues": [
+    "Logo is a one-pass image-model repaint (from the official brand-kit PNG), not a vector composite: the orbit + rising pen match the official mark, the right arc is now complete and light blue, but gradients are not pixel-identical to the SVG master.",
+    "Finals are 256-colour adaptive-palette PNGs (FASTOCTREE) to stay under 2 MiB; MAE vs the 24-bit LANCZOS resize is 2.32 (a) / 2.73 (b) / 2.42 (c) per channel — visually negligible at 1440×900 and 920px.",
+    "Small labels OPEN SOURCE · MIT / EVIDENCE-FIRST are ~14-16 px at 1440 and secondary; the wordmark and 3-line tagline stay clearly legible in the 920px previews.",
+    "b keeps a fairly dense ochre constellation network like base #20; if a calmer sky is wanted, a and c omit most/all constellation lines.",
+    "The generated logo sits on the paper with a slight watercolour softness; logo colours in c remain brand blue by design and are the only blue in that celadon poster."
+  ],
+  "images": [
+    {
+      "letter": "a",
+      "slug": "blue-bone",
+      "file": "a-blue-bone.png",
+      "title": "Blue & Bone / 蓝与骨白",
+      "palette_name": "Blue & Bone",
+      "palette": "蓝 + 骨白 · 墨蓝 #053466 / 湖蓝 #165691 / 浅蓝 #8EB3D1 / 骨白 #F4EDE2 / 象牙月 #F4EDE3 · 无金",
+      "style": "Gouache & watercolour on cold-press paper — single-hue blue night lake, bone paper, ivory moon, no gold",
+      "concept": "保留 #20 的左留白与右山湖，去掉金色与星座网：月亮改象牙白，月光是象牙白倒影，只由同一蓝调的浓淡和骨白纸说话。",
+      "accent": "无（暖金像素实测 0.0%）",
+      "palette_roles": "1 主色系（单一蓝调 5 级明度）+ 1 中性（骨白纸；月亮用同族象牙白）+ 0 辅色",
+      "palette_table": [
+        {
+          "role": "中性 · 纸底/留白",
+          "name": "Bone paper 骨白纸",
+          "hex": "#F4EDE2"
+        },
+        {
+          "role": "主色 · 墨蓝字/最深夜色",
+          "name": "Prussian ink 墨蓝",
+          "hex": "#011B4B"
+        },
+        {
+          "role": "主色 · 午夜蓝（松林/山影）",
+          "name": "Midnight blue 午夜蓝",
+          "hex": "#053466"
+        },
+        {
+          "role": "主色 · 湖蓝",
+          "name": "Lake blue 湖蓝",
+          "hex": "#165691"
+        },
+        {
+          "role": "主色 · 中蓝水洗",
+          "name": "Cobalt wash 群青水洗",
+          "hex": "#3372AA"
+        },
+        {
+          "role": "主色 · 浅蓝",
+          "name": "Soft blue 水粉浅蓝",
+          "hex": "#598FBD"
+        },
+        {
+          "role": "主色 · 雾蓝",
+          "name": "Mist blue 雾蓝",
+          "hex": "#8EB3D1"
+        },
+        {
+          "role": "中性 · 月/月晕",
+          "name": "Ivory moon 象牙月",
+          "hex": "#F4EDE3"
+        },
+        {
+          "role": "辅色",
+          "name": "无辅色（无金、无暖色）",
+          "hex": null
+        }
+      ],
+      "notes": "单次整图生成（基准 #20 原图 + 官方 logo PNG 为参考）。抽掉金色与星座网：月改象牙白，月光为象牙白倒影，仅同一蓝调 + 骨白纸，实测暖金像素 0%。logo 右弧已补全为浅蓝；OCR + 目视：字标、三行标语与两处小标签逐字正确。FASTOCTREE 256 色后 0.52 MiB。",
+      "ocr": {
+        "transcription": [
+          "OPEN SOURCE · MIT",
+          "Werden",
+          "Science",
+          "Your open-source",
+          "multi-agent research lab",
+          "inside DeepSeek Harness.",
+          "EVIDENCE-FIRST"
+        ],
+        "wordmark_verbatim": "Werden Science",
+        "tagline_verbatim": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "logo_arcs": "pass — left arc dark blue, right arc lighter blue and clearly visible; break at top centre (official mark), neither grey/faded/missing",
+        "palette_check": "pass — restrained blues on bone-white/ivory paper, no gold anywhere",
+        "extra_text_or_artifacts": "none"
+      },
+      "prompt": "Repaint reference image 1 as ONE seamless fine-art README hero poster, in watercolour and gouache on heavy cold-press cotton paper.\n\nART DIRECTION — \"BLUE & BONE\": an extremely calm, restrained two-colour palette. One single blue family (from pale mist blue to deep Prussian midnight blue) plus neutral bone-white paper and an ivory-white moon. Absolutely no gold, no yellow, no ochre, no orange, no teal, no green, no purple. The colour harmony is cool, quiet and clean.\n\nCOMPOSITION — keep the exact layout of reference image 1: the left one-third is unpainted bone-white paper (a little cooler and less yellow than in reference 1) carrying the whole typography stack; the right two-thirds hold a spacious watercolour night lake and mountain scene. A large luminous full moon sits high at the upper right, now painted in warm ivory WHITE with a soft pale-blue halo — NOT gold, no yellow crater texture. Replace the gold constellation network with only a few tiny pale-blue and white star specks, sparse and quiet. Layered blue watercolour mountains, dark pine silhouettes, a still alpine lake reflecting the moon as a soft ivory-white shimmer across blue water. Gentle watercolour blooms, soft wash edges, generous quiet areas, far less paint splatter than reference 1. The left paper must stay mostly clean bone white so the text reads effortlessly.\n\nBLUE RAMP — pale mist blue, dusty sky blue, medium lake blue, and deep midnight/Prussian blue for the pine forest and mountain shadows. Keep only this one blue hue family. Moon, halo and its reflection are the only ivory neutrals.\n\nTYPOGRAPHY — reproduce exactly, letter for letter, and add no other text:\n• Wordmark, two large lines: \"Werden\" and \"Science\", in a deep ink-blue high-contrast serif (Baskerville / Georgia feeling), with \"Science\" in italic. Same position and scale as in reference image 1, very sharp edges.\n• A short thin ink-blue rule beneath the wordmark, then the tagline in three lines in a clean humanist sans-serif, deep ink blue, crisp and clearly legible at README display width:\n\"Your open-source\"\n\"multi-agent research lab\"\n\"inside DeepSeek Harness.\"\nThe tagline is fairly large (about 30 px tall per line on a 1440 px-wide canvas) and must end with a period.\n• Small, wide-letter-spaced uppercase label \"OPEN SOURCE · MIT\" above the wordmark, ink blue.\n• Small, wide-letter-spaced uppercase label \"EVIDENCE-FIRST\" at the bottom left, ink blue.\nDo not add any other text, numbers, plate labels, captions, signatures or watermarks. No misspellings.\n\nOFFICIAL LOGO — at the top left, same position and size as reference image 1: the official Werden Science logo from reference image 2, placed directly on the paper with no box behind it. Reference image 1's logo is defective — its right arc has faded to grey and almost vanished. Do NOT copy that defect. Draw the COMPLETE official mark exactly as reference image 2: a broken circular orbit with a dark royal-blue left/lower arc AND a fully visible light sky-blue right arc that closes the ring, plus the centred upright rising pen with its bright blue gradient. Both arcs must be equally complete and clearly visible against the bone paper; the right arc is light sky blue, never grey, beige or transparent. Keep the official logo's original blue gradient — do not recolour it to match the painting. Keep its clean vector-like clarity and 1:1 proportions; not distorted, rotated or cropped, with only a faint watercolour-on-paper softness.\n\nQUALITY — museum-quality fine-art print, refined restrained composition, generous negative space, crisp readable typography. 16:10 widescreen.\n",
+      "bg_prompt": "Repaint reference image 1 as ONE seamless fine-art README hero poster, in watercolour and gouache on heavy cold-press cotton paper.\n\nART DIRECTION — \"BLUE & BONE\": an extremely calm, restrained two-colour palette. One single blue family (from pale mist blue to deep Prussian midnight blue) plus neutral bone-white paper and an ivory-white moon. Absolutely no gold, no yellow, no ochre, no orange, no teal, no green, no purple. The colour harmony is cool, quiet and clean.\n\nCOMPOSITION — keep the exact layout of reference image 1: the left one-third is unpainted bone-white paper (a little cooler and less yellow than in reference 1) carrying the whole typography stack; the right two-thirds hold a spacious watercolour night lake and mountain scene. A large luminous full moon sits high at the upper right, now painted in warm ivory WHITE with a soft pale-blue halo — NOT gold, no yellow crater texture. Replace the gold constellation network with only a few tiny pale-blue and white star specks, sparse and quiet. Layered blue watercolour mountains, dark pine silhouettes, a still alpine lake reflecting the moon as a soft ivory-white shimmer across blue water. Gentle watercolour blooms, soft wash edges, generous quiet areas, far less paint splatter than reference 1. The left paper must stay mostly clean bone white so the text reads effortlessly.\n\nBLUE RAMP — pale mist blue, dusty sky blue, medium lake blue, and deep midnight/Prussian blue for the pine forest and mountain shadows. Keep only this one blue hue family. Moon, halo and its reflection are the only ivory neutrals.\n\nTYPOGRAPHY — reproduce exactly, letter for letter, and add no other text:\n• Wordmark, two large lines: \"Werden\" and \"Science\", in a deep ink-blue high-contrast serif (Baskerville / Georgia feeling), with \"Science\" in italic. Same position and scale as in reference image 1, very sharp edges.\n• A short thin ink-blue rule beneath the wordmark, then the tagline in three lines in a clean humanist sans-serif, deep ink blue, crisp and clearly legible at README display width:\n\"Your open-source\"\n\"multi-agent research lab\"\n\"inside DeepSeek Harness.\"\nThe tagline is fairly large (about 30 px tall per line on a 1440 px-wide canvas) and must end with a period.\n• Small, wide-letter-spaced uppercase label \"OPEN SOURCE · MIT\" above the wordmark, ink blue.\n• Small, wide-letter-spaced uppercase label \"EVIDENCE-FIRST\" at the bottom left, ink blue.\nDo not add any other text, numbers, plate labels, captions, signatures or watermarks. No misspellings.\n\nOFFICIAL LOGO — at the top left, same position and size as reference image 1: the official Werden Science logo from reference image 2, placed directly on the paper with no box behind it. Reference image 1's logo is defective — its right arc has faded to grey and almost vanished. Do NOT copy that defect. Draw the COMPLETE official mark exactly as reference image 2: a broken circular orbit with a dark royal-blue left/lower arc AND a fully visible light sky-blue right arc that closes the ring, plus the centred upright rising pen with its bright blue gradient. Both arcs must be equally complete and clearly visible against the bone paper; the right arc is light sky blue, never grey, beige or transparent. Keep the official logo's original blue gradient — do not recolour it to match the painting. Keep its clean vector-like clarity and 1:1 proportions; not distorted, rotated or cropped, with only a faint watercolour-on-paper softness.\n\nQUALITY — museum-quality fine-art print, refined restrained composition, generous negative space, crisp readable typography. 16:10 widescreen.\n",
+      "prompt_file": "raw/prompts/a-blue-bone.txt",
+      "font_note": "Wordmark: Baskerville/Georgia-like high-contrast serif, 'Science' italic; tagline: humanist sans-serif; labels: letter-spaced caps — all painted by the image model from the #20 layout.",
+      "reference_images": [
+        "../../candidates/surreal-material/04-night-lake.png",
+        "../../brand-kit/logo-1024.png"
+      ],
+      "generation": {
+        "model": "beichenapi/gpt-image-2.6-flare",
+        "quality": "high",
+        "resolution": "2K",
+        "size": "16:10",
+        "attempts": 1,
+        "raw_file": "raw/a-blue-bone-raw.png",
+        "raw_dimensions": "2048x1280",
+        "raw_bytes": 4446724,
+        "raw_sha256": "b5998e9c2c8b0d20a146445e82d8d0bc41c61f036dd990f5d38c2fcb9291c73a",
+        "finalize": "Pillow LANCZOS 2048x1280 -> 1440x900, then FASTOCTREE 256-colour adaptive palette PNG (sRGB ICC embedded), optimize=True"
+      },
+      "canvas": "1440x900",
+      "format": "PNG (P-mode 256-colour adaptive palette, sRGB ICC)",
+      "model": "beichenapi/gpt-image-2.6-flare",
+      "bytes": 542279,
+      "sha256": "4fc20ddcd2452bc436bd672d9df2ad56bce8fae7bd91371e647fa68e1ffadc66",
+      "mae_vs_resized_rgb": 2.32,
+      "measured": {
+        "paper_median": "#F4EDE2",
+        "ink_darkest_median": "#011B4B",
+        "moon_center_median": "#F4EDE3",
+        "dominant_8": [
+          {
+            "hex": "#F5EFE5",
+            "share": 22.9
+          },
+          {
+            "hex": "#165691",
+            "share": 14.7
+          },
+          {
+            "hex": "#3372AA",
+            "share": 12.4
+          },
+          {
+            "hex": "#598FBD",
+            "share": 12.3
+          },
+          {
+            "hex": "#8EB3D1",
+            "share": 11.4
+          },
+          {
+            "hex": "#F1E9DD",
+            "share": 10.2
+          },
+          {
+            "hex": "#053466",
+            "share": 9.1
+          },
+          {
+            "hex": "#D7DCDE",
+            "share": 7.1
+          }
+        ],
+        "warm_accent_share_pct": 0.0,
+        "right_arc_final_median": {
+          "hex": "#3288E3",
+          "rgb": [
+            50,
+            136,
+            227
+          ],
+          "pre_quant_rgb": [
+            47,
+            139,
+            229
+          ]
+        }
+      },
+      "verification": {
+        "read_image_full_final": "pass — 1440x900 final looked at; layout, wordmark, tagline, labels and logo checked",
+        "read_image_crops": "pass — logo crop (2x), wordmark/tagline crop and labels crop reviewed after quantisation",
+        "preview_920": "raw/verification/a-blue-bone-preview-920.png",
+        "ocr_on_2048_raw": "raw/verification/a-ocr-raw.txt",
+        "ocr_on_1440x900_final": "raw/verification/a-ocr-final.txt",
+        "ocr_pass": true,
+        "text_verbatim": "Werden Science / Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "labels_kept": [
+          "OPEN SOURCE · MIT",
+          "EVIDENCE-FIRST"
+        ],
+        "no_plate_numbering": true,
+        "logo_right_arc": "complete and light-blue; measured median #3288E3 (pre-quantisation [47, 139, 229])"
+      }
+    },
+    {
+      "letter": "b",
+      "slug": "indigo-ochre",
+      "file": "b-indigo-ochre.png",
+      "title": "Indigo & Ochre / 靛青与赭金",
+      "palette_name": "Indigo & Ochre",
+      "palette": "深靛青 #031D3F + 暖象牙纸 #F9EBD4 + 赭金小辅色 #E9B769（仅月 / 星座 / 月影，暖色占 2.5%）",
+      "style": "Gouache & watercolour on cold-press paper — deep midnight-indigo sky, ochre-gold moon & constellation, warm ivory paper",
+      "concept": "把夜空压深成靛青/墨蓝，赭金只留给月、星座连线与月面倒影，暖象牙纸承托——三色各司其职，对比比 #20 更稳。",
+      "accent": "赭金小辅色（仅月、星座、月影；实测暖色像素 2.51%）",
+      "palette_roles": "1 主色系（靛青 3 级明度）+ 1 中性（暖象牙纸）+ 1 小辅色（赭金，仅月/星座/倒影）",
+      "palette_table": [
+        {
+          "role": "中性 · 纸底/留白",
+          "name": "Warm ivory paper 暖象牙纸",
+          "hex": "#F9EBD4"
+        },
+        {
+          "role": "主色 · 墨靛字/最深天",
+          "name": "Ink indigo 墨靛",
+          "hex": "#000B26"
+        },
+        {
+          "role": "主色 · 深夜靛青",
+          "name": "Midnight indigo 深夜靛",
+          "hex": "#031D3F"
+        },
+        {
+          "role": "主色 · 深靛蓝",
+          "name": "Indigo 靛蓝",
+          "hex": "#0B325D"
+        },
+        {
+          "role": "主色 · 灰靛",
+          "name": "Slate indigo 灰靛",
+          "hex": "#325273"
+        },
+        {
+          "role": "主色 · 雾蓝灰",
+          "name": "Slate haze 雾蓝灰",
+          "hex": "#76889A"
+        },
+        {
+          "role": "小辅色 · 月亮/星座/倒影",
+          "name": "Ochre gold 赭金",
+          "hex": "#E9B769",
+          "measured_warm_share_pct": 2.51
+        },
+        {
+          "role": "小辅色 · 月心实测",
+          "name": "Moon ochre 月亮赭金",
+          "hex": "#F4C467"
+        }
+      ],
+      "notes": "单次整图生成。深空压深为靛青/墨蓝，赭金只保留在月、星座连线与月影（实测暖金像素 2.51%），纸底为暖象牙；三色分工明确、对比更稳。logo 右弧补全为明亮浅蓝并保留官方蓝渐变；OCR + 目视：字标、三行标语与两处小标签逐字正确。FASTOCTREE 256 色后 0.62 MiB。",
+      "ocr": {
+        "transcription": [
+          "OPEN SOURCE · MIT",
+          "Werden",
+          "Science",
+          "Your open-source",
+          "multi-agent research lab",
+          "inside DeepSeek Harness.",
+          "EVIDENCE-FIRST"
+        ],
+        "wordmark_verbatim": "Werden Science",
+        "tagline_verbatim": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "logo_arcs": "pass — left arc dark ink-blue, right arc distinctly lighter/brighter blue; clean break at top centre, neither grey/faded/missing",
+        "palette_check": "pass — indigo/ink-blue for sky, mountains, lake and all type; warm ivory paper; ochre only on moon, constellation lines/nodes and lake reflection",
+        "extra_text_or_artifacts": "none"
+      },
+      "prompt": "Repaint reference image 1 as ONE seamless fine-art README hero poster, in watercolour and gouache on heavy cold-press cotton paper.\n\nART DIRECTION — \"INDIGO & OCHRE\": a deep, stable night palette with exactly three colour roles. (1) INDIGO — the night sky, mountain silhouettes, pines, lake and all ink typography, ranging from midnight indigo to a muted slate indigo. (2) WARM IVORY PAPER — the unpainted left one-third and the visible paper grain. (3) A restrained antique OCHRE-GOLD, used ONLY for the full moon, the connected constellation lines and nodes, and the moon's reflection on the lake. The sky is noticeably deeper and darker than in reference 1 — a rich midnight indigo / navy with subtle blue-violet wash variation, darkest behind the moon and constellation at upper right. Mountains and hills use indigo and slate blue only; the lake is dark indigo with a warm ochre moon path. The paper is a slightly warmer ivory than reference 1. No bright cyan, no turquoise, no pure black, no red, no pink. Contrast is stronger and calmer than reference 1.\n\nCOMPOSITION — keep the exact layout of reference image 1: the left one-third is open ivory paper holding the typography stack; the right two-thirds hold the night lake, layered indigo mountains and pine silhouettes, the glowing full ochre-gold moon at upper right, the constellation of small ochre nodes joined by fine ochre lines, and the soft ochre moon reflection in the dark lake. Keep the broad, soft watercolour wash edges that feather into the paper, but reduce the scattered paint splatter for a cleaner, more composed look. Plenty of quiet ivory paper on the left.\n\nTYPOGRAPHY — reproduce exactly, letter for letter, and add no other text:\n• Wordmark, two large lines: \"Werden\" and \"Science\", in a deep ink-indigo high-contrast serif (Baskerville / Georgia feeling), with \"Science\" in italic. Same position and scale as reference image 1, very sharp edges.\n• A short thin ink-indigo rule beneath the wordmark, then the tagline in three lines in a clean humanist sans-serif, deep ink indigo, crisp and clearly legible at README display width:\n\"Your open-source\"\n\"multi-agent research lab\"\n\"inside DeepSeek Harness.\"\nThe tagline is fairly large (about 30 px tall per line on a 1440 px-wide canvas) and must end with a period.\n• Small, wide-letter-spaced uppercase label \"OPEN SOURCE · MIT\" above the wordmark, ink indigo.\n• Small, wide-letter-spaced uppercase label \"EVIDENCE-FIRST\" at the bottom left, ink indigo.\nDo not add any other text, numbers, plate labels, captions, signatures or watermarks. No misspellings.\n\nOFFICIAL LOGO — at the top left, same position and size as reference image 1: the official Werden Science logo from reference image 2, placed directly on the paper with no box behind it. Reference image 1's logo is defective — its right arc has faded to grey and almost vanished. Do NOT copy that defect. Draw the COMPLETE official mark exactly as reference image 2: a broken circular orbit with a dark royal-blue left/lower arc AND a fully visible light sky-blue right arc that closes the ring, plus the centred upright rising pen with its bright blue gradient. Both arcs must be equally complete and clearly visible against the ivory paper; the right arc is light sky blue, never grey, beige or transparent. Keep the official logo's original blue gradient — do not recolour it to match the painting. Keep its clean vector-like clarity and 1:1 proportions; not distorted, rotated or cropped, with only a faint watercolour-on-paper softness.\n\nQUALITY — museum-quality fine-art print, refined composition, generous negative space, crisp readable typography. 16:10 widescreen.\n",
+      "bg_prompt": "Repaint reference image 1 as ONE seamless fine-art README hero poster, in watercolour and gouache on heavy cold-press cotton paper.\n\nART DIRECTION — \"INDIGO & OCHRE\": a deep, stable night palette with exactly three colour roles. (1) INDIGO — the night sky, mountain silhouettes, pines, lake and all ink typography, ranging from midnight indigo to a muted slate indigo. (2) WARM IVORY PAPER — the unpainted left one-third and the visible paper grain. (3) A restrained antique OCHRE-GOLD, used ONLY for the full moon, the connected constellation lines and nodes, and the moon's reflection on the lake. The sky is noticeably deeper and darker than in reference 1 — a rich midnight indigo / navy with subtle blue-violet wash variation, darkest behind the moon and constellation at upper right. Mountains and hills use indigo and slate blue only; the lake is dark indigo with a warm ochre moon path. The paper is a slightly warmer ivory than reference 1. No bright cyan, no turquoise, no pure black, no red, no pink. Contrast is stronger and calmer than reference 1.\n\nCOMPOSITION — keep the exact layout of reference image 1: the left one-third is open ivory paper holding the typography stack; the right two-thirds hold the night lake, layered indigo mountains and pine silhouettes, the glowing full ochre-gold moon at upper right, the constellation of small ochre nodes joined by fine ochre lines, and the soft ochre moon reflection in the dark lake. Keep the broad, soft watercolour wash edges that feather into the paper, but reduce the scattered paint splatter for a cleaner, more composed look. Plenty of quiet ivory paper on the left.\n\nTYPOGRAPHY — reproduce exactly, letter for letter, and add no other text:\n• Wordmark, two large lines: \"Werden\" and \"Science\", in a deep ink-indigo high-contrast serif (Baskerville / Georgia feeling), with \"Science\" in italic. Same position and scale as reference image 1, very sharp edges.\n• A short thin ink-indigo rule beneath the wordmark, then the tagline in three lines in a clean humanist sans-serif, deep ink indigo, crisp and clearly legible at README display width:\n\"Your open-source\"\n\"multi-agent research lab\"\n\"inside DeepSeek Harness.\"\nThe tagline is fairly large (about 30 px tall per line on a 1440 px-wide canvas) and must end with a period.\n• Small, wide-letter-spaced uppercase label \"OPEN SOURCE · MIT\" above the wordmark, ink indigo.\n• Small, wide-letter-spaced uppercase label \"EVIDENCE-FIRST\" at the bottom left, ink indigo.\nDo not add any other text, numbers, plate labels, captions, signatures or watermarks. No misspellings.\n\nOFFICIAL LOGO — at the top left, same position and size as reference image 1: the official Werden Science logo from reference image 2, placed directly on the paper with no box behind it. Reference image 1's logo is defective — its right arc has faded to grey and almost vanished. Do NOT copy that defect. Draw the COMPLETE official mark exactly as reference image 2: a broken circular orbit with a dark royal-blue left/lower arc AND a fully visible light sky-blue right arc that closes the ring, plus the centred upright rising pen with its bright blue gradient. Both arcs must be equally complete and clearly visible against the ivory paper; the right arc is light sky blue, never grey, beige or transparent. Keep the official logo's original blue gradient — do not recolour it to match the painting. Keep its clean vector-like clarity and 1:1 proportions; not distorted, rotated or cropped, with only a faint watercolour-on-paper softness.\n\nQUALITY — museum-quality fine-art print, refined composition, generous negative space, crisp readable typography. 16:10 widescreen.\n",
+      "prompt_file": "raw/prompts/b-indigo-ochre.txt",
+      "font_note": "Wordmark: Baskerville/Georgia-like high-contrast serif, 'Science' italic; tagline: humanist sans-serif; labels: letter-spaced caps — all painted by the image model from the #20 layout.",
+      "reference_images": [
+        "../../candidates/surreal-material/04-night-lake.png",
+        "../../brand-kit/logo-1024.png"
+      ],
+      "generation": {
+        "model": "beichenapi/gpt-image-2.6-flare",
+        "quality": "high",
+        "resolution": "2K",
+        "size": "16:10",
+        "attempts": 1,
+        "raw_file": "raw/b-indigo-ochre-raw.png",
+        "raw_dimensions": "2048x1280",
+        "raw_bytes": 4891221,
+        "raw_sha256": "d8fe80306884d153f01240150197effd1d449f1414b7f9b074f2333c107bc387",
+        "finalize": "Pillow LANCZOS 2048x1280 -> 1440x900, then FASTOCTREE 256-colour adaptive palette PNG (sRGB ICC embedded), optimize=True"
+      },
+      "canvas": "1440x900",
+      "format": "PNG (P-mode 256-colour adaptive palette, sRGB ICC)",
+      "model": "beichenapi/gpt-image-2.6-flare",
+      "bytes": 651087,
+      "sha256": "4b53b16cf29095d0c7e99950edf31fe0e7195a812d087c42177100e7bfff364b",
+      "mae_vs_resized_rgb": 2.73,
+      "measured": {
+        "paper_median": "#F9EBD4",
+        "ink_darkest_median": "#000B26",
+        "moon_center_median": "#F4C467",
+        "dominant_8": [
+          {
+            "hex": "#FAEDD7",
+            "share": 17.4
+          },
+          {
+            "hex": "#031D3F",
+            "share": 16.4
+          },
+          {
+            "hex": "#F5E4CA",
+            "share": 14.9
+          },
+          {
+            "hex": "#0B325D",
+            "share": 14.1
+          },
+          {
+            "hex": "#325273",
+            "share": 13.8
+          },
+          {
+            "hex": "#76889A",
+            "share": 11.2
+          },
+          {
+            "hex": "#D0C6B5",
+            "share": 6.8
+          },
+          {
+            "hex": "#010C25",
+            "share": 5.4
+          }
+        ],
+        "warm_accent_share_pct": 2.51,
+        "right_arc_final_median": {
+          "hex": "#228CE8",
+          "rgb": [
+            34,
+            140,
+            232
+          ],
+          "pre_quant_rgb": [
+            42,
+            142,
+            232
+          ]
+        }
+      },
+      "verification": {
+        "read_image_full_final": "pass — 1440x900 final looked at; layout, wordmark, tagline, labels and logo checked",
+        "read_image_crops": "pass — logo crop (2x), wordmark/tagline crop and labels crop reviewed after quantisation",
+        "preview_920": "raw/verification/b-indigo-ochre-preview-920.png",
+        "ocr_on_2048_raw": "raw/verification/b-ocr-raw.txt",
+        "ocr_on_1440x900_final": "raw/verification/b-ocr-final.txt",
+        "ocr_pass": true,
+        "text_verbatim": "Werden Science / Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "labels_kept": [
+          "OPEN SOURCE · MIT",
+          "EVIDENCE-FIRST"
+        ],
+        "no_plate_numbering": true,
+        "logo_right_arc": "complete and light-blue; measured median #228CE8 (pre-quantisation [42, 142, 232])"
+      }
+    },
+    {
+      "letter": "c",
+      "slug": "celadon-wash",
+      "file": "c-celadon-wash.png",
+      "title": "Celadon Wash / 青瓷烟雨",
+      "palette_name": "Celadon Wash",
+      "palette": "青瓷蓝绿 + 象牙纸 #F8F1DC + 月白 #F8F1DC · 雾青 #D2DCC8 / 浅青瓷 #97BAA6 / 青瓷 #6FA08E / 松青 #275A4F / 墨青字 #062B24 · 无金（官方 logo 保留品牌蓝）",
+      "style": "Gouache & watercolour on cold-press paper — celadon / blue-green misty shanshui lake, ivory paper, moon-white moon",
+      "concept": "传统青绿设色的蓝绿夜湖：青瓷到松青的单一色系、象牙纸与月白月亮；官方蓝色 logo 是唯一的品牌蓝点缀。",
+      "accent": "无（画面无金；官方 logo 原蓝为固定品牌元素）",
+      "palette_roles": "1 主色系（青瓷—松青 5 级明度）+ 1 中性（象牙纸 / 月白）+ 0 辅色；官方 logo 品牌蓝不计入画面色系",
+      "palette_table": [
+        {
+          "role": "中性 · 纸底/留白",
+          "name": "Ivory paper 象牙纸",
+          "hex": "#F8F1DC"
+        },
+        {
+          "role": "中性 · 月/月白",
+          "name": "Moon white 月白",
+          "hex": "#F8F1DC"
+        },
+        {
+          "role": "主色 · 雾青瓷",
+          "name": "Mist celadon 雾青",
+          "hex": "#D2DCC8"
+        },
+        {
+          "role": "主色 · 浅青瓷",
+          "name": "Pale celadon 浅青瓷",
+          "hex": "#97BAA6"
+        },
+        {
+          "role": "主色 · 青瓷",
+          "name": "Celadon 青瓷",
+          "hex": "#6FA08E"
+        },
+        {
+          "role": "主色 · 深青瓷",
+          "name": "Deep celadon 深青瓷",
+          "hex": "#518878"
+        },
+        {
+          "role": "主色 · 松青",
+          "name": "Pine teal 松青",
+          "hex": "#275A4F"
+        },
+        {
+          "role": "主色 · 墨青字/最深松林",
+          "name": "Pine ink 墨青",
+          "hex": "#062B24"
+        },
+        {
+          "role": "固定品牌元素 · 官方 logo",
+          "name": "Brand blue gradient 官方蓝渐变（不随画面改色）",
+          "hex": "#1565EA / #58B1FF / #A8DCFF"
+        },
+        {
+          "role": "辅色",
+          "name": "无辅色（无金、无暖色）",
+          "hex": null
+        }
+      ],
+      "notes": "单次整图生成。青瓷/蓝绿水彩 + 象牙纸 + 月白月亮为画面唯一色系，无金；官方 logo 保留为唯一品牌蓝点缀。logo 右弧补全、清晰浅蓝。OCR + 目视：字标、三行标语与两处小标签逐字正确。注意：MEDIANCUT 量化会吃掉蓝色 logo，已改用 FASTOCTREE 保留。FASTOCTREE 256 色后 0.51 MiB。",
+      "ocr": {
+        "transcription": [
+          "OPEN SOURCE · MIT",
+          "Werden",
+          "Science",
+          "Your open-source",
+          "multi-agent research lab",
+          "inside DeepSeek Harness.",
+          "EVIDENCE-FIRST"
+        ],
+        "wordmark_verbatim": "Werden Science",
+        "tagline_verbatim": "Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "logo_arcs": "pass — left arc dark brand blue, right arc lighter bright blue and fully visible; break at top centre (official mark), no grey/faded/missing segment",
+        "palette_check": "pass — painting entirely celadon/blue-green on ivory paper with moon-white moon, no gold; logo remains brand blue",
+        "extra_text_or_artifacts": "none"
+      },
+      "prompt": "Repaint reference image 1 as ONE seamless fine-art README hero poster, in watercolour and gouache on heavy cold-press cotton paper.\n\nART DIRECTION — \"CELADON WASH\": a serene, misty, traditional blue-green landscape (qinglu shanshui) mood. Palette of ivory paper and moon-white light plus one single blue-green family: pale celadon, grey-jade, muted teal and deep pine-teal. The greens are soft, slightly grey, like celadon glaze — never saturated emerald, never neon. No gold, no ochre, no yellow, no orange, no purple. The painted landscape contains no royal blue and no cyan; the only blue element is the official Werden Science logo, which must keep its original brand-blue gradient. The overall harmony is cool, tranquil, elegant and clearly different from any navy or gold night scene.\n\nCOMPOSITION — keep the layout of reference image 1: the left one-third is open ivory cotton paper carrying the typography stack; the right two-thirds show layered celadon and pine-teal watercolour mountains, dark pine-forest silhouettes, a still jade-celadon lake reflecting the mountains, and a large moon-white full moon high at upper right with a soft pale moon-white halo. A sparse constellation of a few tiny moon-white pinpoints joined by hair-thin pale lines may float near the moon. Delicate bands of mist drift between the ridges; watercolour blooms with soft edges and a gentle paper grain. Reduce splatter and keep the left paper clean and luminous. The lake reflection is pale moon-white and celadon, not gold.\n\nTYPOGRAPHY — reproduce exactly, letter for letter, and add no other text:\n• Wordmark, two large lines: \"Werden\" and \"Science\", in a deep pine-teal ink (very dark green-teal, near-black, high contrast) high-contrast serif (Baskerville / Georgia feeling), with \"Science\" in italic. Same position and scale as reference image 1, very sharp edges.\n• A short thin pine-teal rule beneath the wordmark, then the tagline in three lines in a clean humanist sans-serif, deep pine-teal ink, crisp and clearly legible at README display width:\n\"Your open-source\"\n\"multi-agent research lab\"\n\"inside DeepSeek Harness.\"\nThe tagline is fairly large (about 30 px tall per line on a 1440 px-wide canvas) and must end with a period.\n• Small, wide-letter-spaced uppercase label \"OPEN SOURCE · MIT\" above the wordmark, pine-teal ink.\n• Small, wide-letter-spaced uppercase label \"EVIDENCE-FIRST\" at the bottom left, pine-teal ink.\nDo not add any other text, numbers, plate labels, captions, signatures or watermarks. No misspellings.\n\nOFFICIAL LOGO — at the top left, same position and size as reference image 1: the official Werden Science logo from reference image 2, placed directly on the paper with no box behind it. Reference image 1's logo is defective — its right arc has faded to grey and almost vanished. Do NOT copy that defect. Draw the COMPLETE official mark exactly as reference image 2: a broken circular orbit with a dark royal-blue left/lower arc AND a fully visible light sky-blue right arc that closes the ring, plus the centred upright rising pen with its bright blue gradient. Both arcs must be equally complete and clearly visible against the ivory paper; the right arc is light sky blue, never grey, beige or transparent. Keep the official logo's original blue gradient — it is the only blue accent in this celadon poster, so do NOT recolour it celadon. Keep its clean vector-like clarity and 1:1 proportions; not distorted, rotated or cropped, with only a faint watercolour-on-paper softness.\n\nQUALITY — museum-quality fine-art print, refined composition, generous negative space, crisp readable typography. 16:10 widescreen.\n",
+      "bg_prompt": "Repaint reference image 1 as ONE seamless fine-art README hero poster, in watercolour and gouache on heavy cold-press cotton paper.\n\nART DIRECTION — \"CELADON WASH\": a serene, misty, traditional blue-green landscape (qinglu shanshui) mood. Palette of ivory paper and moon-white light plus one single blue-green family: pale celadon, grey-jade, muted teal and deep pine-teal. The greens are soft, slightly grey, like celadon glaze — never saturated emerald, never neon. No gold, no ochre, no yellow, no orange, no purple. The painted landscape contains no royal blue and no cyan; the only blue element is the official Werden Science logo, which must keep its original brand-blue gradient. The overall harmony is cool, tranquil, elegant and clearly different from any navy or gold night scene.\n\nCOMPOSITION — keep the layout of reference image 1: the left one-third is open ivory cotton paper carrying the typography stack; the right two-thirds show layered celadon and pine-teal watercolour mountains, dark pine-forest silhouettes, a still jade-celadon lake reflecting the mountains, and a large moon-white full moon high at upper right with a soft pale moon-white halo. A sparse constellation of a few tiny moon-white pinpoints joined by hair-thin pale lines may float near the moon. Delicate bands of mist drift between the ridges; watercolour blooms with soft edges and a gentle paper grain. Reduce splatter and keep the left paper clean and luminous. The lake reflection is pale moon-white and celadon, not gold.\n\nTYPOGRAPHY — reproduce exactly, letter for letter, and add no other text:\n• Wordmark, two large lines: \"Werden\" and \"Science\", in a deep pine-teal ink (very dark green-teal, near-black, high contrast) high-contrast serif (Baskerville / Georgia feeling), with \"Science\" in italic. Same position and scale as reference image 1, very sharp edges.\n• A short thin pine-teal rule beneath the wordmark, then the tagline in three lines in a clean humanist sans-serif, deep pine-teal ink, crisp and clearly legible at README display width:\n\"Your open-source\"\n\"multi-agent research lab\"\n\"inside DeepSeek Harness.\"\nThe tagline is fairly large (about 30 px tall per line on a 1440 px-wide canvas) and must end with a period.\n• Small, wide-letter-spaced uppercase label \"OPEN SOURCE · MIT\" above the wordmark, pine-teal ink.\n• Small, wide-letter-spaced uppercase label \"EVIDENCE-FIRST\" at the bottom left, pine-teal ink.\nDo not add any other text, numbers, plate labels, captions, signatures or watermarks. No misspellings.\n\nOFFICIAL LOGO — at the top left, same position and size as reference image 1: the official Werden Science logo from reference image 2, placed directly on the paper with no box behind it. Reference image 1's logo is defective — its right arc has faded to grey and almost vanished. Do NOT copy that defect. Draw the COMPLETE official mark exactly as reference image 2: a broken circular orbit with a dark royal-blue left/lower arc AND a fully visible light sky-blue right arc that closes the ring, plus the centred upright rising pen with its bright blue gradient. Both arcs must be equally complete and clearly visible against the ivory paper; the right arc is light sky blue, never grey, beige or transparent. Keep the official logo's original blue gradient — it is the only blue accent in this celadon poster, so do NOT recolour it celadon. Keep its clean vector-like clarity and 1:1 proportions; not distorted, rotated or cropped, with only a faint watercolour-on-paper softness.\n\nQUALITY — museum-quality fine-art print, refined composition, generous negative space, crisp readable typography. 16:10 widescreen.\n",
+      "prompt_file": "raw/prompts/c-celadon-wash.txt",
+      "font_note": "Wordmark: Baskerville/Georgia-like high-contrast serif, 'Science' italic; tagline: humanist sans-serif; labels: letter-spaced caps — all painted by the image model from the #20 layout.",
+      "reference_images": [
+        "../../candidates/surreal-material/04-night-lake.png",
+        "../../brand-kit/logo-1024.png"
+      ],
+      "generation": {
+        "model": "beichenapi/gpt-image-2.6-flare",
+        "quality": "high",
+        "resolution": "2K",
+        "size": "16:10",
+        "attempts": 1,
+        "raw_file": "raw/c-celadon-wash-raw.png",
+        "raw_dimensions": "2048x1280",
+        "raw_bytes": 4499492,
+        "raw_sha256": "b0f18980fd2471f7799607be43a16103fb0bc610e6365c6a5057e96bb5bd0d68",
+        "finalize": "Pillow LANCZOS 2048x1280 -> 1440x900, then FASTOCTREE 256-colour adaptive palette PNG (sRGB ICC embedded), optimize=True"
+      },
+      "canvas": "1440x900",
+      "format": "PNG (P-mode 256-colour adaptive palette, sRGB ICC)",
+      "model": "beichenapi/gpt-image-2.6-flare",
+      "bytes": 539470,
+      "sha256": "d437218923f088c38b031cc5f0b3e4914b9eeb8520967e61527a482d3496a291",
+      "mae_vs_resized_rgb": 2.42,
+      "measured": {
+        "paper_median": "#F8F1DC",
+        "ink_darkest_median": "#062B24",
+        "moon_center_median": "#F8F1DC",
+        "dominant_8": [
+          {
+            "hex": "#F5ECD7",
+            "share": 17.2
+          },
+          {
+            "hex": "#D2DCC8",
+            "share": 13.8
+          },
+          {
+            "hex": "#518878",
+            "share": 13.7
+          },
+          {
+            "hex": "#6FA08E",
+            "share": 13.7
+          },
+          {
+            "hex": "#97BAA6",
+            "share": 13.0
+          },
+          {
+            "hex": "#F8F1DC",
+            "share": 11.3
+          },
+          {
+            "hex": "#275A4F",
+            "share": 8.8
+          },
+          {
+            "hex": "#FBF5E4",
+            "share": 8.7
+          }
+        ],
+        "warm_accent_share_pct": 0.0,
+        "right_arc_final_median": {
+          "hex": "#2A8DDB",
+          "rgb": [
+            42,
+            141,
+            219
+          ],
+          "pre_quant_rgb": [
+            46,
+            142,
+            221
+          ]
+        }
+      },
+      "verification": {
+        "read_image_full_final": "pass — 1440x900 final looked at; layout, wordmark, tagline, labels and logo checked",
+        "read_image_crops": "pass — logo crop (2x), wordmark/tagline crop and labels crop reviewed after quantisation",
+        "preview_920": "raw/verification/c-celadon-wash-preview-920.png",
+        "ocr_on_2048_raw": "raw/verification/c-ocr-raw.txt",
+        "ocr_on_1440x900_final": "raw/verification/c-ocr-final.txt",
+        "ocr_pass": true,
+        "text_verbatim": "Werden Science / Your open-source multi-agent research lab inside DeepSeek Harness.",
+        "labels_kept": [
+          "OPEN SOURCE · MIT",
+          "EVIDENCE-FIRST"
+        ],
+        "no_plate_numbering": true,
+        "logo_right_arc": "complete and light-blue; measured median #2A8DDB (pre-quantisation [46, 142, 221])"
+      }
+    }
+  ]
+}
