@@ -13,6 +13,10 @@ const extDir = resolve(here, '..', 'extension')
 const themeDir = resolve(here, '..', 'theme')
 const outDir = resolve(process.env.WISHES_SHOTS_DIR || join(here, 'wishes-live-screenshots'))
 mkdirSync(outDir, { recursive: true })
+// W728: Flarum compiles extension CSS with LESS (less.php). Mixed-unit CSS min() must be Less-escaped
+// as ~"min(...)" in the source; browsers only understand the compiled output, so the harness serves
+// the LESS-unescaped form (what Flarum's compiled forum.css contains).
+const lessUnescape = (css) => css.replace(/~"((?:[^"\\]|\\.)*)"/g, '$1')
 const chromeLib = process.env.OIL_CHROME_LIB || 'C:/Users/26030/.agents/skills/oil-ui/scripts/chrome.mjs'
 if (!existsSync(chromeLib)) throw new Error('OIL_CHROME_LIB not found: ' + chromeLib)
 
@@ -216,7 +220,7 @@ const server = createServer((req, res) => {
       const read = (rel) => readFileSync(join(extDir, rel), 'utf8')
       const config = JSON.stringify({ api: '/api/werden', csrf, forumUrl: '/', adminUrl: '/admin#/', pageUrl: '/admin/werden' }).replace(/</g, '\\u003c')
       const html = read('views/admin-page.html')
-        .replace('{{css}}', () => read('assets/wishes-progress.css'))
+        .replace('{{css}}', () => lessUnescape(read('assets/wishes-progress.css')))
         .replace('{{adminCss}}', () => read('assets/wishes-admin-page.css'))
         .replace('{{config}}', () => config)
         .replace('{{js}}', () => read('js/wishes-admin-page.js'))
@@ -236,7 +240,8 @@ const server = createServer((req, res) => {
     const hit = map[pathname]
     if (!hit || !existsSync(hit[1])) { res.writeHead(404); res.end('not found'); return }
     res.writeHead(200, { 'content-type': mime[extname(hit[0])] || 'application/octet-stream', 'cache-control': 'no-store' })
-    res.end(readFileSync(hit[1]))
+    const body = readFileSync(hit[1])
+    res.end(pathname === '/wishes-progress.css' ? lessUnescape(body.toString('utf8')) : body)
   } catch (e) { res.writeHead(500); res.end(String(e)) }
 })
 await new Promise((ok) => server.listen(0, '127.0.0.1', ok))
@@ -285,7 +290,17 @@ await waitFor(`!!(window.__werdenWishes && window.__werdenWishes.state.loaded &&
 await evaluate(`localStorage.clear(); true`)
 await sleep(500)
 
-// ——— 1. boot / progress panel / layering ———
+// ——— 1. CSS LESS compatibility (W728) + boot / progress panel / layering ———
+{
+  const cssSrc = readFileSync(join(extDir, 'assets/wishes-progress.css'), 'utf8')
+  // Ignore comments when scanning for Less-evaluated functions (keep line numbers for diagnostics).
+  const stripped = cssSrc.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
+  const escapedMin = (stripped.match(/~"min\(/g) || []).length
+  const bareMin = stripped.split('\n').map((l, i) => ({ line: i + 1, text: l.replace(/~"(?:[^"\\]|\\.)*"/g, '') })).filter((x) => /\b(min|max|clamp)\s*\(/.test(x.text))
+  const compiled = lessUnescape(stripped)
+  const compiledHasPanelMin = compiled.includes('--wp-panel-w: min(400px, 25vw);')
+  check('live-css-less-escaped-min', escapedMin === 5 && bareMin.length === 0 && compiledHasPanelMin && !compiled.includes('~"'), { escapedMin, bareMin, compiledHasPanelMin })
+}
 const boot = await evaluate(`(() => {
   const panel = document.querySelector('#wp-progress-panel');
   const tab = document.querySelector('#wp-progress-tab');
@@ -455,10 +470,15 @@ check('live-admin-delete-progress', true)
 
 // native /admin sidebar link injection (js/admin-nav.js, wrapped like Flarum's extension JS module)
 const navJsSource = readFileSync(join(extDir, 'js/admin-nav.js'), 'utf8')
-await evaluate(`(() => { const nav = document.createElement('div'); nav.id = 'admin-navigation'; const dd = document.createElement('div'); dd.className = 'Dropdown-menu'; nav.appendChild(dd); document.body.appendChild(nav); return true })()`)
-const navExpr = `(function () { var module = {}; ${navJsSource}\n; var a = document.getElementById('werden-admin-nav-link'); return { exists: !!a, href: a ? a.getAttribute('href') : null, text: a ? a.textContent.trim() : null, parentOk: !!(a && a.parentNode && a.parentNode.classList.contains('Dropdown-menu')), extend: Array.isArray(module.exports && module.exports.extend) }; })()`
+await evaluate(`(() => { const nav = document.createElement('div'); nav.id = 'admin-navigation'; const dd = document.createElement('div'); dd.className = 'Dropdown-menu'; for (let i = 0; i < 12; i++) { const b = document.createElement('a'); b.className = 'LinkButton'; b.textContent = 'native-' + i; dd.appendChild(b); } nav.appendChild(dd); document.body.appendChild(nav); return true })()`)
+const navExpr = `(function () { var module = {}; ${navJsSource}\n; var a = document.getElementById('werden-admin-nav-link'); var dd = document.querySelector('#admin-navigation .Dropdown-menu'); return { exists: !!a, href: a ? a.getAttribute('href') : null, text: a ? a.textContent.trim() : null, parentOk: !!(a && a.parentNode === dd), atTop: !!(a && dd.firstElementChild === a), position: a ? a.getAttribute('data-werden-admin-position') : null, children: dd.children.length, extend: Array.isArray(module.exports && module.exports.extend) }; })()`
 const navTest = await evaluate(navExpr)
-check('live-admin-nav-link-injected', navTest.exists && navTest.href === '/admin/werden' && /Werden 管理/.test(navTest.text || '') && navTest.parentOk && navTest.extend, navTest)
+check('live-admin-nav-link-injected-at-top', navTest.exists && navTest.href === '/admin/werden' && /Werden 管理/.test(navTest.text || '') && navTest.parentOk && navTest.atTop && navTest.position === 'top' && navTest.children === 13 && navTest.extend, navTest)
+// Simulate a Mithril redraw wiping our injected node: the MutationObserver must re-insert it at the top.
+await evaluate(`(() => { var a = document.getElementById('werden-admin-nav-link'); if (a) a.parentNode.removeChild(a); return true })()`)
+await sleep(250)
+const navTest2 = await evaluate(`(() => { var a = document.getElementById('werden-admin-nav-link'); var dd = document.querySelector('#admin-navigation .Dropdown-menu'); return { exists: !!a, atTop: !!(a && dd.firstElementChild === a), children: dd.children.length }; })()`)
+check('live-admin-nav-link-reinserted-at-top', navTest2.exists && navTest2.atTop && navTest2.children === 13, navTest2)
 
 // ——— 8. breakpoint: mobile drawer ———
 await setViewport(390, 844, true, 2)

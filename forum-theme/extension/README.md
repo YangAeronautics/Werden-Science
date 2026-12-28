@@ -2,6 +2,21 @@
 
 Werden Science 社区 Flarum 2.1 主题扩展「期刊目次」+ 默认头像 + OIDC 邮箱冲突守卫 + 仅 OIDC 建号闸门 + **愿望清单 / 开发进度（v1.3.0）**。
 
+## v1.3.1（W728，2026-12-28）：LESS 编译兼容 + /admin 入口置顶
+
+线上 v1.3.0（W727）真实环境发现的两处问题的修复；页面、接口、权限（仅 Admin 组）、迁移与数据均不变，**无新迁移**。
+
+- **`assets/wishes-progress.css` 5 处 `min(...)` 改为 Less 转义 `~"min(...)"`**（W727：Flarum 2.1 用 less.php 编译扩展 CSS，会把混合单位 CSS `min()` 当成 Less 内置函数求值并报 `incompatible types`，首次 `assets:publish` 失败；Server 已在线上安装目录热修并编译通过，源包未改）。位置：
+  - `:root` 的 `--wp-panel-w: ~"min(400px, 25vw)"`（宽 25vw 上限）
+  - 浮层/抽屉的 `max-width: ~"min(420px, calc(100vw - 32px))"`
+  - `.wp-modal` 的 `width: ~"min(520px, 100%)"` 与 `max-height: ~"min(88vh, 820px)"`
+  - `.wp-modal--wide` 的 `width: ~"min(880px, 100%)"`
+  - Less 编译后原样输出为 CSS `min(...)`；前端 harness 在提供 CSS 时做 LESS 转义还原（等价编译产物），并新增静态断言：源 CSS 必须恰有 5 处 `~"min(`、不得有未转义的 `min(`/`max(`/`clamp(`。构建脚本 `build-extension-1.3.1.mjs` 同样带此检查，不会再产出有问题的 CSS。`assets/wishes-admin-page.css` 无 `min()/max()/clamp()` 函数调用。
+- **`js/admin-nav.js` 注入位置改为侧栏顶部**：`#admin-navigation .Dropdown-menu` 里由 `appendChild`（W727 实测 1440×900 初始 y≈1783，需滚动到底才看见）改为 `insertBefore(a, menu.firstChild)`；重注入判断同时要求 `menu.firstElementChild === existing`，Mithril 重绘后仍保持在顶部。链接元素新增 `data-werden-admin-position="top"`。仅 admin 前端注入，`/admin/werden` 页面与权限（`isAdmin()`）不变。
+- **版本与打包**：`composer.json` → **1.3.1**。打包基座仍为线上 v1.2.8 包（保留 `assets/forum.css`/头像/Logo/direct-login 前半段）；tracked 源覆盖本目录全部文件；`js/forum.js` 仍 = v1.2.8 direct-login + `\n;\n` + `js/wishes-progress.js`；`js/admin-nav.js`、`js/wishes-admin-page.js`、`views/admin-page.html`、`assets/wishes-*.css` 保持原路径。构建脚本改用 `deliverables/forum-wishes-progress-20261228/build-extension-1.3.1.mjs`（输出 `build/werden-science-theme-1.3.1/` + `package-build-1.3.1.json`）；旧 1.3.0 脚本与 1.3.0 zip 仅作历史记录保留。
+- **验证**：包内 PHP lint 35/35；`verify-wishes.php` 109 PASS；前端 harness **41/41 PASS**（新增 CSS 转义静态断言 + 侧栏入口置顶/重绘后置顶断言）；OIDC 守卫/建号闸门/默认头像回归通过。本地未跑真实 less.php 编译（NOT_RUN，本机无 Flarum vendor 与 PHP less 编译器）；语法与 W727 线上已验证通过的 `~"min(...)"` 热修逐处一致，部署后由 Server 用 `assets:publish` 复核（`EXTERNAL_REQUIRED`）。
+- **部署/回滚**：同 v1.3.0 流程（`composer require werden-science/theme:1.3.1` → `cache:clear` → `assets:publish` → 核对编译后 `forum.css` 含 `min(400px, 25vw)` 且无 LESS 报错、admin bundle 含 `werden-admin-nav-link` 且在侧栏顶部；无迁移、无数据变更）。回滚重装 1.2.8（新表可保留）或 1.3.0；若回装原始 1.3.0 包需再次应用 5 处 `min` 热修（或直接用 1.3.1）。
+
 ## v1.3.0（W722 + W726，2026-12-28）：愿望清单 + 开发进度（管理台在 Flarum /admin）
 
 沿用 v1.2.8 的主题、OIDC 守卫、建号闸门与默认头像；在论坛新增「愿望清单」（左侧）+「开发进度」（右侧）两个浮层。视觉与交互以 `deliverables/forum-wishes-progress-20261228/prototype/index.html`（W721 最终版）为准：两侧贴边签条、面板 z-index 700 浮在按钮之上并盖住按钮、桌面面板宽 `min(400px, 25vw)`、≤1023.98px 底部抽屉、紧凑愿望卡片（常规单卡 69px）、搜索/钉住/分组折叠/多色分段进度条与图例/树状父子。

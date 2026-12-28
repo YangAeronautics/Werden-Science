@@ -22,7 +22,8 @@
     if (!nav) return
     var menu = nav.querySelector('.Dropdown-menu') || nav
     var existing = document.getElementById(LINK_ID)
-    if (existing && existing.parentNode === menu) return
+    // W728: keep the entry at the TOP of the admin nav list so it is visible without scrolling.
+    if (existing && existing.parentNode === menu && menu.firstElementChild === existing) return
     if (existing && existing.parentNode) existing.parentNode.removeChild(existing)
 
     var a = document.createElement('a')
@@ -31,8 +32,11 @@
     a.href = baseUrl() + '/admin/werden'
     a.title = '愿望清单与开发进度管理'
     a.setAttribute('data-werden-admin-link', 'true')
+    a.setAttribute('data-werden-admin-position', 'top')
     a.innerHTML = '<i class="icon fas fa-lightbulb" aria-hidden="true"></i><span class="LinkButton-label">Werden 管理</span>'
-    menu.appendChild(a)
+    // Prepend (not append): the native nav is long, so the entry must be visible at the top on a
+    // 1440×900 admin viewport without scrolling the sidebar (W727 finding).
+    menu.insertBefore(a, menu.firstChild)
     injected = true
   }
 
