@@ -23,8 +23,12 @@ import {
   UpdaterDiscoveryError,
   checkUpdaterCompatibility,
   discoverUpdaterRelease,
+  installSpecForSource,
   isCandidateEligible,
+  isSafeRecoverySpec,
   parseUpdaterSource,
+  probeNpmPackageVersion,
+  repairInstallSpec,
 } from './updater-model.ts'
 import { isValidReleaseVersion, isPrereleaseVersion } from './updater-version.ts'
 import {
@@ -63,6 +67,7 @@ export interface UpdaterControllerOptions {
   readonly managerPnpm?: string | undefined
   readonly apiBaseUrl?: string | undefined
   readonly rawBaseUrl?: string | undefined
+  readonly npmRegistryUrl?: string | undefined
   readonly now?: (() => number) | undefined
 }
 
@@ -331,9 +336,10 @@ export class UpdaterController {
       this.message = result.message
     } else if (result.status === 'repair-failed') {
       const currentSource = this.metadata.currentSource
+      const recoverySpec = repairInstallSpec(currentSource, journal.fromVersion)
       const recoveryCommand =
-        currentSource && /^github:YangAeronautics\/Werden-Science#[A-Za-z0-9._-]+$/i.test(currentSource) && profile.name
-          ? `dsh plugin --profile ${profile.name} add ${currentSource}`
+        recoverySpec && isSafeRecoverySpec(recoverySpec) && profile.name
+          ? `dsh plugin --profile ${profile.name} add ${recoverySpec}`
           : null
       this.phase = 'failed'
       this.error = {
@@ -473,7 +479,7 @@ export class UpdaterController {
       case 'local':
         return '当前为本地/开发安装，不提供应用内自动更新。'
       case 'registry':
-        return '当前为 npm 注册表安装；npm 发布通道尚未启用，暂不提供应用内更新。'
+        return null
       case 'other-repo':
         return '当前安装来源不是官方发布通道，不提供应用内自动更新。'
       case 'unknown':
@@ -539,7 +545,7 @@ export class UpdaterController {
       this.checkState = { status: 'ok', checkedAt: new Date(this.now()).toISOString(), errorCode: null, errorMessage: null }
       return this.getStatus()
     }
-    if (metadata.sourceKind !== 'tag' && metadata.sourceKind !== 'legacy-commit') {
+    if (metadata.sourceKind !== 'tag' && metadata.sourceKind !== 'legacy-commit' && metadata.sourceKind !== 'registry') {
       this.phase = 'channel-unavailable'
       this.message = this.staticStateMessage(metadata.sourceKind)
       this.candidate = null
@@ -707,7 +713,7 @@ export class UpdaterController {
       if (request.migration !== true) {
         throw new UpdaterRequestError(409, 'LEGACY_MIGRATION_REQUIRED', '当前为固定提交安装，请点击「迁移到版本标签源」并确认后再更新。')
       }
-    } else if (metadata.sourceKind !== 'tag') {
+    } else if (metadata.sourceKind !== 'tag' && metadata.sourceKind !== 'registry') {
       throw new UpdaterRequestError(409, 'SOURCE_NOT_UPDATABLE', this.staticStateMessage(metadata.sourceKind) ?? '当前安装来源不支持应用内更新。')
     }
 
@@ -742,13 +748,31 @@ export class UpdaterController {
       throw new UpdaterRequestError(409, code, message)
     }
 
+    let installSpec = installSpecForSource(metadata.sourceKind, candidate)
+    if (metadata.sourceKind === 'registry') {
+      const npmStatus = await probeNpmPackageVersion({
+        version: candidate.version,
+        fetchImpl: this.fetchImpl,
+        registryUrl: this.options.npmRegistryUrl,
+        timeoutMs: this.options.requestTimeoutMs ?? 8000,
+      })
+      if (npmStatus === 'missing') {
+        installSpec = candidate.spec
+        this.message = `npm 尚未发布 ${candidate.version}，将改用官方 GitHub 标签源安装。`
+      } else if (npmStatus === 'error') {
+        const message = `无法确认 npm 是否已发布 ${candidate.version}，已拒绝安装。请检查网络后重试。`
+        this.error = this.baseError('NPM_VERSION_UNAVAILABLE', message, metadata.currentVersion, candidate.version)
+        throw new UpdaterRequestError(409, 'NPM_VERSION_UNAVAILABLE', message)
+      }
+    }
+
     let operations: UpdaterOperations
     try {
       operations = await this.resolveOperations(profile)
     } catch (error) {
       void error
       const message = '当前 DSH 宿主未提供原地更新所需的包管理能力；请在 DSH Plugins 页面或使用 DSH CLI 手动更新。'
-      const recoveryCommand = candidate ? `dsh plugin --profile ${profile.name} add ${candidate.spec}` : null
+      const recoveryCommand = candidate ? `dsh plugin --profile ${profile.name} add ${installSpec}` : null
       this.error = this.baseError('UPDATE_HOST_API_UNAVAILABLE', message, metadata.currentVersion, candidate.version, recoveryCommand)
       this.phase = 'failed'
       this.message = message
@@ -761,7 +785,12 @@ export class UpdaterController {
     const abort = new AbortController()
     this.installAbort = abort
     this.phase = 'installing'
-    this.progress = { step: 'preparing', message: '正在准备更新…' }
+    this.progress = {
+      step: 'preparing',
+      message: installSpec === candidate.spec && metadata.sourceKind === 'registry'
+        ? `npm 尚未发布 ${candidate.version}，正在改用官方 GitHub 标签源安装…`
+        : '正在准备更新…',
+    }
     this.error = null
     this.message = null
     this.lastUpdated = null
@@ -784,7 +813,7 @@ export class UpdaterController {
           {
             fromVersion,
             toVersion,
-            spec: candidate.spec,
+            spec: installSpec,
             channel: this.channel,
             oldSource: metadata.currentSource,
             signal: abort.signal,

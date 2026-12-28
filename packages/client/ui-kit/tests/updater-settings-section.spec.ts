@@ -187,6 +187,29 @@ describe('UpdaterSettingsSection UI state machine', () => {
     expect(host.querySelector('[data-slot="updater-install-button"]')!.hasAttribute('disabled')).toBe(false)
   })
 
+  it('lets an npm registry install from 0.2.0 check and click update when a newer Stable is available', async () => {
+    const hostState = fakeHost(status({
+      currentVersion: '0.2.0',
+      currentSource: '0.2.0',
+      sourceKind: 'registry',
+    }))
+    hostState.checkResult = status({
+      phase: 'available',
+      currentVersion: '0.2.0',
+      currentSource: '0.2.0',
+      sourceKind: 'registry',
+      candidate: { ...CANDIDATE, version: '0.3.0', tag: 'v0.3.0', spec: 'github:YangAeronautics/Werden-Science#v0.3.0' },
+      compatibility: COMPATIBLE,
+      check: { status: 'ok', checkedAt: '2026-12-29T00:00:00.000Z', errorCode: null, errorMessage: null },
+    })
+    const host = await mount(hostState.status)
+    expect(button(host, 'updater-channel-stable')).not.toBeNull()
+    await act(async () => button(host, 'updater-check-button')!.click())
+    await settle()
+    expect(host.querySelector('[data-slot="updater-install-button"]')?.textContent).toContain('更新到 0.3.0')
+    expect(host.querySelector('[data-slot="updater-install-button"]')!.hasAttribute('disabled')).toBe(false)
+  })
+
   it('switches channels via PUT, clears/updates the candidate and disables install while blocked by higher DSH', async () => {
     const nextCandidate: UpdaterCandidate = {
       ...CANDIDATE,

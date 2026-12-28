@@ -7,7 +7,9 @@ import {
   discoverUpdaterRelease,
   isCandidateEligible,
   parseUpdaterSource,
+  registryInstallSpec,
   sanitizeReleaseText,
+  updaterSpecsMatch,
 } from '../src/updater-model.ts'
 
 const API = 'https://api.github.test'
@@ -103,7 +105,7 @@ describe('updater source parsing', () => {
     }
   })
 
-  it('refuses other repositories, local paths, tarballs, registry and unknown sources', () => {
+  it('refuses other repositories, local paths, tarballs and unknown sources', () => {
     expect(parseUpdaterSource('github:OtherOrg/Fork#v0.2.0').kind).toBe('other-repo')
     expect(parseUpdaterSource('https://github.com/OtherOrg/Fork.git#v0.2.0').kind).toBe('other-repo')
     expect(parseUpdaterSource('file:C:/work/werden').kind).toBe('local')
@@ -111,10 +113,19 @@ describe('updater source parsing', () => {
     expect(parseUpdaterSource('C:\\work\\werden')).toBeTruthy()
     expect(parseUpdaterSource('workspace:*').kind).toBe('local')
     expect(parseUpdaterSource('https://example.com/bundle.tgz').kind).toBe('local')
-    expect(parseUpdaterSource('@werden-science/dsh-science@0.2.0').kind).toBe('registry')
-    expect(parseUpdaterSource('@werden-science/dsh-science').kind).toBe('registry')
     expect(parseUpdaterSource('some-random-string').kind).toBe('unknown')
     expect(parseUpdaterSource(null).kind).toBe('unknown')
+  })
+
+  it('classifies npm registry installs, including the bare version DSH writes into profile package.json', () => {
+    expect(parseUpdaterSource('@werden-science/dsh-science@0.2.0')).toMatchObject({ kind: 'registry', version: '0.2.0' })
+    expect(parseUpdaterSource('@werden-science/dsh-science')).toMatchObject({ kind: 'registry', version: null })
+    expect(parseUpdaterSource('0.2.0')).toMatchObject({ kind: 'registry', version: '0.2.0' })
+    expect(parseUpdaterSource('^0.2.0')).toMatchObject({ kind: 'registry', version: '0.2.0' })
+    expect(parseUpdaterSource('npm:@werden-science/dsh-science@0.2.0')).toMatchObject({ kind: 'registry', version: '0.2.0' })
+    expect(updaterSpecsMatch('0.3.0', registryInstallSpec('0.3.0'))).toBe(true)
+    expect(updaterSpecsMatch('github:YangAeronautics/Werden-Science#v0.3.0', 'github:YangAeronautics/Werden-Science#v0.3.0')).toBe(true)
+    expect(updaterSpecsMatch('0.2.0', registryInstallSpec('0.3.0'))).toBe(false)
   })
 })
 

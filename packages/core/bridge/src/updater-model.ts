@@ -15,6 +15,7 @@ export const UPDATER_REPOSITORY_NAME = 'Werden-Science'
 export const UPDATER_SPEC_PREFIX = `github:${UPDATER_REPOSITORY_OWNER}/${UPDATER_REPOSITORY_NAME}#`
 export const UPDATER_API_BASE = 'https://api.github.com'
 export const UPDATER_RAW_BASE = 'https://raw.githubusercontent.com'
+export const UPDATER_NPM_REGISTRY = 'https://registry.npmjs.org'
 export const UPDATER_RELEASE_HTML_PREFIX = `https://github.com/${UPDATER_REPOSITORY_OWNER}/${UPDATER_REPOSITORY_NAME}/releases/`
 
 export interface ParsedUpdaterSource {
@@ -70,9 +71,8 @@ export function parseUpdaterSource(rawInput: string | null | undefined): ParsedU
   if (githubSsh) {
     return classifyGitHubSource(githubSsh[1]!, githubSsh[2]!, raw, githubSsh[3])
   }
-  if (raw === UPDATER_PACKAGE_NAME || raw.startsWith(`${UPDATER_PACKAGE_NAME}@`)) {
-    // Registry spec: reserved until npm publication is enabled; never auto-updated through GitHub Releases.
-    return { kind: 'registry', raw, tag: null, version: null, spec: null }
+  if (isRegistryInstallSpec(raw)) {
+    return { kind: 'registry', raw, tag: null, version: registryVersionFromSpec(raw), spec: null }
   }
   if (
     /^(?:file:|link:|portal:|workspace:)/i.test(raw) ||
@@ -84,6 +84,110 @@ export function parseUpdaterSource(rawInput: string | null | undefined): ParsedU
     return { kind: 'local', raw, tag: null, version: null, spec: null }
   }
   return { kind: 'unknown', raw, tag: null, version: null, spec: null }
+}
+
+const REGISTRY_RANGE_RE = /^(?:\^|~|>=?|<=?)?\s*v?(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$/
+
+/** True when a profile dependency / pluginManager source is an npm registry install of the entry package. */
+export function isRegistryInstallSpec(rawInput: string | null | undefined): boolean {
+  const raw = typeof rawInput === 'string' ? rawInput.trim() : ''
+  if (!raw) return false
+  if (raw === UPDATER_PACKAGE_NAME || raw.startsWith(`${UPDATER_PACKAGE_NAME}@`)) return true
+  if (raw.startsWith(`npm:${UPDATER_PACKAGE_NAME}`)) return true
+  return REGISTRY_RANGE_RE.test(raw)
+}
+
+function registryVersionFromSpec(raw: string): string | null {
+  const trimmed = raw.trim()
+  if (trimmed === UPDATER_PACKAGE_NAME || trimmed === `npm:${UPDATER_PACKAGE_NAME}`) return null
+  const prefixed = trimmed.startsWith(`npm:${UPDATER_PACKAGE_NAME}@`)
+    ? trimmed.slice(`npm:${UPDATER_PACKAGE_NAME}@`.length)
+    : trimmed.startsWith(`${UPDATER_PACKAGE_NAME}@`)
+      ? trimmed.slice(`${UPDATER_PACKAGE_NAME}@`.length)
+      : trimmed
+  const version = prefixed.replace(/^(?:\^|~|>=?|<=?)\s*/, '')
+  return semver.valid(version)
+}
+
+/** npm install spec for a discovered release version. Host-constructed; never copied from remote input. */
+export function registryInstallSpec(version: string): string {
+  return `${UPDATER_PACKAGE_NAME}@${version}`
+}
+
+/** Spec passed to `dsh plugin add` for the current install source. */
+export function installSpecForSource(sourceKind: UpdaterSourceKind, candidate: { readonly version: string; readonly tag: string; readonly spec: string }): string {
+  if (sourceKind === 'registry') return registryInstallSpec(candidate.version)
+  return candidate.spec
+}
+
+/**
+ * Compare an installed profile dependency / pluginManager source with the spec used for the update.
+ * npm installs persist a bare version (`0.2.0`) rather than `@pkg@0.2.0`.
+ */
+export function updaterSpecsMatch(actual: string | null | undefined, expected: string): boolean {
+  if (typeof actual !== 'string' || !actual.trim()) return false
+  const left = actual.trim()
+  const right = expected.trim()
+  if (left === right) return true
+  const leftParsed = parseUpdaterSource(left)
+  const rightParsed = parseUpdaterSource(right)
+  if (leftParsed.kind === 'tag' && rightParsed.kind === 'tag') return leftParsed.tag === rightParsed.tag
+  if (leftParsed.kind === 'registry' && rightParsed.kind === 'registry') {
+    if (leftParsed.version && rightParsed.version) return leftParsed.version === rightParsed.version
+    return left === UPDATER_PACKAGE_NAME || right === UPDATER_PACKAGE_NAME
+  }
+  return false
+}
+
+/** Reconstruct a repair/reinstall spec from the pre-update source and version. */
+export function repairInstallSpec(oldSource: string | null | undefined, fromVersion: string): string | null {
+  const parsed = parseUpdaterSource(oldSource)
+  if (parsed.kind === 'tag' && parsed.spec) return parsed.spec
+  if (parsed.kind === 'registry' && isValidReleaseVersion(fromVersion)) return registryInstallSpec(fromVersion)
+  if (typeof oldSource === 'string' && oldSource.trim()) return oldSource.trim()
+  return null
+}
+
+export function isSafeRecoverySpec(spec: string): boolean {
+  if (/^github:YangAeronautics\/Werden-Science#[A-Za-z0-9._-]+$/i.test(spec)) return true
+  if (spec === UPDATER_PACKAGE_NAME) return true
+  if (spec.startsWith(`${UPDATER_PACKAGE_NAME}@`) && isValidReleaseVersion(spec.slice(`${UPDATER_PACKAGE_NAME}@`.length))) return true
+  return isValidReleaseVersion(spec)
+}
+
+/** Probe whether a published npm version of the entry package exists. */
+export async function probeNpmPackageVersion(options: {
+  readonly version: string
+  readonly fetchImpl: typeof fetch
+  readonly registryUrl?: string | undefined
+  readonly timeoutMs?: number | undefined
+  readonly signal?: AbortSignal | undefined
+}): Promise<'available' | 'missing' | 'error'> {
+  const registry = (options.registryUrl ?? UPDATER_NPM_REGISTRY).replace(/\/$/, '')
+  const encoded = UPDATER_PACKAGE_NAME.replace('/', '%2f')
+  const url = `${registry}/${encoded}/${encodeURIComponent(options.version)}`
+  const timeoutMs = options.timeoutMs ?? 8000
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  timer.unref?.()
+  const onAbort = () => controller.abort()
+  options.signal?.addEventListener('abort', onAbort, { once: true })
+  try {
+    const response = await options.fetchImpl(url, {
+      method: 'GET',
+      headers: { Accept: 'application/json', 'User-Agent': 'Werden-Science-Updater' },
+      signal: controller.signal,
+    })
+    if (response.status === 404) return 'missing'
+    if (!response.ok) return 'error'
+    return 'available'
+  } catch (error) {
+    void error
+    return 'error'
+  } finally {
+    clearTimeout(timer)
+    options.signal?.removeEventListener('abort', onAbort)
+  }
 }
 
 /** Stable channel rejects prereleases; Next accepts newer Next prereleases and stable promotions. */

@@ -84,6 +84,7 @@ async function makeFixture(options: {
   autoCheckDelayMs?: number
   cacheTtlMs?: number
   disposeDrainMs?: number
+  npmAvailable?: boolean
 } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'werden-updater-ctl-'))
   tempDirs.push(root)
@@ -126,6 +127,10 @@ async function makeFixture(options: {
       if (manifests[tag] === undefined) return json({ message: 'Not Found' }, 404)
       return json(manifests[tag])
     }
+    if (url.startsWith('https://registry.npm.test/')) {
+      if (options.npmAvailable === false) return json({ error: 'Not found' }, 404)
+      return json({ name: UPDATER_PACKAGE_NAME, version: url.split('/').at(-1) })
+    }
     throw new Error(`unexpected fetch: ${url}`)
   }) as unknown as typeof fetch
 
@@ -156,7 +161,9 @@ async function makeFixture(options: {
       'utf8',
     )
     await writeFile(join(profileDir, PKG_DIR, 'lib', 'index.js'), `export const version = "${nextVersion}"\n`, 'utf8')
-    await writeFile(join(profileDir, 'package.json'), JSON.stringify({ dependencies: { [UPDATER_PACKAGE_NAME]: spec } }), 'utf8')
+    const persisted = spec.startsWith(`${UPDATER_PACKAGE_NAME}@`) ? spec.slice(`${UPDATER_PACKAGE_NAME}@`.length) : spec
+    await writeFile(join(profileDir, 'package.json'), JSON.stringify({ dependencies: { [UPDATER_PACKAGE_NAME]: persisted } }), 'utf8')
+    row.source = persisted
     await writeFile(join(profileDir, 'pnpm-lock.yaml'), `lock ${nextVersion}\n`, 'utf8')
   }
   await setInstalled(version, source)
@@ -178,6 +185,7 @@ async function makeFixture(options: {
     disposeDrainMs: options.disposeDrainMs ?? 50,
     apiBaseUrl: API,
     rawBaseUrl: RAW,
+    npmRegistryUrl: 'https://registry.npm.test',
     requestTimeoutMs: 500,
   }
   return {
@@ -626,7 +634,6 @@ describe('UpdaterController source/profile edge cases', () => {
     for (const [source, fragment] of [
       ['file:C:/dev/werden', '本地/开发安装'],
       ['link:../werden', '本地/开发安装'],
-      ['@werden-science/dsh-science@0.1.0', 'npm'],
       ['github:OtherOrg/Fork#v0.2.0', '官方发布通道'],
       ['unknown-spec', '无法识别当前安装来源'],
     ] as const) {
@@ -639,6 +646,66 @@ describe('UpdaterController source/profile edge cases', () => {
       expect(fx.fetchUrls, source).toHaveLength(0)
       await controller.dispose()
     }
+  })
+
+  it('updates a GitHub tag install from public 0.2.0 to a newer Stable without treating a fresh install as the update path', async () => {
+    const fx = await makeFixture({
+      version: '0.2.0',
+      source: 'github:YangAeronautics/Werden-Science#v0.2.0',
+      latest: release('v0.3.0'),
+      manifests: { 'v0.2.0': manifestFor('0.2.0'), 'v0.3.0': manifestFor('0.3.0') },
+    })
+    const controller = new UpdaterController(fx.controllerOptions)
+    expect((await controller.getStatus()).currentVersion).toBe('0.2.0')
+    const checked = await controller.check(true)
+    expect(checked.phase).toBe('available')
+    expect(checked.candidate?.version).toBe('0.3.0')
+    await controller.install({ expectedVersion: '0.3.0' })
+    await controller.waitForInstall()
+    expect((await controller.getStatus()).phase).toBe('restart-required')
+    expect(fx.runs[0]?.args).toEqual(['add', 'github:YangAeronautics/Werden-Science#v0.3.0'])
+    await controller.dispose()
+  })
+
+  it('updates an npm registry install from 0.2.0 to a newer Stable using the npm spec, including the bare profile version', async () => {
+    const fx = await makeFixture({
+      version: '0.2.0',
+      source: '0.2.0',
+      latest: release('v0.3.0'),
+      manifests: { 'v0.2.0': manifestFor('0.2.0'), 'v0.3.0': manifestFor('0.3.0') },
+    })
+    const controller = new UpdaterController(fx.controllerOptions)
+    const status = await controller.getStatus()
+    expect(status.sourceKind).toBe('registry')
+    expect(status.currentVersion).toBe('0.2.0')
+    const checked = await controller.check(true)
+    expect(checked.phase).toBe('available')
+    expect(checked.candidate?.version).toBe('0.3.0')
+    const installing = await controller.install({ expectedVersion: '0.3.0' })
+    expect(installing.phase).toBe('installing')
+    await controller.waitForInstall()
+    const done = await controller.getStatus()
+    expect(done.phase).toBe('restart-required')
+    expect(fx.runs[0]?.args).toEqual(['add', '@werden-science/dsh-science@0.3.0'])
+    expect(await fx.read('package.json')).toContain('"0.3.0"')
+    await controller.dispose()
+  })
+
+  it('falls back to the official GitHub tag when a registry install cannot find the target version on npm', async () => {
+    const fx = await makeFixture({
+      version: '0.2.0',
+      source: '@werden-science/dsh-science@0.2.0',
+      latest: release('v0.3.0'),
+      manifests: { 'v0.3.0': manifestFor('0.3.0') },
+      npmAvailable: false,
+    })
+    const controller = new UpdaterController(fx.controllerOptions)
+    await controller.check(true)
+    await controller.install({ expectedVersion: '0.3.0' })
+    await controller.waitForInstall()
+    expect((await controller.getStatus()).phase).toBe('restart-required')
+    expect(fx.runs[0]?.args).toEqual(['add', 'github:YangAeronautics/Werden-Science#v0.3.0'])
+    await controller.dispose()
   })
 
   it('falls back to the profile dependency when pluginManager has no source, and strips credentials from displayed sources', async () => {

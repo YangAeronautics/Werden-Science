@@ -485,4 +485,29 @@ describe('updater startup journal recovery', () => {
     await clearUpdaterJournal(fx.stateDir)
     expect(existsSync(updaterJournalPath(fx.stateDir))).toBe(false)
   })
+
+  it('accepts npm registry installs that persist a bare version after updating from 0.2.0', async () => {
+    const fx = await makeFixture()
+    await fx.setInstalled('0.2.0', 'export const version = "0.2.0"\n', '0.2.0', '0.2.0')
+    const npmSpec = `${UPDATER_PACKAGE_NAME}@0.3.0`
+    const { operations, runs } = makeOperations(async record => {
+      expect(record.args).toEqual(['add', npmSpec])
+      await fx.setInstalled('0.3.0', 'export const version = "0.3.0"\n', '0.3.0', '0.3.0')
+      return { exitCode: 0 }
+    })
+    const result = await runUpdaterTransaction(
+      { profile: fx.profile, stateDir: fx.stateDir, operations, pluginManager: fx.pluginManager },
+      {
+        fromVersion: '0.2.0',
+        toVersion: '0.3.0',
+        spec: npmSpec,
+        channel: 'stable',
+        oldSource: '0.2.0',
+        signal: new AbortController().signal,
+      },
+    )
+    expect(result).toMatchObject({ ok: true, failureCode: null })
+    expect(runs).toHaveLength(1)
+    expect(JSON.parse(await fx.read('package.json')).dependencies[UPDATER_PACKAGE_NAME]).toBe('0.3.0')
+  })
 })

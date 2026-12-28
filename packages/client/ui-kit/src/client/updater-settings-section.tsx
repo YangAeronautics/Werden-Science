@@ -277,7 +277,7 @@ export function UpdaterSettingsSection({ real = true, onChanged }: UpdaterSettin
     )
   }
 
-  const channelSwitchable = status.sourceKind === 'tag' || status.sourceKind === 'legacy-commit'
+  const channelSwitchable = status.sourceKind === 'tag' || status.sourceKind === 'legacy-commit' || status.sourceKind === 'registry'
   const installing = status.phase === 'installing'
   const blocked = compatibilityBlocked(status)
   const candidate = status.candidate
