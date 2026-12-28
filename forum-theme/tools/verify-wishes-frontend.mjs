@@ -515,7 +515,9 @@ const boot = await evaluate(`(() => {
   };
 })()`)
 check('live-boot-progress-auto-open-and-covers-tab', boot.progressOpen === 'true' && boot.wishOpen === 'false' && boot.panelZ > boot.tabZ && boot.coversTab && boot.hitInPanel && boot.wishTabHit && boot.tabCentered, { ...boot, segs: undefined })
-check('live-progress-summary-multibar-legend', boot.summary === '1/8' && boot.subtitle === '已完成 1 · 共 8 项' && boot.segs.length === 4 && JSON.stringify(boot.segs.map(s => s.key)) === JSON.stringify(['done', 'in_progress', 'planned', 'unscheduled']) && JSON.stringify(boot.segs.map(s => s.count)) === JSON.stringify(['1', '1', '5', '1']) && new Set(boot.segs.map(s => s.bg)).size === 4 && JSON.stringify(boot.legend) === JSON.stringify(['已完成1', '正在开发1', '计划开发5', '还没排期1']) && JSON.stringify(boot.groups) === JSON.stringify(['done:1', 'in_progress:1', 'planned:5', 'unscheduled:1']), { summary: boot.summary, subtitle: boot.subtitle, segs: boot.segs, legend: boot.legend, groups: boot.groups })
+// W739: 大类父节点（id=2「UI美化（第一批）」，4 个子项）只作分组容器，不计入 total/counts/pct/多色条/图例/分组计数。
+// 叶子：id1 done(1)、id8 in_progress(1)、id3-6 planned(4)、id7 unscheduled(1) → 共 7 项、1/7、14%。
+check('live-progress-summary-multibar-legend', boot.summary === '1/7' && boot.subtitle === '已完成 1 · 共 7 项' && boot.segs.length === 4 && JSON.stringify(boot.segs.map(s => s.key)) === JSON.stringify(['done', 'in_progress', 'planned', 'unscheduled']) && JSON.stringify(boot.segs.map(s => s.count)) === JSON.stringify(['1', '1', '4', '1']) && new Set(boot.segs.map(s => s.bg)).size === 4 && JSON.stringify(boot.legend) === JSON.stringify(['已完成1', '正在开发1', '计划开发4', '还没排期1']) && JSON.stringify(boot.groups) === JSON.stringify(['done:1', 'in_progress:1', 'planned:4', 'unscheduled:1']), { summary: boot.summary, subtitle: boot.subtitle, segs: boot.segs, legend: boot.legend, groups: boot.groups })
 check('live-panel-width-quarter-screen', boot.width === 360 && boot.vw === 1440, { width: boot.width, vw: boot.vw })
 
 // tree: parent id=2 with 4 children, collapse/expand
@@ -856,6 +858,38 @@ const mBackHome = await evaluate(`(() => { const r = document.querySelector('#wp
 check('live-mobile-return-home-defaults-collapsed', mBackHome.home === true && mBackHome.data === 'true' && mBackHome.hidden === false && mBackHome.display !== 'none' && mBackHome.progressOpen === 'false' && mBackHome.wishOpen === 'false' && mBackHome.uiProgress === false && mBackHome.uiWish === false && mBackHome.tabsVisible && mBackHome.scrimHidden === true && mBackHome.overflow <= 0, mBackHome)
 await evaluate(`window.scrollTo(0, 0); true`); await sleep(200)
 await shot('live-11-mobile-return-home.png')
+
+// ——— 9. W739: progress summary counts leaf nodes only (大类 parent nodes are containers) + orphan safety ———
+await setViewport(1440, 900, false, 1)
+const progressBackup = progress.splice(0, progress.length)
+progress.push(
+  { id: 201, title: 'UI美化（第一批）', note: '', status: 'planned', parent_id: null, wish_id: null, position: 1 },
+  { id: 202, title: '子项A：输入框', note: '', status: 'planned', parent_id: 201, wish_id: null, position: 2 },
+  { id: 203, title: '子项B：卡片层级', note: '', status: 'planned', parent_id: 201, wish_id: null, position: 3 },
+  { id: 204, title: '子项C：LOGO', note: '', status: 'planned', parent_id: 201, wish_id: null, position: 4 },
+  { id: 205, title: '子项D：菜单', note: '', status: 'planned', parent_id: 201, wish_id: null, position: 5 },
+  { id: 206, title: '其他待开发问题', note: '', status: 'unscheduled', parent_id: null, wish_id: null, position: 6 },
+)
+await S('Page.navigate', { url: origin + '/harness.html' })
+await waitFor(`!!(window.__werdenWishes && window.__werdenWishes.state.loaded && window.__werdenWishes.state.progress.length === 6 && document.querySelector('#wp-progress-panel [data-wp-progress-total]') && document.querySelector('#wp-progress-panel [data-progress-group="planned"] [data-progress-toggle="201"]'))`)
+await sleep(350)
+const leafUiExpr = `(() => { const panel = document.querySelector('#wp-progress-panel'); const tx = (sel) => ((panel.querySelector(sel) || {}).textContent || '').replace(/\\s+/g, ' ').trim(); const segs = Array.from(panel.querySelectorAll('[data-progress-seg]')).map(s => ({ key: s.dataset.progressSeg, count: s.dataset.count, flex: s.style.flex, title: s.getAttribute('title') })); const legend = Array.from(panel.querySelectorAll('[data-progress-legend]')).map(l => l.dataset.progressLegend + ':' + l.dataset.count + ':' + l.textContent.replace(/\\s+/g, '')); const groups = Array.from(panel.querySelectorAll('[data-progress-group]')).map(g => g.dataset.progressGroup + ':' + g.querySelector('[data-wp-progress-group-count]').textContent); const toggle = panel.querySelector('[data-progress-toggle="201"]'); const rootLi = toggle ? toggle.closest('li[data-progress-node="201"]') : null; const orphanRow = panel.querySelector('[data-progress-node="207"]'); const plannedList = panel.querySelector('[data-progress-group="planned"] .wp-progress-list'); return { summary: tx('[data-wp-progress-total]'), subtitle: tx('[data-wp-progress-subtitle]'), pct: tx('.wp-summary-caption'), aria: (panel.querySelector('.wp-multibar[role="img"]') || {}).getAttribute ? panel.querySelector('.wp-multibar[role="img"]').getAttribute('aria-label') : null, segs, legend, groups, parentCountText: toggle && toggle.querySelector('.wp-tree-count') ? toggle.querySelector('.wp-tree-count').textContent.trim() : null, parentRoot: !!(rootLi && rootLi.classList.contains('wp-tree-root') && rootLi.dataset.hasChildren === 'true'), parentStatus: rootLi ? rootLi.dataset.status : null, childIds: Array.from(panel.querySelectorAll('[data-progress-children="201"] [data-progress-child="true"]')).map(x => x.dataset.progressNode), plannedTopIds: plannedList ? Array.from(plannedList.children).map(li => li.dataset.progressNode) : [], orphan: orphanRow ? { isChild: orphanRow.dataset.progressChild === 'true', isTreeNode: orphanRow.classList.contains('wp-tree-node'), hasToggle: !!orphanRow.querySelector('[data-progress-toggle]'), topLevelInPlanned: !!(plannedList && plannedList.contains(orphanRow) && orphanRow.parentElement === plannedList), status: orphanRow.dataset.status, title: (orphanRow.querySelector('.wp-item-title') || {}).textContent || '' } : null, stateCount: window.__werdenWishes.state.progress.length, overflow: document.documentElement.scrollWidth - window.innerWidth }; })()`
+const leafA = await evaluate(leafUiExpr)
+check('live-progress-leaf-count-5', leafA.summary === '0/5' && leafA.subtitle === '已完成 0 · 共 5 项' && leafA.pct === '0%' && JSON.stringify(leafA.groups) === JSON.stringify(['done:0', 'in_progress:0', 'planned:4', 'unscheduled:1']) && leafA.parentCountText === '4 项' && leafA.parentRoot === true && leafA.parentStatus === 'planned' && JSON.stringify(leafA.childIds) === JSON.stringify(['202', '203', '204', '205']) && JSON.stringify(leafA.plannedTopIds) === JSON.stringify(['201']) && leafA.stateCount === 6 && leafA.overflow <= 0, leafA)
+check('live-progress-leaf-multibar-legend-aria', leafA.segs.length === 2 && leafA.segs[0].key === 'planned' && leafA.segs[0].count === '4' && leafA.segs[0].flex === '4 1 0px' && leafA.segs[0].title === '计划开发 4 项' && leafA.segs[1].key === 'unscheduled' && leafA.segs[1].count === '1' && leafA.segs[1].flex === '1 1 0px' && leafA.segs[1].title === '还没排期 1 项' && JSON.stringify(leafA.legend) === JSON.stringify(['done:0:已完成0', 'in_progress:0:正在开发0', 'planned:4:计划开发4', 'unscheduled:1:还没排期1']) && leafA.aria === '开发进度分布：计划开发 4 项，还没排期 1 项', { segs: leafA.segs, legend: leafA.legend, aria: leafA.aria })
+await evaluate(`window.scrollTo(0, 0); true`); await sleep(150)
+await shot('live-16-progress-leaf-count.png')
+// orphan: parent_id=999 points at a missing node → treated as top-level leaf, counted in planned (5), total 6, no crash
+progress.push({ id: 207, title: '孤儿节点（父项已删除）', note: '', status: 'planned', parent_id: 999, wish_id: null, position: 7 })
+await evaluate(`(async () => { await window.__werdenWishes.refresh(); return true })()`)
+await waitFor(`!!(window.__werdenWishes.state.loaded && window.__werdenWishes.state.progress.length === 7 && document.querySelector('#wp-progress-panel [data-progress-node="207"]'))`)
+await sleep(350)
+const leafB = await evaluate(leafUiExpr)
+check('live-progress-leaf-orphan-top-level', leafB.summary === '0/6' && leafB.subtitle === '已完成 0 · 共 6 项' && JSON.stringify(leafB.groups) === JSON.stringify(['done:0', 'in_progress:0', 'planned:5', 'unscheduled:1']) && leafB.segs[0].count === '5' && leafB.segs[0].flex === '5 1 0px' && leafB.legend[2] === 'planned:5:计划开发5' && leafB.aria === '开发进度分布：计划开发 5 项，还没排期 1 项' && leafB.orphan && leafB.orphan.isChild === false && leafB.orphan.isTreeNode === false && leafB.orphan.hasToggle === false && leafB.orphan.topLevelInPlanned === true && leafB.orphan.status === 'planned' && leafB.orphan.title === '孤儿节点（父项已删除）' && JSON.stringify(leafB.plannedTopIds) === JSON.stringify(['201', '207']) && leafB.stateCount === 7 && leafB.overflow <= 0, leafB)
+// restore the mock progress fixture (no further UI checks depend on the synthetic tree)
+progress.splice(0, progress.length, ...progressBackup)
+await evaluate(`(async () => { await window.__werdenWishes.refresh(); return true })()`)
+await sleep(250)
 
 report.allOk = Object.values(report.steps).every((s) => s.ok)
 report.failed = Object.keys(report.steps).filter((k) => !report.steps[k].ok)

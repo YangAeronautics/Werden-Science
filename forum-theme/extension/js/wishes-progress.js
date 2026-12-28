@@ -98,8 +98,13 @@
   const findWish = (id) => state.wishes.find((w) => w.id === String(id))
   const findProgress = (id) => state.progress.find((p) => p.id === String(id))
   const linkedProgress = (wishId) => state.progress.find((p) => p.wishId === String(wishId))
-  const progressChildren = (id) => state.progress.filter((p) => p.parentId === String(id))
-  const topProgress = () => state.progress.filter((p) => !p.parentId)
+  // W739: a node whose parent_id points at a missing node (or itself) is treated as top-level;
+  // 大类 parent nodes are grouping containers and are excluded from summary counts (leaf-only).
+  const hasValidParent = (p) => Boolean(p.parentId && p.id !== p.parentId && findProgress(p.parentId))
+  const progressChildren = (id) => state.progress.filter((p) => p.parentId === String(id) && p.id !== String(id))
+  const topProgress = () => state.progress.filter((p) => !hasValidParent(p))
+  const isProgressLeaf = (p) => !state.progress.some((c) => c.id !== p.id && c.parentId === p.id)
+  const leafProgress = () => state.progress.filter(isProgressLeaf)
   const isMerged = (w) => Boolean(w.mergedInto && findWish(w.mergedInto))
   const isPublicWish = (w) => !isMerged(w) && WISH_GROUPS.some((g) => g.status === w.status)
   const publicWishes = () => state.wishes.filter(isPublicWish)
@@ -284,9 +289,12 @@
     const prevBody = elProgressPanel.querySelector('.wp-body')
     const prevScroll = prevBody ? prevBody.scrollTop : 0
 
-    const total = state.progress.length
+    // W739: 总计/分组计数/百分比/多色条/图例只按叶子条目统计（无任何节点以它为 parentId）；
+    // 带子项的大类节点只是分组容器，不计入 total/counts/pct；孤儿节点（父项不存在）按顶层/叶子处理。
+    const leaves = leafProgress()
+    const total = leaves.length
     const counts = {}
-    for (const g of PROGRESS_GROUPS) counts[g.status] = state.progress.filter((p) => p.status === g.status).length
+    for (const g of PROGRESS_GROUPS) counts[g.status] = leaves.filter((p) => p.status === g.status).length
     const done = counts.done
     const pct = total === 0 ? 0 : Math.round((done / total) * 100)
 

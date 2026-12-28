@@ -2,6 +2,19 @@
 
 Werden Science 社区 Flarum 2.1 主题扩展「期刊目次」+ 默认头像 + OIDC 邮箱冲突守卫 + 仅 OIDC 建号闸门 + **愿望清单 / 开发进度（v1.3.0）** + **AI 自动审查（v1.4.0）** + **后台「每日汇总」（v1.5.0）**。
 
+## v1.5.1（W739，2026-12-28）：开发进度面板计数只统计叶子条目（大类父节点不再多算 1 项）
+
+**根因**：`js/wishes-progress.js` 的 `renderProgressBody()` 用 `state.progress.length` 与 `state.progress.filter(p => p.status === g.status).length` 统计 `total` / `counts`——带子项的父级「大类」节点（例如「UI美化（第一批）」+ 4 个子项，全为 `planned`）被当成 1 项计入「计划开发」与总数，导致线上「计划开发」显示 5（实际 4）、顶部汇总「共 8 项」而叶子实际 7 项。`pct`、subtitle、`done/total`、多色进度条（flex / `data-count` / `title`）、图例、`aria-label`、分组标题计数 `data-wp-progress-group-count` 均由这两个数派生，一并受影响。
+
+**修复（最小改动，`js/wishes-progress.js` 渲染分组逻辑不变）**：
+- 新增 `isProgressLeaf(p)` / `leafProgress()`：**叶子 = 没有任何节点以 `parent_id` 指向它**；带子项的大类节点只是分组容器，不计入 `total`、`counts`、`pct`、subtitle、`done/total`、多色条分段（`flex`、`data-count`、`title`）、图例、`aria-label`、分组标题计数。无子项节点按叶子计。
+- 大类行右侧「N 项」仍显示 `children.length`（子项数），大类行/子项行仍按现有分组渲染（`topProgress()` 按状态分组、`rootRowHtml` 绘制大类与子项），折叠/展开/来自愿望按钮等不变。
+- **孤儿节点安全**：`hasValidParent(p)` 要求 `parent_id` 指向存在的节点且不是自身；`parent_id` 指向不存在节点（或自身）的孤儿节点按顶层节点处理（进入 `topProgress()`，渲染在对应状态分组中），无子项时按叶子计数；`progressChildren()` 排除自引用。不会崩溃，也不会因父项缺失而从面板消失。
+- **管理后台核对**：`/admin/werden` 的「开发进度条目」tab 角标是 `state.progress.length`（树编辑器中全部行数：大类 + 子项），该页没有按状态的分组计数/百分比/进度条/图例汇总，属于编辑器条目数而非进度统计口径；本次未改动，无同类多算问题。
+- **版本说明**：W736（v1.4.2）与 W738（v1.5.0）均已合并 main；本修复基于最新 main（v1.5.0）出 **v1.5.1**（`composer.json` 1.5.0 → 1.5.1），不复用已被 W736 占用的 1.4.2 版本号/包名；本包包含 v1.4.2 中文用户名、v1.5.0 每日汇总、v1.4.0 AI 审查、v1.4.1 仅首页显示等全部既有内容。**无迁移、无后端/接口/权限/数据变化**；`js/wishes-admin-page.js`、CSS、PHP 与 v1.5.0 逐字节相同（仅 `composer.json`/`README.md`/`js/wishes-progress.js`/测试变化）。
+- **验证**：前端无头 Chrome `verify-wishes-frontend.mjs` 新增 3 项 W739 用例并更新既有进度汇总断言：① 1 个 planned 大类 + 4 个 planned 子项 + 1 个 unscheduled 叶子 → 「计划开发」计数 4、「还没排期」1、共 5 项、`0/5`、`0%`、多色条 planned `data-count=4`/`flex:4 1 0`/`title=计划开发 4 项`、unscheduled `data-count=1`、图例 4 色正确、`aria-label`=「开发进度分布：计划开发 4 项，还没排期 1 项」、大类行仍显示「4 项」；② 追加 `parent_id=999` 孤儿 planned 节点 → 顶层叶子渲染（非子项、无折叠按钮、位于 planned 分组顶层），计数变为「计划开发」5、共 6 项、`0/6`，不崩且无横向溢出；③ 既有 mock 数据汇总更新为 `1/7`、`已完成 1 · 共 7 项`、planned 4。回归 `verify-wishes.php` 179 PASS、lint、OIDC/用户名/头像测试，截图 `live-16-progress-leaf-count.png`。
+- **部署 / 回滚（Server）**：无迁移、无数据变更。上传 `werden-science-theme-1.5.1.zip` 核对 SHA → `composer require werden-science/theme:1.5.1` → `cache:clear` → `assets:publish`。回滚：重装旧主题（如 1.5.0 / 线上实际版本）→ `cache:clear` → `assets:publish`。若线上仍是 v1.4.1，可直接部署 1.5.1（含 1.5.0 每日汇总，需按 v1.5.0 记录执行 1 个 `forum_wishes.source_url` 迁移）；若已部署 1.5.0 则本次无迁移。
+
 ## v1.5.0（W738，2026-12-28）：`/admin/werden` 新增首标签「每日汇总」+「一条线」帖子转愿望
 
 **背景**：用户要求把每日论坛汇总直接做进管理员后台 `/admin/werden`，让「每日帖子情况 → 愿望管理 → 开发进度」成为一条线。**仅 Admin 组可用；新增 1 个只读 GET 接口 + 1 个管理员 POST 转换接口；新增 1 个可回滚小迁移（`forum_wishes.source_url` 可空列，无数据回填）；其余四标签/权限/接口/数据不变。**
