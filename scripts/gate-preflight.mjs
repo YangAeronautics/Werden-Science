@@ -8,8 +8,10 @@
  * before any gate check can explain what is wrong. This script only uses Node
  * built-ins (plus package.json files) so it can always report:
  *   1. the current Node.js version does not satisfy root package.json engines.node;
- *   2. node_modules is absent/incomplete (pnpm install not finished);
- *   3. a workspace package (public or private, e.g. @werden-science/dsh-forum)
+ *   2. pnpm is missing from PATH;
+ *   3. TZ is not UTC (forum date assertions otherwise drift by one day);
+ *   4. node_modules is absent/incomplete (pnpm install not finished);
+ *   5. a workspace package (public or private, e.g. @werden-science/dsh-forum)
  *      version drifted from root.
  *
  * Usage:
@@ -17,6 +19,7 @@
  *   pnpm run gate  (package.json runs this script before scripts/dsh-gate.mjs)
  */
 
+import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -199,7 +202,48 @@ function declaredRuntimeDeps(manifest) {
  * Run all preflight guards. Returns human-readable error strings ([] = ready).
  * Never throws on malformed fixtures; keeps failing closed with clear messages.
  */
-export function runGatePreflight(rootDir, { nodeVersion = process.version, execPath = process.execPath } = {}) {
+export function checkPnpmOnPath({
+  spawn = spawnSync,
+  env = process.env,
+  platform = process.platform,
+} = {}) {
+  const command = platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
+  const result = spawn(command, ['--version'], {
+    encoding: 'utf8',
+    env,
+    shell: platform === 'win32',
+    windowsHide: true,
+  })
+  if (result.error || result.status !== 0) {
+    return [
+      'pnpm is not on PATH. Put Node 24 and pnpm on PATH before `pnpm run gate`; ' +
+        'a missing pnpm fails the gate in about a second and wastes the rest of the release window.',
+    ]
+  }
+  return []
+}
+
+export function checkTzUtc({
+  tz = process.env.TZ,
+  timezoneOffsetMinutes = new Date().getTimezoneOffset(),
+} = {}) {
+  const normalized = String(tz ?? '').trim().toUpperCase()
+  if (normalized === 'UTC' || normalized === 'ETC/UTC' || normalized === 'GMT') return []
+  if (!normalized && timezoneOffsetMinutes === 0) return []
+  return [
+    `TZ must be UTC before \`pnpm run gate\` (current TZ=${tz ? JSON.stringify(tz) : '(unset)'}, ` +
+      `timezone offset ${timezoneOffsetMinutes} minutes). Forum date assertions fail by one day otherwise. ` +
+      'Set TZ=UTC in the same shell that starts the gate.',
+  ]
+}
+
+export function runGatePreflight(rootDir, {
+  nodeVersion = process.version,
+  execPath = process.execPath,
+  tz = process.env.TZ,
+  timezoneOffsetMinutes = new Date().getTimezoneOffset(),
+  pnpmCheck = checkPnpmOnPath,
+} = {}) {
   const errors = []
   const rootAbs = resolve(rootDir)
   const rootPkgPath = join(rootAbs, 'package.json')
@@ -213,6 +257,8 @@ export function runGatePreflight(rootDir, { nodeVersion = process.version, execP
   const rootPkg = rootRead.value ?? {}
   const nodeRange = rootPkg.engines?.node
   errors.push(...checkNodeRequirement(nodeVersion, nodeRange, { execPath }))
+  errors.push(...checkTzUtc({ tz, timezoneOffsetMinutes }))
+  errors.push(...pnpmCheck())
 
   const rootVersion = rootPkg.version
   if (typeof rootVersion !== 'string' || rootVersion.trim().length === 0) {
@@ -327,7 +373,7 @@ function main() {
   } else {
     console.log(
       `[PASS] gate preflight: Node.js ${process.version} satisfies engines.node; ` +
-        `node_modules ready; workspace manifests lockstep at root ${options.root}.`,
+        `pnpm on PATH; TZ=UTC; node_modules ready; workspace manifests lockstep at root ${options.root}.`,
     )
   }
   process.exitCode = ok ? 0 : 1

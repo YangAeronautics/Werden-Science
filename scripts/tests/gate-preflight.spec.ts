@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   REQUIRED_GATE_TOOLCHAIN,
   checkNodeRequirement,
+  checkPnpmOnPath,
+  checkTzUtc,
   evaluateNodeVersion,
   runGatePreflight,
 } from '../gate-preflight.mjs'
@@ -13,6 +15,12 @@ import {
 const WORKSPACE_ROOT = resolve(import.meta.dirname, '../..')
 const NODE_RANGE = '^24.22.3 || >=26.13.1'
 const tempDirs: string[] = []
+const READY = {
+  nodeVersion: 'v24.22.3',
+  tz: 'UTC',
+  timezoneOffsetMinutes: 0,
+  pnpmCheck: () => [] as string[],
+}
 
 function makeDir(prefix: string): string {
   const dir = mkdtempSync(join(tmpdir(), prefix))
@@ -104,14 +112,14 @@ describe('gate preflight: Node.js engines.node fail-fast', () => {
 describe('gate preflight: dependency readiness and workspace version lockstep', () => {
   it('passes on a ready workspace with compliant Node and private packages in lockstep', () => {
     const root = makeReadyWorkspace()
-    expect(runGatePreflight(root, { nodeVersion: 'v24.22.3' })).toEqual([])
+    expect(runGatePreflight(root, READY)).toEqual([])
     // Real repository must also pass with a compliant Node version.
-    expect(runGatePreflight(WORKSPACE_ROOT, { nodeVersion: 'v24.22.3' })).toEqual([])
+    expect(runGatePreflight(WORKSPACE_ROOT, READY)).toEqual([])
   })
 
   it('fails fast on the wrong Node even when dependencies otherwise look ready', () => {
     const root = makeReadyWorkspace()
-    const errors = runGatePreflight(root, { nodeVersion: 'v24.14.0' })
+    const errors = runGatePreflight(root, { ...READY, nodeVersion: 'v24.14.0' })
     expect(errors).toHaveLength(1)
     expect(errors[0]).toMatch(/Node\.js v24\.14\.0 does not satisfy package\.json engines\.node/)
     expect(errors[0]).toMatch(/v24\.22\.3/)
@@ -120,13 +128,13 @@ describe('gate preflight: dependency readiness and workspace version lockstep', 
   it('reports missing node_modules and an unfinished pnpm install with clear remediation', () => {
     const noModules = makeReadyWorkspace()
     rmSync(join(noModules, 'node_modules'), { recursive: true, force: true })
-    const missingErrors = runGatePreflight(noModules, { nodeVersion: 'v24.22.3' })
+    const missingErrors = runGatePreflight(noModules, READY)
     expect(missingErrors.some(error => /node_modules\/: missing/.test(error))).toBe(true)
     expect(missingErrors.some(error => /pnpm install --frozen-lockfile/.test(error))).toBe(true)
 
     const unfinished = makeReadyWorkspace()
     rmSync(join(unfinished, 'node_modules/.modules.yaml'), { force: true })
-    const unfinishedErrors = runGatePreflight(unfinished, { nodeVersion: 'v24.22.3' })
+    const unfinishedErrors = runGatePreflight(unfinished, READY)
     expect(unfinishedErrors.some(error => /node_modules\/\.modules\.yaml: missing or empty/.test(error))).toBe(true)
     expect(unfinishedErrors.some(error => /pnpm install has not completed/.test(error))).toBe(true)
   })
@@ -137,7 +145,7 @@ describe('gate preflight: dependency readiness and workspace version lockstep', 
     rmSync(join(root, 'node_modules/semver'), { recursive: true, force: true })
     rmSync(join(root, 'packages/core/alpha/node_modules/dep-a'), { recursive: true, force: true })
     rmSync(join(root, 'packages/community/forum/node_modules'), { recursive: true, force: true })
-    const errors = runGatePreflight(root, { nodeVersion: 'v24.22.3' })
+    const errors = runGatePreflight(root, READY)
     expect(errors.some(error => /missing required toolchain entries.*typescript\/bin\/tsc.*semver\/package\.json/.test(error))).toBe(true)
     expect(errors.some(error => /missing 1 root dependencies \(semver\)/.test(error))).toBe(true)
     expect(errors.some(error => /missing 1 workspace dependencies.*packages\/core\/alpha: dep-a/.test(error))).toBe(true)
@@ -148,7 +156,7 @@ describe('gate preflight: dependency readiness and workspace version lockstep', 
     const root = makeReadyWorkspace()
     const forumPath = join(root, 'packages/community/forum/package.json')
     writeJson(forumPath, { ...JSON.parse(readFileSync(forumPath, 'utf8')), version: '0.1.0' })
-    const errors = runGatePreflight(root, { nodeVersion: 'v24.22.3' })
+    const errors = runGatePreflight(root, READY)
     expect(errors).toHaveLength(1)
     expect(errors[0]).toContain('packages/community/forum/package.json: private package @werden-science/dsh-forum')
     expect(errors[0]).toContain('version "0.1.0" must match root version "0.2.0"')
@@ -159,8 +167,29 @@ describe('gate preflight: dependency readiness and workspace version lockstep', 
     const root = makeReadyWorkspace()
     const alphaPath = join(root, 'packages/core/alpha/package.json')
     writeJson(alphaPath, { ...JSON.parse(readFileSync(alphaPath, 'utf8')), version: '0.2.1' })
-    const errors = runGatePreflight(root, { nodeVersion: 'v24.22.3' })
+    const errors = runGatePreflight(root, READY)
     expect(errors.some(error => /public package @werden-science\/alpha version "0\.2\.1" must match root version "0\.2\.0"/.test(error))).toBe(true)
+  })
+
+  it('fails fast when TZ is not UTC', () => {
+    expect(checkTzUtc({ tz: 'UTC', timezoneOffsetMinutes: 0 })).toEqual([])
+    expect(checkTzUtc({ tz: '', timezoneOffsetMinutes: 0 })).toEqual([])
+    const errors = checkTzUtc({ tz: 'America/Los_Angeles', timezoneOffsetMinutes: 480 })
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toMatch(/TZ must be UTC/)
+    const root = makeReadyWorkspace()
+    expect(runGatePreflight(root, { ...READY, tz: 'Asia/Shanghai', timezoneOffsetMinutes: -480 }).some(error => /TZ must be UTC/.test(error))).toBe(true)
+  })
+
+  it('fails fast when pnpm is missing from PATH', () => {
+    const errors = checkPnpmOnPath({
+      spawn: () => ({ error: new Error('not found'), status: 1, stdout: '', stderr: '' }),
+      platform: 'linux',
+    })
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toMatch(/pnpm is not on PATH/)
+    const root = makeReadyWorkspace()
+    expect(runGatePreflight(root, { ...READY, pnpmCheck: () => ['pnpm is not on PATH'] }).some(error => /pnpm is not on PATH/.test(error))).toBe(true)
   })
 })
 
@@ -170,6 +199,7 @@ describe('gate preflight CLI and dsh-gate integration', () => {
     const result = spawnSync(process.execPath, [join(WORKSPACE_ROOT, 'scripts/gate-preflight.mjs'), '--root', root, '--json'], {
       cwd: WORKSPACE_ROOT,
       encoding: 'utf8',
+      env: { ...process.env, TZ: 'UTC' },
     })
     expect(result.status).toBe(1)
     const payload = JSON.parse(result.stdout)
@@ -183,6 +213,7 @@ describe('gate preflight CLI and dsh-gate integration', () => {
     const result = spawnSync(process.execPath, [join(WORKSPACE_ROOT, 'scripts/gate-preflight.mjs'), '--root', root], {
       cwd: WORKSPACE_ROOT,
       encoding: 'utf8',
+      env: { ...process.env, TZ: 'UTC' },
     })
     expect(result.status, result.stderr).toBe(0)
     expect(result.stdout).toContain('[PASS] gate preflight: Node.js')
@@ -198,6 +229,7 @@ describe('gate preflight CLI and dsh-gate integration', () => {
     const result = spawnSync(process.execPath, [join(WORKSPACE_ROOT, 'scripts/dsh-gate.mjs'), 'check', '--root', root, '--only', 'hierarchy'], {
       cwd: WORKSPACE_ROOT,
       encoding: 'utf8',
+      env: { ...process.env, TZ: 'UTC' },
     })
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('[FAIL] gate preflight')

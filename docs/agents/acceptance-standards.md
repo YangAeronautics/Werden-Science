@@ -2,6 +2,8 @@
 
 本文档定义 `Werden-Science` 所有插件与组合包在提交、PR 审查及发版前必须满足的**硬性验收标准**。所有可静态与自动化判定的条款均已沉淀至仓库 CLI 工具 [`scripts/dsh-gate.mjs`](../../scripts/dsh-gate.mjs)（通过 `pnpm run gate` 执行）。
 
+Stable 发布的智能体操作顺序见 [`docs/agents/skills/werden-stable-release/SKILL.md`](skills/werden-stable-release/SKILL.md)。Web 必须真实浏览器，Desktop 必须真实应用；脚本冒烟不能替代这两项。
+
 ---
 
 ## 1. 六道自动化 CLI 门禁（`pnpm run gate`）

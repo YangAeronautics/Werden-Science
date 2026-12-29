@@ -10,6 +10,7 @@
 - 验收标准与 Git/PR 流程：[acceptance-standards.md](docs/agents/acceptance-standards.md) · [git-workflow.md](docs/agents/git-workflow.md)
 - 安装与发布：[publishing.md](docs/operations/publishing.md) · [versioning-and-compatibility.md](docs/operations/versioning-and-compatibility.md)
 - 本地 web 科研智能体开发环境（唯一入口、一人一 profile、`dev-run` 工具链、`doctor`）：[docs/dev/README.md](docs/dev/README.md)
+- Stable 发布技能：[werden-stable-release](docs/agents/skills/werden-stable-release/SKILL.md) · [`.agents/skills/werden-stable-release`](.agents/skills/werden-stable-release/SKILL.md)（科研工作台技能仍在 `packages/core/skills/`）
 
 ## 0. 产品与架构原则
 
