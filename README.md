@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="#what-you-can-do"><img src="https://img.shields.io/badge/%E2%9C%A6%20AI%20Research%20Lab-6e40c9?style=flat" alt="AI Research Lab" /></a>
-  <a href="#compatibility"><img src="https://img.shields.io/badge/DSH-0.3.0--rc.1--rc.5-7c5cff?style=flat" alt="Verified on DeepSeek Harness 0.3.0-rc.1 through 0.3.0-rc.5 (Windows x64)" /></a>
+  <a href="#compatibility"><img src="https://img.shields.io/badge/DSH-0.3.0--rc.1--0.4.0--rc.1-7c5cff?style=flat" alt="Verified on DeepSeek Harness 0.3.0-rc.1 through 0.3.0-rc.5, 0.4.0-alpha.1, 0.4.0-alpha.2, and 0.4.0-rc.1 (Windows x64)" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-1f6feb?style=flat" alt="License: MIT" /></a>
   <a href="#wechat"><img src="https://img.shields.io/badge/WeChat-Scan%20to%20Join-2da44e?style=flat&amp;logo=wechat&amp;logoColor=white" alt="Join the Werden Science WeChat group" /></a>
 </p>
@@ -21,7 +21,7 @@
 <!-- Hero: 2026-12-28 new-logo refresh of 15B (Aureate Cobalt · Cobalt Engraving), generated with Magpie gpt-image-2.6-flare from the new dark lockup; provenance in docs/assets/readme/hero/README.md -->
 <p align="center"><a href="docs/assets/readme/hero.png"><img src="docs/assets/readme/hero.png" alt="Werden Science hero: the new blue-gradient feather-and-orbit numeral-1 mark beside the Werden Science wordmark, with the tagline and cobalt-blue engraved orbital linework on deep ink blue" width="920" /></a></p>
 
-<p align="center"><sub><a href="#install-in-deepseek-harness">Install &amp; Source</a> · <a href="#compatibility">Compatibility</a> · <a href="docs/README.md">Architecture Docs</a> · <a href="packages/core/bridge/assets/onboarding/G01.gif">Watch canvas demo (GIF) ↗</a> · DSH <code>0.3.0-rc.1–rc.5</code> · Windows x64 verified (Web &amp; Desktop) · npm not yet published</sub></p>
+<p align="center"><sub><a href="#install-in-deepseek-harness">Install &amp; Source</a> · <a href="#compatibility">Compatibility</a> · <a href="docs/README.md">Architecture Docs</a> · <a href="packages/core/bridge/assets/onboarding/G01.gif">Watch canvas demo (GIF) ↗</a> · Stable <code>v0.3.1</code> · Windows x64 verified (Web &amp; Desktop) · npm skipped for 0.3.1</sub></p>
 
 ## What You Can Do
 
@@ -172,13 +172,13 @@ Werden Science ships **13 built-in research team roles (Presets)** structured as
 
 ## Install in DeepSeek Harness
 
-> **Release status (2026-12-26):** The 24 public packages are published to npm as `0.2.0` (real-host acceptance of the npm channel is pending). The current public distribution revision is **v0.2.0** (package version `0.2.0`, distribution commit `3287e7f00efeb41d9737ce38077d80c87752146d`, source commit `dda04d0d0a8b7f4c1da8dfaa87b5344f544eec08`, tag / Release `v0.2.0`), verified on `@deepseek-ai/dsh@0.3.0-rc.1` through `0.3.0-rc.5` on Windows x64 (build baseline `0.3.0-rc.4`). The 24 public packages declare `engines.dsh: ">=0.3.0-rc.1 <0.4.0-0"`; `0.3.0` stable and later 0.3.x are declared-loadable but unverified (non-blocking warning). Older `v0.1.0-r5` (rc.1–rc.4), `v0.1.0-r4` (rc.2–rc.4) and `v0.1.0-r3` (rc.4) remain accessible and are not retroactively changed. Real external models, npm-channel install, in-place upgrades, `0.3.0` stable, `0.4.0-alpha.1`, the 0.2 line, `0.3.0-alpha.*` below rc.1, TUI/headless, and other OS/architectures are not verified or supported.
+> **Release status (2026-12-29):** The current public Stable release is **v0.3.1** (package version `0.3.1`, distribution commit `139ebea3bed459f00ef6bc65c39e714beeb4ff74`, source commit `13d958f64428c230e1bb32167cf69b8958fab4fa`, tag / Release `v0.3.1`). Install from the GitHub tag archive `https://github.com/YangAeronautics/Werden-Science/archive/refs/tags/v0.3.1.tar.gz`. The 26 public packages declare `engines.dsh: ">=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1"`. Verified DSH hosts on Windows x64: `0.3.0-rc.1` through `0.3.0-rc.5`, `0.4.0-alpha.1`, `0.4.0-alpha.2`, and `0.4.0-rc.1` (build baseline `0.3.0-rc.4`). `0.4.0-alpha.3` is outside the supported range. npm was not published for 0.3.1. The Windows installer is not a GitHub Release asset, and the public OBS download has not been updated to 0.3.1. Real external models, TUI/headless, and other OS/architectures remain unverified.
 
-**Prerequisites:** [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `0.3.0-rc.1` through `0.3.0-rc.5` (verified host range for v0.2.0) on Windows x64, Node.js `^24.22.3 || >=26.13.1`, and `pnpm >= 10.0.0` (DSH `0.3.0-rc.4` bundles pnpm 11.x; build baseline remains `0.3.0-rc.4`).
+**Prerequisites:** [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) in the declared range `>=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1` on Windows x64, Node.js `^24.22.3 || >=26.13.1`, and `pnpm >= 10.0.0` (DSH `0.3.0-rc.4` bundles pnpm 11.x; build baseline remains `0.3.0-rc.4`).
 
 > **DSH version prerequisite:** DSH enforces the plugin's `engines.dsh` range before loading it. If the running DSH is below the declared minimum for the plugin version being installed, DSH disables the plugin, so its UI (including the in-app updater) cannot show an upgrade prompt. A complete installer/release package must therefore ensure the DSH version satisfies the declared range; upgrade DSH through official DSH channels before installing a plugin version that requires a newer host. When the plugin is already running, the in-app updater (**Settings → About & Updates**) checks the target version's `engines.dsh` against the current DSH and refuses updates that require a higher DSH, showing the current/required versions and upgrade guidance. See [docs/operations/plugin-updater.md](docs/operations/plugin-updater.md).
 
-**1. Isolated contributor smoke (target `0.3.0-rc.4`):** `smoke:science-host` runs against an isolated temporary install of `@deepseek-ai/dsh@0.3.0-rc.4` (requires Node.js `^24.22.3 || >=26.13.1`, `pnpm >= 10`, and local Chromium/Edge for UI — or pass `--backend-only --scripted-model` with **no LLM API key** and **no changes to your daily DSH profile**; full setup commands in [docs/agents/science-host-smoke.md](docs/agents/science-host-smoke.md)). The v0.2.0 release has been verified in real Web and Desktop hosts on `0.3.0-rc.1` through `0.3.0-rc.5` (Windows x64) using an offline scripted-model fixture (Web via official GitHub pinned install; Desktop via official Windows x64 installer matrix); the older published r5 remains verified only on rc.1–rc.4. Real external models are not verified. This contributor smoke is not a public install path:
+**1. Isolated contributor smoke (target `0.3.0-rc.4`):** `smoke:science-host` runs against an isolated temporary install of `@deepseek-ai/dsh@0.3.0-rc.4` (requires Node.js `^24.22.3 || >=26.13.1`, `pnpm >= 10`, and local Chromium/Edge for UI — or pass `--backend-only --scripted-model` with **no LLM API key** and **no changes to your daily DSH profile**; full setup commands in [docs/agents/science-host-smoke.md](docs/agents/science-host-smoke.md)). The v0.3.1 release has been verified in real Web and Desktop hosts on Windows x64 using an offline scripted-model fixture. The public post-release install paths were rechecked on DSH `0.3.0-rc.5`. Real external models are not verified. This contributor smoke is not a public install path:
 
 ```bash
 git clone https://github.com/YangAeronautics/Werden-Science.git && cd Werden-Science
@@ -194,23 +194,17 @@ dsh plugin --profile <scratch-profile> add ./packages/bundle/science
 ```
 
 <details>
-<summary>Current release install: pinned tag and npm</summary>
+<summary>Current release install: GitHub tag archive</summary>
 
-The current **v0.2.0** bundle (package version `0.2.0`) is distributed from this repository's version tag as a prebuilt, self-contained DSH bundle: the annotated tag `v0.2.0` points to the audited prebuilt distribution commit `3287e7f00efeb41d9737ce38077d80c87752146d` (built from source commit `dda04d0d0a8b7f4c1da8dfaa87b5344f544eec08`; the merged main commit `c327f0790a46c01b4acfd54b66d71d27020a9738` has the same tree). The previous `v0.1.0-r5` revision remains accessible, is verified only on rc.1–rc.4, and does not auto-upgrade; `v0.1.0-r4` (rc.2–rc.4) and `v0.1.0-r3` (rc.4) remain accessible and do not auto-upgrade; older `v0.1.0` and `v0.1.0-r2` revisions are no longer provided in this repository. The repository root itself is the 24-package monorepo and is **not** directly installable as a DSH plugin:
-
-```bash
-dsh plugin --profile <actual-profile> add github:YangAeronautics/Werden-Science#v0.2.0
-```
-
-On DSH Desktop, install the same pinned source from the **Plugins** page or via the host `plugin_manager`. A release attachment or a single entry tarball is not an offline one-file installer.
-
-**npm install:** The 24 public packages were published to npm as `0.2.0` on 2026-12-26 (`latest=0.2.0`). The entry package **`@werden-science/dsh-science`** installs the other 23 companion packages automatically:
+The current **v0.3.1** bundle (package version `0.3.1`) is distributed from this repository's version tag as a prebuilt, self-contained DSH bundle: the annotated tag `v0.3.1` points to the audited prebuilt distribution commit `139ebea3bed459f00ef6bc65c39e714beeb4ff74` (built from source commit `13d958f64428c230e1bb32167cf69b8958fab4fa`). The repository root itself is the 26-package monorepo and is **not** directly installable as a DSH plugin:
 
 ```bash
-dsh plugin --profile <actual-profile> add @werden-science/dsh-science@0.2.0
+dsh plugin --profile <actual-profile> add https://github.com/YangAeronautics/Werden-Science/archive/refs/tags/v0.3.1.tar.gz
 ```
 
-Real-host install acceptance for the npm channel has not been completed yet, and `0.2.0` carries no npm provenance; for an install identical to the accepted result, keep using the pinned tag above. From `0.2.1`, npm is published together with the GitHub Release and carries provenance. See [docs/operations/publishing.md](docs/operations/publishing.md).
+On DSH Desktop, install the same archive URL from the **Plugins** page or via the host `plugin_manager`. A release attachment or a single entry tarball is not an offline one-file installer. The Windows installer is not attached to the GitHub Release.
+
+**npm:** 0.3.1 was not published to npm. Do not install `@werden-science/dsh-science@0.3.1` from npm. See [docs/operations/publishing.md](docs/operations/publishing.md).
 
 </details>
 
@@ -227,11 +221,11 @@ Real-host install acceptance for the npm channel has not been completed yet, and
 
 | Item | Verified Baseline |
 | --- | --- |
-| Bundle | `@werden-science/dsh-science` (`0.2.0`, 24 packages · 13 research team roles + 1 internal task preset · 110 tools · 34 playbooks) |
-| Compiled / build baseline | **`@deepseek-ai/dsh@0.3.0-rc.4`** — all 24 packages are built and packed against this single baseline |
-| Supported DSH Host | **`@deepseek-ai/dsh@0.3.0-rc.1` through `0.3.0-rc.5` on Windows x64** — verified range for **v0.2.0** (package version `0.2.0`), with real Web &amp; Desktop acceptance on all five hosts using an offline scripted-model fixture; previous **v0.1.0-r5** remains verified only on rc.1–rc.4 |
-| Previous revisions | **`v0.1.0-r5`** remains accessible, is verified only on `0.3.0-rc.1`–`0.3.0-rc.4`, and does not auto-upgrade; **`v0.1.0-r4`** remains accessible, declares `0.3.0-rc.2`–`0.3.0-rc.4` only; **`v0.1.0-r3`** remains accessible, declares `0.3.0-rc.4` only; old ranges are not retroactively changed |
-| Other DSH Releases | Declared-loadable but unverified (non-blocking warning): `0.3.0` stable and later 0.3.x. Not declared / host-disabled: `0.4.0-alpha.1`, the 0.2 line (including `0.2.2-rc.5`, `0.2.3-alpha.3`), `0.3.0-alpha.*` below rc.1. Also unverified: other OS/architectures, in-place upgrades, real external models, npm install, and TUI/headless; see [publishing status](docs/operations/publishing.md) |
+| Bundle | `@werden-science/dsh-science` (`0.3.1`, 26 packages · 13 research team roles + 1 internal task preset · 110 tools · 34 playbooks) |
+| Compiled / build baseline | **`@deepseek-ai/dsh@0.3.0-rc.4`** — all 26 packages are built and packed against this single baseline |
+| Supported DSH Host | Declared range **`>=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1`** on Windows x64. Verified hosts for **v0.3.1**: `0.3.0-rc.1` through `0.3.0-rc.5`, `0.4.0-alpha.1`, `0.4.0-alpha.2`, and `0.4.0-rc.1` |
+| Previous revisions | **`v0.3.0`**, **`v0.2.0`**, and older published tags remain accessible. Their declared ranges are not retroactively changed |
+| Other DSH Releases | Outside the declared range / host-disabled: `0.4.0-alpha.3`, the 0.2 line, and `0.3.0-alpha.*` below rc.1. Also unverified: other OS/architectures, real external models, npm install of 0.3.1, and TUI/headless; see [publishing status](docs/operations/publishing.md) |
 | Node.js | `^24.22.3 || >=26.13.1` (matches DSH `0.3.0-rc.4` build baseline) |
 
 ### Roadmap
@@ -276,7 +270,7 @@ Every module in [`packages/bundle/science/cordis.patch.yml`](packages/bundle/sci
 <details>
 <summary>Under the hood: architecture, storage &amp; security (for developers)</summary>
 
-- **Plugin architecture:** Composable `@deepseek-ai/cordis` bundle (`packages/bundle/science/cordis.patch.yml`) organized into a 4-tier unidirectional dependency graph (`L0–L3`) with 24 packages, 110 `defineTool` research tools, and 34 hash-locked OpenScience skills scoped to Werden sessions.
+- **Plugin architecture:** Composable `@deepseek-ai/cordis` bundle (`packages/bundle/science/cordis.patch.yml`) organized into a 4-tier unidirectional dependency graph (`L0–L3`) with 26 packages, 110 `defineTool` research tools, and 34 hash-locked OpenScience skills scoped to Werden sessions.
 - **Single local storage root:** Structured facts (`.werden/werden.db` via SQLite WAL), deduplicated papers &amp; parsed blocks (`library/`), formal versioned Objects (`objects/`), and working notes/debug logs (`working/`) live inside one `<UserScienceRoot>` folder. Working files pass linear-time secret scanning before write.
 - **UI &amp; style isolation:** Client bundles render inside an isolated React 19 root with scoped `[data-werden-ui]` OKLCH theme tokens (`studio`, `caffeine`, `mono`) and zero host binary patching (`Resources/app` untouched).
 

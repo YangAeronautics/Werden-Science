@@ -1,18 +1,25 @@
 # Werden-Science 的发布与安装收尾
 
-> 初版核对：2026-12-17；2026-12-24 复核；**2026-12-26 更新（策略 B；v0.2.0 已发布：包版本 `0.2.0`，已验证范围 `0.3.0-rc.1`–`0.3.0-rc.5`；旧 v0.1.0-r5 仍仅验证到 rc.4）**。本文回答三件事：DSH 插件应该从哪里安装、当前验证到哪一步、每次发版应怎么做。
+> 初版核对：2026-12-17；2026-12-24 复核；2026-12-26 更新（v0.2.0）；**2026-12-29 更新（v0.3.1 Stable 已发布：包版本 `0.3.1`；公开安装源为 GitHub tag 归档；0.3.1 未发布 npm；OBS 安装包尚未更新）**。本文回答三件事：DSH 插件应该从哪里安装、当前验证到哪一步、每次发版应怎么做。
 
 ## 结论
 
-1. **长期主发布通道用 npm Registry，发布整套 24 个公开包；入口包是 `@werden-science/dsh-science`。** 入口包的 23 个运行时依赖全是同一仓库的 `@werden-science/*` 包。只发布 `dsh-science`，或只发它的一个 tarball，安装时会在依赖解析阶段失败。多包发布后，`dsh-science` 的 `workspace:*` 会被 pnpm 改写成精确的发布版本号。
-2. **当前公开分发修订是 `v0.2.0`（包内版本 `0.2.0`；源码提交 `dda04d0d0a8b7f4c1da8dfaa87b5344f544eec08`；分发提交 `3287e7f00efeb41d9737ce38077d80c87752146d`；tag / Release `v0.2.0`）：**
+1. **当前公开安装通道是 GitHub tag 归档，不是 npm。** 入口包是 `@werden-science/dsh-science`。0.3.1 共 26 个公开包。只安装入口 tarball、或直接安装源码 `main` 根目录，都会失败。
+2. **当前公开分发修订是 `v0.3.1`（包内版本 `0.3.1`；源码提交 `13d958f64428c230e1bb32167cf69b8958fab4fa`；分发提交 `139ebea3bed459f00ef6bc65c39e714beeb4ff74`；tag / Release `v0.3.1`，Stable，Latest）：**
+   - 公开安装源：`https://github.com/YangAeronautics/Werden-Science/archive/refs/tags/v0.3.1.tar.gz`。
+   - 声明范围：`engines.dsh: ">=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1"`。已验证宿主：`0.3.0-rc.1`–`0.3.0-rc.5`、`0.4.0-alpha.1`、`0.4.0-alpha.2`、`0.4.0-rc.1`（Windows x64；编译基线 `0.3.0-rc.4`）。`0.4.0-alpha.3` 不在支持范围内。
+   - 公开发布后，Web CLI、Web 提示词、Desktop CLI、Desktop 提示词，以及 `werden-qa-01` 上的 Windows 安装包安装/卸载，均在 DSH `0.3.0-rc.5` 上验收通过。从公开 0.3.0 到 0.3.1 的应用内更新在 Web 与 Desktop 上通过；0.3.0 更新器仍使用 `github:` 规格，因此这次更新需要本机有 git。
+   - 0.3.1 **没有**发布到 npm。Windows 安装包没有挂到 GitHub Release。OBS `latest.json` 在写入本段时仍是 `0.2.0-preflight`，不能把官网安装包写成 0.3.1。
+   - 真实外部模型对话仍为 `EXTERNAL_REQUIRED`。
+   - 下面保留 v0.2.0 的历史发布记录，不把它当作当前安装说明。
+3. **历史修订 `v0.2.0`（包内版本 `0.2.0`；源码提交 `dda04d0d0a8b7f4c1da8dfaa87b5344f544eec08`；分发提交 `3287e7f00efeb41d9737ce38077d80c87752146d`；tag / Release `v0.2.0`）：**
    - `@werden-science/*` 的 24 个公开包已于 **2026-12-26 07:25 UTC** 以 `0.2.0` 发布到 npm（`latest=0.2.0`）。发布者是团队账号 `werdenai`，方式是本地 `npm stage publish` 后在 npmjs.com 用 2FA 批准（registry 元数据有 `approver`；每包另有 05:51–05:53 UTC 的 `0.0.0-stage` 占位版）。这次发布没有走 CI，**不带 provenance**。npm tarball 的运行时文件与 GitHub Release v0.2.0 附件逐文件一致，但 14/24 包的类型声明顺序或 `package.json` 键顺序不同，`dsh-ui-kit` 多 27 个旧构建类型文件，因此 shasum 只有 10/24 一致（核对证据：`deliverables/npm-publish-20261226/w489/REPORT.md`）。从 0.2.1 起改由 `stable-release.yml` 的 `npm-publish` job（见 [release-automation.md §3.4](release-automation.md)）用 OIDC 自动从 Release 附件原样发布，npm 与 Release 逐字节一致并带 provenance。
    - v0.2.0 兼容声明：24 个公开包统一 `engines.dsh: ">=0.3.0-rc.1 <0.4.0-0"`、`engines.node: "^24.22.3 || >=26.13.1"`；DSH `peerDependencies` 共 42 处均使用同一区间；与 peer 同名的 DSH `devDependencies` 镜像同一区间，仅构建/测试使用、不在 peer 中的 8 处 DSH `devDependencies` 精确固定 `0.3.0-rc.4`，锁文件统一解析为 `0.3.0-rc.4` 编译基线；Cordis/Schemastery 声明不变；仓库内私有 `@werden-science/dsh-forum` 版本同为 `0.2.0`（不随 24 个公开包发布）。
    - 公开安装源：`github:YangAeronautics/Werden-Science#v0.2.0`（tag / Release `v0.2.0`，annotated tag 指向审计预构建分发提交 `3287e7f00efeb41d9737ce38077d80c87752146d`）。
    - 版本关系：`v0.1.0-r5` 仍可访问，仅声明/验证 `0.3.0-rc.1`–`0.3.0-rc.4`，不自动升级；`v0.1.0-r4` 仅声明 `0.3.0-rc.2`–`0.3.0-rc.4`；`v0.1.0-r3` 仅声明 `0.3.0-rc.4`；旧 `v0.1.0` 与 `v0.1.0-r2` 发布物不在本仓提供；旧范围不追溯修改。
    - v0.2.0 支持 DSH **`0.3.0-rc.1`–`0.3.0-rc.5`（Windows x64；编译基线 `0.3.0-rc.4`）**；五版均已在真实 Web 与 Desktop 宿主用离线脚本模型 fixture 验收通过（C8 五版 verified 无警告；公告栏五版 Web 41/41 + Desktop 核心/重启持久化；安全边界、最小科研路径、卸载与数据保留）。
    - 已验证范围 `0.3.0-rc.1`–`0.3.0-rc.5` 的证据为 `S4=ac3f1b6a…` / `D3_final2=e4ea96a3…`（包版本 `0.1.0`）五版双端全量 + 公告栏 + 独立审计；v0.2.0 发布提交 `dda04d0d`（树与合并后 main `c327f079…` 相同）仅改 package.json version 与 CHANGELOG，并在该提交上重跑完整 gate、五版 release:check、release:pack、预构建/审计/扫描。`0.3.0` 正式版及后续 0.3.x 在声明范围内但未验证（显示不阻断警告）；`0.4.0-alpha.1`、`0.2.x`、低于 rc.1 的 `0.3.0-alpha.*` 不在声明范围/宿主禁用；其他 OS/架构、真实外部模型、npm 发布/post-npm 安装、旧修订原地升级、TUI/headless 仍未验证。
-3. **单仓发布 tag 是当前公开安装源：** 本项目只保留 `YangAeronautics/Werden-Science` 一个公开仓库。当前公开分发修订 `v0.2.0` 的 tag 指向预构建分发提交 `3287e7f00efeb41d9737ce38077d80c87752146d`（由发布提交 `dda04d0d…` 构建并审计）；用户以此 tag/提交安装。源码 `main` 根是 24 包 `private` monorepo，不含 `dsh.bundle` 与 `lib/`，**不能**直接作为 DSH 插件安装；`github:YangAeronautics/Werden-Science#<commit>&path:/packages/bundle/science` 会因 `workspace:*` 报 `ERR_PNPM_WORKSPACE_PKG_NOT_FOUND`。
+4. **单仓发布 tag 归档是当前公开安装源：** 本项目只保留 `YangAeronautics/Werden-Science` 一个公开仓库。当前公开分发修订 `v0.3.1` 的 tag 指向预构建分发提交 `139ebea3bed459f00ef6bc65c39e714beeb4ff74`（由发布提交 `13d958f64428c230e1bb32167cf69b8958fab4fa` 构建并审计）；用户以 `https://github.com/YangAeronautics/Werden-Science/archive/refs/tags/v0.3.1.tar.gz` 安装。源码 `main` 根是 26 包 `private` monorepo，不含 `dsh.bundle` 与 `lib/`，**不能**直接作为 DSH 插件安装；`github:YangAeronautics/Werden-Science#<commit>&path:/packages/bundle/science` 会因 `workspace:*` 报 `ERR_PNPM_WORKSPACE_PKG_NOT_FOUND`。
 
 版本号、`engines.dsh`/peer 范围、多宿主线策略与 CI 矩阵见 [DSH 版本管理与兼容策略](versioning-and-compatibility.md)。
 

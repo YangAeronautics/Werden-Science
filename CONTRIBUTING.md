@@ -10,7 +10,7 @@
 
 - **Node.js**：`^24.22.3 || >=26.13.1`（匹配目标宿主与构建要求）
 - **pnpm**：`>= 10.0.0`（Windows 本地统一用 `scripts\dev-run.cmd pnpm …`，即 DSH Desktop 自带的 pnpm 11.28.5）
-- **DeepSeek Harness（本地联调可选）**：`0.3.0-rc.1`–`0.3.0-rc.5`（Windows x64；v0.2.0 已在五版完成 Web 与 Desktop 真实验收，使用离线脚本模型 fixture；Web 使用官方 `github:` 安装、Desktop 使用官方 Windows x64 安装包矩阵；编译/构建基线仍为 `0.3.0-rc.4`；当前公开分发修订 `v0.2.0` 已验证 rc.1–rc.5，旧 `v0.1.0-r5` 仍只验证 rc.1–rc.4）。真实外部模型、npm 发布与 post-npm 安装、旧修订原地升级、TUI/headless 与其他平台未验证；`0.3.0` 正式版及后续 0.3.x 属声明范围内未验证（显示不阻断警告）；`0.4.0-alpha.1`、`0.2.x` 与低于 rc.1 的 `0.3.0-alpha.*` 不在声明范围/不支持；`v0.1.0-r4` 仅声明 `0.3.0-rc.2`–`0.3.0-rc.4`，`v0.1.0-r3` 仅声明 `0.3.0-rc.4`。
+- **DeepSeek Harness（本地联调可选）**：声明范围 `>=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1`（Windows x64）。当前公开 Stable 为 `v0.3.1`，已验证 `0.3.0-rc.1`–`0.3.0-rc.5`、`0.4.0-alpha.1`、`0.4.0-alpha.2` 与 `0.4.0-rc.1`；公开发布后的安装路径在 `0.3.0-rc.5` 上复验。编译/构建基线仍为 `0.3.0-rc.4`。`0.4.0-alpha.3` 不在支持范围内。真实外部模型、0.3.1 的 npm 发布、TUI/headless 与其他平台未验证。
 
 初始化工作区并安装本地 Git 钩子（Windows 用统一工具链包装；本地 web 实例的 profile/端口、worktree 初始化 5 步与 `doctor` 见 [docs/dev/README.md](docs/dev/README.md)）：
 
@@ -33,8 +33,8 @@ scripts\dev-run.cmd pnpm run hooks:install
 | `pnpm run test` | 运行 Vitest 单元测试与生命周期清理测试（强制解析 `src/` 源码） |
 | `pnpm run test:coverage` | 运行覆盖率检查 |
 | `pnpm run build` | 生成类型声明（`lib/types/`）与 ESM 运行时包（`lib/index.js`） |
-| `pnpm run release:check -- --dsh <version>` | 发布前检查公开包元数据、依赖闭包、构建产物与目标 DSH 兼容范围（不发布；v0.2.0 已验证范围 `0.3.0-rc.1`–`0.3.0-rc.5` 需对五版分别运行，流程见 [发布收尾](docs/operations/publishing.md)） |
-| `pnpm run release:pack -- --dsh <version>` | 实际打包 24 个公开包，校验 tarball 清单并生成 `dist/release/<version>/`、`release-manifest.json` 与 `SHA256SUMS`（不发布；当前构建基线为 `0.3.0-rc.4`） |
+| `pnpm run release:check -- --dsh <version>` | 发布前检查公开包元数据、依赖闭包、构建产物与目标 DSH 兼容范围（不发布；v0.3.1 已验证宿主需分别运行，流程见 [发布收尾](docs/operations/publishing.md)） |
+| `pnpm run release:pack -- --dsh <version>` | 实际打包 26 个公开包，校验 tarball 清单并生成 `dist/release/<version>/`、`release-manifest.json` 与 `SHA256SUMS`（不发布；当前构建基线为 `0.3.0-rc.4`） |
 | `pnpm run scaffold -- --group <group> --name <pkg> --role <plugin\|service\|provider\|tool\|bundle>` | 按工作区硬规范一键生成新子包骨架并自动注册 TS 引用 |
 
 ## 3. 新增科研组件包的标准流程
