@@ -10,19 +10,34 @@
 | Next | 只测右上角更新提示 |
 | Stable | Web CLI、Web 提示词、Desktop CLI、Desktop 提示词、Windows 安装包新装，以及 Web 与 Desktop 从旧版做应用内更新 |
 
-## 2. 不能削弱的验收
+## 2. 两部分
+
+Stable 以后按两段跑。
+
+| 段 | 谁跑 | 做到哪 |
+| --- | --- | --- |
+| 正式发版 | 第一智能体，可在 Cursor 里定时跑 | GitHub Release、公开发布后的四条安装路径和应用内更新、仓库公开版本文档、交接提示词 |
+| 交接收尾 | 第二智能体 | 按公开归档重打安装包、干净标准账户 QA、OBS 上传与匿名读回、官网、论坛、公告静态链接 |
+
+云电脑上的安装包不好传到另一台机器。第二智能体不接收上一台机器的 exe，而是重新下载公开 tag 归档再打包。第一智能体若已在本机 QA 通过，那份哈希只作参考；重打后的 exe 必须重新 QA。
+
+OBS、官网、论坛、公告默认交给第二智能体。第一智能体只有在用户明确授权、安装包就在上传机器上、并且 DNS 能解析到真实 OBS 地址时，才自己上传。
+
+交接提示词的设计规则在技能正文。填写用 [handoff-prompt.template.md](../agents/skills/werden-stable-release/handoff-prompt.template.md)。提示词必须自洽，第二智能体看不到上一轮对话。
+
+## 3. 不能削弱的验收
 
 1. Web 启动真实浏览器并操作 Web UI。
 2. Desktop 控制真实 Desktop 应用。
 3. 兼容从最新官方 DSH 向下；只有真实 Web 与 Desktop 都 PASS 才扩大已验证范围。
 4. `0.4.0-alpha.3` 在官方 Desktop 安装包出现且无豁免双端验收通过前保持排除。豁免不是兼容路径。
 5. 安装包 QA 在干净标准账户完成，然后才上传 OBS。
-6. 公开文案先与用户打磨，除非用户明确授权自行完善。
+6. 公开文案先与用户打磨，除非用户明确授权自行完善。Release 正文在正式发版段打磨；官网、论坛、公告在交接收尾段起草并确认。
 7. 每条安装路径都留下可应用内更新的来源，Web 与 Desktop 都能经铃铛一键更新。
 
 脚本冒烟（`--backend-only --scripted-model`）只证明后端科研路径。登录 URL 走 H84 `webserver/entry-url`。
 
-## 3. 安装来源
+## 4. 安装来源
 
 公开安装统一使用 `https://github.com/YangAeronautics/Werden-Science/archive/refs/tags/v<ver>.tar.gz`。它不需要 git，CLI、插件页和 `plugin_manager` 都接受。
 
@@ -30,8 +45,9 @@
 - 不要用 `file:`、本地 `.tgz` 或 Release 附件里的单个包作为用户安装来源。
 - 更新发现顺序是 GitHub → npm → OBS；下载优先当前来源，失败后换同一版本的其他来源。
 - 铃铛里的更新说明只来自 GitHub Release 正文。
+- 已发布包里的 `announcements.json` 不回写。静态下载链接和论坛链接随下一版更新。
 
-## 4. 工具
+## 5. 工具
 
 | 工具 | 作用 |
 | --- | --- |
@@ -55,7 +71,7 @@
 
 不得保留：任何读取或写出口令的脚本、`*.secret`、把 QA 口令写进仓库或技能正文。
 
-## 5. 发布前模拟新版本
+## 6. 发布前模拟新版本
 
 发布前要在隔离环境里验证安装和更新，可以把新版本模拟出来。这些做法只用于测试，发布后必须用公开地址复测。
 
@@ -64,23 +80,25 @@
 - **git 来源**：旧版用 `github:...#v<ver>` 更新时，用 `GIT_CONFIG_GLOBAL` 指向带 `url.<本地裸仓库>.insteadOf` 的配置，裸仓库里放上一版和新版 tag。
 - **提示词**：Desktop 提示词可把 `DEEPSEEK_BASE_URL` 指向本地 Anthropic 兼容模拟服务，由它调用 `plugin_manager`。模拟服务要忽略没有工具列表的标题生成请求。
 
-## 6. 发布与 OBS
+## 7. 发布与 OBS
 
-GitHub Release 顺序：annotated tag `v<ver>` → D、草稿、上传 26 个 `.tgz` 与 `release-manifest.json`、`SHA256SUMS`、校验、以非 Latest 发布、确认不可变、设为 Latest。`refs/tags/v*` 受规则保护，不能修改或删除。
+GitHub Release 顺序：annotated tag `v<ver>` → D、草稿、上传全部 `.tgz` 与 `release-manifest.json`、`SHA256SUMS`、校验、以非 Latest 发布、确认不可变、设为 Latest。安装包不挂到 Release。`refs/tags/v*` 受规则保护，不能修改或删除。
 
 OBS 上传由 `windows-installer-publish.yml` 完成，环境 `windows-installer` 只允许 `main`：
 
 1. 本地生成 RSA 密钥对，把公钥 PEM 做 base64。
 2. `stage-upload`：填 `version` 和 `upload_pubkey_b64`，下载 `sealed-installer-put-<ver>`。
-3. `node scripts/obs-presign.mjs open --sealed sealed-put.json --private-key <key.pem> --file <exe> --curl-config put.cfg`，然后 `curl -K put.cfg`。
+3. `node scripts/obs-presign.mjs open --sealed sealed-put.json --private-key <key.pem> --file <exe> --curl-config put.cfg`，然后 `curl.exe -K put.cfg`。
 4. `publish`：填 `version`、`sha256`、`bytes`、`dsh_version`、`plugin_version`、`source`，先 `dry_run=true` 再 `dry_run=false`。
 5. 匿名读回 `werden-science/installer/latest.json` 和 `plugins/<ver>/plugin-bundle.json`。缺失对象匿名访问返回 403。
 
-## 7. 并行
+上传机器必须能把 OBS 域名解析到真实地址。解析到 `198.18.0.0/15` 时停止上传，改走交接。
+
+## 8. 并行
 
 完整 gate 与 pack 串行。Web 与 Desktop 在隔离 `DSH_HOME` 和不同端口上可并行。同一台 Windows 桌面上，真实 Desktop 与安装包 QA 串行。
 
-## 8. 复盘
+## 9. 复盘
 
 ### 0.3.0
 
@@ -91,13 +109,14 @@ OBS 上传由 `windows-installer-publish.yml` 完成，环境 `windows-installer
 ### 0.3.1
 
 - 候选阶段修了全渠道应用内更新，安装包改为安装版本归档并记录归档地址。更新验收脚本曾在工作台卸载时提前结束，现按 updater journal 判定。Desktop 不读 `NODE_OPTIONS`，模拟发现由 profile patch 装入。
-- 公开 GitHub Release `v0.3.1` 已发布且为 Latest，不可变。源码提交 `13d958f64428c230e1bb32167cf69b8958fab4fa`，分发提交 `139ebea3bed459f00ef6bc65c39e714beeb4ff74`。公开 tag 归档与本地 `git archive` 字节不同，安装包必须用公开归档。
+- 公开 GitHub Release `v0.3.1` 已发布且为 Latest，不可变。发布时间 2026-12-29 16:55 上海时间。源码提交 `13d958f64428c230e1bb32167cf69b8958fab4fa`，分发提交 `139ebea3bed459f00ef6bc65c39e714beeb4ff74`。公开 tag 归档 90509548 字节，SHA-256 `b70795837d633dfc4885969545e70788bd71b606fbac541c7bddd73e1adafdea`。本地 `git archive` 与公开归档字节不同，安装包必须用公开归档。
 - 公开四条安装路径，以及有 git 且未继承 `GIT_CONFIG_*` 时的 Web、Desktop `0.3.0` → `0.3.1` 更新，均 PASS。没有 git 时，0.3.0 更新器失败并回滚。对话在「暂无可用模型」时为 `EXTERNAL_REQUIRED`。
-- 公开安装包在 `werden-qa-01` 上预检、安装、真实工作台、卸载均 PASS。登录框用 Add API Key 再 Set up later。主窗口关闭只进托盘。
+- 公开安装包在 `werden-qa-01` 上预检、安装、真实工作台、卸载均 PASS。该 exe 留在当时的云电脑上，不能当作下一台机器的上传源。登录框用 Add API Key 再 Set up later。主窗口关闭只进托盘。
 - Windows PowerShell 5.1 的 `Get-Process` 在进程不存在时退出码为 1。QA 脚本把空输出视为 Desktop 已退出。
-- 云电脑 DNS 把 OBS 解析到 `198.18.0.0/15` 时，安装包上传在前几十 MB 后变慢。OBS 上传改由维护者在可直连 OBS 的网络完成；匿名读回 `latest.json` 为 `0.3.1` 之前，不把 OBS 标 PASS。npm 本轮跳过。
+- 云电脑 DNS 把 OBS 解析到 `198.18.0.0/15` 时，安装包上传在前几十 MB 后变慢。截至 2026-12-29 23:38 上海时间，匿名读回 `latest.json` 仍是 `0.2.0-preflight`。官网下载页和论坛官方公告仍写 v0.2.0。文档 PR #81 已把 README 与 publishing.md 改到 v0.3.1，并写明 OBS 尚未更新。npm 本轮跳过。
+- 本轮把 Stable 收尾拆成正式发版和交接提示词。第二智能体按公开归档重打安装包，再做 QA、OBS、官网、论坛和公告。技能 PR 在 OBS 读回写入前不合并。
 
-## 9. 回执与续跑
+## 10. 回执与续跑
 
 每步结束立刻写：
 
@@ -106,4 +125,4 @@ node scripts/stable-release-receipt.mjs write --dir <receipts> --step gate --sta
 node scripts/stable-release-receipt.mjs resume --dir <receipts>
 ```
 
-回执不得含口令、token 或带 launch token 的登录 URL。
+回执不得含口令、token 或带 launch token 的登录 URL。正式发版结束时写 `handoff-prompt`。OBS、官网、论坛、公告未完成时，这些步骤保持 `NOT_RUN` 或 `EXTERNAL_REQUIRED`。

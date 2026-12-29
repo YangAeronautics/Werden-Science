@@ -35,6 +35,10 @@ export const DEFAULT_STABLE_STEPS = [
   'installer-payload-preflight',
   'installer-qa',
   'obs-upload',
+  'handoff-prompt',
+  'website',
+  'forum',
+  'announcements',
   'retrospective',
 ]
 

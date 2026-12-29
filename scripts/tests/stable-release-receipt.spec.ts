@@ -41,6 +41,12 @@ describe('stable release receipts', () => {
     expect(DEFAULT_STABLE_STEPS).toContain('post-publish-update-retest')
     expect(DEFAULT_STABLE_STEPS.indexOf('publish')).toBeLessThan(DEFAULT_STABLE_STEPS.indexOf('installer-build'))
     expect(DEFAULT_STABLE_STEPS.indexOf('installer-qa')).toBeLessThan(DEFAULT_STABLE_STEPS.indexOf('obs-upload'))
+    expect(DEFAULT_STABLE_STEPS).toContain('handoff-prompt')
+    expect(DEFAULT_STABLE_STEPS.indexOf('publish')).toBeLessThan(DEFAULT_STABLE_STEPS.indexOf('handoff-prompt'))
+    expect(DEFAULT_STABLE_STEPS.indexOf('handoff-prompt')).toBeLessThan(DEFAULT_STABLE_STEPS.indexOf('retrospective'))
+    expect(DEFAULT_STABLE_STEPS).toContain('website')
+    expect(DEFAULT_STABLE_STEPS).toContain('forum')
+    expect(DEFAULT_STABLE_STEPS).toContain('announcements')
   })
 
   it('accepts the pnpm-forwarded -- separator', () => {

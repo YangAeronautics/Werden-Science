@@ -3,7 +3,7 @@
 > 适用：Werden-Science 的 Stable / Next 发布、候选验收、Release 后口径同步与验收后清理。
 > 状态：**2026-12-26 起执行**（把 v0.2.0 复盘台账 R1/R2/R7/R8 落为可执行 SOP；本文只约束流程与文档，不改业务代码、不改已发布 tag / Release / 产物、不改门禁阈值）。
 > 配套：[publishing.md](publishing.md)、[release-automation.md](release-automation.md)、[versioning-and-compatibility.md](versioning-and-compatibility.md)、[acceptance-standards.md](../agents/acceptance-standards.md)。
-> Stable 智能体技能与检查点流程：[werden-stable-release](../agents/skills/werden-stable-release/SKILL.md) · [stable-release-process.md](stable-release-process.md)。Next 不走 Stable 的五条安装路径和安装包 QA。
+> Stable 智能体技能与检查点流程：[werden-stable-release](../agents/skills/werden-stable-release/SKILL.md) · [stable-release-process.md](stable-release-process.md)。Stable 分正式发版和交接提示词两段；OBS、官网、论坛、公告默认交给下一个智能体。Next 不走 Stable 的五条安装路径和安装包 QA。
 
 ## 0. 角色与边界（R1 的前提）
 
