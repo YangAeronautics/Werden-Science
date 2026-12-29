@@ -35,4 +35,4 @@
   - `latest/WerdenScience-Setup.exe` 与 `versions/0.3.1/WerdenScience-Setup-0.3.1.exe` 匿名下载均 403,419,467 B，SHA-256 与 `latest.json` 一致。
   - `plugins/0.3.1/plugin-bundle.json`：`@werden-science/dsh-science` 0.3.1；同目录 `werden-science-bundle-0.3.1.tgz` 下载 90,509,548 B，SHA-256 `b7079583…fdea`。
   - `versions/0.3.1/installer-manifest.json` 可访问（HTTP 200），`source="v0.3.1 public archive installer rebuilt for OBS"`、`signature=unsigned`。
-- **仓库收尾**：文档 PR #83（README、中文 README、docs/README.md、publishing.md 写入读回事实与 QA 豁免说明，OPEN，待用户确认合并）；PR #72 本身待用户确认后合并。官网、论坛、应用内公告未发布。
+- **仓库收尾**：文档 PR #83（README、中文 README、docs/README.md、publishing.md 写入读回事实与 QA 豁免说明）已 squash 合入 `main`（`4041788dcf1055e33ddf528b0c8d6130ac0153ec`）；PR #72 本身待用户确认后合并。官网、论坛、应用内公告未发布。

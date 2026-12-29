@@ -1,6 +1,6 @@
 # Werden-Science 的发布与安装收尾
 
-> 初版核对：2026-12-17；2026-12-24 复核；2026-12-26 更新（v0.2.0）；**2026-12-29 更新（v0.3.1 Stable 已发布：包版本 `0.3.1`；公开安装源为 GitHub tag 归档；0.3.1 未发布 npm；OBS 安装包尚未更新）**。本文回答三件事：DSH 插件应该从哪里安装、当前验证到哪一步、每次发版应怎么做。
+> 初版核对：2026-12-17；2026-12-24 复核；2026-12-26 更新（v0.2.0）；**2026-12-30 更新（v0.3.1 Stable 已发布：包版本 `0.3.1`；公开安装源为 GitHub tag 归档；0.3.1 未发布 npm；OBS 安装包已更新到 0.3.1 并匿名读回）**。本文回答三件事：DSH 插件应该从哪里安装、当前验证到哪一步、每次发版应怎么做。
 
 ## 结论
 
@@ -8,8 +8,8 @@
 2. **当前公开分发修订是 `v0.3.1`（包内版本 `0.3.1`；源码提交 `13d958f64428c230e1bb32167cf69b8958fab4fa`；分发提交 `139ebea3bed459f00ef6bc65c39e714beeb4ff74`；tag / Release `v0.3.1`，Stable，Latest）：**
    - 公开安装源：`https://github.com/YangAeronautics/Werden-Science/archive/refs/tags/v0.3.1.tar.gz`。
    - 声明范围：`engines.dsh: ">=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1"`。已验证宿主：`0.3.0-rc.1`–`0.3.0-rc.5`、`0.4.0-alpha.1`、`0.4.0-alpha.2`、`0.4.0-rc.1`（Windows x64；编译基线 `0.3.0-rc.4`）。`0.4.0-alpha.3` 不在支持范围内。
-   - 公开发布后，Web CLI、Web 提示词、Desktop CLI、Desktop 提示词，以及 `werden-qa-01` 上的 Windows 安装包安装/卸载，均在 DSH `0.3.0-rc.5` 上验收通过。从公开 0.3.0 到 0.3.1 的应用内更新在 Web 与 Desktop 上通过；0.3.0 更新器仍使用 `github:` 规格，因此这次更新需要本机有 git。
-   - 0.3.1 **没有**发布到 npm。Windows 安装包没有挂到 GitHub Release。OBS `latest.json` 在写入本段时仍是 `0.2.0-preflight`，不能把官网安装包写成 0.3.1。
+   - 公开发布后，Web CLI、Web 提示词、Desktop CLI、Desktop 提示词，以及 `werden-qa-01` 上的 Windows 安装包安装/卸载（对象是上一轮 403,419,480 字节 / SHA-256 `5f041aec8f56b74982e73ea6c5ba49e37a5c04d2199a537466ff3552f9a68b06` 的构建），均在 DSH `0.3.0-rc.5` 上验收通过。从公开 0.3.0 到 0.3.1 的应用内更新在 Web 与 Desktop 上通过；0.3.0 更新器仍使用 `github:` 规格，因此这次更新需要本机有 git。
+   - 0.3.1 **没有**发布到 npm。Windows 安装包没有挂到 GitHub Release。**OBS 安装包已更新到 0.3.1**：2026-12-30 00:21:39–00:22:06（Asia/Shanghai，即 2026-12-29T16:21:39Z–16:22:06Z）公网匿名读回 `https://werden-download.obs.cn-east-3.myhuaweicloud.com/werden-science/installer/latest.json` 为 `version=0.3.1`、`pluginVersion=0.3.1`、`bytes=403419467`、`sha256=0d4b8a2b6b017c95bc873e399c73e035e279410bc87a3e0e7c0af6720304e501`、`dshVersion=0.3.0-rc.5`、`signature=unsigned`、`publishedAt=2026-12-29T16:19:30.001Z`。匿名下载 `https://werden-download.obs.cn-east-3.myhuaweicloud.com/werden-science/installer/latest/WerdenScience-Setup.exe` 与 `https://werden-download.obs.cn-east-3.myhuaweicloud.com/werden-science/installer/versions/0.3.1/WerdenScience-Setup-0.3.1.exe` 均为 403,419,467 字节，SHA-256 与 `latest.json` 一致；`https://werden-download.obs.cn-east-3.myhuaweicloud.com/werden-science/installer/plugins/0.3.1/plugin-bundle.json` 可访问，`name=@werden-science/dsh-science`、`version=0.3.1`，同目录 `https://werden-download.obs.cn-east-3.myhuaweicloud.com/werden-science/installer/plugins/0.3.1/werden-science-bundle-0.3.1.tgz` 可下载（90,509,548 字节，SHA-256 `b70795837d633dfc4885969545e70788bd71b606fbac541c7bddd73e1adafdea`）；`https://werden-download.obs.cn-east-3.myhuaweicloud.com/werden-science/installer/versions/0.3.1/installer-manifest.json` 存在。该 OBS exe 是按公开 v0.3.1 归档在本机重打的未签名产物（403,419,467 字节 / `0d4b8a2b…`），与上轮 `werden-qa-01` 验收过的构建哈希不同；用户确认后直接使用该产物，**未对这份新哈希重新执行干净标准账户上的安装/卸载 QA（NOT_RUN）**。
    - 真实外部模型对话仍为 `EXTERNAL_REQUIRED`。
    - 下面保留 v0.2.0 的历史发布记录，不把它当作当前安装说明。
 3. **历史修订 `v0.2.0`（包内版本 `0.2.0`；源码提交 `dda04d0d0a8b7f4c1da8dfaa87b5344f544eec08`；分发提交 `3287e7f00efeb41d9737ce38077d80c87752146d`；tag / Release `v0.2.0`）：**
