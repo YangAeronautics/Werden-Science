@@ -3,7 +3,7 @@
 第一智能体在正式发版结束后填写本模板，把尖括号和“本轮填写”全部换成实测值，再把完整正文交给用户，转给第二智能体。不要留下未替换的占位符。不要写入 QA 口令、私钥、密封 PUT、token 或带 launch token 的登录 URL。
 
 ```text
-你接手 Werden-Science Stable <ver> 的收尾。上一轮已经完成正式发版中可自动执行的部分。安装包如果还在上一台云电脑上，不要传输那份 exe。你必须在自己的 Windows 机器上按公开归档重新打包、重新 QA，再上传 OBS。随后同步官网、论坛和应用内公告静态链接。
+你接手 Werden-Science Stable <ver> 的收尾。上一轮已经完成正式发版中可自动执行的部分。安装包如果还在上一台云电脑上，不要传输那份 exe。你必须在自己的 Windows 机器上核对公开归档后重新打包。新 exe 的字节数和 SHA-256 若都等于上一轮 QA 已 PASS 的那份，沿用那次 QA 并上传 OBS。哈希不同，才在干净标准账户上重新 QA。随后同步官网、论坛和应用内公告静态链接。核对公开归档只确认打包输入，不要重跑已经 PASS 的 Web、Desktop、四条安装路径和铃铛更新。
 
 仓库：https://github.com/YangAeronautics/Werden-Science
 当前 main：<main-sha>
@@ -25,8 +25,8 @@
 - 公开发布后复测：Web CLI <status>；Web 提示词 <status>；Desktop CLI <status>；Desktop 提示词 <status>
 - 从上一公开版 <previous-ver> 到 <ver> 的 Web 应用内更新：<status>；Desktop：<status>
 - 上一版更新是否仍需要 git：<是或否>。本版新安装是否需要 git：<是或否>
-- 第一智能体是否打过安装包：<是或否>。若打过，参考哈希 <old-exe-sha256>，大小 <old-exe-bytes>。这不是你要上传的文件。
-- 第一智能体安装包 QA：<status>。即使 PASS，你重打后仍须重新 QA。
+- 第一智能体是否打过安装包：<是或否>。若打过，已 QA 的 exe 哈希 <old-exe-sha256>，大小 <old-exe-bytes>。不要传输那份 exe。你打出的新 exe 若字节数和 SHA-256 都与这两项相同，沿用上一轮 QA。
+- 第一智能体安装包 QA：<status>。只有新 exe 哈希不同，或上一轮 QA 不是 PASS，才重新 QA。
 - 仓库文档是否已改到 <ver>：<是或否>。OBS 句子当前写法：<obs-docs-sentence>
 - 真实外部模型对话：<status>
 - 不要改已发布的 tag、Release 正文或 Release 附件。
@@ -34,8 +34,8 @@
 
 ## 当前未完成
 
-1. 在你自己的 Windows 机器上重打 <ver> 安装包，并在干净标准账户 <qa-account> 上重新 QA。
-2. 把 QA 通过的安装包上传到华为云 OBS，并匿名读回。
+1. 在你自己的 Windows 机器上核对公开归档并重打 <ver> 安装包。新 exe 哈希与已 PASS 的那份不同时，才在干净标准账户 <qa-account> 上重新 QA。
+2. 把已被 QA 覆盖的安装包上传到华为云 OBS，并匿名读回。哈希与已 PASS 的 exe 相同时，沿用上一轮 QA。
 3. OBS 成功后，更新仓库文档里的 OBS 句子，把读回事实写入 Stable 发版 skill。技能 PR 是否合并，等用户明确说。
 4. 更新官网、论坛公告、应用内公告静态链接。公开文案先给用户看，用户确认后再发布。
 
@@ -54,7 +54,7 @@
 - 开工先读 AGENTS.md、docs/operations/publishing.md、docs/operations/stable-release-process.md，以及 .agents/skills/werden-stable-release/SKILL.md。需要门禁、CLI、检查或测试时，打开该技能的 references/scripts.md，并用 scripts/run-stable-release.mjs 运行。
 - 构建脚本所在分支：<installer-script-branch>。若 scripts/installer-build.mjs 还不在 main，检出该分支取脚本。OBS workflow 仍从 main 触发。
 - 不要用与本版 payload 不符的旧构建流程。本轮特别禁止：<forbidden-build-paths>
-- 开发账户禁止运行安装包。QA 只在干净标准账户 <qa-account> 上进行。不要打印、保存或提交 QA 口令。
+- 开发账户禁止运行安装包。需要重做 QA 时，只在干净标准账户 <qa-account> 上进行。用户若明确允许改用另一个没装过科研智能体、也不是管理员的标准账户，按用户说的账户做。不要打印、保存或提交 QA 口令。
 - 上传 OBS 必须在能直连华为云 OBS 的网络上进行。如果 DNS 把 werden-download.obs.cn-east-3.myhuaweicloud.com 解析到 198.18.0.0/15，持续上传会在前几十 MB 后停住，换网络再传。
 - 不要复用过期的密封 PUT，也不要复用上一台机器上的上传私钥。每次重新生成 RSA 密钥对。
 - windows-installer-publish.yml 只能从 main 触发，环境是 windows-installer。
@@ -89,10 +89,13 @@
 
 node scripts/installer-build.mjs --installer-root <仓库根> --repo-root <仓库根> --release-dir <Release附件目录> --plugin-bundle <公开归档> --payload-dir C:\wi\r-<ver>\payload --out-dir C:\wi\r-<ver>\installer --dsh-installer <官方Desktop安装包> --dsh-license <DSH LICENSE> --nsis-license <NSIS COPYING> --makensis <makensis.exe> --version <ver>
 
-4. 构建脚本会自动跑 payload 预检。预检失败就停，不要进入 QA。
-5. 记录新 exe 的路径、字节数、SHA-256。后面的 QA 和 OBS 都用这组新值。
+4. 构建脚本会自动跑 payload 预检。预检失败就停，不要进入 QA 或 OBS。
+5. 记录新 exe 的路径、字节数、SHA-256。
+6. 把新 exe 的字节数和 SHA-256 与上一轮 QA 已 PASS 的 <old-exe-bytes>、<old-exe-sha256> 比对。两项都相同，跳过任务 2，直接做任务 3，OBS 用这组相同的值。任一不同，或上一轮 QA 不是 PASS，新文件还没验收过，进入任务 2。NSIS 会把编译时间写进 exe，同一份内容重打后哈希通常会变。
 
-## 任务 2：在干净标准账户上重新 QA
+## 任务 2：仅在新 exe 未被已有 QA 覆盖时，在干净标准账户上重新 QA
+
+哈希与已 PASS 的 exe 相同时，整段跳过，回执写明沿用上一轮 QA。
 
 1. 以 <qa-account> 运行：
    node scripts/qa-preflight.mjs --exe <新exe> --expected-sha256 <新sha256> --account <qa-account>
@@ -108,7 +111,7 @@ node scripts/installer-build.mjs --installer-root <仓库根> --repo-root <仓�
 
 ## 任务 3：上传 OBS
 
-QA 通过后，在能直连 OBS 的机器上操作。exe 用任务 1 新打出来的文件。
+新 exe 已被 QA 覆盖后，在能直连 OBS 的机器上操作。覆盖方式是：新 exe 哈希与已 PASS 的那份相同，或任务 2 重做 QA 已 PASS。exe 用任务 1 新打出来的文件。
 
 1. 在上传机器生成新的 RSA 密钥对。把公钥 PEM 做 base64。私钥留在这台机器，不要发到聊天或仓库。
 2. 打开 https://github.com/YangAeronautics/Werden-Science/actions/workflows/windows-installer-publish.yml
@@ -201,8 +204,8 @@ main 上的 packages/core/bridge/assets/announcements.json 静态链接若仍指
 ## 交付
 
 结束时给出一份清单，每项标明 PASS / FAIL / NOT_RUN / EXTERNAL_REQUIRED，并附：
-- 新安装包路径、字节数、SHA-256
-- QA 回执路径
+- 新安装包路径、字节数、SHA-256，以及是否与已 PASS 的 exe 相同
+- QA 回执路径；哈希相同时写明沿用上一轮 QA
 - OBS 读回的 latest.json、exe 哈希、plugin-bundle.json
 - 文档 PR 和技能 PR 的状态
 - 官网各页核对结果

@@ -54,6 +54,10 @@ describe('werden-stable-release skill package', () => {
     for (const entry of CATALOG) {
       expect(scriptsDoc).toContain(`\`${entry.id}\``)
     }
+    const handoff = readFileSync(join(skillRoot, 'assets/handoff-prompt.template.md'), 'utf8')
+    expect(handoff).toContain('沿用那次 QA')
+    expect(handoff).toContain('不要重跑已经 PASS 的 Web、Desktop、四条安装路径和铃铛更新')
+    expect(handoff).toContain('哈希与已 PASS 的 exe 相同时，整段跳过')
   })
 
   it('runs catalog commands without a shell wrapper', () => {
