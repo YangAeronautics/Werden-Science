@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "werden-research-announcements",
-  "updatedAt": "2026-12-26",
+  "updatedAt": "2026-12-30",
   "source": "verified-static-links",
   "notes": "只保留已核实的公开链接。版本更新通知与更新说明在运行时从 GitHub Releases 读取，不把 Release 正文烘焙进安装包。",
   "channels": {
@@ -12,8 +12,8 @@
     {
       "id": "link-download-install",
       "type": "link",
-      "title": "下载与安装：v0.1.0-r5 安装方式与兼容矩阵",
-      "summary": "查看 Web / Desktop 安装步骤、v0.1.0-r5 / r4 / r3 安装兼容矩阵与验收证据。",
+      "title": "下载与安装：v0.3.1 安装方式与兼容矩阵",
+      "summary": "v0.3.1 Stable（2026-12-29）：查看 Web / Desktop 安装步骤与兼容矩阵。GitHub 版本归档安装源：https://github.com/YangAeronautics/Werden-Science/archive/refs/tags/v0.3.1.tar.gz；OBS 安装包 WerdenScience-Setup-0.3.1.exe（403,419,467 字节，SHA-256 0d4b8a2b6b017c95bc873e399c73e035e279410bc87a3e0e7c0af6720304e501）：https://werden-download.obs.cn-east-3.myhuaweicloud.com/werden-science/installer/latest/WerdenScience-Setup.exe",
       "publishedAt": "2026-12-24",
       "url": "https://research.werdenai.com/download/"
     },
@@ -29,7 +29,7 @@
       "id": "link-community-forum",
       "type": "link",
       "title": "Werden Science 社区论坛",
-      "summary": "官方公告、使用经验、问题求助、产品建议与成果展示；当前暂无官方公告。",
+      "summary": "官方公告、使用经验、问题求助、产品建议与成果展示；已有官方公告，最新公告见论坛公告版块。",
       "publishedAt": "2026-12-25",
       "url": "https://community.werdenai.com/"
     }
