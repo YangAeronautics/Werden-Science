@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.3.1] - 2026-12-29
+
+- Channel: Stable
+- Supported DSH: `>=0.3.0-rc.1 <0.4.0-alpha.3 || >=0.4.0-rc.1 <=0.4.0-rc.1`
+- DSH prerequisite: DSH must satisfy the declared engines.dsh range above. Below its lower bound the host disables this plugin before its UI can show upgrade guidance; use a complete installer or upgrade DSH first.
+
+### Features
+
+- **dev:** isolate dev profiles and add unified toolchain wrapper + doctor (#76) (`d270613`)
+
+### Fixes
+
+- **installer:** migrate profiles left by earlier offline-store installers (`28b3cb1`)
+- **bridge:** name the package in manual archive recovery commands (`617010b`)
+- **bridge:** name tarball specs so fallback skips the old download host (`fc8951b`)
+- **installer:** install the prebuilt bundle with an updatable source (`3cfc373`)
+- **bridge:** update from GitHub archives and the OBS plugin mirror (`f2a22ad`)
+- **installer:** retry closing Desktop after first launch (`55a5bf5`)
+
 ## [0.3.0] - 2026-12-29
 
 - Channel: Stable

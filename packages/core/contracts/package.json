@@ -1,6 +1,6 @@
 {
   "name": "@werden-science/dsh-contracts",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Pure contracts for managed research sessions and reports",
   "publishConfig": {
     "access": "public"

@@ -1,6 +1,6 @@
 {
   "name": "@werden-science/dsh-account",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Independently toggleable research account service (standard OIDC Authorization Code + PKCE) for DeepSeek Harness.",
   "publishConfig": {
     "access": "public"

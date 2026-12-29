@@ -6,7 +6,7 @@
 
 ## 可应用内更新的安装来源
 
-`v0.3.0` 之后的版本支持以下来源的应用内一键更新。Web CLI、Web 提示词、Desktop CLI、Desktop 提示词与 Windows 安装包都应落在其中之一：
+从 `v0.3.1` 起，以下来源都支持应用内一键更新。Web CLI、Web 提示词、Desktop CLI、Desktop 提示词与 Windows 安装包都应落在其中之一：
 
 | 来源 | 安装规格 | 说明 |
 | --- | --- | --- |
