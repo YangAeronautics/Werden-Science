@@ -4,6 +4,18 @@
 >
 > **当前状态（2026-12-26 v0.2.0 发布后）：24 个公开包 `0.2.0` 已于 2026-12-26 发布到 npm（`latest=0.2.0`，`werdenai` 人工 stage + 2FA 批准，无 provenance），但 npm 渠道的真实安装验收尚未完成；在 QA 验收前，npm 提示词只能写“已发布、待验收”，不能写成已验证路线。**当前公开分发修订为 **v0.2.0**（包内版本 `0.2.0`，源码提交 `dda04d0d0a8b7f4c1da8dfaa87b5344f544eec08`，分发提交 `3287e7f00efeb41d9737ce38077d80c87752146d`，tag / Release `v0.2.0`），安装源 `github:YangAeronautics/Werden-Science#v0.2.0`，支持 DSH `0.3.0-rc.1`–`0.3.0-rc.5`（Windows x64，编译基线 `0.3.0-rc.4`）。**本文其余段落中凡称“当前公开 v0.1.0-r5 / 下一未发布候选 / D3_final 待复验”的内容均为 v0.2.0 发布前历史表述，以本段与 [publishing.md](publishing.md) 为准。** 旧 `v0.1.0-r5`（rc.1–rc.4）、`v0.1.0-r4`（rc.2–rc.4）、`v0.1.0-r3`（rc.4）仍可访问、不追溯改范围、不自动升级；npm 渠道待验收；`0.3.0` 正式版/0.3.x 声明内未验证（显示不阻断警告）；`0.4.0-alpha.1`、`0.2.x`、低于 rc.1 的 `0.3.0-alpha.*` 不在声明范围。
 
+## 可应用内更新的安装来源
+
+`v0.3.0` 之后的版本支持以下来源的应用内一键更新。Web CLI、Web 提示词、Desktop CLI、Desktop 提示词与 Windows 安装包都应落在其中之一：
+
+| 来源 | 安装规格 | 说明 |
+| --- | --- | --- |
+| GitHub tag 归档 | `https://github.com/YangAeronautics/Werden-Science/archive/refs/tags/v<version>.tar.gz` | 不需要 git，适合 Desktop 与普通用户；Windows 安装包写入此来源 |
+| GitHub tag | `github:YangAeronautics/Werden-Science#v<version>` | 首次安装需要 PATH 上有 git |
+| npm | `@werden-science/dsh-science@<version>` | 需要该版本已发布到 npm |
+
+提示词模板中的安装来源可替换为上表任一规格，其余约束不变。不要让用户安装 Release 附件里的单个入口 `.tgz` 或本地路径，这类来源无法应用内更新。
+
 ## 一、当前事实与可用性（2026-12-26）
 
 在写任何安装文案或提示词前，先接受以下事实，不要把计划写成现状：

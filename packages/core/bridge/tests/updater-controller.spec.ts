@@ -6,11 +6,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   UPDATER_PACKAGE_NAME,
   UPDATER_SPEC_PREFIX,
+  githubArchiveSpec,
+  obsBundleSpec,
 } from '../src/updater-model.ts'
 import {
   UpdaterController,
   UpdaterRequestError,
   createContextUpdaterController,
+  detectGitAvailable,
   handleUpdaterRoute,
   type UpdaterControllerOptions,
 } from '../src/updater.ts'
@@ -86,6 +89,8 @@ async function makeFixture(options: {
   disposeDrainMs?: number
   npmAvailable?: boolean
   holdNpmProbe?: Promise<void>
+  gitAvailable?: boolean
+  obsBundleVersion?: string
 } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'werden-updater-ctl-'))
   tempDirs.push(root)
@@ -150,6 +155,15 @@ async function makeFixture(options: {
       }
       return json({ name: UPDATER_PACKAGE_NAME, version: tail })
     }
+    if (options.obsBundleVersion && url === `https://obs.test/plugins/${options.obsBundleVersion}/plugin-bundle.json`) {
+      return json({
+        name: UPDATER_PACKAGE_NAME,
+        version: options.obsBundleVersion,
+        file: `werden-science-bundle-${options.obsBundleVersion}.tgz`,
+        sha256: 'c'.repeat(64),
+        dsh: '>=0.3.0-rc.1 <0.4.0-0',
+      })
+    }
     if (url === 'https://obs.test/latest.json' || url.includes('obs.test/')) {
       return json({ message: 'Not Found' }, 404)
     }
@@ -210,6 +224,7 @@ async function makeFixture(options: {
     npmRegistryUrl: 'https://registry.npm.test',
     obsLatestUrl: 'https://obs.test/latest.json',
     requestTimeoutMs: 500,
+    gitAvailable: options.gitAvailable ?? true,
   }
   return {
     root,
@@ -760,6 +775,96 @@ describe('UpdaterController source/profile edge cases', () => {
     expect((await controller.getStatus()).phase).toBe('restart-required')
     expect(fx.runs[0]?.args).toEqual(['add', 'github:YangAeronautics/Werden-Science#v0.3.0'])
     await controller.dispose()
+  })
+
+  it('updates an installer-created archive source through the next tag archive without git', async () => {
+    const fx = await makeFixture({
+      version: '0.2.0',
+      source: githubArchiveSpec('v0.2.0'),
+      latest: release('v0.3.0'),
+      manifests: { 'v0.3.0': manifestFor('0.3.0') },
+      gitAvailable: false,
+    })
+    const controller = new UpdaterController(fx.controllerOptions)
+    expect((await controller.getStatus()).sourceKind).toBe('tag')
+    expect((await controller.check(true)).phase).toBe('available')
+    await controller.install({ expectedVersion: '0.3.0' })
+    await controller.waitForInstall()
+    expect((await controller.getStatus()).phase).toBe('restart-required')
+    expect(fx.runs.map(run => run.args)).toEqual([['add', githubArchiveSpec('v0.3.0')]])
+    await controller.dispose()
+  })
+
+  it('falls back from npm to the GitHub archive when git is unavailable', async () => {
+    const fx = await makeFixture({
+      version: '0.2.0',
+      source: '0.2.0',
+      latest: release('v0.3.0'),
+      manifests: { 'v0.3.0': manifestFor('0.3.0') },
+      npmAvailable: false,
+      gitAvailable: false,
+    })
+    const controller = new UpdaterController(fx.controllerOptions)
+    await controller.check(true)
+    await controller.install({ expectedVersion: '0.3.0' })
+    await controller.waitForInstall()
+    expect((await controller.getStatus()).phase).toBe('restart-required')
+    expect(fx.runs[0]?.args).toEqual(['add', githubArchiveSpec('v0.3.0')])
+    await controller.dispose()
+  })
+
+  it('retries the same version on the next download source after a clean install failure', async () => {
+    const fx = await makeFixture({
+      latest: release('v0.2.0'),
+      obsBundleVersion: '0.2.0',
+      runImpl: async call => {
+        const spec = call.args[1]!
+        if (spec !== obsBundleSpec('0.2.0')) return { exitCode: 1 }
+        await fx.setInstalled(call.options.expected.version, spec)
+        return { exitCode: 0 }
+      },
+    })
+    const controller = new UpdaterController(fx.controllerOptions)
+    await controller.check(true)
+    await controller.install({ expectedVersion: '0.2.0' })
+    await controller.waitForInstall()
+    expect((await controller.getStatus()).phase).toBe('restart-required')
+    expect(fx.runs.map(run => run.args[1])).toEqual([
+      NEW_SPEC,
+      githubArchiveSpec('v0.2.0'),
+      `${UPDATER_PACKAGE_NAME}@0.2.0`,
+      obsBundleSpec('0.2.0'),
+    ])
+    await controller.dispose()
+  })
+
+  it('reports the install failure once every download source failed cleanly', async () => {
+    const fx = await makeFixture({
+      latest: release('v0.2.0'),
+      npmAvailable: false,
+      gitAvailable: false,
+      runImpl: async () => ({ exitCode: 1 }),
+    })
+    const controller = new UpdaterController(fx.controllerOptions)
+    await controller.check(true)
+    await controller.install({ expectedVersion: '0.2.0' })
+    await controller.waitForInstall()
+    const failed = await controller.getStatus()
+    expect(failed.phase).toBe('failed')
+    expect(failed.error?.code).toBe('UPDATE_INSTALL_FAILED')
+    expect(fx.runs.map(run => run.args[1])).toEqual([githubArchiveSpec('v0.2.0')])
+    expect(JSON.parse(await fx.read('package.json')).dependencies[UPDATER_PACKAGE_NAME]).toBe(OLD_TAG_SPEC)
+    await controller.dispose()
+  })
+
+  it('detects git on the inherited PATH', async () => {
+    const fx = await makeFixture()
+    const bin = join(fx.root, 'bin')
+    await mkdir(bin)
+    await writeFile(join(bin, 'git.exe'), '')
+    expect(detectGitAvailable({ Path: `${fx.root};${bin}` }, 'win32')).toBe(true)
+    expect(detectGitAvailable({ PATH: fx.root }, 'win32')).toBe(false)
+    expect(detectGitAvailable({}, 'win32')).toBe(false)
   })
 
   it('aborts a registry npm probe on dispose and does not mutate the profile afterwards', async () => {

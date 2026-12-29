@@ -6,7 +6,10 @@ import {
   checkUpdaterCompatibility,
   discoverLatestStableRelease,
   discoverUpdaterRelease,
+  githubArchiveSpec,
   isCandidateEligible,
+  obsBundleSpec,
+  updaterTagForm,
   RELEASE_NOTES_UNAVAILABLE,
   resolveInstallArtifact,
   parseUpdaterSource,
@@ -142,6 +145,31 @@ describe('updater source parsing', () => {
     expect(updaterSpecsMatch('0.3.0', registryInstallSpec('0.3.0'))).toBe(true)
     expect(updaterSpecsMatch('github:YangAeronautics/Werden-Science#v0.3.0', 'github:YangAeronautics/Werden-Science#v0.3.0')).toBe(true)
     expect(updaterSpecsMatch('0.2.0', registryInstallSpec('0.3.0'))).toBe(false)
+  })
+
+  it('treats the official GitHub tag archive and OBS bundle mirror as updatable tag sources', () => {
+    const archive = 'https://github.com/YangAeronautics/Werden-Science/archive/refs/tags/v0.3.0.tar.gz'
+    expect(githubArchiveSpec('v0.3.0')).toBe(archive)
+    expect(parseUpdaterSource(archive)).toEqual({ kind: 'tag', raw: archive, tag: 'v0.3.0', version: '0.3.0', spec: archive })
+    expect(parseUpdaterSource('https://github.com/yangaeronautics/werden-science/archive/refs/tags/v0.3.0.tar.gz').spec).toBe(archive)
+    expect(updaterTagForm(archive)).toBe('archive')
+    expect(updaterTagForm('github:YangAeronautics/Werden-Science#v0.3.0')).toBe('git')
+    expect(updaterSpecsMatch(archive, 'github:YangAeronautics/Werden-Science#v0.3.0')).toBe(true)
+    expect(repairInstallSpec(archive, '0.3.0')).toBe(archive)
+    expect(repairInstallSpec('github:YangAeronautics/Werden-Science#v0.3.0', '0.3.0', { gitAvailable: false })).toBe(archive)
+    expect(isSafeRecoverySpec(archive)).toBe(true)
+
+    const obs = obsBundleSpec('0.3.0')
+    expect(parseUpdaterSource(obs)).toEqual({ kind: 'tag', raw: obs, tag: 'v0.3.0', version: '0.3.0', spec: obs })
+    expect(updaterTagForm(obs)).toBe('obs')
+    expect(isSafeRecoverySpec(obs)).toBe(true)
+
+    expect(parseUpdaterSource('https://github.com/OtherOrg/Fork/archive/refs/tags/v0.3.0.tar.gz').kind).toBe('other-repo')
+    expect(parseUpdaterSource('https://github.com/YangAeronautics/Werden-Science/archive/refs/tags/v0.1.0-r5.tar.gz').kind).toBe('legacy-commit')
+    expect(parseUpdaterSource(`${archive}?x=1`).kind).toBe('local')
+    expect(parseUpdaterSource(archive.replace('https:', 'http:')).kind).toBe('local')
+    expect(parseUpdaterSource(obs.replace('bundle-0.3.0', 'bundle-0.4.0')).kind).toBe('local')
+    expect(isSafeRecoverySpec('https://example.com/bundle.tgz')).toBe(false)
   })
 
   it('rewrites a bare npm profile version into an official recovery spec and rejects the bare version as a CLI argument', () => {
@@ -624,6 +652,78 @@ describe('multi-source stable discovery and download', () => {
       tag: 'v0.2.0',
       sourceKind: 'tag',
     })).rejects.toMatchObject({ code: 'RELEASE_VERSION_MISMATCH' })
+  })
+
+  it('installs GitHub tags through the archive URL without git and falls back to the OBS plugin mirror', async () => {
+    const bundle = {
+      name: '@werden-science/dsh-science',
+      version: '0.2.0',
+      file: 'werden-science-bundle-0.2.0.tgz',
+      sha256: 'a'.repeat(64),
+      dsh: '>=0.3.0-rc.1 <0.4.0-0',
+    }
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/releases/tags/v0.2.0')) return json(release('v0.2.0'))
+      if (url === 'https://obs.test/plugins/0.2.0/plugin-bundle.json') return json(bundle)
+      return json({ message: 'Not Found' }, 404)
+    }) as unknown as typeof fetch
+    const request = { ...base, fetchImpl, channel: 'stable' as const, currentVersion: '0.1.0', version: '0.2.0', tag: 'v0.2.0', sourceKind: 'tag' as const }
+    await expect(resolveInstallArtifact({ ...request, gitAvailable: false })).resolves.toMatchObject({
+      source: 'github',
+      spec: githubArchiveSpec('v0.2.0'),
+    })
+    await expect(resolveInstallArtifact({ ...request, gitAvailable: true, currentSource: githubArchiveSpec('v0.1.0') })).resolves.toMatchObject({
+      spec: githubArchiveSpec('v0.2.0'),
+    })
+    await expect(resolveInstallArtifact({ ...request, exclude: ['github'] })).resolves.toMatchObject({
+      source: 'obs',
+      spec: obsBundleSpec('0.2.0'),
+    })
+    await expect(resolveInstallArtifact({ ...request, currentSource: obsBundleSpec('0.1.0') })).resolves.toMatchObject({ source: 'obs' })
+
+    const rateLimited = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.startsWith(API)) return json({ message: 'rate' }, 403)
+      if (url.includes('/raw.test/')) return json(manifest('0.2.0'))
+      return json({ message: 'Not Found' }, 404)
+    }) as unknown as typeof fetch
+    await expect(resolveInstallArtifact({ ...request, fetchImpl: rateLimited, gitAvailable: false })).resolves.toMatchObject({
+      source: 'github',
+      spec: githubArchiveSpec('v0.2.0'),
+    })
+
+    const wrongMirror = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/plugin-bundle.json')) return json({ ...bundle, version: '0.3.0' })
+      return json({ message: 'Not Found' }, 404)
+    }) as unknown as typeof fetch
+    await expect(resolveInstallArtifact({ ...request, fetchImpl: wrongMirror })).rejects.toMatchObject({ code: 'RELEASE_VERSION_MISMATCH' })
+  })
+
+  it('discovers a newer OBS Stable over a lagging npm latest and reads its DSH range from the mirror', async () => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.startsWith(API) || url.startsWith(RAW)) throw new TypeError('fetch failed')
+      if (url.startsWith(`${NPM}/`)) return json({ name: '@werden-science/dsh-science', version: '0.2.0', engines: { dsh: '>=0.3.0-rc.1 <0.4.0-0' } })
+      if (url === OBS) return json({ pluginVersion: '0.3.0', latestUrl: 'https://obs.test/setup.exe' })
+      if (url === 'https://obs.test/plugins/0.3.0/plugin-bundle.json') {
+        return json({
+          name: '@werden-science/dsh-science',
+          version: '0.3.0',
+          file: 'werden-science-bundle-0.3.0.tgz',
+          sha256: 'b'.repeat(64),
+          dsh: '>=0.3.0-rc.1 <0.4.0-0',
+        })
+      }
+      return json({ message: 'Not Found' }, 404)
+    }) as unknown as typeof fetch
+    await expect(discoverUpdaterRelease({ ...base, fetchImpl, channel: 'stable', currentVersion: '0.2.0' })).resolves.toMatchObject({
+      version: '0.3.0',
+      discoverySource: 'obs',
+      requiredDshRange: '>=0.3.0-rc.1 <0.4.0-0',
+      notesAvailable: false,
+    })
   })
 })
 

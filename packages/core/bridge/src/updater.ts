@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -23,12 +24,15 @@ import {
   UpdaterDiscoveryError,
   checkUpdaterCompatibility,
   discoverUpdaterRelease,
+  githubArchiveSpec,
   installSpecForSource,
   isCandidateEligible,
   isSafeRecoverySpec,
   parseUpdaterSource,
   repairInstallSpec,
   resolveInstallArtifact,
+  type ReleaseDownloadSource,
+  type ResolvedInstallArtifact,
 } from './updater-model.ts'
 import { isValidReleaseVersion, isPrereleaseVersion } from './updater-version.ts'
 import {
@@ -70,6 +74,19 @@ export interface UpdaterControllerOptions {
   readonly npmRegistryUrl?: string | undefined
   readonly obsLatestUrl?: string | undefined
   readonly now?: (() => number) | undefined
+  /** Whether pnpm can run git for `github:` specs. Detected from PATH when omitted. */
+  readonly gitAvailable?: boolean | undefined
+}
+
+/** True when a git executable is on the PATH the profile package manager inherits. */
+export function detectGitAvailable(env: Readonly<Record<string, string | undefined>>, platform: NodeJS.Platform = process.platform): boolean {
+  const pathValue = Object.entries(env).find(([key]) => key.toUpperCase() === 'PATH')?.[1] ?? ''
+  const names = platform === 'win32' ? ['git.exe', 'git.cmd', 'git.bat'] : ['git']
+  return pathValue
+    .split(platform === 'win32' ? ';' : ':')
+    .map(dir => dir.trim().replace(/^"(.*)"$/, '$1'))
+    .filter(Boolean)
+    .some(dir => names.some(name => existsSync(join(dir, name))))
 }
 
 export class UpdaterRequestError extends Error {
@@ -204,6 +221,19 @@ export class UpdaterController {
     return manager ?? undefined
   }
 
+  private gitAvailable(): boolean {
+    if (this.options.gitAvailable !== undefined) return this.options.gitAvailable
+    const pmEnv = this.currentProfile()?.packageManager?.env ?? {}
+    const env: Record<string, string | undefined> = { ...process.env }
+    for (const [key, value] of Object.entries(pmEnv)) {
+      for (const existing of Object.keys(env)) {
+        if (process.platform === 'win32' && existing.toUpperCase() === key.toUpperCase()) delete env[existing]
+      }
+      env[key] = value
+    }
+    return detectGitAvailable(env)
+  }
+
   private currentDshVersion(): string | null {
     if (this.options.getDshVersion) return this.options.getDshVersion()
     if (this.options.dshVersion !== undefined) return this.options.dshVersion
@@ -307,6 +337,7 @@ export class UpdaterController {
       lockWaitMs: this.options.lockWaitMs,
       repairTimeoutMs: this.options.repairTimeoutMs,
       now: this.options.now,
+      gitAvailable: this.gitAvailable(),
     })
     if (result.status === 'updated' && result.journal) {
       // Re-read the newly installed metadata before announcing the update.
@@ -337,7 +368,7 @@ export class UpdaterController {
       this.message = result.message
     } else if (result.status === 'repair-failed') {
       const currentSource = this.metadata.currentSource
-      const recoverySpec = repairInstallSpec(currentSource, journal.fromVersion)
+      const recoverySpec = repairInstallSpec(currentSource, journal.fromVersion, { gitAvailable: this.gitAvailable() })
       const recoveryCommand =
         recoverySpec && isSafeRecoverySpec(recoverySpec) && profile.name
           ? `dsh plugin --profile ${profile.name} add ${recoverySpec}`
@@ -439,7 +470,8 @@ export class UpdaterController {
   private buildLegacyInfo(candidate: UpdaterCandidate | null): UpdaterLegacyInfo {
     const profileName = this.metadata.profileName ?? '<profile>'
     const tag = candidate?.tag ?? 'vX.Y.Z'
-    const command = `dsh plugin --profile ${profileName} add ${UPDATER_SPEC_PREFIX}${tag}`
+    const spec = this.gitAvailable() ? `${UPDATER_SPEC_PREFIX}${tag}` : githubArchiveSpec(tag)
+    const command = `dsh plugin --profile ${profileName} add ${spec}`
     const message = candidate
       ? `当前为固定提交安装，无法自动发现后续版本。可将插件迁移到版本标签源 ${candidate.tag}（一次性重装，保留科研数据），之后即可使用界面更新。`
       : `当前为固定提交安装，无法自动发现后续版本。当前通道暂无可用版本化标签；待有合法发布标签后，可在 DSH Plugins 页面或使用 DSH CLI 重装一次以进入更新轨道。`
@@ -752,21 +784,25 @@ export class UpdaterController {
     }
 
     let installSpec = installSpecForSource(metadata.sourceKind, candidate)
+    let installSource: ReleaseDownloadSource = metadata.sourceKind === 'registry' ? 'npm' : 'github'
+    const gitAvailable = this.gitAvailable()
+    const artifactOptions = {
+      channel: this.channel,
+      currentVersion: metadata.currentVersion!,
+      version: candidate.version,
+      tag: candidate.tag,
+      sourceKind: metadata.sourceKind,
+      currentSource: metadata.currentSource,
+      gitAvailable,
+      fetchImpl: this.fetchImpl,
+      apiBaseUrl: this.options.apiBaseUrl,
+      rawBaseUrl: this.options.rawBaseUrl,
+      npmRegistryUrl: this.options.npmRegistryUrl,
+      obsLatestUrl: this.options.obsLatestUrl,
+      timeoutMs: this.options.requestTimeoutMs ?? 8000,
+    }
     try {
-      const artifact = await resolveInstallArtifact({
-        channel: this.channel,
-        currentVersion: metadata.currentVersion!,
-        version: candidate.version,
-        tag: candidate.tag,
-        sourceKind: metadata.sourceKind,
-        fetchImpl: this.fetchImpl,
-        apiBaseUrl: this.options.apiBaseUrl,
-        rawBaseUrl: this.options.rawBaseUrl,
-        npmRegistryUrl: this.options.npmRegistryUrl,
-        obsLatestUrl: this.options.obsLatestUrl,
-        timeoutMs: this.options.requestTimeoutMs ?? 8000,
-        signal: this.lifetimeAbort.signal,
-      })
+      const artifact = await resolveInstallArtifact({ ...artifactOptions, signal: this.lifetimeAbort.signal })
       if (this.disposed) throw new UpdaterRequestError(503, 'UPDATER_DISPOSED', '更新器已停止。')
       if (artifact.version !== candidate.version) {
         const message = `下载源版本 ${artifact.version} 与目标版本 ${candidate.version} 不一致，已拒绝安装。`
@@ -780,10 +816,13 @@ export class UpdaterController {
         throw new UpdaterRequestError(409, 'ALL_DOWNLOAD_SOURCES_FAILED', message)
       }
       installSpec = artifact.spec
+      installSource = artifact.source
       if (artifact.source === 'github' && metadata.sourceKind === 'registry') {
         this.message = `npm 尚未发布 ${candidate.version}，将改用官方 GitHub 标签源安装。`
       } else if (artifact.source === 'npm' && metadata.sourceKind !== 'registry') {
         this.message = `GitHub 安装产物不可用，将改用 npm 包 ${candidate.version} 安装。`
+      } else if (artifact.source === 'obs') {
+        this.message = `将从官方 OBS 镜像安装 ${candidate.version}。`
       }
     } catch (error) {
       if (error instanceof UpdaterRequestError) throw error
@@ -825,32 +864,67 @@ export class UpdaterController {
     await this.persistState()
     this.installPromise = (async () => {
       try {
-        const result = await runUpdaterTransaction(
-          {
-            profile,
-            stateDir: this.stateDir!,
-            packageName: UPDATER_PACKAGE_NAME,
-            operations,
-            pluginManager: this.currentPluginManager(),
-            lockWaitMs: this.options.lockWaitMs,
-            idleTimeoutMs: this.options.idleTimeoutMs,
-            repairTimeoutMs: this.options.repairTimeoutMs,
-            managerPnpm: this.options.managerPnpm,
-            now: this.options.now,
+        const transactionOptions = {
+          profile,
+          stateDir: this.stateDir!,
+          packageName: UPDATER_PACKAGE_NAME,
+          operations,
+          pluginManager: this.currentPluginManager(),
+          lockWaitMs: this.options.lockWaitMs,
+          idleTimeoutMs: this.options.idleTimeoutMs,
+          repairTimeoutMs: this.options.repairTimeoutMs,
+          managerPnpm: this.options.managerPnpm,
+          now: this.options.now,
+          gitAvailable,
+        }
+        const attempt = (spec: string) => runUpdaterTransaction(transactionOptions, {
+          fromVersion,
+          toVersion,
+          spec,
+          channel: this.channel,
+          oldSource: metadata.currentSource,
+          signal: abort.signal,
+          onProgress: next => {
+            if (this.installToken !== token || this.disposed) return
+            this.progress = next
           },
-          {
-            fromVersion,
-            toVersion,
-            spec: installSpec,
-            channel: this.channel,
-            oldSource: metadata.currentSource,
-            signal: abort.signal,
-            onProgress: next => {
-              if (this.installToken !== token || this.disposed) return
-              this.progress = next
-            },
-          },
-        )
+        })
+        const tried: ReleaseDownloadSource[] = []
+        let source = installSource
+        let spec = installSpec
+        let result = await attempt(spec)
+        // Only retry elsewhere when the old version came back untouched.
+        while (
+          !result.ok &&
+          result.failureCode === 'UPDATE_INSTALL_FAILED' &&
+          result.rolledBack &&
+          !result.repaired &&
+          !result.repairFailed &&
+          !abort.signal.aborted &&
+          !this.disposed
+        ) {
+          let next: { source: ReleaseDownloadSource; spec: string } | null = null
+          if (source === 'github' && spec.startsWith(UPDATER_SPEC_PREFIX)) {
+            next = { source, spec: githubArchiveSpec(candidate.tag) }
+          } else {
+            tried.push(source)
+            let fallback: ResolvedInstallArtifact | null = null
+            try {
+              fallback = await resolveInstallArtifact({ ...artifactOptions, exclude: tried, signal: abort.signal })
+            } catch (error) {
+              void error
+            }
+            if (fallback?.spec && fallback.version === toVersion) next = { source: fallback.source, spec: fallback.spec }
+          }
+          if (abort.signal.aborted) {
+            result = { ...result, failureCode: 'UPDATE_CANCELLED', message: `更新已取消。已恢复旧版本 ${fromVersion}，旧版本可继续运行。` }
+            break
+          }
+          if (!next || this.disposed) break
+          source = next.source
+          spec = next.spec
+          result = await attempt(spec)
+        }
         if (this.installToken !== token) return
         this.progress = null
         if (result.ok) {

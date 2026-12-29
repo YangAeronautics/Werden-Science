@@ -13,12 +13,14 @@ export const UPDATER_PACKAGE_NAME = '@werden-science/dsh-science'
 export const UPDATER_REPOSITORY_OWNER = 'YangAeronautics'
 export const UPDATER_REPOSITORY_NAME = 'Werden-Science'
 export const UPDATER_SPEC_PREFIX = `github:${UPDATER_REPOSITORY_OWNER}/${UPDATER_REPOSITORY_NAME}#`
+export const UPDATER_ARCHIVE_PREFIX = `https://github.com/${UPDATER_REPOSITORY_OWNER}/${UPDATER_REPOSITORY_NAME}/archive/refs/tags/`
 export const UPDATER_API_BASE = 'https://api.github.com'
 export const UPDATER_RAW_BASE = 'https://raw.githubusercontent.com'
 export const UPDATER_NPM_REGISTRY = 'https://registry.npmjs.org'
 export const UPDATER_OBS_LATEST_URL =
   'https://werden-download.obs.cn-east-3.myhuaweicloud.com/werden-science/installer/latest.json'
 export const UPDATER_OBS_PUBLIC_BASE = 'https://werden-download.obs.cn-east-3.myhuaweicloud.com'
+export const UPDATER_OBS_PLUGIN_PREFIX = `${UPDATER_OBS_PUBLIC_BASE}/werden-science/installer/plugins/`
 export const UPDATER_RELEASE_HTML_PREFIX = `https://github.com/${UPDATER_REPOSITORY_OWNER}/${UPDATER_REPOSITORY_NAME}/releases/`
 export const RELEASE_NOTES_UNAVAILABLE = '更新说明暂时无法获取。'
 export type ReleaseDiscoverySource = 'github' | 'npm' | 'obs'
@@ -77,6 +79,21 @@ export function parseUpdaterSource(rawInput: string | null | undefined): ParsedU
   if (githubSsh) {
     return classifyGitHubSource(githubSsh[1]!, githubSsh[2]!, raw, githubSsh[3])
   }
+  const githubArchive = /^https:\/\/github\.com\/([^/\s#?]+)\/([^/\s#?]+)\/archive\/refs\/tags\/([^/\s#?]+)\.tar\.gz$/i.exec(raw)
+  if (githubArchive) {
+    if (!isOfficialRepository(githubArchive[1]!, githubArchive[2]!)) {
+      return { kind: 'other-repo', raw, tag: null, version: null, spec: null }
+    }
+    const tag = githubArchive[3]!
+    const parsedTag = parseReleaseTag(tag)
+    if (parsedTag) return { kind: 'tag', raw, tag, version: parsedTag.version, spec: githubArchiveSpec(tag) }
+    return { kind: 'legacy-commit', raw, tag: null, version: null, spec: null }
+  }
+  const obsBundle = /^https:\/\/werden-download\.obs\.cn-east-3\.myhuaweicloud\.com\/werden-science\/installer\/plugins\/([^/\s#?]+)\/werden-science-bundle-([^/\s#?]+)\.tgz$/.exec(raw)
+  if (obsBundle && obsBundle[1] === obsBundle[2] && isValidReleaseVersion(obsBundle[1]!)) {
+    const version = obsBundle[1]!
+    return { kind: 'tag', raw, tag: `v${version}`, version, spec: obsBundleSpec(version) }
+  }
   if (isRegistryInstallSpec(raw)) {
     return { kind: 'registry', raw, tag: null, version: registryVersionFromSpec(raw), spec: null }
   }
@@ -115,6 +132,27 @@ function registryVersionFromSpec(raw: string): string | null {
   return semver.valid(version)
 }
 
+/** GitHub tag archive URL. pnpm downloads it over HTTPS without git. Host-constructed from a validated tag. */
+export function githubArchiveSpec(tag: string): string {
+  return `${UPDATER_ARCHIVE_PREFIX}${tag}.tar.gz`
+}
+
+/** Immutable OBS mirror of the prebuilt distribution bundle. Host-constructed from a validated version. */
+export function obsBundleSpec(version: string): string {
+  return `${UPDATER_OBS_PLUGIN_PREFIX}${version}/werden-science-bundle-${version}.tgz`
+}
+
+export type UpdaterTagForm = 'git' | 'archive' | 'obs'
+
+/** Which transport an official tag source was installed through. */
+export function updaterTagForm(rawInput: string | null | undefined): UpdaterTagForm | null {
+  const parsed = parseUpdaterSource(rawInput)
+  if (parsed.kind !== 'tag' || !parsed.spec) return null
+  if (parsed.spec.startsWith(UPDATER_ARCHIVE_PREFIX)) return 'archive'
+  if (parsed.spec.startsWith(UPDATER_OBS_PLUGIN_PREFIX)) return 'obs'
+  return 'git'
+}
+
 /** npm install spec for a discovered release version. Host-constructed; never copied from remote input. */
 export function registryInstallSpec(version: string): string {
   return `${UPDATER_PACKAGE_NAME}@${version}`
@@ -146,9 +184,16 @@ export function updaterSpecsMatch(actual: string | null | undefined, expected: s
 }
 
 /** Reconstruct a repair/reinstall spec from the pre-update source and version. */
-export function repairInstallSpec(oldSource: string | null | undefined, fromVersion: string): string | null {
+export function repairInstallSpec(
+  oldSource: string | null | undefined,
+  fromVersion: string,
+  options: { readonly gitAvailable?: boolean | undefined } = {},
+): string | null {
   const parsed = parseUpdaterSource(oldSource)
-  if (parsed.kind === 'tag' && parsed.spec) return parsed.spec
+  if (parsed.kind === 'tag' && parsed.spec && parsed.tag) {
+    if (options.gitAvailable === false && parsed.spec.startsWith(UPDATER_SPEC_PREFIX)) return githubArchiveSpec(parsed.tag)
+    return parsed.spec
+  }
   if (parsed.kind === 'registry' && isValidReleaseVersion(fromVersion)) return registryInstallSpec(fromVersion)
   if (typeof oldSource === 'string' && oldSource.trim()) return oldSource.trim()
   return null
@@ -156,6 +201,8 @@ export function repairInstallSpec(oldSource: string | null | undefined, fromVers
 
 export function isSafeRecoverySpec(spec: string): boolean {
   if (/^github:YangAeronautics\/Werden-Science#[A-Za-z0-9._-]+$/i.test(spec)) return true
+  const parsed = parseUpdaterSource(spec)
+  if (parsed.kind === 'tag' && parsed.spec === spec) return true
   if (spec === UPDATER_PACKAGE_NAME) return true
   return spec.startsWith(`${UPDATER_PACKAGE_NAME}@`) && isValidReleaseVersion(spec.slice(`${UPDATER_PACKAGE_NAME}@`.length))
 }
@@ -721,6 +768,40 @@ async function discoverObsStableVersion(
   return { version: pluginVersion, publishedAt: parsePublishedAt(raw.publishedAt), installerUrl }
 }
 
+/** Directory that holds latest.json, versions/ and plugins/ on the OBS mirror. */
+function obsInstallerRoot(options: DiscoveryOptions): string {
+  const latestUrl = options.obsLatestUrl ?? UPDATER_OBS_LATEST_URL
+  return latestUrl.slice(0, latestUrl.lastIndexOf('/'))
+}
+
+interface ObsPluginBundle {
+  readonly version: string
+  readonly requiredDshRange: string
+}
+
+/** Read the metadata published next to the OBS plugin bundle. The bundle URL itself is never taken from it. */
+async function fetchObsPluginBundle(
+  version: string,
+  options: DiscoveryOptions,
+  timeoutMs: number,
+): Promise<{ status: 'available'; bundle: ObsPluginBundle } | { status: 'missing' | 'mismatch' }> {
+  const url = `${obsInstallerRoot(options)}/plugins/${encodeURIComponent(version)}/plugin-bundle.json`
+  let raw: unknown
+  try {
+    raw = await requestHttpsJson(url, options.fetchImpl, timeoutMs, options.signal, 'application/json')
+  } catch (error) {
+    if (error instanceof UpdaterDiscoveryError && error.code === 'UPDATE_CHECK_CANCELLED') throw error
+    return { status: 'missing' }
+  }
+  if (!isPlainRecord(raw) || raw.name !== UPDATER_PACKAGE_NAME || typeof raw.version !== 'string') return { status: 'missing' }
+  if (raw.version !== version) return { status: 'mismatch' }
+  if (raw.file !== `werden-science-bundle-${version}.tgz`) return { status: 'missing' }
+  if (typeof raw.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(raw.sha256)) return { status: 'missing' }
+  const range = typeof raw.dsh === 'string' ? raw.dsh.trim() : ''
+  if (!range || semver.validRange(range, { includePrerelease: true }) === null) return { status: 'missing' }
+  return { status: 'available', bundle: { version, requiredDshRange: range } }
+}
+
 async function resolveRequiredDshRange(
   version: string,
   tag: string,
@@ -728,18 +809,22 @@ async function resolveRequiredDshRange(
   rawBase: string,
   timeoutMs: number,
 ): Promise<string> {
+  let githubFailure: UpdaterDiscoveryError | null = null
   try {
     const manifest = await fetchTargetManifest(tag, version, rawBase, options.fetchImpl, timeoutMs, options.signal)
     return manifest.requiredDshRange
   } catch (error) {
     if (
       error instanceof UpdaterDiscoveryError &&
-      (error.code === 'UPDATE_CHECK_CANCELLED' ||
-        error.code === 'TARGET_MANIFEST_INVALID' ||
-        error.code === 'GITHUB_HTTP_ERROR' ||
-        error.code === 'GITHUB_RATE_LIMITED')
+      (error.code === 'UPDATE_CHECK_CANCELLED' || error.code === 'TARGET_MANIFEST_INVALID')
     ) {
       throw error
+    }
+    if (
+      error instanceof UpdaterDiscoveryError &&
+      (error.code === 'GITHUB_HTTP_ERROR' || error.code === 'GITHUB_RATE_LIMITED')
+    ) {
+      githubFailure = error
     }
   }
   try {
@@ -750,6 +835,9 @@ async function resolveRequiredDshRange(
       throw error
     }
   }
+  const obs = await fetchObsPluginBundle(version, options, timeoutMs)
+  if (obs.status === 'available') return obs.bundle.requiredDshRange
+  if (githubFailure) throw githubFailure
   throw new UpdaterDiscoveryError('TARGET_MANIFEST_UNAVAILABLE', '无法读取目标版本的兼容信息，请稍后重试。')
 }
 
@@ -822,33 +910,52 @@ export async function discoverLatestStableRelease(options: DiscoveryOptions): Pr
     failures.push(error instanceof Error ? error.message : 'GitHub 不可用')
   }
 
+  let npm: Awaited<ReturnType<typeof discoverNpmStableVersion>> | null = null
   try {
-    const npm = await discoverNpmStableVersion(options, timeoutMs)
+    npm = await discoverNpmStableVersion(options, timeoutMs)
     contacted = true
-    const github = await fetchGitHubReleaseByTag(`v${npm.version}`, apiBase, options.fetchImpl, timeoutMs, options.signal)
-    const copy = withGitHubNotes(npm.version, `Werden Science v${npm.version}`, github, npm.publishedAt)
-    return {
-      version: npm.version,
-      ...copy,
-      discoverySource: 'npm',
-      requiredDshRange: npm.requiredDshRange,
-    }
   } catch (error) {
     if (error instanceof UpdaterDiscoveryError && error.code === 'UPDATE_CHECK_CANCELLED') throw error
     if (!isNoStableAtSource(error)) hardFailure = true
     failures.push(error instanceof Error ? error.message : 'npm 不可用')
   }
 
+  let newerObs: Awaited<ReturnType<typeof discoverObsStableVersion>> | null = null
+  if (npm) {
+    // A lagging npm latest must not hide a newer Stable mirrored on OBS.
+    try {
+      const obs = await discoverObsStableVersion(options, timeoutMs)
+      if (compareReleaseVersions(obs.version, npm.version) > 0) newerObs = obs
+    } catch (error) {
+      if (error instanceof UpdaterDiscoveryError && error.code === 'UPDATE_CHECK_CANCELLED') throw error
+    }
+    if (!newerObs) {
+      const github = await fetchGitHubReleaseByTag(`v${npm.version}`, apiBase, options.fetchImpl, timeoutMs, options.signal)
+      const copy = withGitHubNotes(npm.version, `Werden Science v${npm.version}`, github, npm.publishedAt)
+      return {
+        version: npm.version,
+        ...copy,
+        discoverySource: 'npm',
+        requiredDshRange: npm.requiredDshRange,
+      }
+    }
+  }
+
   try {
-    const obs = await discoverObsStableVersion(options, timeoutMs)
+    const obs = newerObs ?? (await discoverObsStableVersion(options, timeoutMs))
     contacted = true
     const github = await fetchGitHubReleaseByTag(`v${obs.version}`, apiBase, options.fetchImpl, timeoutMs, options.signal)
     const copy = withGitHubNotes(obs.version, `Werden Science v${obs.version}`, github, obs.publishedAt)
     let requiredDshRange: string | null = null
-    try {
-      requiredDshRange = await resolveRequiredDshRange(obs.version, copy.tag, options, rawBase, timeoutMs)
-    } catch (error) {
-      if (error instanceof UpdaterDiscoveryError && error.code === 'UPDATE_CHECK_CANCELLED') throw error
+    const bundle = await fetchObsPluginBundle(obs.version, options, timeoutMs)
+    if (bundle.status === 'available') {
+      requiredDshRange = bundle.bundle.requiredDshRange
+    } else {
+      try {
+        requiredDshRange = await resolveRequiredDshRange(obs.version, copy.tag, options, rawBase, timeoutMs)
+      } catch (error) {
+        if (error instanceof UpdaterDiscoveryError && error.code === 'UPDATE_CHECK_CANCELLED') throw error
+      }
     }
     return {
       version: obs.version,
@@ -874,8 +981,9 @@ function isNoStableAtSource(error: unknown): boolean {
   return false
 }
 
-function downloadOrder(sourceKind: UpdaterSourceKind): ReleaseDownloadSource[] {
+function downloadOrder(sourceKind: UpdaterSourceKind, tagForm: UpdaterTagForm | null): ReleaseDownloadSource[] {
   if (sourceKind === 'registry') return ['npm', 'github', 'obs']
+  if (tagForm === 'obs') return ['obs', 'github', 'npm']
   return ['github', 'npm', 'obs']
 }
 
@@ -893,6 +1001,14 @@ async function probeGitHubArtifact(
     const parsed = parseRelease(raw)
     if (!parsed) return 'missing'
     return parsed.version === version ? 'available' : 'mismatch'
+  } catch (error) {
+    if (error instanceof UpdaterDiscoveryError && error.code === 'UPDATE_CHECK_CANCELLED') throw error
+  }
+  // The REST API is rate limited separately from the tag contents the install actually downloads.
+  const rawBase = (options.rawBaseUrl ?? UPDATER_RAW_BASE).replace(/\/$/, '')
+  try {
+    await fetchTargetManifest(tag, version, rawBase, options.fetchImpl, timeoutMs, options.signal)
+    return 'available'
   } catch (error) {
     if (error instanceof UpdaterDiscoveryError && error.code === 'UPDATE_CHECK_CANCELLED') throw error
     return 'missing'
@@ -964,16 +1080,24 @@ export async function resolveInstallArtifact(options: DiscoveryOptions & {
   readonly version: string
   readonly tag: string
   readonly sourceKind: UpdaterSourceKind
+  readonly currentSource?: string | null | undefined
+  readonly gitAvailable?: boolean | undefined
+  readonly exclude?: readonly ReleaseDownloadSource[] | undefined
 }): Promise<ResolvedInstallArtifact> {
   const timeoutMs = options.timeoutMs ?? 8000
   const mismatches: string[] = []
   let obsInstallerUrl: string | null = null
-  for (const source of downloadOrder(options.sourceKind)) {
+  let installerOnly: ResolvedInstallArtifact | null = null
+  const tagForm = updaterTagForm(options.currentSource)
+  const useArchive = options.gitAvailable === false || tagForm === 'archive' || tagForm === 'obs'
+  for (const source of downloadOrder(options.sourceKind, tagForm)) {
+    if (options.exclude?.includes(source)) continue
     switch (source) {
       case 'github': {
         const status = await probeGitHubArtifact(options.version, options.tag, options, timeoutMs)
         if (status === 'available') {
-          return { source, version: options.version, spec: `${UPDATER_SPEC_PREFIX}${options.tag}`, installerUrl: null }
+          const spec = useArchive ? githubArchiveSpec(options.tag) : `${UPDATER_SPEC_PREFIX}${options.tag}`
+          return { source, version: options.version, spec, installerUrl: null }
         }
         if (status === 'mismatch') mismatches.push('GitHub')
         break
@@ -987,10 +1111,19 @@ export async function resolveInstallArtifact(options: DiscoveryOptions & {
         break
       }
       case 'obs': {
+        const bundle = await fetchObsPluginBundle(options.version, options, timeoutMs)
+        if (bundle.status === 'available') {
+          return { source, version: options.version, spec: obsBundleSpec(options.version), installerUrl: null }
+        }
+        if (bundle.status === 'mismatch') {
+          mismatches.push('OBS')
+          break
+        }
         const probed = await probeObsArtifact(options.version, options, timeoutMs)
         obsInstallerUrl = probed.installerUrl
         if (probed.status === 'available') {
-          return { source, version: options.version, spec: null, installerUrl: probed.installerUrl }
+          installerOnly = { source, version: options.version, spec: null, installerUrl: probed.installerUrl }
+          break
         }
         if (probed.status === 'mismatch') mismatches.push('OBS')
         break
@@ -1001,6 +1134,7 @@ export async function resolveInstallArtifact(options: DiscoveryOptions & {
       }
     }
   }
+  if (installerOnly) return installerOnly
   if (mismatches.length > 0) {
     throw new UpdaterDiscoveryError(
       'RELEASE_VERSION_MISMATCH',

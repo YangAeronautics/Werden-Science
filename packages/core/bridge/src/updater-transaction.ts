@@ -195,6 +195,7 @@ export interface UpdaterTransactionOptions {
   readonly repairTimeoutMs?: number | undefined
   readonly now?: (() => number) | undefined
   readonly managerPnpm?: string | undefined
+  readonly gitAvailable?: boolean | undefined
 }
 
 export interface UpdaterTransactionRequest {
@@ -547,9 +548,9 @@ function pnpmBaseOptions(profile: UpdaterProfileInfo, managerPnpm: string | unde
   }
 }
 
-function safeRecoveryCommand(profile: UpdaterProfileInfo, oldSpec: string | null, fromVersion: string): string | null {
+function safeRecoveryCommand(profile: UpdaterProfileInfo, oldSpec: string | null, fromVersion: string, gitAvailable: boolean | undefined): string | null {
   if (!oldSpec) return null
-  const recoverySpec = repairInstallSpec(oldSpec, fromVersion)
+  const recoverySpec = repairInstallSpec(oldSpec, fromVersion, { gitAvailable })
   if (!recoverySpec || !isSafeRecoverySpec(recoverySpec)) return null
   return `dsh plugin --profile ${profile.name} add ${recoverySpec}`
 }
@@ -591,7 +592,7 @@ async function repairOldVersion(
       return { repaired: false, repairFailed: false, errorCode: null }
     }
   }
-  const repairSpec = repairInstallSpec(oldSpec, snapshot.fromVersion)
+  const repairSpec = repairInstallSpec(oldSpec, snapshot.fromVersion, { gitAvailable: options.gitAvailable })
   if (!repairSpec) return { repaired: false, repairFailed: true, errorCode: 'UPDATE_OLD_SPEC_UNAVAILABLE' }
   const installedDir = safeJoinUnder(options.profile.dir, `node_modules/${snapshot.packageName}`)
   if (!(await removeDirectoryWithRetry(installedDir))) {
@@ -828,7 +829,7 @@ export async function runUpdaterTransaction(
           void error
         })
         finalJournal = failedJournal
-        const recoveryCommand = safeRecoveryCommand(options.profile, snapshot.oldSpec, snapshot.fromVersion)
+        const recoveryCommand = safeRecoveryCommand(options.profile, snapshot.oldSpec, snapshot.fromVersion, options.gitAvailable)
         progress('failed', failedJournal.error?.message ?? '更新失败。')
         result = {
           ...base,
@@ -883,6 +884,7 @@ export interface UpdaterRecoveryOptions {
   readonly lockWaitMs?: number | undefined
   readonly repairTimeoutMs?: number | undefined
   readonly now?: (() => number) | undefined
+  readonly gitAvailable?: boolean | undefined
 }
 
 export interface UpdaterRecoveryResult {
@@ -965,6 +967,7 @@ export async function recoverPendingUpdaterTransaction(options: UpdaterRecoveryO
     lockWaitMs: options.lockWaitMs,
     repairTimeoutMs: options.repairTimeoutMs,
     now: options.now,
+    gitAvailable: options.gitAvailable,
   }
   const outcome: { value: RepairOutcome | null } = { value: null }
   try {
