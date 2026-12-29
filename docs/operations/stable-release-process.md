@@ -1,7 +1,7 @@
 # Stable 发布流程（检查点）
 
 > 配套技能：[werden-stable-release](../agents/skills/werden-stable-release/SKILL.md)。
-> 本文记录 0.3.0 试跑后应保留的流程与证据。**0.3.0 尚未发布。** 不削弱 [acceptance-standards.md](../agents/acceptance-standards.md) 与 [release-runbook.md](release-runbook.md)。
+> 本文记录 Stable 发布的流程、工具和历次复盘。不削弱 [acceptance-standards.md](../agents/acceptance-standards.md) 与 [release-runbook.md](release-runbook.md)。
 
 ## 1. Next 与 Stable
 
@@ -10,8 +10,6 @@
 | Next | 只测右上角更新提示 |
 | Stable | Web CLI、Web 提示词、Desktop CLI、Desktop 提示词、Windows 安装包新装，以及 Web 与 Desktop 从旧版做应用内更新 |
 
-开工必须对齐当前 Stable 发布线。落后的 `main` 不能当工具箱：它仍可能调用已移除的 `ctx.connection.authenticatedUrl`，也没有 `installer/`。
-
 ## 2. 不能削弱的验收
 
 1. Web 启动真实浏览器并操作 Web UI。
@@ -19,68 +17,86 @@
 3. 兼容从最新官方 DSH 向下；只有真实 Web 与 Desktop 都 PASS 才扩大已验证范围。
 4. `0.4.0-alpha.3` 在官方 Desktop 安装包出现且无豁免双端验收通过前保持排除。豁免不是兼容路径。
 5. 安装包 QA 在干净标准账户完成，然后才上传 OBS。
-6. 公开文案先与用户打磨。
-7. npm 与 GitHub 安装的用户都必须能在 Web 与 Desktop 一键更新。
+6. 公开文案先与用户打磨，除非用户明确授权自行完善。
+7. 每条安装路径都留下可应用内更新的来源，Web 与 Desktop 都能经铃铛一键更新。
 
 脚本冒烟（`--backend-only --scripted-model`）只证明后端科研路径。登录 URL 走 H84 `webserver/entry-url`。
 
-## 3. 相对 0.3.0 试跑删掉的重复劳动
+## 3. 安装来源
 
-这些步骤本轮证明可以去掉，验收门仍在：
+公开安装统一使用 `https://github.com/YangAeronautics/Werden-Science/archive/refs/tags/v<ver>.tar.gz`。它不需要 git，CLI、插件页和 `plugin_manager` 都接受。
 
-- 文档-only 提交后重打 pack/D、重跑已通过宿主矩阵。
-- 已验证范围文案变化后重做整条科研路径；改为只重测关于/更新页。
-- 候选运行时未变时重做已 PASS 宿主。
-- QA 前不做 payload 预检，靠多轮安装发现缺 cache、错误 metadata 文件名、缺 `--cache-dir`、reparse 删 profile、卸载 `--offline`、`file:` 悬空。
-- 脚本冒烟调用 `ctx.connection.authenticatedUrl`。
-- 从落后 `main` 复用旧冒烟。
-- 把 Temp/Public 一次性脚本和读口令启动器带进下一轮。
+- 替换已有安装时用 `@werden-science/dsh-science@<归档地址>`。裸地址会让 pnpm 先探测旧来源，旧来源不可达时替换失败。
+- 不要用 `file:`、本地 `.tgz` 或 Release 附件里的单个包作为用户安装来源。
+- 更新发现顺序是 GitHub → npm → OBS；下载优先当前来源，失败后换同一版本的其他来源。
+- 铃铛里的更新说明只来自 GitHub Release 正文。
 
 ## 4. 工具
 
 | 工具 | 作用 |
 | --- | --- |
 | `scripts/gate-preflight.mjs` | Node、`node_modules`、锁步，外加 pnpm PATH 与 `TZ=UTC` |
-| `scripts/release-pack-d.mjs` | pack/D；docs-only 且回执仍有效则跳过重打 |
+| `scripts/release-version.mjs` / `scripts/release-changelog.mjs` | 锁步升版本、生成 CHANGELOG |
+| `scripts/release-pack-d.mjs` | pack、审计分发提交 D、生成并校验预发布归档；pack 输入未变则跳过 |
+| `scripts/plugin-bundle-archive.mjs` | 校验版本归档与 release manifest 一致，输出 `plugin-bundle.json` |
 | `scripts/host-web-auth.mjs` | H84 登录 URL |
 | `scripts/smoke-science-host.mjs` | 脚本冒烟，不替代真机 |
 | `scripts/web-acceptance.mjs` | 真实浏览器验收；`--mode about` 只重测关于/更新 |
-| `scripts/desktop-acceptance.mjs` | 真实 Desktop CDP 验收：首启 overlay、关于/更新、退出工作台；`--clean-exit` 只结束隔离实例 |
-| `scripts/installer-build.mjs` | 参数化 seed → payload → makensis → SHA256 → payload 预检 |
-| `scripts/installer-payload-preflight.mjs` | **QA 前最高优先级**：检查 payload 与安装/卸载参数 |
+| `scripts/desktop-acceptance.mjs` | 真实 Desktop CDP 验收；`--clean-exit` 只结束隔离实例 |
+| `scripts/install-instructions.mjs` | 生成四条安装路径的命令和提示词 |
+| `scripts/update-acceptance.mjs` | 经铃铛一键更新，按 updater journal 判定完成；`--mode verify` 在重启后确认版本 |
+| `scripts/release-artifacts.mjs` | 校验 pack 目录和 GitHub Release 附件 |
+| `scripts/installer-build.mjs` | payload → makensis → SHA256 → payload 预检 |
+| `scripts/installer-payload-preflight.mjs` | QA 前检查单个插件包、payload 哈希和安装/卸载脚本 |
 | `scripts/qa-preflight.mjs` | 标准账户、非管理员、Desktop 已退出、exe 哈希 |
-| `scripts/qa-installer-receipt.mjs` | 收集安装/卸载回执：`offline_*`、`science_spec`、`science_file_exists`、`desktop_running`、profile |
+| `scripts/qa-installer-receipt.mjs` | 安装/卸载回执：归档来源、版本、默认 store、残留 |
+| `scripts/obs-presign.mjs` | 解开密封的 OBS PUT |
 | `scripts/stable-release-receipt.mjs` | 写回执；掉线后 `resume` |
-
-安装包源码仍在 PR #71，直到合入发布线。构建时把 `--installer-root` 指到该线，不要把 Temp 构建脚本原样入库。
-
-保留、不要改口径的现有工具：`release-preflight` / pack / D 脚本、安装包 `New-InstallerPayload.ps1`、`Seed-OfflinePnpmMetadata.mjs`、安装/卸载/Pester。
 
 不得保留：任何读取或写出口令的脚本、`*.secret`、把 QA 口令写进仓库或技能正文。
 
-## 5. 并行
+## 5. 发布前模拟新版本
 
-完整 gate 与 pack 串行。Web 矩阵、Desktop 矩阵、安装包 QA 在不共享同一桌面会话、同一 QA 账户、同一宿主端口时可以并行。同一台 Windows 桌面上，真实 Desktop 与安装包 QA 仍串行。
+发布前要在隔离环境里验证安装和更新，可以把新版本模拟出来。这些做法只用于测试，发布后必须用公开地址复测。
 
-## 6. 0.3.0 检查点（未发布）
+- **下载**：给测试 profile 的 `pnpm-workspace.yaml` 配置本地 `httpsProxy` 和 `cafile`，只对 `v<ver>` 或 D 的提交号返回预发布归档，其余请求转发。
+- **发现**：在宿主进程里包装 `fetch`，为 `releases/latest`、`releases/tags/v<ver>` 和 `raw.githubusercontent.com/.../v<ver>/package.json` 返回候选数据。Desktop 宿主不读取 `NODE_OPTIONS`，可在测试 profile 的 `cordis.patch.yml` 里用 `!!js` 表达式在插件加载前装入包装。
+- **git 来源**：旧版用 `github:...#v<ver>` 更新时，用 `GIT_CONFIG_GLOBAL` 指向带 `url.<本地裸仓库>.insteadOf` 的配置，裸仓库里放上一版和新版 tag。
+- **提示词**：Desktop 提示词可把 `DEEPSEEK_BASE_URL` 指向本地 Anthropic 兼容模拟服务，由它调用 `plugin_manager`。模拟服务要忽略没有工具列表的标题生成请求。
 
-核对时发布线 head `8dac7a7d`（PR #70），安装包线 head `5f01858a`（PR #71）。
+## 6. 发布与 OBS
 
-| 项 | 状态 |
-| --- | --- |
-| 已验证宿主 `0.3.0-rc.1`–`rc.5`、`0.4.0-alpha.1`、`0.4.0-alpha.2`、`0.4.0-rc.1` | 候选验收记录为 PASS；候选未发布 |
-| Windows 安装包 QA（干净标准账户安装、真实 Desktop 工作台、卸载） | 候选记录为 PASS；OBS 未上传 |
-| `0.4.0-alpha.3` | 声明与已验证范围外 |
-| npm forum / plugin-market 首次发布 | `EXTERNAL_REQUIRED`（推迟） |
-| 公开文案 | 草稿，`NOT_RUN` |
-| 公开 v0.2.0 → 0.3.0 一键更新 | 发布前 `NOT_RUN` |
-| OBS / tag / Release / npm 真发 | `NOT_RUN` |
-| T15 全程断网 | `NOT_RUN` |
-| Web / Desktop 提示词安装 | `NOT_RUN` |
+GitHub Release 顺序：annotated tag `v<ver>` → D、草稿、上传 26 个 `.tgz` 与 `release-manifest.json`、`SHA256SUMS`、校验、以非 Latest 发布、确认不可变、设为 Latest。`refs/tags/v*` 受规则保护，不能修改或删除。
 
-本轮从 00:41 开工到 06:53 安装包 QA 日志 PASS 约 **6 小时 12 分**。拖慢主因是安装包缺陷连打、完整矩阵串行重跑、冒烟走了已移除 API、环境掉线。按本技能做首轮并行时，机器验收**估计**约 2–2.5 小时。该数字是根据本轮延误做的估计，不是实测。
+OBS 上传由 `windows-installer-publish.yml` 完成，环境 `windows-installer` 只允许 `main`：
 
-## 7. 回执与续跑
+1. 本地生成 RSA 密钥对，把公钥 PEM 做 base64。
+2. `stage-upload`：填 `version` 和 `upload_pubkey_b64`，下载 `sealed-installer-put-<ver>`。
+3. `node scripts/obs-presign.mjs open --sealed sealed-put.json --private-key <key.pem> --file <exe> --curl-config put.cfg`，然后 `curl -K put.cfg`。
+4. `publish`：填 `version`、`sha256`、`bytes`、`dsh_version`、`plugin_version`、`source`，先 `dry_run=true` 再 `dry_run=false`。
+5. 匿名读回 `werden-science/installer/latest.json` 和 `plugins/<ver>/plugin-bundle.json`。缺失对象匿名访问返回 403。
+
+## 7. 并行
+
+完整 gate 与 pack 串行。Web 与 Desktop 在隔离 `DSH_HOME` 和不同端口上可并行。同一台 Windows 桌面上，真实 Desktop 与安装包 QA 串行。
+
+## 8. 复盘
+
+### 0.3.0
+
+- GitHub Release `v0.3.0` 已发布，公开 `v0.2.0` → `0.3.0` 的 Web 与 Desktop 应用内更新通过。
+- 从开工到安装包 QA 通过约 6 小时 12 分。主要延误来自安装包缺陷反复出现、完整矩阵串行重跑、冒烟调用已移除的宿主 API 和环境掉线。
+- 发布后发现：没有 git 的电脑、插件页安装和旧安装包无法应用内更新。
+
+### 0.3.1
+
+- 修复了所有渠道的应用内更新。安装包改为安装自包含的版本归档并记录归档地址，旧的私有 pnpm store 和 `file:` 来源被移除，早期安装包留下的 profile 会自动迁移。
+- 候选准备、gate、pack/D、四条安装路径、双端更新和安装包 QA 在约 35 分钟内完成。
+- 更新验收脚本曾在工作台卸载时提前结束，导致更新被中断。现在按 updater journal 判定完成。
+- Desktop 宿主不读取 `NODE_OPTIONS`，模拟发现改由 profile patch 装入。
+- 发布权限不足会让流程停在发布前。开工时先确认权限。
+
+## 9. 回执与续跑
 
 每步结束立刻写：
 

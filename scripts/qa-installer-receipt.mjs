@@ -26,7 +26,7 @@ export function listDesktopProcesses({ spawn = spawnSync, platform = process.pla
   const result = spawn('powershell.exe', [
     '-NoProfile',
     '-Command',
-    "Get-Process -Name 'DeepSeek Harness' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id",
+    "Get-Process -Name 'DeepSeek Harness' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($env:USERPROFILE + '\\', [StringComparison]::OrdinalIgnoreCase) } | Select-Object -ExpandProperty Id",
   ], { encoding: 'utf8' })
   if (result.error || result.status !== 0) {
     const detail = result.error?.message || String(result.stderr || result.stdout || `exit ${result.status}`).trim()
@@ -36,26 +36,6 @@ export function listDesktopProcesses({ spawn = spawnSync, platform = process.pla
     .split(/\r?\n/)
     .map(line => line.trim())
     .filter(Boolean)
-}
-
-export function resolveFileSpec(spec) {
-  if (typeof spec !== 'string' || !spec.startsWith('file:')) return null
-  let raw = spec.slice('file:'.length)
-  if (raw.startsWith('///')) raw = raw.slice(3)
-  else if (raw.startsWith('//')) raw = raw.slice(2)
-  try {
-    raw = decodeURIComponent(raw)
-  } catch {
-    // Keep the original file: path when it is not URI-encoded.
-  }
-  if (/^\/[A-Za-z]:[\\/]/.test(raw)) raw = raw.slice(1)
-  return resolve(raw)
-}
-
-function samePath(left, right) {
-  if (!left || !right) return false
-  const normalize = value => resolve(value).replaceAll('\\', '/').toLowerCase()
-  return normalize(left) === normalize(right)
 }
 
 export function copyInstallerLogs(localAppData, receiptDir) {
@@ -72,35 +52,47 @@ export function copyInstallerLogs(localAppData, receiptDir) {
   return copied
 }
 
-function readScienceSpec(userProfile, pluginTgz) {
-  const profilePath = join(userProfile, '.dsh', 'profiles', 'desktop', 'package.json')
+const SCIENCE = '@werden-science/dsh-science'
+
+export function expectedArchiveSpec(version) {
+  return `https://github.com/YangAeronautics/Werden-Science/archive/refs/tags/v${version}.tar.gz`
+}
+
+function readJson(path) {
+  return JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''))
+}
+
+function readScienceProfile(userProfile) {
+  const profileDir = join(userProfile, '.dsh', 'profiles', 'desktop')
+  const profilePath = join(profileDir, 'package.json')
   if (!existsSync(profilePath)) {
-    return {
-      qaProfileExists: false,
-      scienceSpec: null,
-      scienceFileExists: null,
-      scienceFilePointsAtPayload: null,
-      scienceFileMatchesOfflinePlugin: null,
-    }
+    return { qaProfileExists: false, scienceSpec: null, scienceVersion: null, lockfile: '', storeDir: null, legacyBackup: false }
   }
-  const pkg = JSON.parse(readFileSync(profilePath, 'utf8'))
-  const spec = pkg?.dependencies?.['@werden-science/dsh-science'] ?? null
-  let scienceFileExists = null
-  let scienceFilePointsAtPayload = null
-  let scienceFileMatchesOfflinePlugin = null
-  const filePath = resolveFileSpec(spec)
-  if (filePath) {
-    scienceFileExists = existsSync(filePath)
-    scienceFilePointsAtPayload = /[/\\]payload[/\\]/.test(filePath)
-    scienceFileMatchesOfflinePlugin = samePath(filePath, pluginTgz)
-  }
+  const pkg = readJson(profilePath)
+  const installed = join(profileDir, 'node_modules', '@werden-science', 'dsh-science', 'package.json')
+  const lock = join(profileDir, 'pnpm-lock.yaml')
+  const modules = join(profileDir, 'node_modules', '.modules.yaml')
+  const store = existsSync(modules)
+    ? /"?storeDir"?\s*:\s*"?([^"\r\n]+)"?/.exec(readFileSync(modules, 'utf8'))
+    : null
   return {
     qaProfileExists: true,
-    scienceSpec: spec,
-    scienceFileExists,
-    scienceFilePointsAtPayload,
-    scienceFileMatchesOfflinePlugin,
+    scienceSpec: pkg?.dependencies?.[SCIENCE] ?? null,
+    scienceVersion: existsSync(installed) ? readJson(installed).version ?? null : null,
+    lockfile: existsSync(lock) ? readFileSync(lock, 'utf8') : '',
+    storeDir: store ? store[1].replaceAll('\\\\', '\\').trim() : null,
+    legacyBackup: readdirSync(profileDir).some(name => name.startsWith('.werden-legacy-')),
   }
+}
+
+function isUnder(path, root) {
+  if (!path) return false
+  const normalize = value => resolve(value).replaceAll('\\', '/').toLowerCase()
+  return normalize(path) === normalize(root) || normalize(path).startsWith(`${normalize(root)}/`)
+}
+
+function hasEntries(dir) {
+  return existsSync(dir) && readdirSync(dir).length > 0
 }
 
 export function collectInstallReceipt({
@@ -112,25 +104,25 @@ export function collectInstallReceipt({
   desktopPids = [],
   receiptDir,
 } = {}) {
-  const offline = join(localAppData, 'WerdenScience', 'Installer', 'offline')
-  const pluginTgz = join(offline, 'plugins', `werden-science-dsh-science-${pluginVersion}.tgz`)
-  const profile = readScienceSpec(userProfile, pluginTgz)
+  const installerRoot = join(localAppData, 'WerdenScience', 'Installer')
+  const profile = readScienceProfile(userProfile)
+  const expectedSpec = expectedArchiveSpec(pluginVersion)
   const exeSha256 = exe && existsSync(exe) ? sha256File(exe) : null
   const receipt = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     kind: 'werden-qa-install-receipt',
     pluginVersion,
     exeSha256,
     expectedSha256: expectedSha256 ?? null,
-    offlineStore: existsSync(join(offline, 'pnpm-store')),
-    offlineCache: existsSync(join(offline, 'pnpm-cache')),
-    offlinePlugin: existsSync(pluginTgz),
     qaProfileExists: profile.qaProfileExists,
     scienceSpec: profile.scienceSpec,
-    scienceFileExists: profile.scienceFileExists,
-    scienceFilePointsAtPayload: profile.scienceFilePointsAtPayload,
-    scienceFileMatchesOfflinePlugin: profile.scienceFileMatchesOfflinePlugin,
-    payloadLeftover: existsSync(join(localAppData, 'WerdenScience', 'Installer', 'payload')),
+    expectedSpec,
+    scienceVersion: profile.scienceVersion,
+    lockfileUsesArchive: profile.lockfile.includes(expectedSpec),
+    privateStore: isUnder(profile.storeDir, installerRoot),
+    offlineExists: existsSync(join(installerRoot, 'offline')),
+    legacyBackup: profile.legacyBackup,
+    payloadLeftover: hasEntries(join(installerRoot, 'payload')),
     desktopRunning: desktopPids.length > 0,
     copiedLogs: receiptDir ? copyInstallerLogs(localAppData, receiptDir) : [],
   }
@@ -139,13 +131,14 @@ export function collectInstallReceipt({
   )
   receipt.pass = Boolean(
     exeBound &&
-    receipt.offlineStore &&
-    receipt.offlineCache &&
-    receipt.offlinePlugin &&
     receipt.qaProfileExists &&
-    receipt.scienceFileExists === true &&
-    receipt.scienceFilePointsAtPayload !== true &&
-    receipt.scienceFileMatchesOfflinePlugin === true,
+    receipt.scienceSpec === expectedSpec &&
+    receipt.scienceVersion === pluginVersion &&
+    receipt.lockfileUsesArchive &&
+    !receipt.privateStore &&
+    !receipt.offlineExists &&
+    !receipt.legacyBackup &&
+    !receipt.payloadLeftover,
   )
   return receipt
 }
@@ -156,14 +149,15 @@ export function collectUninstallReceipt({
   desktopPids = [],
   receiptDir,
 } = {}) {
-  const profile = readScienceSpec(userProfile, '')
+  const profile = readScienceProfile(userProfile)
   const receipt = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     kind: 'werden-qa-uninstall-receipt',
     installDirExists: existsSync(join(localAppData, 'Programs', 'Werden Science Installer')),
     offlineExists: existsSync(join(localAppData, 'WerdenScience', 'Installer', 'offline')),
     qaProfileExists: profile.qaProfileExists,
-    scienceStillInProfile: typeof profile.scienceSpec === 'string' && profile.scienceSpec.length > 0,
+    scienceStillInProfile: (typeof profile.scienceSpec === 'string' && profile.scienceSpec.length > 0) || profile.scienceVersion !== null,
+    legacyBackup: profile.legacyBackup,
     desktopStillInstalled: existsSync(join(localAppData, 'Programs', 'DeepSeek Harness', 'DeepSeek Harness.exe')),
     desktopRunning: desktopPids.length > 0,
     copiedLogs: receiptDir ? copyInstallerLogs(localAppData, receiptDir) : [],
@@ -172,6 +166,7 @@ export function collectUninstallReceipt({
     !receipt.installDirExists &&
     !receipt.offlineExists &&
     !receipt.scienceStillInProfile &&
+    !receipt.legacyBackup &&
     receipt.desktopStillInstalled,
   )
   return receipt

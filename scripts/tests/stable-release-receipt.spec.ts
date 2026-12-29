@@ -39,6 +39,8 @@ describe('stable release receipts', () => {
   it('keeps the default Stable step list complete', () => {
     expect(DEFAULT_STABLE_STEPS).toContain('installer-payload-preflight')
     expect(DEFAULT_STABLE_STEPS).toContain('post-publish-update-retest')
+    expect(DEFAULT_STABLE_STEPS.indexOf('publish')).toBeLessThan(DEFAULT_STABLE_STEPS.indexOf('installer-build'))
+    expect(DEFAULT_STABLE_STEPS.indexOf('installer-qa')).toBeLessThan(DEFAULT_STABLE_STEPS.indexOf('obs-upload'))
   })
 
   it('accepts the pnpm-forwarded -- separator', () => {

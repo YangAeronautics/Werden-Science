@@ -17,19 +17,24 @@ export const RELEASE_STATUSES = ['PASS', 'FAIL', 'NOT_RUN', 'EXTERNAL_REQUIRED']
 
 export const DEFAULT_STABLE_STEPS = [
   'env-preflight',
+  'publish-access',
   'version-bump',
   'gate',
   'pack-d',
   'scripted-smoke',
   'web-matrix',
   'desktop-matrix',
+  'install-paths',
+  'old-version-update-check',
+  'public-copy-polish',
+  'merge',
+  'publish',
+  'post-publish-install-retest',
+  'post-publish-update-retest',
   'installer-build',
   'installer-payload-preflight',
   'installer-qa',
-  'old-version-update-check',
-  'public-copy-polish',
-  'publish',
-  'post-publish-update-retest',
+  'obs-upload',
   'retrospective',
 ]
 

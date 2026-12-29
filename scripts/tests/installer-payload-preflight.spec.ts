@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   inspectInstallerSources,
@@ -10,6 +11,8 @@ import {
   runInstallerPayloadPreflight,
 } from '../installer-payload-preflight.mjs'
 
+const REPO = resolve(import.meta.dirname, '../..')
+const BUNDLE = 'werden-science-bundle-0.3.1.tgz'
 const tempDirs: string[] = []
 
 function makeDir(prefix: string): string {
@@ -23,42 +26,33 @@ function writeFile(path: string, content = 'x'): void {
   writeFileSync(path, content, 'utf8')
 }
 
+function sha(path: string): string {
+  return createHash('sha256').update(readFileSync(path)).digest('hex')
+}
+
 function makePayload(): string {
   const root = makeDir('werden-payload-preflight-')
-  writeFile(join(root, 'pnpm-store/v11/index'), 'store')
-  writeFile(
-    join(root, 'pnpm-cache/v12/metadata/https%3A+registry.npmjs.org/@deepseek-ai/schemastery.jsonl'),
-    'schemastery',
-  )
-  writeFile(
-    join(root, 'pnpm-cache/v12/metadata/https%3A+registry.npmjs.org/@werden-science/dsh-science.jsonl'),
-    'science',
-  )
-  writeFile(
-    join(root, 'plugins/release-manifest.json'),
-    JSON.stringify({
-      version: '0.3.0',
-      packages: [{ name: '@werden-science/dsh-science', tarball: 'werden-science-dsh-science-0.3.0.tgz' }],
-    }),
-  )
-  writeFile(join(root, 'plugins/werden-science-dsh-science-0.3.0.tgz'), 'tgz')
-  writeFile(join(root, 'scripts/Clear-WerdenPayloadLinks.ps1'), 'unlink')
-  writeFile(
-    join(root, 'scripts/WerdenInstaller.psm1'),
-    [
-      'function Get-WerdenPluginAddArguments {',
-      "  return @('plugin', '--offline', '--store-dir', $StoreDir, '--cache-dir', $CacheDir)",
-      '}',
-      'function Get-WerdenPluginRemoveArguments {',
-      "  $removeArgs = @('plugin', 'remove')",
-      "  $removeArgs += @('--store-dir', $StoreDir, '--cache-dir', $CacheDir)",
-      '}',
-      'function Publish-WerdenOfflineStore {',
-      "  Copy-WerdenOfflineTree -From (Join-Path $PayloadRoot 'plugins') -To $paths.PluginDir",
-      '}',
-    ].join('\n'),
-  )
+  writeFile(join(root, 'plugins/release-manifest.json'), JSON.stringify({ version: '0.3.1', packages: [] }))
+  writeFile(join(root, 'plugins', BUNDLE), 'bundle')
+  writeFile(join(root, 'plugins/SHA256SUMS'), `${sha(join(root, 'plugins', BUNDLE))}  ${BUNDLE}\n`)
+  cpSync(join(REPO, 'installer/windows/scripts'), join(root, 'scripts'), { recursive: true })
+  const files = ['plugins/release-manifest.json', `plugins/${BUNDLE}`, 'plugins/SHA256SUMS'].map(path => ({
+    path,
+    sha256: sha(join(root, path)),
+    bytes: statSync(join(root, path)).size,
+  }))
+  writeFile(join(root, 'payload-manifest.json'), `\uFEFF${JSON.stringify({ pluginVersion: '0.3.1', files })}`)
   return root
+}
+
+function makeSource(): string {
+  const root = makeDir('werden-installer-src-')
+  cpSync(join(REPO, 'installer/windows/scripts'), join(root, 'installer/windows/scripts'), { recursive: true })
+  return root
+}
+
+function edit(path: string, from: string | RegExp, to: string): void {
+  writeFileSync(path, readFileSync(path, 'utf8').replace(from, to), 'utf8')
 }
 
 afterEach(() => {
@@ -69,24 +63,31 @@ afterEach(() => {
 })
 
 describe('installer payload preflight', () => {
-  it('passes a complete payload with cache, unscoped metadata names, and cleanup scripts', () => {
+  it('passes a payload with one verified plugin bundle and the repository installer scripts', () => {
     expect(inspectPayload(makePayload())).toEqual([])
+    expect(inspectInstallerSources(REPO)).toEqual([])
   })
 
-  it('fails when pnpm-cache is missing', () => {
+  it('rejects a legacy private pnpm store in the payload', () => {
     const root = makePayload()
-    rmSync(join(root, 'pnpm-cache'), { recursive: true, force: true })
-    expect(inspectPayload(root).some(error => /pnpm-cache is missing/.test(error))).toBe(true)
+    writeFile(join(root, 'pnpm-store/v11/index'))
+    expect(inspectPayload(root).some(error => /must not ship pnpm-store/.test(error))).toBe(true)
   })
 
-  it('fails when unpublished metadata uses a scoped filename', () => {
+  it('fails when the plugin bundle is missing or altered', () => {
     const root = makePayload()
-    rmSync(join(root, 'pnpm-cache/v12/metadata/https%3A+registry.npmjs.org/@werden-science/dsh-science.jsonl'))
-    writeFile(
-      join(root, 'pnpm-cache/v12/metadata/https%3A+registry.npmjs.org/@werden-science+dsh-science.jsonl'),
-      'bad',
-    )
-    expect(inspectPayload(root).some(error => /missing unpublished metadata/.test(error))).toBe(true)
+    writeFile(join(root, 'plugins', BUNDLE), 'changed')
+    const altered = inspectPayload(root)
+    expect(altered.some(error => /does not match SHA256SUMS/.test(error))).toBe(true)
+    expect(altered.some(error => /does not match payload-manifest.json/.test(error))).toBe(true)
+    rmSync(join(root, 'plugins', BUNDLE))
+    expect(inspectPayload(root).some(error => /plugin bundle missing/.test(error))).toBe(true)
+  })
+
+  it('rejects per-package tarballs next to the bundle', () => {
+    const root = makePayload()
+    writeFile(join(root, 'plugins/werden-science-dsh-science-0.3.1.tgz'))
+    expect(inspectPayload(root).some(error => /unexpected tarballs/.test(error))).toBe(true)
   })
 
   it('fails when the payload cleanup script is missing', () => {
@@ -95,68 +96,38 @@ describe('installer payload preflight', () => {
     expect(inspectPayload(root).some(error => /Clear-WerdenPayloadLinks/.test(error))).toBe(true)
   })
 
-  it('fails when uninstall remove arguments include --offline', () => {
-    const installerRoot = makeDir('werden-installer-src-')
-    writeFile(
-      join(installerRoot, 'installer/windows/scripts/WerdenInstaller.psm1'),
-      [
-        'function Get-WerdenPluginAddArguments { return @("--cache-dir") }',
-        'function Get-WerdenPluginRemoveArguments {',
-        "  return @('plugin', 'remove', '--offline')",
-        '}',
-        'function Publish-WerdenOfflineStore { $paths.PluginDir; "offline" }',
-      ].join('\n'),
-    )
-    writeFile(join(installerRoot, 'installer/windows/scripts/Clear-WerdenPayloadLinks.ps1'), 'unlink')
-    writeFile(join(installerRoot, 'installer/windows/scripts/Install-WerdenScience.ps1'), 'Publish-WerdenOfflineStore')
-    writeFile(join(installerRoot, 'installer/windows/scripts/Uninstall-WerdenScience.ps1'), 'remove --offline')
-    const errors = inspectInstallerSources(installerRoot)
+  it('fails when plugin add pins a private store', () => {
+    const root = makeSource()
+    edit(join(root, 'installer/windows/scripts/WerdenInstaller.psm1'), "'add', $spec)", "'add', $spec, '--store-dir', 'x')")
+    expect(inspectInstallerSources(root).some(error => /default pnpm store/.test(error))).toBe(true)
+  })
+
+  it('fails when install does not record the archive source', () => {
+    const root = makeSource()
+    edit(join(root, 'installer/windows/scripts/Install-WerdenScience.ps1'), /Set-WerdenPluginArchiveSource/g, 'Skip-Source')
+    expect(inspectInstallerSources(root).some(error => /must call Set-WerdenPluginArchiveSource/.test(error))).toBe(true)
+  })
+
+  it('fails when uninstall passes --offline or skips legacy profiles', () => {
+    const root = makeSource()
+    writeFile(join(root, 'installer/windows/scripts/Uninstall-WerdenScience.ps1'), 'plugin remove --offline')
+    const errors = inspectInstallerSources(root)
     expect(errors.some(error => /must not pass --offline/.test(error))).toBe(true)
+    expect(errors.some(error => /earlier installers/.test(error))).toBe(true)
+  })
+
+  it('does not treat a comment about --offline as a remove argument', () => {
+    const moduleText = [
+      'function Get-WerdenPluginRemoveArguments {',
+      '  # pnpm remove rejects --offline',
+      "  return @('plugin', 'remove')",
+      '}',
+    ].join('\n')
+    expect(removeArgumentsPassOffline(moduleText)).toBe(false)
   })
 
   it('requires --payload', () => {
     expect(runInstallerPayloadPreflight({}).some(error => /--payload/.test(error))).toBe(true)
-  })
-
-  it('fails when a listed plugin tarball is missing', () => {
-    const root = makePayload()
-    rmSync(join(root, 'plugins/werden-science-dsh-science-0.3.0.tgz'))
-    expect(inspectPayload(root).some(error => /plugin tarball missing/.test(error))).toBe(true)
-  })
-
-  it('fails when install or uninstall scripts are missing', () => {
-    const installerRoot = makeDir('werden-installer-src-')
-    writeFile(
-      join(installerRoot, 'installer/windows/scripts/WerdenInstaller.psm1'),
-      [
-        'function Get-WerdenPluginAddArguments { return @("--cache-dir") }',
-        'function Get-WerdenPluginRemoveArguments { return @("plugin", "remove") }',
-        'function Publish-WerdenOfflineStore { $paths.PluginDir; "offline" }',
-      ].join('\n'),
-    )
-    writeFile(join(installerRoot, 'installer/windows/scripts/Clear-WerdenPayloadLinks.ps1'), 'unlink')
-    const errors = inspectInstallerSources(installerRoot)
-    expect(errors.some(error => /missing install script/.test(error))).toBe(true)
-    expect(errors.some(error => /missing uninstall script/.test(error))).toBe(true)
-  })
-
-  it('does not treat a later comment about --offline as a remove argument', () => {
-    const moduleText = [
-      'function Get-WerdenPluginAddArguments { return @("--cache-dir", "--offline") }',
-      'function Get-WerdenPluginRemoveArguments {',
-      "  $removeArgs = @('plugin', 'remove')",
-      '  # pnpm remove rejects --offline; store-dir/cache-dir keep the persisted store.',
-      '  $removeArgs += @("--store-dir", $StoreDir, "--cache-dir", $CacheDir)',
-      '}',
-      'function Publish-WerdenOfflineStore { Copy-Item plugins $paths.PluginDir }',
-    ].join('\n')
-    expect(removeArgumentsPassOffline(moduleText)).toBe(false)
-    const installerRoot = makeDir('werden-installer-src-')
-    writeFile(join(installerRoot, 'installer/windows/scripts/WerdenInstaller.psm1'), moduleText)
-    writeFile(join(installerRoot, 'installer/windows/scripts/Clear-WerdenPayloadLinks.ps1'), 'unlink')
-    writeFile(join(installerRoot, 'installer/windows/scripts/Install-WerdenScience.ps1'), 'Publish-WerdenOfflineStore')
-    writeFile(join(installerRoot, 'installer/windows/scripts/Uninstall-WerdenScience.ps1'), 'plugin remove')
-    expect(inspectInstallerSources(installerRoot)).toEqual([])
   })
 
   it('accepts the pnpm-forwarded -- separator', () => {
@@ -164,18 +135,5 @@ describe('installer payload preflight', () => {
       payload: 'payload-dir',
       json: true,
     })
-  })
-
-  it('fails when payload add arguments omit --cache-dir', () => {
-    const root = makePayload()
-    writeFile(
-      join(root, 'scripts/WerdenInstaller.psm1'),
-      [
-        'function Get-WerdenPluginAddArguments { return @("plugin", "add", "--offline") }',
-        'function Get-WerdenPluginRemoveArguments { return @("plugin", "remove") }',
-        'function Publish-WerdenOfflineStore { $paths.PluginDir; "offline" }',
-      ].join('\n'),
-    )
-    expect(inspectPayload(root).some(error => /--cache-dir/.test(error))).toBe(true)
   })
 })

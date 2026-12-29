@@ -10,55 +10,66 @@
 
 import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { basename, join, relative, resolve } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const REGISTRY_DIR = 'https%3A+registry.npmjs.org'
-const SCOPE = '@werden-science'
+const ARCHIVE_PREFIX = 'https://github.com/YangAeronautics/Werden-Science/archive/refs/tags/v'
+const REQUIRED_FUNCTIONS = [
+  'Get-WerdenPluginBundleName',
+  'Get-WerdenPluginArchiveUrl',
+  'Assert-WerdenPluginBundle',
+  'Get-WerdenPluginAddArguments',
+  'Set-WerdenPluginArchiveSource',
+  'Get-WerdenPluginRemoveArguments',
+  'Test-WerdenLegacyInstallerProfile',
+  'Start-WerdenLegacyDetach',
+]
+const REQUIRED_SCRIPTS = [
+  'Clear-WerdenPayloadLinks.ps1',
+  'Install-WerdenScience.ps1',
+  'Uninstall-WerdenScience.ps1',
+  'WerdenInstaller.psm1',
+]
 
 function sha256File(path) {
   return createHash('sha256').update(readFileSync(path)).digest('hex')
 }
 
-function walk(root, visit) {
-  const unreadable = []
-  if (!existsSync(root)) return unreadable
+function readText(path) {
+  return existsSync(path) ? readFileSync(path, 'utf8').replace(/^\uFEFF/, '') : ''
+}
+
+function readJson(path, label, errors) {
+  if (!existsSync(path)) {
+    errors.push(`${label} is missing`)
+    return null
+  }
+  try {
+    return JSON.parse(readText(path))
+  } catch (error) {
+    errors.push(`${label} is invalid JSON: ${error instanceof Error ? error.message : String(error)}`)
+    return null
+  }
+}
+
+function findReparsePoints(root, errors) {
   const stack = [root]
   while (stack.length > 0) {
     const current = stack.pop()
     let entries
     try {
-      entries = readdirSync(current, { withFileTypes: true })
+      entries = readdirSync(current)
     } catch (error) {
-      unreadable.push(`${current}: ${error instanceof Error ? error.message : String(error)}`)
+      errors.push(`payload directory unreadable: ${current}: ${error instanceof Error ? error.message : String(error)}`)
       continue
     }
-    for (const entry of entries) {
-      const full = join(current, entry.name)
-      visit(full, entry)
-      let isLink = false
-      try {
-        isLink = lstatSync(full).isSymbolicLink()
-      } catch (error) {
-        unreadable.push(`${full}: ${error instanceof Error ? error.message : String(error)}`)
-        continue
-      }
-      if (entry.isDirectory() && !isLink) stack.push(full)
+    for (const name of entries) {
+      const full = join(current, name)
+      const stat = lstatSync(full)
+      if (stat.isSymbolicLink()) errors.push(`payload contains a reparse point: ${relative(root, full).replaceAll('\\', '/')}`)
+      else if (stat.isDirectory()) stack.push(full)
     }
   }
-  return unreadable
-}
-
-function isReparse(path) {
-  try {
-    return lstatSync(path).isSymbolicLink()
-  } catch (error) {
-    throw new Error(`cannot inspect ${path}: ${error instanceof Error ? error.message : String(error)}`)
-  }
-}
-
-function readText(path) {
-  return existsSync(path) ? readFileSync(path, 'utf8') : ''
 }
 
 export function extractPowerShellFunction(source, name) {
@@ -96,58 +107,51 @@ export function removeArgumentsPassOffline(moduleText) {
   return /--offline/.test(body)
 }
 
-function findMetadataFile(cacheRoot, scope, name) {
-  const expected = `${name}.jsonl`
-  const hits = []
-  walk(cacheRoot, full => {
-    if (basename(full) === expected) hits.push(full)
-  })
-  return hits.find(full => full.replaceAll('\\', '/').includes(`/${scope}/`)) ?? hits[0] ?? null
+function inspectScripts(dir, label) {
+  const errors = []
+  for (const name of REQUIRED_SCRIPTS) {
+    if (!readText(join(dir, name))) errors.push(`${label}: missing ${name}`)
+  }
+  const moduleText = readText(join(dir, 'WerdenInstaller.psm1'))
+  const installText = stripPowerShellComments(readText(join(dir, 'Install-WerdenScience.ps1')))
+  const uninstallText = stripPowerShellComments(readText(join(dir, 'Uninstall-WerdenScience.ps1')))
+
+  if (moduleText) {
+    for (const name of REQUIRED_FUNCTIONS) {
+      if (!extractPowerShellFunction(moduleText, name)) errors.push(`${label}: installer module must define ${name}`)
+    }
+    const add = stripPowerShellComments(extractPowerShellFunction(moduleText, 'Get-WerdenPluginAddArguments'))
+    if (/--offline|--store-dir|--cache-dir/.test(add)) {
+      errors.push(`${label}: plugin add must use the default pnpm store so later updates keep working`)
+    }
+    if (add && !add.includes('@werden-science/dsh-science@')) {
+      errors.push(`${label}: plugin add must name the package when replacing an existing install`)
+    }
+    const archive = extractPowerShellFunction(moduleText, 'Get-WerdenPluginArchiveUrl')
+    if (archive && !archive.includes(ARCHIVE_PREFIX)) {
+      errors.push(`${label}: plugin source must be the official GitHub tag archive`)
+    }
+    if (removeArgumentsPassOffline(moduleText)) errors.push(`${label}: plugin remove arguments must not pass --offline`)
+  }
+  if (installText) {
+    for (const name of ['Assert-WerdenPluginBundle', 'Set-WerdenPluginArchiveSource', 'Start-WerdenLegacyDetach']) {
+      if (!installText.includes(name)) errors.push(`${label}: Install-WerdenScience.ps1 must call ${name}`)
+    }
+    if (/Publish-WerdenOfflineStore/.test(installText)) {
+      errors.push(`${label}: Install-WerdenScience.ps1 must not publish a private offline store`)
+    }
+  }
+  if (uninstallText) {
+    if (/--offline/.test(uninstallText)) errors.push(`${label}: Uninstall-WerdenScience.ps1 must not pass --offline`)
+    if (!uninstallText.includes('Test-WerdenLegacyInstallerProfile')) {
+      errors.push(`${label}: Uninstall-WerdenScience.ps1 must handle profiles left by earlier installers`)
+    }
+  }
+  return errors
 }
 
 export function inspectInstallerSources(installerRoot) {
-  const errors = []
-  const root = resolve(installerRoot)
-  const modulePath = join(root, 'installer/windows/scripts/WerdenInstaller.psm1')
-  const uninstallPath = join(root, 'installer/windows/scripts/Uninstall-WerdenScience.ps1')
-  const installPath = join(root, 'installer/windows/scripts/Install-WerdenScience.ps1')
-  const clearPath = join(root, 'installer/windows/scripts/Clear-WerdenPayloadLinks.ps1')
-  const moduleText = readText(modulePath)
-  const uninstallText = readText(uninstallPath)
-  const installText = readText(installPath)
-
-  if (!moduleText) errors.push(`missing installer module: ${modulePath}`)
-  if (!existsSync(clearPath)) {
-    errors.push(`missing reparse cleanup script: ${clearPath}`)
-  }
-  if (!existsSync(installPath) || !installText) {
-    errors.push(`missing install script: ${installPath}`)
-  }
-  if (!existsSync(uninstallPath) || !uninstallText) {
-    errors.push(`missing uninstall script: ${uninstallPath}`)
-  }
-  if (moduleText && !/--cache-dir/.test(moduleText)) {
-    errors.push('plugin add arguments must pass --cache-dir')
-  }
-  if (moduleText && !extractPowerShellFunction(moduleText, 'Get-WerdenPluginRemoveArguments')) {
-    errors.push('installer module must define Get-WerdenPluginRemoveArguments')
-  }
-  if (moduleText && removeArgumentsPassOffline(moduleText)) {
-    errors.push('plugin remove arguments must not pass --offline')
-  }
-  if (uninstallText && /--offline/.test(stripPowerShellComments(uninstallText))) {
-    errors.push('Uninstall-WerdenScience.ps1 must not pass --offline')
-  }
-  if (moduleText && !/offline/.test(moduleText)) {
-    errors.push('installer module must persist the offline store/cache/plugins directory')
-  }
-  if (moduleText && !/plugins/.test(moduleText)) {
-    errors.push('installer module must copy plugin tarballs to the persisted offline plugins directory')
-  }
-  if (installText && !/Publish-WerdenOfflineStore/.test(installText)) {
-    errors.push('Install-WerdenScience.ps1 must publish the offline store before plugin add')
-  }
-  return errors
+  return inspectScripts(join(resolve(installerRoot), 'installer/windows/scripts'), 'installer source')
 }
 
 export function inspectPayload(payloadDir) {
@@ -157,98 +161,48 @@ export function inspectPayload(payloadDir) {
     return [`payload directory missing: ${root}`]
   }
 
-  const cacheDir = join(root, 'pnpm-cache')
-  if (!existsSync(cacheDir) || !statSync(cacheDir).isDirectory()) {
-    errors.push('payload pnpm-cache is missing; --offline resolves ranges from the metadata cache')
-  } else {
-    const files = []
-    const unreadable = walk(cacheDir, full => {
-      try {
-        if (statSync(full).isFile()) files.push(full)
-      } catch (error) {
-        errors.push(`payload pnpm-cache entry unreadable: ${full}: ${error instanceof Error ? error.message : String(error)}`)
-      }
-    })
-    for (const item of unreadable) errors.push(`payload pnpm-cache unreadable: ${item}`)
-    if (files.length === 0) errors.push('payload pnpm-cache is empty')
-    if (!findMetadataFile(cacheDir, '@deepseek-ai', 'schemastery')) {
-      errors.push('payload pnpm-cache is missing @deepseek-ai/schemastery metadata')
-    }
+  for (const legacy of ['pnpm-store', 'pnpm-cache']) {
+    if (existsSync(join(root, legacy))) errors.push(`payload must not ship ${legacy}`)
   }
+  if (existsSync(join(root, 'TAMPERED-FOR-QA.txt'))) errors.push('payload is marked TAMPERED-FOR-QA')
+  findReparsePoints(root, errors)
 
   const pluginsDir = join(root, 'plugins')
-  const manifestPath = join(pluginsDir, 'release-manifest.json')
-  if (!existsSync(manifestPath)) {
-    errors.push('payload plugins/release-manifest.json is missing')
-  } else {
-    let manifest
-    try {
-      manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    } catch (error) {
-      errors.push(`payload release-manifest.json is invalid JSON: ${error instanceof Error ? error.message : String(error)}`)
-      manifest = null
+  const release = readJson(join(pluginsDir, 'release-manifest.json'), 'payload plugins/release-manifest.json', errors)
+  const version = typeof release?.version === 'string' ? release.version : ''
+  if (release && !version) errors.push('payload release-manifest.json has no version')
+  if (version) {
+    const bundle = `werden-science-bundle-${version}.tgz`
+    const bundlePath = join(pluginsDir, bundle)
+    const extra = readdirSync(pluginsDir).filter(name => name.endsWith('.tgz') && name !== bundle)
+    if (extra.length > 0) errors.push(`payload plugins/ has unexpected tarballs: ${extra.join(', ')}`)
+    if (!existsSync(bundlePath)) {
+      errors.push(`payload plugin bundle missing: plugins/${bundle}`)
+    } else {
+      const sums = readText(join(pluginsDir, 'SHA256SUMS')).split(/\r?\n/).filter(line => line.trim())
+      const match = sums.length === 1 ? /^([0-9a-fA-F]{64})\s+\*?(\S+)$/.exec(sums[0].trim()) : null
+      if (!match || match[2] !== bundle) errors.push(`payload plugins/SHA256SUMS must list only ${bundle}`)
+      else if (match[1].toLowerCase() !== sha256File(bundlePath)) errors.push(`payload plugins/${bundle} does not match SHA256SUMS`)
     }
-    const packages = Array.isArray(manifest?.packages) ? manifest.packages : []
-    if (packages.length === 0) errors.push('payload release-manifest.json lists no packages')
-    for (const pkg of packages) {
-      const name = String(pkg?.name ?? '')
-      const unscoped = name.startsWith(`${SCOPE}/`) ? name.slice(SCOPE.length + 1) : ''
-      if (!unscoped) {
-        errors.push(`unexpected package name in payload manifest: ${name || '(empty)'}`)
-        continue
-      }
-      const tarball = String(pkg?.tarball ?? '')
-      if (!tarball) {
-        errors.push(`payload release-manifest.json package ${name} is missing tarball`)
-      } else if (!existsSync(join(pluginsDir, tarball))) {
-        errors.push(`payload plugin tarball missing: plugins/${tarball}`)
-      }
-      const meta = findMetadataFile(cacheDir, SCOPE, unscoped)
-      if (!meta) {
-        errors.push(`payload pnpm-cache is missing unpublished metadata ${SCOPE}/${unscoped}.jsonl`)
-        continue
-      }
-      const normalized = meta.replaceAll('\\', '/')
-      if (!normalized.includes(`/${REGISTRY_DIR}/${SCOPE}/${unscoped}.jsonl`) && !normalized.endsWith(`/${SCOPE}/${unscoped}.jsonl`)) {
-        errors.push(`unpublished metadata filename must be ${SCOPE}/${unscoped}.jsonl, found ${relative(root, meta)}`)
-      }
-      if (basename(meta).includes('+') || basename(meta).includes('%2F') || basename(meta).includes('/')) {
-        errors.push(`unpublished metadata filename must not encode the scope into the file name: ${basename(meta)}`)
+  }
+
+  const manifest = readJson(join(root, 'payload-manifest.json'), 'payload payload-manifest.json', errors)
+  if (manifest) {
+    if (version && manifest.pluginVersion !== version) {
+      errors.push(`payload-manifest.json pluginVersion ${manifest.pluginVersion} does not match ${version}`)
+    }
+    const files = Array.isArray(manifest.files) ? manifest.files : []
+    if (files.length === 0) errors.push('payload-manifest.json lists no files')
+    for (const file of files) {
+      const path = join(root, String(file?.path ?? ''))
+      if (!existsSync(path) || !statSync(path).isFile()) errors.push(`payload file missing: ${file?.path}`)
+      else if (statSync(path).size !== file.bytes || sha256File(path) !== String(file.sha256).toLowerCase()) {
+        errors.push(`payload file does not match payload-manifest.json: ${file.path}`)
       }
     }
   }
 
-  const scriptsDir = join(root, 'scripts')
-  if (!existsSync(join(scriptsDir, 'Clear-WerdenPayloadLinks.ps1'))) {
-    errors.push('payload scripts/Clear-WerdenPayloadLinks.ps1 is missing; NSIS RMDir /r follows pnpm reparse points')
-  }
-  const payloadModule = readText(join(scriptsDir, 'WerdenInstaller.psm1'))
-  if (payloadModule) {
-    if (!/--cache-dir/.test(payloadModule)) errors.push('payload WerdenInstaller.psm1 plugin add must pass --cache-dir')
-    if (removeArgumentsPassOffline(payloadModule)) {
-      errors.push('payload WerdenInstaller.psm1 plugin remove must not pass --offline')
-    }
-    if (!/PluginDir/.test(payloadModule) && !/offline/.test(payloadModule)) {
-      errors.push('payload installer must persist plugin tarballs after payload cleanup')
-    }
-  } else if (existsSync(scriptsDir)) {
-    errors.push('payload scripts/WerdenInstaller.psm1 is missing')
-  }
-
-  const storeDir = join(root, 'pnpm-store')
-  if (!existsSync(storeDir)) {
-    errors.push('payload pnpm-store is missing')
-  } else {
-    const unreadable = walk(storeDir, full => {
-      if (!isReparse(full)) return
-      const rel = relative(storeDir, full).replaceAll('\\', '/')
-      if (!/^v\d+\/projects(\/|$)/.test(rel)) {
-        errors.push(`payload pnpm-store has a reparse point outside v*/projects: ${rel}`)
-      }
-    })
-    for (const item of unreadable) errors.push(`payload pnpm-store unreadable: ${item}`)
-  }
-
+  errors.push(...inspectScripts(join(root, 'scripts'), 'payload'))
   return errors
 }
 

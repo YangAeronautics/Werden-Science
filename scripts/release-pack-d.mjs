@@ -239,6 +239,8 @@ function main() {
   }
 
   const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version
+  // release-manifest.json records its source commit from GITHUB_SHA.
+  process.env.GITHUB_SHA = identity.head
   run(root, 'pnpm', ['run', 'release:check', '--', '--dsh', options.dsh])
   run(root, 'pnpm', ['run', 'release:pack', '--', '--dsh', options.dsh])
   run(root, 'node', ['scripts/release-artifacts.mjs', 'verify-dir', '--dir', `dist/release/${version}`, '--version', version])
@@ -287,6 +289,17 @@ function main() {
   if (options.python) distributeArgs.push('--python', options.python)
   run(root, 'node', distributeArgs)
   const distributed = JSON.parse(readFileSync(outJson, 'utf8'))
+  const distributionCommit = distributed.commit ?? distributed.distributionCommit ?? null
+  if (!distributionCommit) throw new Error('distribution output has no commit')
+  // Pre-release copy of the tag archive for isolated host checks. The release installer uses the public archive.
+  const bundleArchive = join(workDir, `werden-science-bundle-${version}.tgz`)
+  git(root, ['archive', '--format=tar.gz', `--prefix=Werden-Science-${version}/`, '-o', bundleArchive, distributionCommit])
+  run(root, 'node', [
+    'scripts/plugin-bundle-archive.mjs', 'inspect',
+    '--archive', bundleArchive,
+    '--release-manifest', manifestPath,
+    '--metadata', join(workDir, 'plugin-bundle.json'),
+  ])
   const nextReceipt = {
     schemaVersion: 1,
     kind: 'werden-pack-d-receipt',
@@ -294,7 +307,8 @@ function main() {
     sourceCommit: identity.head,
     manifestSha256,
     lockSha256,
-    distributionCommit: distributed.commit ?? distributed.distributionCommit ?? null,
+    distributionCommit,
+    bundleArchive,
     version,
     dsh: options.dsh,
     compileBaseline: baseline,

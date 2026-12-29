@@ -7,14 +7,14 @@
  * Usage:
  *   node scripts/installer-build.mjs
  *     --installer-root DIR --repo-root DIR --release-dir DIR
- *     --pnpm-store DIR --pnpm-cache DIR --payload-dir DIR --out-dir DIR
- *     --dsh-installer FILE --dsh-license FILE --third-party-licenses FILE --nsis-license FILE
+ *     --plugin-bundle FILE --payload-dir DIR --out-dir DIR
+ *     --dsh-installer FILE --dsh-license FILE --nsis-license FILE
  *     --makensis FILE --version X.Y.Z [--dry-run]
  */
 
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { runInstallerPayloadPreflight } from './installer-payload-preflight.mjs'
@@ -23,13 +23,11 @@ const REQUIRED = [
   'installerRoot',
   'repoRoot',
   'releaseDir',
-  'pnpmStore',
-  'pnpmCache',
+  'pluginBundle',
   'payloadDir',
   'outDir',
   'dshInstaller',
   'dshLicense',
-  'thirdPartyLicenses',
   'nsisLicense',
   'makensis',
   'version',
@@ -41,13 +39,11 @@ export function parseInstallerBuildArgs(argv) {
     '--installer-root': 'installerRoot',
     '--repo-root': 'repoRoot',
     '--release-dir': 'releaseDir',
-    '--pnpm-store': 'pnpmStore',
-    '--pnpm-cache': 'pnpmCache',
+    '--plugin-bundle': 'pluginBundle',
     '--payload-dir': 'payloadDir',
     '--out-dir': 'outDir',
     '--dsh-installer': 'dshInstaller',
     '--dsh-license': 'dshLicense',
-    '--third-party-licenses': 'thirdPartyLicenses',
     '--nsis-license': 'nsisLicense',
     '--makensis': 'makensis',
     '--version': 'version',
@@ -78,21 +74,13 @@ export function parseInstallerBuildArgs(argv) {
 export function planInstallerBuild(options) {
   const installerRoot = resolve(options.installerRoot)
   return {
-    seed: [
-      'node',
-      join(installerRoot, 'installer/windows/build/Seed-OfflinePnpmMetadata.mjs'),
-      resolve(options.releaseDir),
-      resolve(options.pnpmCache),
-    ],
     payload: {
       script: join(installerRoot, 'installer/windows/build/New-InstallerPayload.ps1'),
       args: {
         DshInstaller: resolve(options.dshInstaller),
         ReleaseDir: resolve(options.releaseDir),
-        PnpmStore: resolve(options.pnpmStore),
-        PnpmCache: resolve(options.pnpmCache),
+        PluginBundle: resolve(options.pluginBundle),
         DshLicense: resolve(options.dshLicense),
-        ThirdPartyLicenses: resolve(options.thirdPartyLicenses),
         NsisLicense: resolve(options.nsisLicense),
         OutDir: resolve(options.payloadDir),
         RepoRoot: resolve(options.repoRoot),
@@ -101,7 +89,7 @@ export function planInstallerBuild(options) {
     nsis: {
       cwd: join(installerRoot, 'installer/windows/nsis'),
       makensis: resolve(options.makensis),
-      outfile: join(resolve(options.outDir), `WerdenScienceSetup-${options.version}.exe`),
+      outfile: join(resolve(options.outDir), `WerdenScience-Setup-${options.version}.exe`),
     },
   }
 }
@@ -120,10 +108,10 @@ function main() {
   }
   if (existsSync(options.payloadDir)) rmSync(options.payloadDir, { recursive: true, force: true })
   mkdirSync(options.outDir, { recursive: true })
-  mkdirSync(options.pnpmCache, { recursive: true })
-  run(plan.seed[0], plan.seed.slice(1))
   const payloadArgs = [
     '-NoProfile',
+    '-ExecutionPolicy',
+    'Bypass',
     '-File',
     plan.payload.script,
     ...Object.entries(plan.payload.args).flatMap(([key, value]) => [`-${key}`, value]),
@@ -135,10 +123,6 @@ function main() {
     `/DOUTFILE=${plan.nsis.outfile}`,
     'WerdenScienceSetup.nsi',
   ], plan.nsis.cwd)
-  const defaultOut = join(plan.nsis.cwd, `WerdenScienceSetup-${options.version}.exe`)
-  if (!existsSync(plan.nsis.outfile) && existsSync(defaultOut)) {
-    copyFileSync(defaultOut, plan.nsis.outfile)
-  }
   if (!existsSync(plan.nsis.outfile)) throw new Error(`installer exe missing: ${plan.nsis.outfile}`)
   const sha256 = createHash('sha256').update(readFileSync(plan.nsis.outfile)).digest('hex')
   const errors = runInstallerPayloadPreflight({
