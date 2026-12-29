@@ -43,7 +43,8 @@ const help = `用法: node .agents/skills/werden-ui-ux-audit/scripts/run-ui-revi
 
 选项:
   --mode <static|audit|tour|all>  运行模式（默认 all：static → audit → tour）
-  --profile <name>                werden-dev 等 profile（默认 werden-dev）
+  --profile <name>                werden-dev 等 profile（默认 werden-dev）；从该 profile 的 web.out.log 取 URL
+  --dsh-home <dir>                DSH home（默认 $DSH_HOME 或 ~/.dsh；透传给 audit / tour）
   --url <url>                     显式传入带 token 的实例 URL（仅 audit / tour）
   --out-audit <dir>               审查输出目录（默认 .tmp/ui-audit）
   --out-tour <dir>                遍历输出目录（默认 .tmp/ui-tour）
@@ -64,6 +65,7 @@ if (hasFlag('-h') || hasFlag('--help') || !['static', 'audit', 'tour', 'all'].in
 
 const root = findRepoRoot(HERE)
 const profile = argValue('--profile', 'werden-dev')
+const dshHome = argValue('--dsh-home', process.env.DSH_HOME || '')
 const url = argValue('--url')
 const outStatic = argValue('--out-static', path.join(root, '.tmp', 'ui-audit-static'))
 const outAudit = argValue('--out-audit', path.join(root, '.tmp', 'ui-audit'))
@@ -86,6 +88,7 @@ if (mode === 'audit' || mode === 'all') {
   const args = ['scripts/ui-aesthetic-audit.mjs', '--out', outAudit, ...sheetOpts]
   if (url) args.push('--url', url)
   else args.push('--profile', profile)
+  if (!url && dshHome) args.push('--dsh-home', dshHome)
   if (hasFlag('--strict') || mode === 'all') args.push('--strict')
   steps.push({ name: '真机 UI/UX 严格审查', args })
 }
@@ -93,6 +96,7 @@ if (mode === 'tour' || mode === 'all') {
   const args = ['scripts/ui-coverage-tour.mjs', '--out', outTour, ...sheetOpts]
   if (url) args.push('--url', url)
   else args.push('--profile', profile)
+  if (!url && dshHome) args.push('--dsh-home', dshHome)
   steps.push({ name: '全界面只读遍历', args })
 }
 

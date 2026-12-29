@@ -185,6 +185,8 @@ git clone https://github.com/YangAeronautics/Werden-Science.git && cd Werden-Sci
 pnpm install && pnpm run build && pnpm run smoke:science-host
 ```
 
+**Local web workbench development (Windows):** use the unified [docs/dev/README.md](docs/dev/README.md) entry — `scripts\dev-run.cmd` for the DSH bundled toolchain, `scripts\dev-profile.cmd` with one `werden-dev-<name>` profile per worktree/Bot, and `doctor` for environment checks. Do not start the web workbench with a bare `dsh web` or the shared `werden-dev` profile from a worktree.
+
 **2. Link locally into a scratch DSH profile** — use the profile name you actually run, or a new scratch name (contributor workflow, not a public install path):
 
 ```bash
@@ -296,7 +298,7 @@ Every module in [`packages/bundle/science/cordis.patch.yml`](packages/bundle/sci
 
 ## Developing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), the [Architecture &amp; 24-Package Index](docs/README.md), [AGENTS.md](AGENTS.md) (for AI coding agents), and the [vertical plugin SOP](docs/architecture/ecosystem-roadmap.md) (`pnpm run scaffold`).
+See [CONTRIBUTING.md](CONTRIBUTING.md), the [local development environment guide](docs/dev/README.md) (unified entry, per-worktree profiles, toolchain wrapper and `doctor`), the [Architecture &amp; 24-Package Index](docs/README.md), [AGENTS.md](AGENTS.md) (for AI coding agents), and the [vertical plugin SOP](docs/architecture/ecosystem-roadmap.md) (`pnpm run scaffold`). On Windows, run `pnpm`/`node`/`dsh` through `scripts\dev-run.cmd` (DSH bundled Node 24.22.3 / pnpm 11.28.5).
 
 ```bash
 pnpm install && pnpm run hooks:install

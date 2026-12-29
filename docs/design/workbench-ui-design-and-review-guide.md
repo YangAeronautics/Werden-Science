@@ -4,58 +4,15 @@
 
 ---
 
-## 一、如何启动 Web 科研智能体
+## 一、启动与巡检入口
 
-### 1. 一键脚本（推荐）
+本地 web 科研智能体的启动、profile、端口、工具链、worktree 初始化、`doctor`、`.env` 模板与清理的**唯一权威说明**见 **[docs/dev/README.md](../dev/README.md)**。本文件只保留 UI 审查准则与巡检方法。
 
-仓库提供开发专用 profile `werden-dev` 与一键启动入口（保留白名单 profile：`desktop`、`web`、`headless`、`acp`、`werden-dev`）：
-
-```bat
-:: 完整启动：必要时 pnpm install + 全量构建（含 typecheck）+ profile 准备 + 启动 + 打开浏览器
-scripts\dev-profile.cmd start
-
-:: 日常改代码快速重启：tsdown + client bundle 构建，跳过 typecheck（改代码前请先自行跑 tsc 与定向 vitest）
-scripts\dev-profile.cmd start -Fast
-
-:: 查看运行状态 / 停止实例 / 清理非白名单 profile
-scripts\dev-profile.cmd status
-scripts\dev-profile.cmd stop
-scripts\dev-profile.cmd clean
-```
-
-常用参数（透传给 `scripts/dev-profile.ps1`）：
-
-| 参数 | 取值与默认 | 说明 |
-| --- | --- | --- |
-| `-Port` | 默认 `3188` | Web 服务端口；被占用时脚本会检查或顺延选择可用端口 |
-| `-DataMode` | `dev`（默认）/ `copy` / `main` | `dev` 使用 profile 独立数据根（`%USERPROFILE%\.dsh\profiles\werden-dev\science-data`）；`copy` 从主数据根快照复制后运行；`main` 直接读写主数据根 `%USERPROFILE%\WerdenScience`（要求未被其他实例锁定） |
-| `-Fast` | 开关 | 跳过 typecheck 的快速构建；**若未先跑 typecheck，可能把编译错误的包重启上线**，因此 `start -Fast` 必须与 `tsc`、vitest 串联（前一步失败即中止） |
-| `-NoBuild` | 开关 | 跳过构建，仅准备 profile 并启动（仅用于确认产物已是最新的场景） |
-
-### 2. 获取带 token 的登录地址
-
-未带 token 访问 `http://127.0.0.1:3188/` 返回 401 属正常现象（说明服务在线但缺少鉴权参数）。最新带 token 地址由宿主写入日志最后一行 `dsh web: http://...?token=...`：
-
-```bat
-powershell -NoProfile -Command "Get-Content $env:USERPROFILE\.dsh\profiles\werden-dev\web.out.log | Select-String 'dsh web:' | Select-Object -Last 1"
-```
-
-### 3. 进入科研工作台
-
-1. 浏览器打开上面的带 token 地址；若出现宿主「预览版说明」等首屏模态，点「继续 / 知道了」关闭。
-2. 点击宿主左下角入口 `[data-werden-entry]` 进入科研工作台（可逆切入，退出后宿主界面复原）。
-3. 在「全部课题」页点击一个课题（如「中医知识图谱」）进入课题工作台，即可看到左侧全局导航（对话、智能体、素材库、科研能力库、工坊、论坛）与课题列表。
-
-### 4. 修改代码后的标准生效闭环
-
-1. 改源码并同步补测试（`src/` 行为变更必须同提交带 `tests/*.spec.ts`）。
-2. 运行类型检查（`tsc -b tsconfig.client.json`）与定向 vitest（**单进程串行跑**，不要并行起多个 vitest 实例）。
-3. 若改动命中 `packages/client/ui-kit/src/client/` 的同步锁文件，只更新 `ui-sync.lock.json` 中对应条目的 `synced` 为当前磁盘 sha256（**不改 `sha256` 字段**）。
-4. 运行静态门禁（`hierarchy` / `manifests` / `cordis` / `docs-tests` / `git-hygiene`）。
-5. `scripts\dev-profile.cmd start -Fast` 重建并重启，跑第二节的全界面遍历脚本复核。
-   - 在自动化 shell 中后台/重定向调用时，务必关闭 stdin 并把输出重定向到文件（如 `> .tmp/start.log 2>&1 < /dev/null`），避免子进程继承管道句柄导致外层命令长时间挂起。
-6. **客户端构建产物不会随 `git pull` 自动更新**：`packages/client/*/lib/` 是被忽略的构建产物，正在运行的 `werden-dev`（或 Desktop 开发实例）加载的是上一次构建的 `packages/client/ui-kit/lib/client.js`。拉到含客户端视觉/LOGO 改动的 `main` 后，必须重新构建并重启实例（`pnpm run build` 后重启，或 `scripts\dev-profile.cmd start -Fast`）。
-   - 实例（2026-12-28）：#68（`c27364ae`）把工作台/侧栏 LOGO 换成新标；当晚用旧提交构建出的 `lib/client.js` 在本地更新 main 后未重建，仍显示旧标。`v0.2.0` 及更早的发行包/安装包也不含新标，需包含 #68 之后的新构建（例如 0.3.0 起的发行包）才会显示新标。
+- 每个 worktree / Bot 使用独立 profile：`scripts\dev-profile.cmd start -Profile werden-dev-<name> -Fast`（worktree profile 自动在 3190–3299 选空闲端口，不抢主实例 3188；主实例默认 `werden-dev`）。
+- 所有 `pnpm` / `node` / `dsh` 命令经 `scripts\dev-run.cmd` 执行（DSH Desktop 内置 Node 24.22.3 / pnpm 11.28.5，自动校验 `engines.node` 与 bundle `engines.dsh`）。
+- UI 巡检脚本（`ui-coverage-tour.mjs`、`ui-aesthetic-audit.mjs`、`run-ui-review.mjs`）一律带同一 `--profile werden-dev-<name>`（默认 `werden-dev`），只从该 profile 的 `web.out.log` 取地址。
+- 改了 `packages/client/*/src` 后先 `scripts\dev-run.cmd pnpm run build`，再重启该 profile（`scripts\dev-profile.cmd start -Profile werden-dev-<name> -NoBuild -NoOpen`）；`lib/` 不会随 `git pull` 更新（#68 新 LOGO 曾因此显示旧标）。
+- 一旦启动、端口、日志或依赖异常，先跑 `scripts\dev-profile.cmd doctor -Profile werden-dev-<name>`，按输出中的 `fix:` 一行修复。
 
 ---
 

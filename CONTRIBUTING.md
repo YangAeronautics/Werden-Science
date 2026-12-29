@@ -6,16 +6,20 @@
 
 ## 1. 环境准备
 
+> **Windows 本地开发环境（含 web 科研智能体启动、worktree、profile、doctor）统一以 [docs/dev/README.md](docs/dev/README.md) 为准。** 所有 `pnpm` / `node` / `dsh` 命令经 `scripts\dev-run.cmd` 执行：它使用官方 DSH Desktop 内置的 Node 24.22.3 / pnpm 11.28.5，并校验 `engines.node` 与 bundle `engines.dsh`；不要用 PATH 上的全局 Node 24.14.0 / pnpm 10.28.2，也不要直接 `dsh web`。
+
 - **Node.js**：`^24.22.3 || >=26.13.1`（匹配目标宿主与构建要求）
-- **pnpm**：`>= 10.0.0`（DSH `0.3.0-rc.4` 自带 pnpm 11.x）
+- **pnpm**：`>= 10.0.0`（Windows 本地统一用 `scripts\dev-run.cmd pnpm …`，即 DSH Desktop 自带的 pnpm 11.28.5）
 - **DeepSeek Harness（本地联调可选）**：`0.3.0-rc.1`–`0.3.0-rc.5`（Windows x64；v0.2.0 已在五版完成 Web 与 Desktop 真实验收，使用离线脚本模型 fixture；Web 使用官方 `github:` 安装、Desktop 使用官方 Windows x64 安装包矩阵；编译/构建基线仍为 `0.3.0-rc.4`；当前公开分发修订 `v0.2.0` 已验证 rc.1–rc.5，旧 `v0.1.0-r5` 仍只验证 rc.1–rc.4）。真实外部模型、npm 发布与 post-npm 安装、旧修订原地升级、TUI/headless 与其他平台未验证；`0.3.0` 正式版及后续 0.3.x 属声明范围内未验证（显示不阻断警告）；`0.4.0-alpha.1`、`0.2.x` 与低于 rc.1 的 `0.3.0-alpha.*` 不在声明范围/不支持；`v0.1.0-r4` 仅声明 `0.3.0-rc.2`–`0.3.0-rc.4`，`v0.1.0-r3` 仅声明 `0.3.0-rc.4`。
 
-初始化工作区并安装本地 Git 钩子：
+初始化工作区并安装本地 Git 钩子（Windows 用统一工具链包装；本地 web 实例的 profile/端口、worktree 初始化 5 步与 `doctor` 见 [docs/dev/README.md](docs/dev/README.md)）：
 
-```bash
-pnpm install
-pnpm run hooks:install
+```bat
+scripts\dev-run.cmd pnpm install --frozen-lockfile
+scripts\dev-run.cmd pnpm run hooks:install
 ```
+
+非 Windows 环境在满足 `engines.node` 的 Node 下使用等价命令：`pnpm install`、`pnpm run hooks:install`。
 
 ## 2. 常用研发命令速查
 

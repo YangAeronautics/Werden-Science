@@ -2,7 +2,7 @@
  * Unified Real-Host Test, Diagnostic, and Interactive Lab Entrypoint for the Werden-Science Agent Ecosystem.
  *
  * Subcommands:
- *   doctor     Discover Node, built artifacts, DSH 0.2.2-rc.5 prefix, Chromium/Edge, and native Claude/Codex .exe paths.
+ *   doctor     Discover Node, built artifacts, DSH prefix (default build baseline), Chromium/Edge, and native Claude/Codex .exe paths.
  *   cli-probe  Run isolated direct CLI diagnostics (plugin flags vs minimal flags) to classify Claude/Codex failures.
  *   probe      Boot an isolated real DSH host, run sandbox canary, Wave A hierarchy, Wave B external chat, and optional browser checks.
  *   serve      Boot a real isolated DSH Web host with @werden-science/dsh-science and keep it running for human & agent debugging.
@@ -44,6 +44,7 @@ import {
   runDirectCliDiagnostics,
   verifyDshInstall,
 } from './agent-ecosystem-lab-core.mjs'
+import { readEngines, satisfiesRange } from './dev-env.mjs'
 import {
   runBenchmarkSuite,
   runToolSweep,
@@ -67,7 +68,7 @@ Usage:
   node scripts/agent-ecosystem-lab.mjs <subcommand> [options]
 
 Subcommands:
-  doctor      Inspect local Node, build output, DSH 0.2.2-rc.5 prefix, browser, and native Claude/Codex binaries.
+  doctor      Inspect local Node, build output, DSH ${DEFAULT_DSH_RELEASE} prefix, browser, and native Claude/Codex binaries.
   cli-probe   Directly probe Claude Code and Codex CLI (plugin flags vs minimal flags) in an empty temp directory.
   probe       Run reproducible real-host verification (sandbox canary + Wave A hierarchy + Wave B external chat + optional UI/audit/tool-sweep).
   ui-audit    Run standalone zero-error all-buttons real-browser UI audit across every Werden workbench screen.
@@ -79,7 +80,7 @@ Subcommands:
 
 Common Options:
   --json                 Output machine-readable JSON
-  --dsh-install <dir>    Explicit npm prefix containing @deepseek-ai/dsh@0.2.2-rc.5
+  --dsh-install <dir>    Explicit npm prefix containing @deepseek-ai/dsh@${DEFAULT_DSH_RELEASE}
   --release <ver>        DSH release (default: ${DEFAULT_DSH_RELEASE})
   --browser <path>       Chromium / Chrome / Edge executable path
   --claude-exe <path>    Override native Claude Code executable path
@@ -116,12 +117,11 @@ function collectDoctorReport(flags) {
   const browser = discoverBrowserExecutable({ explicitPath: flags.browser, env: process.env })
   const claude = resolveNativeCliExecutable('claude', { explicitPath: flags.claudeExe, env: process.env })
   const codex = resolveNativeCliExecutable('codex', { explicitPath: flags.codexExe, env: process.env })
-  const nodeMajor = Number(process.versions.node.split('.')[0])
-  const nodeMinor = Number(process.versions.node.split('.')[1])
-  const nodeOk = nodeMajor > 24 || (nodeMajor === 24 && nodeMinor >= 9)
+  const nodeRequirement = readEngines(REPO_ROOT).node || '>=24.9.0'
+  const nodeOk = satisfiesRange(process.version, nodeRequirement)
 
   return {
-    node: { version: process.version, ok: nodeOk, requirement: '>=24.9.0' },
+    node: { version: process.version, ok: nodeOk, requirement: nodeRequirement },
     repoRoot: REPO_ROOT,
     build,
     dsh,

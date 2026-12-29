@@ -14,6 +14,8 @@ description: >-
 
 把「全界面只读遍历 + 8 条设计原则 + ui-ux-pro-max 10 类可访问性/UX 规则」做成可重复执行的闭环：启动/确认开发实例 → 静态预检 → 真机遍历 → 真机严格审查 → 看**分册拼图板**定位问题 → 修复并补测试 → 重建重启复验 → 归档与门禁。
 
+> 本地 web 科研智能体开发环境（唯一入口、一人一 profile、端口规则、`dev-run` 工具链、`doctor`、清理）的唯一权威说明见 [docs/dev/README.md](../../../docs/dev/README.md)。每个 worktree / Bot 用 `werden-dev-<name>` profile，本 skill 的巡检脚本带相同 `--profile`；不要在 worktree 里用主实例共享的 `werden-dev`。
+
 ## 适用场景
 
 - 用户要求「走遍所有界面 / 弹窗 / 菜单 / 按钮」「清点所有设置页与首启页」。
@@ -31,31 +33,33 @@ description: >-
 
 ## 快速执行
 
-在仓库根目录运行（默认自动从 `werden-dev` 日志读取最新带 token 地址）：
+在仓库根目录运行（从 `--profile` 指定 profile 的 `web.out.log` 读取最新带 token 地址，默认 `werden-dev`；worktree 用 `werden-dev-<name>`）：
 
 ```bash
 # 一键全流程：静态预检 → 真机严格审查 → 全界面遍历（不含自动改代码）
-node .agents/skills/werden-ui-ux-audit/scripts/run-ui-review.mjs --profile werden-dev --mode all
+node .agents/skills/werden-ui-ux-audit/scripts/run-ui-review.mjs --profile werden-dev-<name> --mode all
 
 # 分步执行（推荐首次排查或需要单独复跑时）
 node scripts/ui-aesthetic-audit.mjs --static-only --out .tmp/ui-audit-static
-node scripts/ui-aesthetic-audit.mjs --profile werden-dev --out .tmp/ui-audit --strict
-node scripts/ui-coverage-tour.mjs --profile werden-dev --out .tmp/ui-tour
+node scripts/ui-aesthetic-audit.mjs --profile werden-dev-<name> --out .tmp/ui-audit --strict
+node scripts/ui-coverage-tour.mjs --profile werden-dev-<name> --out .tmp/ui-tour
 
 # 只把已有截图重拼为分册拼图板（不重新打开浏览器遍历）
 node scripts/ui-contact-sheet.mjs --report .tmp/ui-audit/report.json
 node scripts/ui-contact-sheet.mjs --report .tmp/ui-tour/report.json
 ```
 
-如果开发实例未启动：
+如果开发实例未启动（启动、端口、`dev-run` 工具链与 `doctor` 见 [docs/dev/README.md](../../../docs/dev/README.md)）：
 
 ```bat
-scripts\dev-profile.cmd start
-:: 或已构建后快速重启（先用 tsc/vitest 确认改包无错）
-scripts\dev-profile.cmd start -Fast
+scripts\dev-profile.cmd start -Profile werden-dev-<name> -Fast
+:: 查看状态 / 停掉本 profile / 环境体检
+scripts\dev-profile.cmd status -Profile werden-dev-<name>
+scripts\dev-profile.cmd stop -Profile werden-dev-<name>
+scripts\dev-profile.cmd doctor -Profile werden-dev-<name>
 ```
 
-运行前确认 `scripts/ui-aesthetic-audit.mjs`、`scripts/ui-coverage-tour.mjs` 与 `scripts/ui-a11y-audit.mjs` 存在；若目标实例不在默认端口，用 `--url "http://127.0.0.1:PORT/?token=..."` 显式传入。
+运行前确认 `scripts/ui-aesthetic-audit.mjs`、`scripts/ui-coverage-tour.mjs` 与 `scripts/ui-a11y-audit.mjs` 存在；若目标实例不按 profile 日志查找（例如 DS Bot shell 里 `DSH_HOME` 指向 `.ds-bot`），传 `--dsh-home "%USERPROFILE%\.dsh"`，或用 `--url "http://127.0.0.1:PORT/?token=..."` 显式传入。
 
 ## 标准闭环步骤
 
@@ -70,7 +74,7 @@ node scripts/ui-aesthetic-audit.mjs --static-only --out .tmp/ui-audit-static
 ### 2. 真机严格审查（`.tmp/ui-audit/`）
 
 ```bash
-node scripts/ui-aesthetic-audit.mjs --profile werden-dev --out .tmp/ui-audit --strict
+node scripts/ui-aesthetic-audit.mjs --profile werden-dev-<name> --out .tmp/ui-audit --strict
 ```
 
 产出与必看项：
@@ -82,7 +86,7 @@ node scripts/ui-aesthetic-audit.mjs --profile werden-dev --out .tmp/ui-audit --s
 ### 3. 全界面遍历与覆盖核验（`.tmp/ui-tour/`）
 
 ```bash
-node scripts/ui-coverage-tour.mjs --profile werden-dev --out .tmp/ui-tour
+node scripts/ui-coverage-tour.mjs --profile werden-dev-<name> --out .tmp/ui-tour
 ```
 
 退出码 `0` 必须同时满足：38/38 检查点 PASS、左栏入口 7/7、素材库页签 4/4、设置页签 11/11、首启 4 阶段 7/10/9/3、`pageErrors=0`。同时查看 `summary.md`、`report.json` 与 `contact-sheets/board-*.jpg`。
@@ -103,7 +107,7 @@ node scripts/ui-coverage-tour.mjs --profile werden-dev --out .tmp/ui-tour
   1. 同一变更补/改 `packages/client/ui-kit/tests/*.spec.ts`（覆盖正常路径、失败边界与卸载清理）；
   2. 若改动命中 `packages/client/ui-kit/src/client/registry/**`，只更新 `ui-sync.lock.json` 对应 `synced` 哈希并运行 `node scripts/sync-shadcn-ui.mjs --check`；
   3. 运行定向 vitest（**单进程串行**），再 `pnpm run build`；
-  4. 重启开发实例（`scripts/dev-profile.cmd stop` 后启动，或 `start -Fast`）并重跑第 2、3 步；
+  4. 重启本 profile 的开发实例（`scripts\dev-profile.cmd stop -Profile werden-dev-<name>` 后启动，或 `start -Profile werden-dev-<name> -Fast`）并重跑第 2、3 步；
   5. 归档代表截图（单张 ≤2 MiB）到 `docs/design/assets/workbench-ui-plan/`，更新 `docs/design/workbench-ui-design-and-review-guide.md` 与 `docs/design/workbench-ui-optimization-plan.md`；
   6. 运行静态门禁 `hierarchy,manifests,cordis,docs-tests,git-hygiene`。
 
@@ -112,5 +116,6 @@ node scripts/ui-coverage-tour.mjs --profile werden-dev --out .tmp/ui-tour
 - [设计原则与审查判据 8 条](./references/design-principles.md)
 - [ui-ux-pro-max 10 类自动化 UX/WCAG 检查清单](./references/ui-ux-pro-max-checklist.md)
 - [38 检查点覆盖清单、拼图板索引与误报排除](./references/coverage-and-triage.md)
+- 本地开发环境（唯一权威）：[docs/dev/README.md](../../../docs/dev/README.md)
 - 仓库指南：`docs/design/workbench-ui-design-and-review-guide.md`
 - 优化历史：`docs/design/workbench-ui-optimization-plan.md`

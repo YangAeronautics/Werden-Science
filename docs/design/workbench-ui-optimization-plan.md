@@ -1,5 +1,7 @@
 # Werden Science 科研工作台 UI 统一与多皮肤优化计划
 
+> **历史文档说明**：本文件是 2026-12-27/28 的 UI 优化方案与评审记录。文中出现的启动方式、固定端口 `3188` 与「Werden开发预览.cmd」等仅作当时记录（该桌面脚本仓库中不存在）。当前本地 web 科研智能体开发环境（唯一入口、一人一 profile、`dev-run` 工具链、`doctor`、worktree 初始化与清理）统一以 **[docs/dev/README.md](../dev/README.md)** 为准。
+
 - **文档状态**：方案评审稿（待确认默认配色与排期后进入实施）
 - **编写日期**：2026-12-27
 - **代码基线**：`main` 分支 `464c0423`（远端最新提交）
@@ -439,16 +441,11 @@ pnpm run gate
 
 ## 10. 本地开发预览方式
 
-开发环境已经配置好独立 profile `werden-dev`（链接本仓库全部 26 个 `@werden-science/*` 包，默认固定端口 `3188`，数据根独立，不污染你的主库）：
+当前本地 web 科研智能体开发环境（唯一入口、一人一 profile、端口规则、`dev-run` 工具链、worktree 初始化 5 步、`doctor`、`.env` 模板与清理）统一以 **[docs/dev/README.md](../dev/README.md)** 为准。
 
-- **双击启动**：桌面上的 `Werden开发预览.cmd`（默认完整构建、安全重启开发实例、自动在浏览器新标签页登录打开 `http://127.0.0.1:3188/`）。进入后点左下角「科研工作台」即可查看。
-- **命令行快速预览（改前端样式时推荐）**：在仓库根目录执行：
-
-```powershell
-scripts\dev-profile.cmd start -Fast
-```
-
-`-Fast` 跳过 typecheck，只打 `tsdown` 与客户端 bundle（源码正式提交前仍需跑 typecheck 与定向测试）。注意它重启实例用的是 `dev` 开发数据根；如需把 `~/WerdenScience` 主库的最新课题快照只读拷进开发库，用 `scripts\dev-profile.cmd start -DataMode copy`。
+- 主实例：`scripts\dev-profile.cmd start`（默认 profile `werden-dev`，默认端口 `3188`）。
+- worktree / 每个 Bot：`scripts\dev-profile.cmd start -Profile werden-dev-<name> -Fast`（自动在 `3190–3299` 选空闲端口）。
+- 不再使用已不存在的「Werden开发预览.cmd」或固定 3188 / 顺延端口的旧说法；所有命令经 `scripts\dev-run.cmd` 使用 DSH Desktop 内置工具链。
 
 ---
 
