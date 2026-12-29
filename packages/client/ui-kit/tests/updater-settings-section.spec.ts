@@ -143,13 +143,13 @@ async function settle(ms = 15) {
   })
 }
 
-async function mount(initial: UpdaterStatus, props: { real?: boolean } = {}) {
+async function mount(initial: UpdaterStatus, props: { real?: boolean; autoCheckNonce?: number } = {}) {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
   roots.add(root)
   await act(async () => {
-    root.render(createElement(UpdaterSettingsSection, { real: props.real ?? true }))
+    root.render(createElement(UpdaterSettingsSection, { real: props.real ?? true, autoCheckNonce: props.autoCheckNonce ?? 0 }))
   })
   await settle()
   return host
@@ -514,6 +514,24 @@ describe('UpdaterSettingsSection legacy migration and error handling', () => {
     const disabledHost = await mount(status(), { real: false })
     expect(disabledHost.querySelector('[data-slot="updater-settings"]')?.getAttribute('data-phase')).toBe('disabled')
     expect(disabledHost.textContent).toContain('仅在连接到真实科研宿主时可用')
+  })
+
+  it('checks the Stable channel when the bell asks for an update check', async () => {
+    const hostState = fakeHost(status({ channel: 'next' }))
+    hostState.channelResult = channel => status({
+      channel: channel === 'next' ? 'next' : 'stable',
+      phase: 'available',
+      candidate: CANDIDATE,
+      compatibility: COMPATIBLE,
+      check: { status: 'ok', checkedAt: '2026-12-25T00:00:00.000Z', errorCode: null, errorMessage: null },
+    })
+    const host = await mount(hostState.status, { autoCheckNonce: 1 })
+    expect(hostState.calls.find(call => call.route === 'updater/channel')).toMatchObject({
+      method: 'PUT',
+      body: { channel: 'stable' },
+    })
+    expect(host.querySelector('[data-slot="updater-settings"]')?.getAttribute('data-phase')).toBe('available')
+    expect(host.querySelector('[data-slot="updater-install-button"]')?.textContent).toContain('更新到 0.2.0')
   })
 
   it('stops polling on unmount and does not leave an interval behind', async () => {

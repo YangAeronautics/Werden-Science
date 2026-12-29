@@ -313,6 +313,8 @@ describe('updater release discovery', () => {
     expect(sanitized).toBe('A bold\n\nB')
     expect(sanitizeReleaseText('x'.repeat(5000), 4000).length).toBe(4000)
     expect(sanitizeReleaseText(null, 100)).toBe('')
+    expect(sanitizeReleaseText('engines.dsh: ">=0.3.0-rc.1 <0.4.0-0"', 200)).toContain('<0.4.0-0')
+    expect(sanitizeReleaseText('dsh plugin --profile <你的 Web profile> add', 200)).toContain('<你的 Web profile>')
   })
 })
 
@@ -547,6 +549,35 @@ describe('multi-source stable discovery and download', () => {
       notes: RELEASE_NOTES_UNAVAILABLE,
       notesAvailable: false,
     })
+  })
+
+  it('does not treat a later source failure as up to date after GitHub had no legal Stable', async () => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/releases/latest')) return json(release('v0.1.0-r5', { prerelease: false }))
+      if (url.includes('/releases?')) return json([release('v0.1.0-r5', { prerelease: false })])
+      if (url.includes('registry.npm.test')) throw new TypeError('fetch failed')
+      if (url === OBS) return json({ message: 'Not Found' }, 404)
+      throw new Error(`unexpected fetch: ${url}`)
+    }) as unknown as typeof fetch
+    await expect(
+      discoverLatestStableRelease({ ...base, fetchImpl, channel: 'stable', currentVersion: '0.1.0' }),
+    ).rejects.toMatchObject({ code: 'ALL_SOURCES_UNAVAILABLE' })
+  })
+
+  it('does not reject a GitHub Stable update just because npm latest is a different version', async () => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/releases/latest')) return json(release('v0.2.0'))
+      if (url.includes('/raw.test/')) return json({ message: 'Not Found' }, 404)
+      if (url === `${NPM}/@werden-science%2fdsh-science/latest`) {
+        return json({ version: '0.3.0', engines: { dsh: '>=0.3.0-rc.1 <0.4.0-0' } })
+      }
+      throw new Error(`unexpected fetch: ${url}`)
+    }) as unknown as typeof fetch
+    await expect(
+      discoverUpdaterRelease({ ...base, fetchImpl, channel: 'stable', currentVersion: '0.1.0' }),
+    ).rejects.toMatchObject({ code: 'TARGET_MANIFEST_UNAVAILABLE' })
   })
 
   it('prefers the install origin and refuses a mismatched download version', async () => {

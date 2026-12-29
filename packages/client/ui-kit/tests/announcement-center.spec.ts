@@ -593,6 +593,27 @@ describe('announcement sources and sync invariants', () => {
     )
   })
 
+  it('clears the unread count when a later refresh fails', async () => {
+    let calls = 0
+    const source = {
+      id: 'refresh-fail',
+      load: () => {
+        calls += 1
+        return calls === 1
+          ? Promise.resolve(sampleResearchAnnouncements)
+          : Promise.reject(new Error('refresh down'))
+      },
+    }
+    const host = await mount(createElement(ResearchAnnouncementCenter, { source, storageKey: null }))
+    await flushUi()
+    const trigger = query(host, 'announcement-trigger')
+    expect(trigger.getAttribute('aria-label')).toContain('未读')
+    await openBell(trigger)
+    await flushUi()
+    expect(query(document, 'announcement-error').textContent).toContain('公告加载失败')
+    expect(trigger.getAttribute('aria-label')).toBe('公告与版本更新')
+  })
+
   it('labels cached or degraded feeds and starts the update flow when a newer release is clicked', async () => {
     const onStartUpdate = vi.fn()
     const source = createStaticResearchAnnouncementSource({

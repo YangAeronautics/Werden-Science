@@ -53,7 +53,7 @@
 
 - 来源优先级：`pluginManager.listBundles({names:['@werden-science/dsh-science']}).source`，缺失时回退读取 profile `package.json` 的 `dependencies`。
 - 官方 GitHub tag 源（`github:YangAeronautics/Werden-Science#v...` 或等价 git URL）可检查更新；npm 注册表安装（`@werden-science/dsh-science`、`@werden-science/dsh-science@X.Y.Z`，以及 DSH 写入 profile 的裸版本如 `0.2.0`）同样可检查更新。点击更新时，GitHub 源继续安装官方 tag spec；npm 源优先安装 `@werden-science/dsh-science@目标版本`。若该版本尚未出现在 npm，则回退到同一版本的官方 GitHub tag，并在进度中写明。40 位 commit/非版本 ref 走 legacy 迁移提示；本地路径/`link:`/`file:`/tarball 不提供应用内更新；其他组织/仓库或无法识别来源不更新；对外显示的来源会去除 URL 用户信息。
-- 发现使用公共 GitHub REST API（无用户 token）：8 秒超时、10 分钟缓存/TTL；Stable 先 GitHub `/releases/latest`，若为非法稳定标签（如旧 `v0.1.0-r5`）回退分页 `/releases` 扫描；GitHub 不可用时再读 npm latest，然后 OBS `latest.json` 的 `pluginVersion`。Next 仍只分页扫描 GitHub `/releases`。跳过 draft/非法 tag，校验 `html_url` 必须属于 `https://github.com/YangAeronautics/Werden-Science/releases/`；发布说明只按纯文本清洗并限长，不作为指令执行。铃铛 feed 另有约 60 秒缓存；打开铃铛或点刷新会强制重新读取 GitHub 正文，因此事后编辑 Release body 不必发新插件版本。离线展示缓存时必须标明缓存。
+- 发现使用公共 GitHub REST API（无用户 token）：8 秒超时、10 分钟缓存/TTL；Stable 先 GitHub `/releases/latest`，若为非法稳定标签（如旧 `v0.1.0-r5`）回退分页 `/releases` 扫描；GitHub 不可用时再读 npm latest，然后 OBS `latest.json` 的 `pluginVersion`。Next 仍只分页扫描 GitHub `/releases`。跳过 draft/非法 tag，校验 `html_url` 必须属于 `https://github.com/YangAeronautics/Werden-Science/releases/`；发布说明只按纯文本清洗并限长（保留 semver 范围与命令占位符中的尖括号），不作为指令执行。铃铛 feed 另有约 60 秒缓存；打开铃铛或点刷新会强制重新读取 GitHub 正文，因此事后编辑 Release body 不必发新插件版本。离线展示缓存时必须标明缓存。
 - 限流 403/429、网络错误、超时、非 JSON、目标 manifest 缺失/不一致都作为**检查失败**返回，绝不显示“已是最新版本”；自动检查失败只记录检查状态，手动检查失败清除旧候选并显示重试。
 - 自动检查在首次打开更新器后延迟 90 秒，此后约每 10 分钟按 TTL 检查；定时器 `unref()` 并由 `ctx.effect` 在卸载时清理。dispose 会中止网络检查、在有界时间内排空正在进行的更新/修复；更新器不阻塞宿主启动。
 

@@ -316,6 +316,62 @@ describe('announcements live route', () => {
     expect(out.body().byteLength).toBe(0)
   })
 
+  it('does not offer an update when the installed version is unknown', async () => {
+    const cache: AnnouncementFeedCache = { payload: null, cachedAt: null }
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/releases/latest')) return json(githubRelease('Notes'))
+      if (url.includes('/raw.test/')) return json({ message: 'Not Found' }, 404)
+      throw new Error(`unexpected fetch: ${url}`)
+    }) as unknown as typeof fetch
+    const { body } = await serveLive(fetchImpl, cache, { extra: { getCurrentVersion: () => null } })
+    expect((body.items as Array<Record<string, unknown>>)[0]).toMatchObject({
+      version: '0.3.0',
+      updateAvailable: false,
+    })
+    expect(String((body.items as Array<Record<string, unknown>>)[0]?.title)).not.toContain('可更新')
+  })
+
+  it('recomputes updateAvailable from the current installed version on a cache hit', async () => {
+    const cache: AnnouncementFeedCache = { payload: null, cachedAt: null }
+    let current = '0.2.0'
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/releases/latest')) return json(githubRelease('Notes'))
+      if (url.includes('/raw.test/')) return json({ message: 'Not Found' }, 404)
+      throw new Error(`unexpected fetch: ${url}`)
+    }) as unknown as typeof fetch
+    const first = await serveLive(fetchImpl, cache, { extra: { getCurrentVersion: () => current } })
+    expect((first.body.items as Array<Record<string, unknown>>)[0]).toMatchObject({ updateAvailable: true })
+    current = '0.3.0'
+    const cached = await serveLive(fetchImpl, cache, { extra: { getCurrentVersion: () => current } })
+    expect((cached.body.items as Array<Record<string, unknown>>)[0]).toMatchObject({
+      version: '0.3.0',
+      updateAvailable: false,
+    })
+    expect(String((cached.body.items as Array<Record<string, unknown>>)[0]?.title)).not.toContain('可更新')
+  })
+
+  it('keeps GitHub semver ranges and profile placeholders in the live release body', async () => {
+    const cache: AnnouncementFeedCache = { payload: null, cachedAt: null }
+    const notes = [
+      'engines.dsh: ">=0.3.0-rc.1 <0.4.0-0"',
+      'dsh plugin --profile <你的 Web profile> add github:YangAeronautics/Werden-Science#v0.3.0',
+      'x'.repeat(4500),
+    ].join('\n')
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/releases/latest')) return json(githubRelease(notes))
+      if (url.includes('/raw.test/')) return json({ message: 'Not Found' }, 404)
+      throw new Error(`unexpected fetch: ${url}`)
+    }) as unknown as typeof fetch
+    const { body } = await serveLive(fetchImpl, cache)
+    const releaseBody = String((body.items as Array<Record<string, unknown>>)[0]?.body)
+    expect(releaseBody).toContain('<0.4.0-0')
+    expect(releaseBody).toContain('<你的 Web profile>')
+    expect(releaseBody.length).toBeGreaterThan(4000)
+  })
+
   it('still accepts a custom asset path for public links', async () => {
     const cache: AnnouncementFeedCache = { payload: null, cachedAt: null }
     const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {

@@ -203,14 +203,20 @@ export function isCandidateEligible(currentVersion: string, candidateVersion: st
   return true
 }
 
+/** Bound for sanitized GitHub Release bodies shown in the bell and updater. */
+export const RELEASE_NOTES_MAX_LENGTH = 16_000
+
 /** Sanitize remote release text before exposing it to the renderer (plain text, bounded, no HTML). */
+
 export function sanitizeReleaseText(raw: unknown, maxLength: number): string {
   if (typeof raw !== 'string') return ''
   const text = raw
     .replace(/\r\n?/g, '\n')
     .replace(/<script[\s\S]*?<\/script>/gi, '')
     .replace(/<style[\s\S]*?<\/style>/gi, '')
-    .replace(/<[^>]*>/g, ' ')
+    // Only strip real HTML tags. Semver ranges (`<0.4.0-0`) and placeholders
+    // (`<你的 Web profile>`) must stay in the GitHub Release body.
+    .replace(/<\/?[A-Za-z][A-Za-z0-9:-]*(?:\s[^>]*)?>/g, ' ')
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/[ \t]+\n/g, '\n')
@@ -470,7 +476,7 @@ function parseRelease(raw: unknown): ParsedRelease | null {
     version: parsedTag.version,
     tag,
     title: sanitizeTitle(release.name, tag),
-    notes: sanitizeReleaseText(release.body, 4000),
+    notes: sanitizeReleaseText(release.body, RELEASE_NOTES_MAX_LENGTH),
     publishedAt: parsePublishedAt(release.published_at),
     htmlUrl,
     prerelease: parsedTag.prerelease,
@@ -739,11 +745,8 @@ async function resolveRequiredDshRange(
   try {
     const npm = await discoverNpmStableVersion(options, timeoutMs)
     if (npm.version === version && npm.requiredDshRange) return npm.requiredDshRange
-    if (npm.version !== version) {
-      throw new UpdaterDiscoveryError('RELEASE_VERSION_MISMATCH', `npm 版本 ${npm.version} 与目标版本 ${version} 不一致，已拒绝更新。`)
-    }
   } catch (error) {
-    if (error instanceof UpdaterDiscoveryError && (error.code === 'UPDATE_CHECK_CANCELLED' || error.code === 'RELEASE_VERSION_MISMATCH')) {
+    if (error instanceof UpdaterDiscoveryError && error.code === 'UPDATE_CHECK_CANCELLED') {
       throw error
     }
   }
@@ -788,6 +791,7 @@ export async function discoverLatestStableRelease(options: DiscoveryOptions): Pr
   const maxPages = options.maxPages ?? 5
   const failures: string[] = []
   let contacted = false
+  let hardFailure = false
 
   try {
     const github = await discoverGitHubStableRelease(options, apiBase, timeoutMs, maxPages)
@@ -814,6 +818,7 @@ export async function discoverLatestStableRelease(options: DiscoveryOptions): Pr
     failures.push('GitHub 没有可用的 Stable 版本')
   } catch (error) {
     if (error instanceof UpdaterDiscoveryError && error.code === 'UPDATE_CHECK_CANCELLED') throw error
+    hardFailure = true
     failures.push(error instanceof Error ? error.message : 'GitHub 不可用')
   }
 
@@ -830,6 +835,7 @@ export async function discoverLatestStableRelease(options: DiscoveryOptions): Pr
     }
   } catch (error) {
     if (error instanceof UpdaterDiscoveryError && error.code === 'UPDATE_CHECK_CANCELLED') throw error
+    if (!isNoStableAtSource(error)) hardFailure = true
     failures.push(error instanceof Error ? error.message : 'npm 不可用')
   }
 
@@ -852,11 +858,20 @@ export async function discoverLatestStableRelease(options: DiscoveryOptions): Pr
     }
   } catch (error) {
     if (error instanceof UpdaterDiscoveryError && error.code === 'UPDATE_CHECK_CANCELLED') throw error
+    if (!isNoStableAtSource(error)) hardFailure = true
     failures.push(error instanceof Error ? error.message : 'OBS 不可用')
   }
 
-  if (contacted) return null
+  if (contacted && !hardFailure) return null
   throw new UpdaterDiscoveryError('ALL_SOURCES_UNAVAILABLE', `无法获取最新 Stable 版本：${failures.join('；')}`)
+}
+
+function isNoStableAtSource(error: unknown): boolean {
+  if (!(error instanceof UpdaterDiscoveryError)) return false
+  if (error.code === 'INVALID_RELEASE_DATA' && /不是合法的 Stable|没有合法的 Stable/.test(error.message)) return true
+  if (error.code === 'UPDATE_SOURCE_MISSING') return true
+  if (error.code === 'UPDATE_SOURCE_HTTP_ERROR' && error.message.includes('HTTP 404')) return true
+  return false
 }
 
 function downloadOrder(sourceKind: UpdaterSourceKind): ReleaseDownloadSource[] {

@@ -115,6 +115,7 @@ export function UpdaterSettingsSection({ real = true, onChanged, autoCheckNonce 
   const [confirmMigration, setConfirmMigration] = React.useState(false)
   const pollInFlight = React.useRef(false)
   const mounted = React.useRef(true)
+  const statusEpoch = React.useRef(0)
 
   React.useEffect(() => {
     mounted.current = true
@@ -129,9 +130,10 @@ export function UpdaterSettingsSection({ real = true, onChanged, autoCheckNonce 
         setLoading(false)
         return
       }
+      const epoch = statusEpoch.current
       try {
         const next = await request<UpdaterStatus>('updater', undefined, signal)
-        if (signal?.aborted || !mounted.current) return
+        if (signal?.aborted || !mounted.current || epoch !== statusEpoch.current) return
         setStatus(next)
         setError(null)
       } catch (loadError) {
@@ -190,11 +192,12 @@ export function UpdaterSettingsSection({ real = true, onChanged, autoCheckNonce 
       options: { readonly refreshOnError?: boolean; readonly errorMessage?: string } = {},
     ) => {
       if (busy) return
+      const epoch = ++statusEpoch.current
       setBusy(action)
       setError(null)
       try {
         const next = await request<UpdaterStatus>(route, body, undefined, method)
-        if (!mounted.current) return
+        if (!mounted.current || epoch !== statusEpoch.current) return
         setStatus(next)
         onChanged?.()
       } catch (actionError) {
@@ -218,12 +221,17 @@ export function UpdaterSettingsSection({ real = true, onChanged, autoCheckNonce 
     await runAction('check', {}, 'updater/check', 'POST', { errorMessage: '检查更新失败，请稍后重试。' })
   }, [runAction])
 
+  const checkStableFromBell = React.useCallback(async () => {
+    setConfirmMigration(false)
+    await runAction('channel', { channel: 'stable' }, 'updater/channel', 'PUT', { errorMessage: '检查更新失败，请稍后重试。' })
+  }, [runAction])
+
   const seenAutoCheck = React.useRef(0)
   React.useEffect(() => {
     if (!real || autoCheckNonce <= 0 || seenAutoCheck.current === autoCheckNonce) return
     seenAutoCheck.current = autoCheckNonce
-    void checkForUpdate()
-  }, [autoCheckNonce, checkForUpdate, real])
+    void checkStableFromBell()
+  }, [autoCheckNonce, checkStableFromBell, real])
 
   const changeChannel = React.useCallback(
     async (channel: UpdaterChannel) => {

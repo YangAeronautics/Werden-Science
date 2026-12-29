@@ -92,10 +92,33 @@ async function readStaticLinks(assetPath: string): Promise<Array<Record<string, 
 }
 
 function isNewerThanInstalled(latest: string, current: string | null): boolean {
-  if (!current) return true
-  if (!isValidReleaseVersion(current)) return true
-  if (!isValidReleaseVersion(latest)) return false
+  if (!current || !isValidReleaseVersion(current) || !isValidReleaseVersion(latest)) return false
   return compareReleaseVersions(latest, current) > 0
+}
+
+function releaseBaseTitle(title: unknown): string {
+  const text = typeof title === 'string' ? title : ''
+  return text.endsWith('（可更新）') ? text.slice(0, -'（可更新）'.length) : text
+}
+
+function withCurrentVersion(payload: Record<string, unknown>, currentVersion: string | null): Record<string, unknown> {
+  const items = Array.isArray(payload.items) ? payload.items : []
+  return {
+    ...payload,
+    items: items.map(item => {
+      if (item === null || typeof item !== 'object' || Array.isArray(item)) return item
+      const record = item as Record<string, unknown>
+      if (record.type !== 'release' || typeof record.version !== 'string') return item
+      const updateAvailable = isNewerThanInstalled(record.version, currentVersion)
+      const title = releaseBaseTitle(record.title)
+      return {
+        ...record,
+        title: updateAvailable ? `${title}（可更新）` : title,
+        pinned: updateAvailable,
+        updateAvailable,
+      }
+    }),
+  }
 }
 
 function releaseItem(release: LatestStableRelease, updateAvailable: boolean): Record<string, unknown> {
@@ -173,7 +196,7 @@ async function loadLiveFeed(options: AnnouncementServeOptions, signal: AbortSign
     cache.cachedAt !== null &&
     nowMs - cache.cachedAt < ttl
   ) {
-    return cache.payload
+    return withCurrentVersion(cache.payload, currentVersion)
   }
 
   try {
@@ -206,7 +229,7 @@ async function loadLiveFeed(options: AnnouncementServeOptions, signal: AbortSign
     const reason = error instanceof Error ? error.message : '无法连接更新源，请检查网络后重试。'
     if (cache.payload) {
       return {
-        ...cache.payload,
+        ...withCurrentVersion(cache.payload, currentVersion),
         cached: true,
         degraded: true,
         source: 'cached-network',

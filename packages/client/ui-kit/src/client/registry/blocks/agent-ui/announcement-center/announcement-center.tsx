@@ -271,6 +271,7 @@ function ResearchAnnouncementCenter({
       })
       .catch(() => {
         if (!active || controller.signal.aborted) return
+        setLoaded([])
         setLoadError("请检查网络或数据源后重试。")
         setLoading(false)
       })
