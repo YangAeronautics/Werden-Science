@@ -2,6 +2,25 @@
 
 Werden Science 社区 Flarum 2.1 主题扩展「期刊目次」+ 默认头像 + OIDC 邮箱冲突守卫 + 仅 OIDC 建号闸门 + **愿望清单 / 开发进度（v1.3.0）** + **AI 自动审查（v1.4.0）** + **后台「每日汇总」（v1.5.0）**。
 
+## v1.6.0（W765，2026-12-29）：开发进度面板视觉层级重设计（大类 > 子项标题 > 备注/状态）
+
+**背景**：用户反馈线上（深色模式）首页「开发进度」面板层级不清晰——大类节点与子项都是 13.5px/600 粗体，每条子项后跟同样的「● 计划开发」满色胶囊（长标题换行时胶囊被挤到下一行孤立成行），大类行同时出现分组计数「计划开发 4」与右侧「4 项」重复，备注与正文区分弱。本次只改 `js/wishes-progress.js` 的进度条目 HTML 结构与 `assets/wishes-progress.css` 的进度面板样式（含后台进度编辑行的小幅层级对齐），**保持暖纸/墨色/暗色令牌与既有风格，不新增配色体系**；**无迁移、无后端/接口/权限/数据变化**；W739 叶子计数口径（大类不计入 total/counts/pct/多色条/图例/分组计数）保持不变。
+
+- **视觉层级（浅色与深色同一套令牌）**：
+  - **大类（容器）节点**：浅底容器条（`--ws-paper-2` + 1px `--ws-line` 边框 + 10px 圆角，浅色 `#f7f4ec` / 深色 `#221f1b`，与面板底形成温和区分），标题用主题宋体 `--ws-serif` 15px/700 `--ws-ink`；「大类」徽章降级为描边安静小字（10px/500、letter-spacing .08em、`--ws-muted` 文字 + `--ws-line-strong` 描边、透明底），不再用强调色胶囊；**不再显示与分组标题重复的状态胶囊**；右侧「4 项」改为无边框/无底的元信息「**4 个子项**」（11px/500 `--ws-muted`），与分组标题的叶子计数「计划开发 4」语义区分、不再重复冲突。
+  - **子项行**：13px/500 `--ws-ink-soft`（浅色 `#3a4556` / 深色 `#c4bcad`，比大类小 2px、轻两档、颜色退一级），缩进 + 分支线保留（线高与行高对齐、行间 gap 2px、连接线连续）；**状态标签移到右侧独立列 `.wp-item-side`**（`margin-left:auto; flex:none; align-items:flex-start`），长标题在左列自由换行、标签始终与标题首行同行靠右，不再被挤到下一行；标签改为轻量「圆点 + 灰字」（10.5px/500 `--ws-muted`、透明底无胶囊；圆点按状态着色 done 绿 / in_progress 蓝 / planned 琥珀 / unscheduled 灰），不再整行满色胶囊。
+  - **顶级叶子条目**（无子项、也不属于大类，如「其他待开发问题…」「客户端右侧栏…」）：13.5px/600 `--ws-ink`，保留状态圆点，权重介于大类与子项之间。
+  - **备注/说明**：`.wp-item-note` 11.5px/400 `--ws-muted`，行高 1.55，与正文用字号/字重/颜色三重区分，长备注自然换行。
+  - **分组标题**保持不变（图标 + 组名 + 计数徽章 + 细线 + 折叠箭头），计数仍为叶子口径。
+  - **后台 `/admin/werden` 进度页**：核对为独立的编辑表单（输入框 + `.wp-admin-row`），不复用前台只读面板组件；无同类「状态胶囊/多项计数」问题。顺手对齐层级：大类行标题 14px/700、子项行 `.wp-admin-row--child` 标题 13px/500 `--ws-ink-soft`、子项左边线改用 `--ws-line-strong`；未改后台任何交互/字段/接口。
+- **JS 改动**（`js/wishes-progress.js` `renderProgressBody`）：新增 `.wp-item-line`（标题 + `来自愿望` 徽章同一行）与 `.wp-item-side`（子项状态标签独立列）；大类行移除 `statusChip(p.status)`、右侧 `.wp-tree-count` 文案改为 `${children.length} 个子项`；子项行把 `statusChip(child.status)` 从文本流移到 `.wp-item-side`；`leafRowHtml`/`childRowHtml`/`rootRowHtml` 的 `data-progress-*` 钩子全部保留（折叠/展开、愿望跳转、叶子计数回归不受影响）。
+- **CSS 改动**（`assets/wishes-progress.css`）：重写「进度条目 / 树状父子条目 / 状态标签」相关规则；不改令牌定义、不动 `~"min(...)"`（仍 5 处）、不新增裸 `min()/max()/clamp()`；不改论坛其它区域与 `/admin/werden` 其它标签。
+- **验证（本机运行）**：
+  - 前端无头 Chrome `verify-wishes-frontend.mjs` 新增 W765 5 项断言：浅色层级（大类 15px/700 `--ws-ink`、容器浅底+边框、无重复状态胶囊、大类徽章 10px/500 透明底描边、右侧「4 个子项」11px/500 无边框无底；子项 13px/500 `--ws-ink-soft`；顶级叶子 13.5px/600；备注 11.5px/400 `--ws-muted`）、长标题（≥2 行）状态标签与首行同行且不落到标题下方、右侧不越出面板、状态标签在 `.wp-item-side` 内且透明底圆点按状态着色；深色模式颜色/对比度（大类标题 `rgb(236,230,218)`、子项 `rgb(196,188,173)`、备注 `rgb(163,155,140)`；对比度：大类 ≥10:1、子项 ≥7:1、状态/备注 ≥4.5:1）；手机 390px 底部抽屉无横向溢出、标签在右列且不孤立换行；截图 `screenshots-live/live-17-progress-hierarchy-light.png`、`live-18-progress-hierarchy-dark.png`、`live-19-progress-hierarchy-mobile.png`。
+  - 改前/改后对比截图 + 样式探针：`deliverables/forum-wishes-progress-20261228/w765/`（`before-progress-{light,dark}-{desktop,mobile}.png`、`after-progress-{light,dark}-{desktop,mobile}.png`、`before-probe.json`、`after-probe.json`，同一套生产数据模拟 1 大类 + 4 子项 + 2 未排期叶子）。
+  - 回归：W739 叶子计数（0/5 → 0/6、计划开发 4、还没排期 2/1、多色条/图例/aria/孤儿节点）全部通过（既有 mock 汇总 `1/7`、planned 4；W739 合成场景大类右侧断言更新为「4 个子项」）；`verify-wishes.php` 179 PASS、`verify-daily-summary.php` 120 PASS、`verify-logo-assets.php`（版本 1.6.0）、`verify-username-cjk.php`、OIDC 守卫/注册闸门、包内默认头像均通过。
+- **部署（Server/本单已按授权流程上线）**：`composer require werden-science/theme:1.6.0` → `php flarum cache:clear` → `php flarum assets:publish`（无迁移、无数据变更）。线上复核：编译后 `forum.css` 含新规则、`forum.js` 含新结构；真实生产浅/深色 + 手机截图核对层级与计数；回滚：重装 `1.5.2` 包 → `cache:clear` → `assets:publish`。
+
 ## v1.5.2（W741，2026-12-28）：同步官方新 LOGO（蓝色渐变图形标 + 单行「Werden Science」横版 Lockup）
 
 **背景**：用户更新官方 LOGO 为新蓝色渐变图形标 + 单行「Werden Science」横版 lockup（2603×538）。本次把两份新 PNG 纳入主题扩展并随 **v1.5.2** 发布；v1.5.2 基于最新 main（已含 W736 v1.4.2 中文用户名、W738 v1.5.0 每日汇总、W739 v1.5.1 叶子计数修复），**无迁移、无后端/接口/权限/数据改动**。

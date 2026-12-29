@@ -480,6 +480,10 @@ await S('Page.navigate', { url: origin + '/harness.html' })
 await waitFor(`!!(window.__werdenWishes && window.__werdenWishes.state.loaded && document.querySelector('#wp-progress-panel .wp-title'))`)
 await evaluate(`localStorage.clear(); true`)
 await sleep(500)
+// W765 test-robustness: measure the opened panel only after its 220ms open transition settles
+// (a mid-transition scale(0.985) previously produced flaky 355–358px reads instead of 360px).
+await waitFor(`(() => { const p = document.querySelector('#wp-progress-panel'); if (!p || p.dataset.open !== 'true') return false; const r = p.getBoundingClientRect(); return Math.abs(r.width - Math.min(400, window.innerWidth * 0.25)) < 0.6; })()`)
+await sleep(120)
 
 // ——— 1. CSS LESS compatibility (W728) + boot / progress panel / layering ———
 {
@@ -875,7 +879,7 @@ await waitFor(`!!(window.__werdenWishes && window.__werdenWishes.state.loaded &&
 await sleep(350)
 const leafUiExpr = `(() => { const panel = document.querySelector('#wp-progress-panel'); const tx = (sel) => ((panel.querySelector(sel) || {}).textContent || '').replace(/\\s+/g, ' ').trim(); const segs = Array.from(panel.querySelectorAll('[data-progress-seg]')).map(s => ({ key: s.dataset.progressSeg, count: s.dataset.count, flex: s.style.flex, title: s.getAttribute('title') })); const legend = Array.from(panel.querySelectorAll('[data-progress-legend]')).map(l => l.dataset.progressLegend + ':' + l.dataset.count + ':' + l.textContent.replace(/\\s+/g, '')); const groups = Array.from(panel.querySelectorAll('[data-progress-group]')).map(g => g.dataset.progressGroup + ':' + g.querySelector('[data-wp-progress-group-count]').textContent); const toggle = panel.querySelector('[data-progress-toggle="201"]'); const rootLi = toggle ? toggle.closest('li[data-progress-node="201"]') : null; const orphanRow = panel.querySelector('[data-progress-node="207"]'); const plannedList = panel.querySelector('[data-progress-group="planned"] .wp-progress-list'); return { summary: tx('[data-wp-progress-total]'), subtitle: tx('[data-wp-progress-subtitle]'), pct: tx('.wp-summary-caption'), aria: (panel.querySelector('.wp-multibar[role="img"]') || {}).getAttribute ? panel.querySelector('.wp-multibar[role="img"]').getAttribute('aria-label') : null, segs, legend, groups, parentCountText: toggle && toggle.querySelector('.wp-tree-count') ? toggle.querySelector('.wp-tree-count').textContent.trim() : null, parentRoot: !!(rootLi && rootLi.classList.contains('wp-tree-root') && rootLi.dataset.hasChildren === 'true'), parentStatus: rootLi ? rootLi.dataset.status : null, childIds: Array.from(panel.querySelectorAll('[data-progress-children="201"] [data-progress-child="true"]')).map(x => x.dataset.progressNode), plannedTopIds: plannedList ? Array.from(plannedList.children).map(li => li.dataset.progressNode) : [], orphan: orphanRow ? { isChild: orphanRow.dataset.progressChild === 'true', isTreeNode: orphanRow.classList.contains('wp-tree-node'), hasToggle: !!orphanRow.querySelector('[data-progress-toggle]'), topLevelInPlanned: !!(plannedList && plannedList.contains(orphanRow) && orphanRow.parentElement === plannedList), status: orphanRow.dataset.status, title: (orphanRow.querySelector('.wp-item-title') || {}).textContent || '' } : null, stateCount: window.__werdenWishes.state.progress.length, overflow: document.documentElement.scrollWidth - window.innerWidth }; })()`
 const leafA = await evaluate(leafUiExpr)
-check('live-progress-leaf-count-5', leafA.summary === '0/5' && leafA.subtitle === '已完成 0 · 共 5 项' && leafA.pct === '0%' && JSON.stringify(leafA.groups) === JSON.stringify(['done:0', 'in_progress:0', 'planned:4', 'unscheduled:1']) && leafA.parentCountText === '4 项' && leafA.parentRoot === true && leafA.parentStatus === 'planned' && JSON.stringify(leafA.childIds) === JSON.stringify(['202', '203', '204', '205']) && JSON.stringify(leafA.plannedTopIds) === JSON.stringify(['201']) && leafA.stateCount === 6 && leafA.overflow <= 0, leafA)
+check('live-progress-leaf-count-5', leafA.summary === '0/5' && leafA.subtitle === '已完成 0 · 共 5 项' && leafA.pct === '0%' && JSON.stringify(leafA.groups) === JSON.stringify(['done:0', 'in_progress:0', 'planned:4', 'unscheduled:1']) && leafA.parentCountText === '4 个子项' && leafA.parentRoot === true && leafA.parentStatus === 'planned' && JSON.stringify(leafA.childIds) === JSON.stringify(['202', '203', '204', '205']) && JSON.stringify(leafA.plannedTopIds) === JSON.stringify(['201']) && leafA.stateCount === 6 && leafA.overflow <= 0, leafA)
 check('live-progress-leaf-multibar-legend-aria', leafA.segs.length === 2 && leafA.segs[0].key === 'planned' && leafA.segs[0].count === '4' && leafA.segs[0].flex === '4 1 0px' && leafA.segs[0].title === '计划开发 4 项' && leafA.segs[1].key === 'unscheduled' && leafA.segs[1].count === '1' && leafA.segs[1].flex === '1 1 0px' && leafA.segs[1].title === '还没排期 1 项' && JSON.stringify(leafA.legend) === JSON.stringify(['done:0:已完成0', 'in_progress:0:正在开发0', 'planned:4:计划开发4', 'unscheduled:1:还没排期1']) && leafA.aria === '开发进度分布：计划开发 4 项，还没排期 1 项', { segs: leafA.segs, legend: leafA.legend, aria: leafA.aria })
 await evaluate(`window.scrollTo(0, 0); true`); await sleep(150)
 await shot('live-16-progress-leaf-count.png')
@@ -890,6 +894,80 @@ check('live-progress-leaf-orphan-top-level', leafB.summary === '0/6' && leafB.su
 progress.splice(0, progress.length, ...progressBackup)
 await evaluate(`(async () => { await window.__werdenWishes.refresh(); return true })()`)
 await sleep(250)
+
+// ——— 10. W765: progress panel visual hierarchy (大类 > 子项标题 > 备注/状态), light/dark, desktop/mobile ———
+await setViewport(1440, 900, false, 1)
+await S('Page.navigate', { url: origin + '/harness.html' })
+await waitFor(`!!(window.__werdenWishes && window.__werdenWishes.state.loaded && window.__werdenWishes.state.progress.length >= 8 && document.querySelector('#wp-progress-panel [data-progress-toggle="2"]'))`)
+await sleep(400)
+const w765Expr = `(() => {
+  const panel = document.querySelector('#wp-progress-panel')
+  const cs = (el) => el ? getComputedStyle(el) : null
+  const rgb = (s) => (String(s).match(/[\\d.]+/g) || []).slice(0, 3).map(Number)
+  const lum = (c) => { const a = c.map(v => { v = v / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2] }
+  const contrast = (fg, bg) => { const a = rgb(fg), b = rgb(bg); if (a.length < 3 || b.length < 3 || a.some(isNaN) || b.some(isNaN)) return null; const l1 = lum(a), l2 = lum(b); const hi = Math.max(l1, l2), lo = Math.min(l1, l2); return Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100 }
+  const planned = panel.querySelector('[data-progress-group="planned"]')
+  const parent = planned.querySelector('[data-progress-toggle="2"]')
+  const parentTitle = parent ? parent.querySelector('.wp-item-title') : null
+  const kind = parent ? parent.querySelector('.wp-item-kind') : null
+  const count = parent ? parent.querySelector('.wp-tree-count') : null
+  const kids = Array.from(planned.querySelectorAll('[data-progress-children="2"] .wp-tree-node'))
+  const k1 = kids[1], k3 = kids[3] || kids[2]
+  const kTitle = k1 ? k1.querySelector('.wp-item-title') : null
+  const kChip = k1 ? k1.querySelector('.wp-pstatus') : null
+  const kSide = k1 ? k1.querySelector('.wp-item-side') : null
+  const k3Title = k3 ? k3.querySelector('.wp-item-title') : null
+  const k3Chip = k3 ? k3.querySelector('.wp-pstatus') : null
+  const panelBg = cs(panel).backgroundColor
+  const groupCount = planned.querySelector('[data-wp-progress-group-count]') ? planned.querySelector('[data-wp-progress-group-count]').textContent.trim() : null
+  const leafItem = panel.querySelector('[data-progress-group="unscheduled"] .wp-progress-item:not(.wp-tree-parent)')
+  const leafTitle = leafItem ? leafItem.querySelector('.wp-item-title') : null
+  const leafNote = panel.querySelector('[data-progress-group="done"] .wp-item-note')
+  const chipStyle = kChip ? cs(kChip) : null
+  const sideStyle = kSide ? cs(kSide) : null
+  const allProgress = window.__werdenWishes.state.progress
+  const leafNodes = allProgress.filter(p => !allProgress.some(c => c.id !== p.id && c.parentId === p.id))
+  const expectedPlanned = leafNodes.filter(p => p.status === 'planned').length
+  return {
+    theme: document.documentElement.getAttribute('data-theme'),
+    panelBg,
+    groupCount,
+    expectedPlanned,
+    parent: parent ? { fontSize: cs(parentTitle).fontSize, fontWeight: parseInt(cs(parentTitle).fontWeight, 10), color: cs(parentTitle).color, fontFamily: cs(parentTitle).fontFamily, bg: cs(parent).backgroundColor, border: cs(parent).borderTopWidth, hasChip: !!parent.querySelector('.wp-pstatus'), kindSize: kind ? cs(kind).fontSize : null, kindWeight: kind ? parseInt(cs(kind).fontWeight, 10) : null, kindBg: kind ? cs(kind).backgroundColor : null, kindColor: kind ? cs(kind).color : null, kindBorder: kind ? cs(kind).borderTopWidth : null, countText: count ? count.textContent.trim() : null, countSize: count ? cs(count).fontSize : null, countWeight: count ? parseInt(cs(count).fontWeight, 10) : null, countBg: count ? cs(count).backgroundColor : null, countBorder: count ? cs(count).borderTopWidth : null } : null,
+    child: { fontSize: cs(kTitle).fontSize, fontWeight: parseInt(cs(kTitle).fontWeight, 10), color: cs(kTitle).color, chipText: kChip ? kChip.textContent.trim() : null, chipSize: chipStyle ? chipStyle.fontSize : null, chipWeight: chipStyle ? parseInt(chipStyle.fontWeight, 10) : null, chipColor: chipStyle ? chipStyle.color : null, chipBg: chipStyle ? chipStyle.backgroundColor : null, chipInSide: !!(kSide && kChip && kSide.contains(kChip)), sideDisplay: sideStyle ? sideStyle.display : null, titleRight: kTitle ? Math.round(kTitle.getBoundingClientRect().right) : null, sideLeft: kSide ? Math.round(kSide.getBoundingClientRect().left) : null, sideRight: kSide ? Math.round(kSide.getBoundingClientRect().right) : null, dotBg: kChip && kChip.querySelector('.wp-pstatus-dot') ? cs(kChip.querySelector('.wp-pstatus-dot')).backgroundColor : null },
+    longChild: { titleLines: k3Title ? Math.round(k3Title.getBoundingClientRect().height / parseFloat(cs(k3Title).lineHeight)) : 0, chipTop: k3Chip ? Math.round(k3Chip.getBoundingClientRect().top) : null, titleTop: k3Title ? Math.round(k3Title.getBoundingClientRect().top) : null, chipBottom: k3Chip ? Math.round(k3Chip.getBoundingClientRect().bottom) : null, titleBottom: k3Title ? Math.round(k3Title.getBoundingClientRect().bottom) : null, chipRight: k3Chip ? Math.round(k3Chip.getBoundingClientRect().right) : null, panelRight: Math.round(panel.getBoundingClientRect().right) },
+    leaf: { titleSize: leafTitle ? cs(leafTitle).fontSize : null, titleWeight: leafTitle ? parseInt(cs(leafTitle).fontWeight, 10) : null, titleColor: leafTitle ? cs(leafTitle).color : null },
+    note: leafNote ? { size: cs(leafNote).fontSize, weight: parseInt(cs(leafNote).fontWeight, 10), color: cs(leafNote).color } : null,
+    contrast: { parentTitle: parentTitle ? contrast(cs(parentTitle).color, panelBg) : null, childTitle: kTitle ? contrast(cs(kTitle).color, panelBg) : null, childChip: kChip ? contrast(chipStyle.color, panelBg) : null, note: leafNote ? contrast(cs(leafNote).color, panelBg) : null },
+    overflowX: panel.scrollWidth - panel.clientWidth,
+  }
+})()`
+const w765Light = await evaluate(w765Expr)
+check('live-progress-hierarchy-light', w765Light.theme === 'light' && Number(w765Light.groupCount) === w765Light.expectedPlanned && w765Light.expectedPlanned >= 4 && w765Light.parent && w765Light.parent.fontSize === '15px' && w765Light.parent.fontWeight === 700 && w765Light.parent.border === '1px' && w765Light.parent.bg !== 'rgba(0, 0, 0, 0)' && w765Light.parent.hasChip === false && w765Light.parent.kindSize === '10px' && w765Light.parent.kindWeight === 500 && w765Light.parent.kindBg === 'rgba(0, 0, 0, 0)' && w765Light.parent.kindBorder === '1px' && w765Light.parent.countText === '4 个子项' && w765Light.parent.countSize === '11px' && w765Light.parent.countWeight === 500 && w765Light.parent.countBg === 'rgba(0, 0, 0, 0)' && w765Light.parent.countBorder === '0px', w765Light.parent ? { parent: w765Light.parent, groupCount: w765Light.groupCount } : w765Light)
+check('live-progress-hierarchy-child-typography', w765Light.child.fontSize === '13px' && w765Light.child.fontWeight === 500 && w765Light.child.color !== w765Light.parent.color && parseInt(w765Light.parent.fontWeight, 10) > w765Light.child.fontWeight && parseFloat(w765Light.parent.fontSize) > parseFloat(w765Light.child.fontSize) && w765Light.leaf.titleWeight === 600 && w765Light.leaf.titleSize === '13.5px' && w765Light.note && w765Light.note.weight === 400 && w765Light.note.size === '11.5px' && parseFloat(w765Light.note.size) < parseFloat(w765Light.child.fontSize) && w765Light.note.color !== w765Light.child.color && w765Light.child.chipText === '计划开发' && w765Light.child.chipWeight === 500 && w765Light.child.chipSize === '10.5px' && w765Light.child.chipBg === 'rgba(0, 0, 0, 0)' && w765Light.child.chipInSide === true && (w765Light.child.sideDisplay === 'flex' || w765Light.child.sideDisplay === 'inline-flex') && w765Light.child.sideLeft >= w765Light.child.titleRight - 2 && w765Light.child.dotBg !== 'rgba(0, 0, 0, 0)', { child: w765Light.child, leaf: w765Light.leaf, note: w765Light.note })
+check('live-progress-hierarchy-long-title-no-lonely-chip', w765Light.longChild.titleLines >= 2 && w765Light.longChild.chipTop <= w765Light.longChild.titleTop + 4 && w765Light.longChild.chipBottom <= w765Light.longChild.titleBottom && w765Light.longChild.chipRight <= w765Light.longChild.panelRight - 2 && w765Light.overflowX <= 0, w765Light.longChild)
+check('live-progress-hierarchy-light-contrast', w765Light.contrast.parentTitle >= 10 && w765Light.contrast.childTitle >= 7 && w765Light.contrast.childChip >= 4.5 && w765Light.contrast.note >= 4.5, w765Light.contrast)
+await shot('live-17-progress-hierarchy-light.png')
+await evaluate(`(() => { document.documentElement.setAttribute('data-theme', 'dark'); return true })()`)
+await sleep(250)
+const w765Dark = await evaluate(w765Expr)
+check('live-progress-hierarchy-dark-contrast', w765Dark.theme === 'dark' && w765Dark.parent.color === 'rgb(236, 230, 218)' && w765Dark.child.color === 'rgb(196, 188, 173)' && w765Dark.note.color === 'rgb(163, 155, 140)' && w765Dark.parent.bg !== w765Light.parent.bg && w765Dark.parent.hasChip === false && w765Dark.parent.countText === '4 个子项' && w765Dark.child.chipBg === 'rgba(0, 0, 0, 0)' && w765Dark.child.chipInSide === true && w765Dark.longChild.chipTop <= w765Dark.longChild.titleTop + 4 && w765Dark.longChild.chipBottom <= w765Dark.longChild.titleBottom && w765Dark.contrast.parentTitle >= 10 && w765Dark.contrast.childTitle >= 7 && w765Dark.contrast.childChip >= 4.5 && w765Dark.contrast.note >= 4.5, { dark: { parent: w765Dark.parent, child: w765Dark.child, note: w765Dark.note, contrast: w765Dark.contrast } })
+await shot('live-18-progress-hierarchy-dark.png')
+await evaluate(`(() => { document.documentElement.setAttribute('data-theme', 'light'); return true })()`)
+// mobile 390: progress bottom sheet keeps hierarchy, no horizontal overflow, chip right-aligned inside panel
+await setViewport(390, 844, true, 2)
+await S('Page.navigate', { url: origin + '/harness.html' })
+await waitFor(`!!(window.__werdenWishes && window.__werdenWishes.state.loaded && window.__werdenWishes.state.progress.length >= 8 && document.querySelector('#wp-progress-tab'))`)
+await sleep(350)
+await click('#wp-progress-tab')
+await waitFor(`document.querySelector('#wp-progress-panel').dataset.open === 'true'`)
+await sleep(500)
+const w765Mobile = await evaluate(w765Expr)
+const mobileOverflow = await evaluate(`document.documentElement.scrollWidth - window.innerWidth`)
+check('live-progress-hierarchy-mobile-no-overflow', w765Mobile.parent && w765Mobile.parent.fontSize === '15px' && w765Mobile.child.fontWeight === 500 && w765Mobile.child.sideRight <= w765Mobile.longChild.panelRight - 1 && w765Mobile.longChild.chipTop <= w765Mobile.longChild.titleTop + 4 && w765Mobile.longChild.chipBottom <= w765Mobile.longChild.titleBottom && w765Mobile.overflowX <= 0 && mobileOverflow <= 0 && w765Mobile.contrast.childChip >= 4.5 && w765Mobile.contrast.note >= 4.5, { parent: w765Mobile.parent, child: w765Mobile.child, longChild: w765Mobile.longChild, overflowX: w765Mobile.overflowX, mobileOverflow })
+await evaluate(`window.scrollTo(0, 0); true`); await sleep(150)
+await shot('live-19-progress-hierarchy-mobile.png')
+await setViewport(1440, 900, false, 1)
 
 report.allOk = Object.values(report.steps).every((s) => s.ok)
 report.failed = Object.keys(report.steps).filter((k) => !report.steps[k].ok)

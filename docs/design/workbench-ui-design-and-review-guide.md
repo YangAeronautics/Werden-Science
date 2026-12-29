@@ -54,6 +54,8 @@ powershell -NoProfile -Command "Get-Content $env:USERPROFILE\.dsh\profiles\werde
 4. 运行静态门禁（`hierarchy` / `manifests` / `cordis` / `docs-tests` / `git-hygiene`）。
 5. `scripts\dev-profile.cmd start -Fast` 重建并重启，跑第二节的全界面遍历脚本复核。
    - 在自动化 shell 中后台/重定向调用时，务必关闭 stdin 并把输出重定向到文件（如 `> .tmp/start.log 2>&1 < /dev/null`），避免子进程继承管道句柄导致外层命令长时间挂起。
+6. **客户端构建产物不会随 `git pull` 自动更新**：`packages/client/*/lib/` 是被忽略的构建产物，正在运行的 `werden-dev`（或 Desktop 开发实例）加载的是上一次构建的 `packages/client/ui-kit/lib/client.js`。拉到含客户端视觉/LOGO 改动的 `main` 后，必须重新构建并重启实例（`pnpm run build` 后重启，或 `scripts\dev-profile.cmd start -Fast`）。
+   - 实例（2026-12-28）：#68（`c27364ae`）把工作台/侧栏 LOGO 换成新标；当晚用旧提交构建出的 `lib/client.js` 在本地更新 main 后未重建，仍显示旧标。`v0.2.0` 及更早的发行包/安装包也不含新标，需包含 #68 之后的新构建（例如 0.3.0 起的发行包）才会显示新标。
 
 ---
 
