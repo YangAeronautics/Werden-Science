@@ -1,0 +1,3 @@
+- insert:
+    - id: werden-calc
+      name: '@werden-science/dsh-calc'
