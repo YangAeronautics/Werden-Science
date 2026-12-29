@@ -288,21 +288,25 @@ a.wp-admin-entry:visited { color: var(--ws-ink-soft, #3a4556); }
 .wp-group-count { font-size: 12px; color: var(--ws-muted, #5d6678); font-variant-numeric: tabular-nums; }
 .wp-group-hint { margin-left: auto; font-size: 11.5px; color: var(--ws-muted, #5d6678); }
 
-/* 进度条目 */
-.wp-progress-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+/* 进度条目（W765：大类 > 子项标题 > 备注/状态 的视觉层级） */
+.wp-progress-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .wp-progress-item {
-  display: flex; align-items: flex-start; gap: 9px;
-  padding: 6px 8px; margin: 0 -8px;
+  display: flex; align-items: flex-start; gap: 8px;
+  padding: 5px 8px; margin: 0 -8px;
   border-radius: 8px;
-  font-size: 13.5px; line-height: 1.48;
-  color: var(--ws-ink, #1a2332);
+  font-size: 13px; line-height: 1.5;
+  color: var(--ws-ink-soft, #3a4556);
   text-align: left;
   width: calc(100% + 16px);
 }
 button.wp-progress-item:hover { background: var(--ws-paper-2, #f7f4ec); }
-.wp-progress-item .wp-item-text { flex: 1; min-width: 0; }
-.wp-item-title { font-weight: 600; }
-.wp-item-note { display: block; margin-top: 0; font-size: 12px; line-height: 1.45; color: var(--ws-muted, #5d6678); font-weight: 400; }
+.wp-progress-item .wp-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.wp-item-line { display: block; min-width: 0; }
+.wp-item-title { font-weight: 500; word-break: break-word; }
+.wp-item-note { display: block; margin-top: 0; font-size: 11.5px; line-height: 1.55; color: var(--ws-muted, #5d6678); font-weight: 400; word-break: break-word; }
+/* 顶级叶子条目（无子项、也不属于任何大类）：比子项略强调，但轻于大类标题 */
+.wp-progress-list > li > .wp-progress-item:not(.wp-tree-parent) { padding: 6px 8px; }
+.wp-progress-list > li > .wp-progress-item:not(.wp-tree-parent) .wp-item-title { font-size: 13.5px; font-weight: 600; line-height: 1.5; color: var(--ws-ink, #1a2332); }
 .wp-item-source {
   display: inline-block; margin-left: 6px;
   padding: 0 6px; border-radius: 999px;
@@ -313,28 +317,45 @@ button.wp-progress-item:hover { background: var(--ws-paper-2, #f7f4ec); }
   white-space: nowrap;
 }
 .wp-item-source--official { color: var(--ws-muted, #5d6678); background: var(--ws-paper-2, #f7f4ec); }
+/* “大类”是安静的容器标注（描边小字），不与状态色/状态标签抢权重 */
 .wp-item-kind {
-  display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px;
-  font-size: 11px; line-height: 1.65; font-weight: 600;
-  color: var(--wp-plan); background: var(--wp-plan-tint); vertical-align: 1px; white-space: nowrap;
+  display: inline-block; margin-left: 7px; padding: 0 5px; border-radius: 4px;
+  font-size: 10px; line-height: 1.7; font-weight: 500; letter-spacing: 0.08em;
+  color: var(--ws-muted, #5d6678); background: transparent;
+  border: 1px solid var(--ws-line-strong, #c9c2b2);
+  vertical-align: 1px; white-space: nowrap;
 }
 
-/* —— 开发进度：树状父子条目（参考 Agent-UI branched-menu 的折叠与分支线） —— */
-.wp-tree-parent { align-items: flex-start; }
+/* —— 开发进度：树状父子条目（W765：大类为浅底容器条，子项为轻量缩进行） —— */
+.wp-tree-parent {
+  align-items: flex-start; gap: 8px;
+  width: 100%; margin: 0; padding: 9px 10px 9px 8px;
+  background: var(--ws-paper-2, #f7f4ec);
+  border: 1px solid var(--ws-line, #e8e4d9);
+  border-radius: 10px;
+}
+button.wp-tree-parent:hover { background: color-mix(in srgb, var(--ws-paper-2, #f7f4ec) 94%, var(--ws-ink, #1a2332) 6%); }
+.wp-tree-parent .wp-item-text { gap: 2px; }
+.wp-tree-parent .wp-item-title {
+  font-family: var(--ws-serif, "Noto Serif SC", "SimSun", serif);
+  font-size: 15px; font-weight: 700; line-height: 1.42; letter-spacing: 0.01em;
+  color: var(--ws-ink, #1a2332);
+}
+.wp-tree-parent .wp-item-note { font-size: 11.5px; line-height: 1.55; }
 .wp-tree-caret {
-  flex: none; width: 16px; height: 16px; margin: 2px 0 0 -2px;
+  flex: none; width: 16px; height: 16px; margin: 3px 0 0 -2px;
   display: inline-flex; align-items: center; justify-content: center;
   color: var(--ws-muted, #5d6678);
 }
 .wp-tree-caret svg { width: 13px; height: 13px; transition: transform 180ms var(--wp-ease); }
 .wp-tree-parent[aria-expanded="false"] .wp-tree-caret svg { transform: rotate(-90deg); }
 .wp-tree-parent:hover .wp-tree-caret { color: var(--ws-accent-deep, #0c3c80); }
+/* 右侧容器元信息：不加边框/胶囊，写成“4 个子项”，与分组标题的叶子计数区分开 */
 .wp-tree-count {
-  flex: none; align-self: flex-start; margin-left: auto; padding: 1px 7px;
-  border-radius: 999px; border: 1px solid var(--ws-line, #e8e4d9);
-  background: var(--ws-paper, #fdfcf8);
-  font-size: 11px; line-height: 1.65; color: var(--ws-muted, #5d6678);
-  white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600;
+  flex: none; margin-left: auto; margin-top: 2px; padding: 0;
+  border: 0; background: transparent;
+  font-size: 11px; line-height: 1.6; font-weight: 500; color: var(--ws-muted, #5d6678);
+  white-space: nowrap; font-variant-numeric: tabular-nums;
 }
 .wp-tree-fold {
   display: grid; grid-template-rows: 1fr;
@@ -344,40 +365,57 @@ button.wp-progress-item:hover { background: var(--ws-paper-2, #f7f4ec); }
 .wp-tree-fold-inner { min-height: 0; overflow: hidden; }
 .wp-tree {
   list-style: none;
-  margin: 3px 0 8px 15px;
+  margin: 6px 0 6px 15px;
   padding: 0 0 0 14px;
+  display: flex; flex-direction: column; gap: 2px;
 }
 .wp-tree-node { position: relative; }
 /* 每个子项一条弯角分支线；非末项用 ::after 续到下一项，形成 branched-menu 式的树状主干 */
 .wp-tree-node::before {
   content: ''; position: absolute; left: -14px; top: 0;
-  width: 11px; height: 19px;
+  width: 11px; height: 21px;
   border-left: 1.5px solid var(--ws-line-strong, #c9c2b2);
   border-bottom: 1.5px solid var(--ws-line-strong, #c9c2b2);
   border-bottom-left-radius: 7px;
-  opacity: 0.95;
+  opacity: 0.9;
 }
 .wp-tree-node:not(:last-child)::after {
-  content: ''; position: absolute; left: -14px; top: 19px; bottom: -1px;
+  content: ''; position: absolute; left: -14px; top: 21px; bottom: -2px;
   border-left: 1.5px solid var(--ws-line-strong, #c9c2b2);
-  opacity: 0.95;
+  opacity: 0.9;
 }
 .wp-tree-row {
-  width: 100%; margin: 0; padding: 5px 8px 5px 0;
+  width: 100%; margin: 0; padding: 4px 4px 4px 0;
   gap: 8px; align-items: flex-start;
   border-radius: 6px;
 }
-.wp-tree-row .wp-item-title { font-weight: 600; font-size: 13.5px; }
-.wp-tree-row .wp-item-note { font-size: 12px; }
+.wp-tree-row .wp-item-text { gap: 1px; }
+.wp-tree-row .wp-item-title { font-size: 13px; font-weight: 500; line-height: 1.55; color: var(--ws-ink-soft, #3a4556); }
+.wp-tree-row .wp-item-note { font-size: 11.5px; line-height: 1.55; color: var(--ws-muted, #5d6678); }
+/* 子项状态：右侧独立一列（标题换行不会把标签挤到下一行），轻量圆点 + 灰字，不再用满色胶囊 */
+.wp-item-side { flex: none; margin-left: auto; padding-top: 2px; display: inline-flex; align-items: center; }
+.wp-tree-row .wp-pstatus {
+  margin-left: 0; padding: 0; border-radius: 0; background: transparent;
+  font-size: 10.5px; line-height: 1.6; font-weight: 500; letter-spacing: 0;
+  color: var(--ws-muted, #5d6678);
+}
+.wp-tree-row .wp-pstatus-dot { width: 5px; height: 5px; }
+.wp-tree-row .wp-pstatus--done .wp-pstatus-dot { background: var(--wp-tone-shipped); }
+.wp-tree-row .wp-pstatus--in_progress .wp-pstatus-dot { background: var(--wp-tone-planned); }
+.wp-tree-row .wp-pstatus--planned .wp-pstatus-dot { background: var(--wp-tone-progress); }
+.wp-tree-row .wp-pstatus--unscheduled .wp-pstatus-dot { background: var(--wp-tone-rejected); }
 .wp-tree-mark { width: 15px; height: 15px; margin-top: 2px; }
 .wp-tree-mark svg { width: 10px; height: 10px; }
 .wp-tree-status { margin-left: 6px; vertical-align: 1px; }
-button.wp-tree-row:hover { background: var(--ws-paper-2, #f7f4ec); }
+button.wp-tree-row:hover { background: color-mix(in srgb, var(--ws-paper-2, #f7f4ec) 72%, transparent); }
 .wp-admin-row--child {
   margin-left: 22px;
-  border-left: 2px solid var(--ws-line, #e8e4d9);
+  border-left: 2px solid var(--ws-line-strong, #c9c2b2);
   background: transparent;
 }
+/* W765：后台「开发进度条目」编辑页（单独的编辑表单，非前台只读面板）也拉开大类行 / 子项行的层级 */
+[data-ap-progress-row]:not(.wp-admin-row--child) > .wp-admin-row-top .wp-admin-row-title { font-size: 14px; font-weight: 700; }
+[data-ap-progress-row].wp-admin-row--child > .wp-admin-row-top .wp-admin-row-title { font-size: 13px; font-weight: 500; color: var(--ws-ink-soft, #3a4556); }
 .wp-tree-indent-mark {
   display: inline-block; width: 9px; height: 9px; margin-right: 6px;
   border-left: 1.5px solid var(--ws-line-strong, #c9c2b2);

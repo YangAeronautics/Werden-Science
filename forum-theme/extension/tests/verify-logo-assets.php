@@ -98,7 +98,7 @@ $check($escapedMin === 5 && $bare === 0, 'wishes-progress.css stays LESS-safe (5
 
 // —— Version / README ————————————————————————————————————————
 $composer = json_decode((string) file_get_contents($root.'/composer.json'), true);
-$check(($composer['version'] ?? null) === '1.5.2' && ($composer['name'] ?? null) === 'werden-science/theme', 'composer.json version is 1.5.2');
+$check(($composer['version'] ?? null) === '1.6.0' && ($composer['name'] ?? null) === 'werden-science/theme', 'composer.json version is 1.6.0');
 $readme = (string) file_get_contents($root.'/README.md');
 $check(str_contains($readme, '## v1.5.2（W741'), 'README has v1.5.2 section');
 $check(str_contains($readme, $expected['light']) && str_contains($readme, $expected['dark']), 'README records both logo sha256 hashes');

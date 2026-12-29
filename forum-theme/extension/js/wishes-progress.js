@@ -308,7 +308,8 @@
       const wish = p.wishId ? findWish(p.wishId) : null
       const canOpen = wish !== null && isPublicWish(wish)
       const meta = progressGroupMeta(p.status)
-      const inner = `<span class="wp-mark wp-mark--${meta.mark}${meta.glyph === 'dot' ? ' wp-mark--dot' : ''}" aria-hidden="true">${meta.glyph === 'check' ? ICON.check : ''}</span><span class="wp-item-text"><span class="wp-item-title">${esc(p.title)}</span>${sourceBadge(p)}${p.note ? `<span class="wp-item-note">${esc(p.note)}</span>` : ''}</span>`
+      // W765: title + source badge share one text line; note is a separate lighter block.
+      const inner = `<span class="wp-mark wp-mark--${meta.mark}${meta.glyph === 'dot' ? ' wp-mark--dot' : ''}" aria-hidden="true">${meta.glyph === 'check' ? ICON.check : ''}</span><span class="wp-item-text"><span class="wp-item-line"><span class="wp-item-title">${esc(p.title)}</span>${sourceBadge(p)}</span>${p.note ? `<span class="wp-item-note">${esc(p.note)}</span>` : ''}</span>`
       return canOpen
         ? `<li data-progress-node="${esc(p.id)}" data-status="${esc(p.status)}"><button type="button" class="wp-progress-item" data-wp-open-wish="${esc(wish.id)}" title="在愿望清单中查看对应愿望">${inner}</button></li>`
         : `<li data-progress-node="${esc(p.id)}" data-status="${esc(p.status)}"><div class="wp-progress-item">${inner}</div></li>`
@@ -316,7 +317,9 @@
     const childRowHtml = (child) => {
       const wish = child.wishId ? findWish(child.wishId) : null
       const canOpen = wish !== null && isPublicWish(wish)
-      const inner = `<span class="wp-item-text"><span class="wp-item-title">${esc(child.title)}</span>${statusChip(child.status)}${sourceBadge(child)}${child.note ? `<span class="wp-item-note">${esc(child.note)}</span>` : ''}</span>`
+      // W765: the status tag lives in its own right-hand column (.wp-item-side) so a wrapping title
+      // never pushes the tag onto a lonely line; the tag itself is a light dot + text (no heavy pill).
+      const inner = `<span class="wp-item-text"><span class="wp-item-line"><span class="wp-item-title">${esc(child.title)}</span>${sourceBadge(child)}</span>${child.note ? `<span class="wp-item-note">${esc(child.note)}</span>` : ''}</span><span class="wp-item-side">${statusChip(child.status)}</span>`
       return canOpen
         ? `<li class="wp-tree-node" data-progress-node="${esc(child.id)}" data-progress-child="true" data-status="${esc(child.status)}"><button type="button" class="wp-progress-item wp-tree-row" data-wp-open-wish="${esc(wish.id)}" title="在愿望清单中查看对应愿望">${inner}</button></li>`
         : `<li class="wp-tree-node" data-progress-node="${esc(child.id)}" data-progress-child="true" data-status="${esc(child.status)}"><div class="wp-progress-item wp-tree-row">${inner}</div></li>`
@@ -326,11 +329,14 @@
       if (children.length === 0) return leafRowHtml(p)
       const expanded = !ui.progressCollapsed.has(p.id)
       const kids = children.map((c) => childRowHtml(c)).join('')
+      // W765: 大类 row is a quiet container band: prominent title, low-key "大类" caption,
+      // no redundant status pill (its status is already the group heading), and "N 个子项" metadata
+      // instead of a "N 项" pill that repeated the group's leaf count.
       return `<li class="wp-tree-root" data-progress-node="${esc(p.id)}" data-status="${esc(p.status)}" data-has-children="true">
         <button type="button" class="wp-progress-item wp-tree-parent" data-progress-toggle="${esc(p.id)}" aria-expanded="${expanded ? 'true' : 'false'}" aria-controls="wp-kids-${esc(p.id)}" title="${expanded ? '收起子项' : '展开子项'}">
           <span class="wp-tree-caret" aria-hidden="true">${ICON.caret}</span>
-          <span class="wp-item-text"><span class="wp-item-title">${esc(p.title)}</span><span class="wp-item-kind">大类</span>${statusChip(p.status)}${sourceBadge(p)}${p.note ? `<span class="wp-item-note">${esc(p.note)}</span>` : ''}</span>
-          <span class="wp-tree-count">${children.length} 项</span>
+          <span class="wp-item-text"><span class="wp-item-line"><span class="wp-item-title">${esc(p.title)}</span><span class="wp-item-kind">大类</span>${sourceBadge(p)}</span>${p.note ? `<span class="wp-item-note">${esc(p.note)}</span>` : ''}</span>
+          <span class="wp-tree-count">${children.length} 个子项</span>
         </button>
         <div class="wp-tree-fold" id="wp-kids-${esc(p.id)}" data-progress-children="${esc(p.id)}" data-open="${expanded ? 'true' : 'false'}" ${expanded ? '' : 'inert'}>
           <div class="wp-tree-fold-inner"><ul class="wp-tree">${kids}</ul></div>
