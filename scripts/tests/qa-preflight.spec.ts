@@ -76,6 +76,11 @@ describe('QA preflight', () => {
     expect(() => detectAdministrator({ spawn, platform: 'linux' })).toThrow(/requires Windows/)
   })
 
+  it('treats an empty Windows PowerShell process listing as Desktop fully exited', () => {
+    const spawn = () => ({ status: 1, stdout: '', stderr: '' })
+    expect(listDesktopProcesses({ spawn, platform: 'win32' })).toEqual([])
+  })
+
   it('treats Administrators group membership as admin even when the token is unelevated', () => {
     const spawn = () => ({ status: 0, stdout: 'true\n', stderr: '' })
     expect(detectAdministrator({ spawn, platform: 'win32' })).toBe(true)

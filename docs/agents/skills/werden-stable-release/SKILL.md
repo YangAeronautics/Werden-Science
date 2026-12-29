@@ -59,6 +59,7 @@ node scripts/stable-release-receipt.mjs resume --dir <receipts>
 7. 应用内更新：在上一个公开版本上打开铃铛、点击新版本通知、点击「更新到 <ver>」。
    `node scripts/update-acceptance.mjs (--url <login-url> --browser <browser> | --endpoint <cdp>) --playwright <dir> --dsh-home <home> --profile <web|desktop> --topic <topic> --version <ver> --out-dir <dir>`
    更新过程中工作台会卸载回宿主界面，完成与否以 `<DSH_HOME>/werden-updater/journal.json` 为准。重启宿主后用 `--mode verify` 确认版本。发布前可在隔离环境模拟新版本，做法见流程文档。
+   上一个公开版本若仍用 `github:...#v<ver>` 更新，本机必须有 git，且启动宿主前清掉 `GIT_CONFIG_COUNT`、`GIT_CONFIG_KEY_*`、`GIT_CONFIG_VALUE_*`。0.3.1 起的新安装不需要 git；从 0.3.0 更新仍需要。
 8. 发布说明：GitHub Release 正文就是铃铛里的更新说明，用户可读、写清更新方法和安装命令。
 9. 合并候选 PR 到 `main`。在合并后的 `main` 上重打 pack/D，使分发提交记录的源码提交在 `main` 上。
 10. 发布：annotated tag `v<ver>` 指向 D → 草稿 Release → 上传全部附件 → `release-artifacts.mjs verify-release` → 发布（非 Latest）→ 确认不可变 → 设为 Latest。
@@ -69,7 +70,8 @@ node scripts/stable-release-receipt.mjs resume --dir <receipts>
 13. QA：`node scripts/qa-preflight.mjs --exe <exe> --expected-sha256 <sha> --account <qa-account>`
     在干净标准账户安装后：`node scripts/qa-installer-receipt.mjs --receipt-dir <dir> --plugin-version <ver> --exe <exe> --expected-sha256 <sha>`
     回执要求 profile 记录 GitHub 归档地址、使用默认 pnpm store、没有 payload 残留。然后打开真实 Desktop 工作台，退出并卸载：`node scripts/qa-installer-receipt.mjs --kind uninstall --receipt-dir <dir>`。开发账户不跑安装包。
-14. OBS：在 `main` 上触发 `windows-installer-publish.yml`。先 `stage-upload`，本地解开密封的 PUT 并上传 exe；再 `publish`，先 dry run 后正式写入。该流程同时写入插件包镜像 `plugins/<ver>/`。最后匿名读回 `latest.json` 和 `plugin-bundle.json`。
+    Windows PowerShell 5.1 在没有匹配进程时 `Get-Process` 退出码为 1。stdout 与 stderr 都为空时，这表示 Desktop 已退出。登录框先点 Add API Key，再点 Set up later；不要点 Close 或窗口 X。关掉主窗口只是收到托盘，完全退出用托盘菜单 Quit DeepSeek Harness。全黑截图不算视觉 PASS。真实外部模型不可用时，对话标 `EXTERNAL_REQUIRED`。
+14. OBS：在 `main` 上触发 `windows-installer-publish.yml`。先 `stage-upload`，本地解开密封的 PUT 并上传 exe；再 `publish`，先 dry run 后正式写入。`dry_run` 默认勾选，正式写入必须取消勾选再跑一次。该流程同时写入插件包镜像 `plugins/<ver>/`。最后匿名读回 `latest.json` 和 `plugin-bundle.json`。匿名 HEAD 返回 403 表示对象还不存在。本机 DNS 若把 OBS 解析到 `198.18.0.0/15`，持续上传会在前几十 MB 后变慢，改到能解析到真实 OBS 地址的网络再传。
 15. 同步 README 与 `docs/operations/publishing.md` 中的公开版本。
 16. 每步立刻写回执：`node scripts/stable-release-receipt.mjs write --dir <receipts> --step <id> --status PASS --evidence <path>`。结束后写复盘：失败、延误、下次优化。
 

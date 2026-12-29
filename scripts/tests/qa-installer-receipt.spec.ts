@@ -93,6 +93,11 @@ describe('QA installer receipts', () => {
     expect(() => listDesktopProcesses({ spawn, platform: 'win32' })).toThrow(/listing failed/)
   })
 
+  it('treats an empty Windows PowerShell process listing as Desktop fully exited', () => {
+    const spawn = () => ({ status: 1, stdout: '', stderr: '' })
+    expect(listDesktopProcesses({ spawn, platform: 'win32' })).toEqual([])
+  })
+
   it('requires --exe for install receipts and accepts the pnpm -- separator', () => {
     expect(parseQaInstallerReceiptArgs([
       '--',

@@ -28,7 +28,11 @@ export function listDesktopProcesses({ spawn = spawnSync, platform = process.pla
     '-Command',
     "Get-Process -Name 'DeepSeek Harness' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($env:USERPROFILE + '\\', [StringComparison]::OrdinalIgnoreCase) } | Select-Object -ExpandProperty Id",
   ], { encoding: 'utf8' })
-  if (result.error || result.status !== 0) {
+  const emptyListing = !result.error
+    && result.status === 1
+    && String(result.stdout ?? '').trim() === ''
+    && String(result.stderr ?? '').trim() === ''
+  if ((result.error || result.status !== 0) && !emptyListing) {
     const detail = result.error?.message || String(result.stderr || result.stdout || `exit ${result.status}`).trim()
     throw new Error(`Desktop process listing failed: ${detail}`)
   }

@@ -90,11 +90,12 @@ OBS 上传由 `windows-installer-publish.yml` 完成，环境 `windows-installer
 
 ### 0.3.1
 
-- 修复了所有渠道的应用内更新。安装包改为安装自包含的版本归档并记录归档地址，旧的私有 pnpm store 和 `file:` 来源被移除，早期安装包留下的 profile 会自动迁移。
-- 候选准备、gate、pack/D、四条安装路径、双端更新和安装包 QA 在约 35 分钟内完成。
-- 更新验收脚本曾在工作台卸载时提前结束，导致更新被中断。现在按 updater journal 判定完成。
-- Desktop 宿主不读取 `NODE_OPTIONS`，模拟发现改由 profile patch 装入。
-- 发布权限不足会让流程停在发布前。开工时先确认权限。
+- 候选阶段修了全渠道应用内更新，安装包改为安装版本归档并记录归档地址。更新验收脚本曾在工作台卸载时提前结束，现按 updater journal 判定。Desktop 不读 `NODE_OPTIONS`，模拟发现由 profile patch 装入。
+- 公开 GitHub Release `v0.3.1` 已发布且为 Latest，不可变。源码提交 `13d958f64428c230e1bb32167cf69b8958fab4fa`，分发提交 `139ebea3bed459f00ef6bc65c39e714beeb4ff74`。公开 tag 归档与本地 `git archive` 字节不同，安装包必须用公开归档。
+- 公开四条安装路径，以及有 git 且未继承 `GIT_CONFIG_*` 时的 Web、Desktop `0.3.0` → `0.3.1` 更新，均 PASS。没有 git 时，0.3.0 更新器失败并回滚。对话在「暂无可用模型」时为 `EXTERNAL_REQUIRED`。
+- 公开安装包在 `werden-qa-01` 上预检、安装、真实工作台、卸载均 PASS。登录框用 Add API Key 再 Set up later。主窗口关闭只进托盘。
+- Windows PowerShell 5.1 的 `Get-Process` 在进程不存在时退出码为 1。QA 脚本把空输出视为 Desktop 已退出。
+- 云电脑 DNS 把 OBS 解析到 `198.18.0.0/15` 时，安装包上传在前几十 MB 后变慢。OBS 上传改由维护者在可直连 OBS 的网络完成；匿名读回 `latest.json` 为 `0.3.1` 之前，不把 OBS 标 PASS。npm 本轮跳过。
 
 ## 9. 回执与续跑
 

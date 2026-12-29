@@ -22,6 +22,14 @@ function powershellFailed(result) {
   return Boolean(result.error) || result.status !== 0
 }
 
+// Windows PowerShell 5.1 Get-Process exits 1 when the named process is absent.
+function isEmptyDesktopListing(result) {
+  return !result.error
+    && result.status === 1
+    && String(result.stdout ?? '').trim() === ''
+    && String(result.stderr ?? '').trim() === ''
+}
+
 function powershellDetail(result) {
   return result.error?.message || String(result.stderr || result.stdout || `exit ${result.status}`).trim()
 }
@@ -35,7 +43,7 @@ export function listDesktopProcesses({ spawn = spawnSync, platform = process.pla
     '-Command',
     "Get-Process -Name 'DeepSeek Harness' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id",
   ], { encoding: 'utf8' })
-  if (powershellFailed(result)) {
+  if (powershellFailed(result) && !isEmptyDesktopListing(result)) {
     throw new Error(`Desktop process listing failed: ${powershellDetail(result)}`)
   }
   return String(result.stdout ?? '')
