@@ -9,6 +9,7 @@ import {
   githubArchiveSpec,
   isCandidateEligible,
   obsBundleSpec,
+  updaterAddSpec,
   updaterTagForm,
   RELEASE_NOTES_UNAVAILABLE,
   resolveInstallArtifact,
@@ -158,6 +159,8 @@ describe('updater source parsing', () => {
     expect(repairInstallSpec(archive, '0.3.0')).toBe(archive)
     expect(repairInstallSpec('github:YangAeronautics/Werden-Science#v0.3.0', '0.3.0', { gitAvailable: false })).toBe(archive)
     expect(isSafeRecoverySpec(archive)).toBe(true)
+    expect(updaterAddSpec('@werden-science/dsh-science', archive)).toBe(`@werden-science/dsh-science@${archive}`)
+    expect(updaterAddSpec('@werden-science/dsh-science', 'github:YangAeronautics/Werden-Science#v0.3.0')).toBe('github:YangAeronautics/Werden-Science#v0.3.0')
 
     const obs = obsBundleSpec('0.3.0')
     expect(parseUpdaterSource(obs)).toEqual({ kind: 'tag', raw: obs, tag: 'v0.3.0', version: '0.3.0', spec: obs })

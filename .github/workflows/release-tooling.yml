@@ -32,6 +32,8 @@ on:
       - .github/workflows/windows-installer-publish.yml
       - scripts/obs-presign.mjs
       - scripts/tests/obs-presign.spec.ts
+      - scripts/plugin-bundle-archive.mjs
+      - scripts/tests/plugin-bundle-archive.spec.ts
   push:
     branches: [main]
     paths:
@@ -64,6 +66,8 @@ on:
       - .github/workflows/windows-installer-publish.yml
       - scripts/obs-presign.mjs
       - scripts/tests/obs-presign.spec.ts
+      - scripts/plugin-bundle-archive.mjs
+      - scripts/tests/plugin-bundle-archive.spec.ts
   workflow_dispatch:
 
 permissions:
@@ -104,6 +108,7 @@ jobs:
           node --check scripts/github-bundle-distribute.mjs
           node --check scripts/audit-prebuilt.mjs
           node --check scripts/npm-publish-plan.mjs
+          node --check scripts/plugin-bundle-archive.mjs
 
       - name: Validate delivery tool rules
         run: node scripts/validate-github-bundle-tool.mjs
@@ -111,7 +116,7 @@ jobs:
       - name: Run delivery tooling tests
         env:
           PYTHON: python3
-        run: pnpm exec vitest run scripts/tests/github-bundle-delivery.spec.ts scripts/tests/npm-publish.spec.ts scripts/tests/release-workflow-jobs.spec.ts scripts/tests/hwc-oidc-sts.spec.ts scripts/tests/obs-presign.spec.ts --reporter=dot
+        run: pnpm exec vitest run scripts/tests/github-bundle-delivery.spec.ts scripts/tests/npm-publish.spec.ts scripts/tests/release-workflow-jobs.spec.ts scripts/tests/hwc-oidc-sts.spec.ts scripts/tests/obs-presign.spec.ts scripts/tests/plugin-bundle-archive.spec.ts --reporter=dot
 
   gate-linux-specs:
     # Linux counterpart of the two gate cases that failed in stable dry-run 52013851378: the medical pack E2E

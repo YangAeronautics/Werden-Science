@@ -32,6 +32,7 @@ const OLD_TAG = 'v0.1.0'
 const OLD_TAG_SPEC = `${UPDATER_SPEC_PREFIX}${OLD_TAG}`
 const LEGACY_SPEC = `${UPDATER_SPEC_PREFIX}def56ed3a5586e0cc363acd0f506e41ed30524ae`
 const NEW_SPEC = `${UPDATER_SPEC_PREFIX}v0.2.0`
+const named = (spec: string) => `${UPDATER_PACKAGE_NAME}@${spec}`
 
 const tempDirs: string[] = []
 afterEach(async () => {
@@ -791,7 +792,7 @@ describe('UpdaterController source/profile edge cases', () => {
     await controller.install({ expectedVersion: '0.3.0' })
     await controller.waitForInstall()
     expect((await controller.getStatus()).phase).toBe('restart-required')
-    expect(fx.runs.map(run => run.args)).toEqual([['add', githubArchiveSpec('v0.3.0')]])
+    expect(fx.runs.map(run => run.args)).toEqual([['add', named(githubArchiveSpec('v0.3.0'))]])
     await controller.dispose()
   })
 
@@ -809,7 +810,7 @@ describe('UpdaterController source/profile edge cases', () => {
     await controller.install({ expectedVersion: '0.3.0' })
     await controller.waitForInstall()
     expect((await controller.getStatus()).phase).toBe('restart-required')
-    expect(fx.runs[0]?.args).toEqual(['add', githubArchiveSpec('v0.3.0')])
+    expect(fx.runs[0]?.args).toEqual(['add', named(githubArchiveSpec('v0.3.0'))])
     await controller.dispose()
   })
 
@@ -819,7 +820,7 @@ describe('UpdaterController source/profile edge cases', () => {
       obsBundleVersion: '0.2.0',
       runImpl: async call => {
         const spec = call.args[1]!
-        if (spec !== obsBundleSpec('0.2.0')) return { exitCode: 1 }
+        if (spec !== named(obsBundleSpec('0.2.0'))) return { exitCode: 1 }
         await fx.setInstalled(call.options.expected.version, spec)
         return { exitCode: 0 }
       },
@@ -831,9 +832,9 @@ describe('UpdaterController source/profile edge cases', () => {
     expect((await controller.getStatus()).phase).toBe('restart-required')
     expect(fx.runs.map(run => run.args[1])).toEqual([
       NEW_SPEC,
-      githubArchiveSpec('v0.2.0'),
+      named(githubArchiveSpec('v0.2.0')),
       `${UPDATER_PACKAGE_NAME}@0.2.0`,
-      obsBundleSpec('0.2.0'),
+      named(obsBundleSpec('0.2.0')),
     ])
     await controller.dispose()
   })
@@ -852,7 +853,7 @@ describe('UpdaterController source/profile edge cases', () => {
     const failed = await controller.getStatus()
     expect(failed.phase).toBe('failed')
     expect(failed.error?.code).toBe('UPDATE_INSTALL_FAILED')
-    expect(fx.runs.map(run => run.args[1])).toEqual([githubArchiveSpec('v0.2.0')])
+    expect(fx.runs.map(run => run.args[1])).toEqual([named(githubArchiveSpec('v0.2.0'))])
     expect(JSON.parse(await fx.read('package.json')).dependencies[UPDATER_PACKAGE_NAME]).toBe(OLD_TAG_SPEC)
     await controller.dispose()
   })

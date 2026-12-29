@@ -158,6 +158,15 @@ export function registryInstallSpec(version: string): string {
   return `${UPDATER_PACKAGE_NAME}@${version}`
 }
 
+/**
+ * Spec to pass to `pnpm add`. A bare HTTP(S) tarball makes pnpm re-resolve every existing URL dependency,
+ * so replacing one URL source with another fails when the old host is unreachable. Naming the package keeps
+ * the resolution to the new URL and pnpm still records the bare URL.
+ */
+export function updaterAddSpec(packageName: string, spec: string): string {
+  return /^https?:\/\//i.test(spec) ? `${packageName}@${spec}` : spec
+}
+
 /** Spec passed to `dsh plugin add` for the current install source. */
 export function installSpecForSource(sourceKind: UpdaterSourceKind, candidate: { readonly version: string; readonly tag: string; readonly spec: string }): string {
   if (sourceKind === 'registry') return registryInstallSpec(candidate.version)

@@ -5,7 +5,7 @@ import { createRequire } from 'node:module'
 import { dirname, join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { UpdaterChannel, UpdaterProgress } from '@werden-science/dsh-contracts'
-import { UPDATER_PACKAGE_NAME, isSafeRecoverySpec, repairInstallSpec, updaterSpecsMatch } from './updater-model.ts'
+import { UPDATER_PACKAGE_NAME, isSafeRecoverySpec, repairInstallSpec, updaterAddSpec, updaterSpecsMatch } from './updater-model.ts'
 
 export interface UpdaterProfileInfo {
   readonly name: string
@@ -607,7 +607,7 @@ async function repairOldVersion(
   }, repairTimeoutMs)
   timer.unref?.()
   try {
-    const result = await options.operations.runProfilePnpm(pnpmContext(options.profile), ['add', repairSpec], {
+    const result = await options.operations.runProfilePnpm(pnpmContext(options.profile), ['add', updaterAddSpec(snapshot.packageName, repairSpec)], {
       ...pnpmBaseOptions(options.profile, options.managerPnpm),
       signal: controller.signal,
       activateNewBundles: false,
@@ -733,7 +733,7 @@ export async function runUpdaterTransaction(
         let pnpmResult: UpdaterPnpmResult | null = null
         let pnpmError: unknown = null
         try {
-          pnpmResult = await options.operations.runProfilePnpm(pnpmContext(options.profile), ['add', request.spec], {
+          pnpmResult = await options.operations.runProfilePnpm(pnpmContext(options.profile), ['add', updaterAddSpec(packageName, request.spec)], {
             ...pnpmBaseOptions(options.profile, options.managerPnpm),
             signal: request.signal,
             activateNewBundles: true,
