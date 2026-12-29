@@ -149,4 +149,15 @@ describe('windows-installer-publish.yml contract', () => {
     expect(p).toContain("grep -qi '^cache-control: no-cache'")
     expect(p).toContain("grep -qi '^cache-control: .*immutable'")
   })
+
+  it('mirrors the verified plugin bundle under the installer prefix before switching latest.json', () => {
+    const p = runs('publish')
+    const inspect = p.indexOf('node scripts/plugin-bundle-archive.mjs inspect')
+    const mirror = p.indexOf('key="$PLUGIN_DIR/$f"')
+    const pointer = p.indexOf('"obs://$HWC_BUCKET/$POINTER_KEY"')
+    expect(p).toContain('PLUGIN_DIR=$INSTALLER_PREFIX/plugins/$PLUGIN_VERSION')
+    expect(inspect).toBeGreaterThan(-1)
+    expect(mirror).toBeGreaterThan(inspect)
+    expect(pointer).toBeGreaterThan(mirror)
+  })
 })

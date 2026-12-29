@@ -324,7 +324,7 @@ Describe 'version decisions (design v2 §2.2)' {
     Get-WerdenPluginAction -InstalledVersion $null -BundledVersion '0.2.1' | Should Be 'Install'
     Get-WerdenPluginAction -InstalledVersion '0.2.1' -BundledVersion '0.2.1' | Should Be 'Skip'
     Get-WerdenPluginAction -InstalledVersion '0.2.0' -BundledVersion '0.2.1' | Should Be 'Upgrade'
-    (Get-WerdenPluginAddArguments -EntryTarball 'C:\p\a.tgz' -StoreDir 'C:\p\store' -CacheDir 'C:\p\cache') -join ' ' | Should Be 'plugin --profile desktop add C:\p\a.tgz --offline --store-dir C:\p\store --cache-dir C:\p\cache'
+    (Get-WerdenPluginAddArguments -EntryTarball 'C:\p\a.tgz') -join ' ' | Should Be 'plugin --profile desktop add C:\p\a.tgz'
     (Get-WerdenPluginRemoveArguments) -join ' ' | Should Be 'plugin --profile desktop remove @werden-science/dsh-science'
     (Get-WerdenPluginRemoveArguments -StoreDir 'C:\p\store' -CacheDir 'C:\p\cache') -join ' ' | Should Be 'plugin --profile desktop remove @werden-science/dsh-science --store-dir C:\p\store --cache-dir C:\p\cache'
   }
@@ -440,39 +440,100 @@ Describe 'run log (design v2 §6.1)' {
   }
 }
 
-Describe 'offline cache and persisted store (payload cleanup must not break install or uninstall)' {
-  It 'requires --cache-dir on offline plugin add' {
-    (Get-WerdenPluginAddArguments -EntryTarball 'C:\p\a.tgz' -StoreDir 'C:\p\store' -CacheDir 'C:\p\cache') -join ' ' |
-      Should Match '--offline --store-dir C:\\p\\store --cache-dir C:\\p\\cache'
+function New-TestBundleProfile([string]$Root, [string]$Version = '0.3.0') {
+  $tgz = Join-Path $Root "payload\plugins\werden-science-bundle-$Version.tgz"
+  Write-Bytes $tgz ([Text.Encoding]::ASCII.GetBytes('bundle'))
+  $profile = Join-Path $Root 'profile'
+  $spec = 'file:' + $tgz.Replace('\', '/')
+  $rel = "file:../payload/plugins/werden-science-bundle-$Version.tgz"
+  $integrity = 'sha512-' + (Get-WerdenSha512Base64 -Path $tgz)
+  $key = "@werden-science/dsh-science@$rel"
+  $lock = "lockfileVersion: '9.0'`n`nimporters:`n`n  .:`n    dependencies:`n      '@werden-science/dsh-science':`n        specifier: $spec`n        version: $rel`n`npackages:`n`n  '$key':`n    resolution: {integrity: $integrity, tarball: $rel}`n    version: $Version`n`nsnapshots:`n`n  '$key': {}`n"
+  $utf8 = New-Object Text.UTF8Encoding $false
+  [void](New-Item -ItemType Directory -Force -Path (Join-Path $profile 'node_modules\.pnpm'))
+  [IO.File]::WriteAllText((Join-Path $profile 'package.json'), "{`n  `"dependencies`": {`n    `"@werden-science/dsh-science`": `"$spec`"`n  }`n}`n", $utf8)
+  [IO.File]::WriteAllText((Join-Path $profile 'pnpm-lock.yaml'), $lock, $utf8)
+  [IO.File]::WriteAllText((Join-Path $profile 'node_modules\.pnpm\lock.yaml'), $lock, $utf8)
+  [IO.File]::WriteAllText((Join-Path $profile 'node_modules\.modules.yaml'), "{`n  `"hoistedLocations`": {`n    `"$key`": []`n  },`n  `"storeDir`": `"C:\\Users\\u\\AppData\\Local\\pnpm\\store\\v11`"`n}`n", $utf8)
+  return [pscustomobject]@{ Profile = $profile; Tarball = $tgz; Spec = $spec }
+}
+
+Describe 'updatable plugin bundle source' {
+  It 'installs into the default pnpm store' {
+    $joined = (Get-WerdenPluginAddArguments -EntryTarball 'C:\p\a.tgz') -join ' '
+    $joined | Should Not Match '--store-dir'
+    $joined | Should Not Match '--cache-dir'
   }
-  It 'publishes payload store and cache to a persistent offline directory' {
+  It 'builds the official GitHub tag archive URL only for release versions' {
+    Get-WerdenPluginArchiveUrl -Version '0.3.1' | Should Be 'https://github.com/YangAeronautics/Werden-Science/archive/refs/tags/v0.3.1.tar.gz'
+    Get-WerdenPluginBundleName -Version '0.3.1-next.20261229' | Should Be 'werden-science-bundle-0.3.1-next.20261229.tgz'
+    Get-CodeName { Get-WerdenPluginArchiveUrl -Version '0.1.0-r5' } | Should Be 'PayloadIntegrity'
+    Get-CodeName { Get-WerdenPluginArchiveUrl -Version '../x' } | Should Be 'PayloadIntegrity'
+  }
+  It 'verifies the single staged bundle' {
     $root = New-TestRoot
     try {
-      $payload = Join-Path $root 'payload'
-      $local = Join-Path $root 'local'
-      Write-Bytes (Join-Path $payload 'pnpm-store\v11\index.txt') ([Text.Encoding]::ASCII.GetBytes('store'))
-      Write-Bytes (Join-Path $payload 'pnpm-cache\v12\metadata\https%3A+registry.npmjs.org\@deepseek-ai\schemastery.jsonl') ([Text.Encoding]::ASCII.GetBytes('meta'))
-      Write-Bytes (Join-Path $payload 'plugins\werden-science-dsh-science-0.3.0.tgz') ([Text.Encoding]::ASCII.GetBytes('tgz'))
-      $paths = Publish-WerdenOfflineStore -PayloadRoot $payload -LocalAppData $local
-      (Test-Path (Join-Path $paths.StoreDir 'v11\index.txt')) | Should Be $true
-      (Test-Path (Join-Path $paths.CacheDir 'v12\metadata\https%3A+registry.npmjs.org\@deepseek-ai\schemastery.jsonl')) | Should Be $true
-      (Test-Path (Join-Path $paths.PluginDir 'werden-science-dsh-science-0.3.0.tgz')) | Should Be $true
-      Remove-Item -LiteralPath $payload -Recurse -Force
-      (Test-Path (Join-Path $paths.StoreDir 'v11\index.txt')) | Should Be $true
-      (Test-Path (Join-Path $paths.CacheDir 'v12\metadata\https%3A+registry.npmjs.org\@deepseek-ai\schemastery.jsonl')) | Should Be $true
-      (Test-Path (Join-Path $paths.PluginDir 'werden-science-dsh-science-0.3.0.tgz')) | Should Be $true
+      $tgz = Join-Path $root 'werden-science-bundle-0.3.0.tgz'
+      Write-Bytes $tgz ([Text.Encoding]::ASCII.GetBytes('bundle'))
+      [IO.File]::WriteAllText((Join-Path $root 'release-manifest.json'), '{"version":"0.3.0","dsh":">=0.3.0-rc.1 <0.4.0-0","packages":[]}')
+      [IO.File]::WriteAllText((Join-Path $root 'SHA256SUMS'), ((Get-WerdenSha256Hex -Path $tgz) + "  werden-science-bundle-0.3.0.tgz`n"))
+      (Assert-WerdenPluginBundle -PluginDir $root).version | Should Be '0.3.0'
+      Write-Bytes (Join-Path $root 'extra.tgz') ([byte[]](1))
+      Get-CodeName { Assert-WerdenPluginBundle -PluginDir $root } | Should Be 'PayloadIntegrity'
+      Remove-Item (Join-Path $root 'extra.tgz')
+      Write-Bytes $tgz ([Text.Encoding]::ASCII.GetBytes('changed'))
+      Get-CodeName { Assert-WerdenPluginBundle -PluginDir $root } | Should Be 'PayloadIntegrity'
+      Remove-Item $tgz
+      Get-CodeName { Assert-WerdenPluginBundle -PluginDir $root } | Should Be 'PayloadIntegrity'
     } finally { Remove-Item -Recurse -Force $root }
   }
-  It 'uninstalls against the persisted store and cache, then deletes them' {
-    (Get-WerdenPluginRemoveArguments -StoreDir 'C:\offline\pnpm-store' -CacheDir 'C:\offline\pnpm-cache') -join ' ' |
-      Should Be 'plugin --profile desktop remove @werden-science/dsh-science --store-dir C:\offline\pnpm-store --cache-dir C:\offline\pnpm-cache'
+  It 're-points the installed bundle to the GitHub archive in every profile record' {
     $root = New-TestRoot
     try {
-      $offline = Join-Path $root 'WerdenScience\Installer\offline'
-      Write-Bytes (Join-Path $offline 'pnpm-store\v11\index.txt') ([Text.Encoding]::ASCII.GetBytes('store'))
-      Write-Bytes (Join-Path $offline 'pnpm-cache\v12\metadata\pkg.jsonl') ([Text.Encoding]::ASCII.GetBytes('meta'))
+      $fx = New-TestBundleProfile $root
+      Test-WerdenInterruptedBundleSource -Source $fx.Spec -Version '0.3.0' | Should Be $true
+      $url = Set-WerdenPluginArchiveSource -ProfileDir $fx.Profile -EntryTarball $fx.Tarball -Version '0.3.0'
+      $url | Should Be 'https://github.com/YangAeronautics/Werden-Science/archive/refs/tags/v0.3.0.tar.gz'
+      Get-WerdenProfilePluginSource -ProfileJsonPath (Join-Path $fx.Profile 'package.json') | Should Be $url
+      Test-WerdenInterruptedBundleSource -Source $url -Version '0.3.0' | Should Be $false
+      foreach ($rel in 'pnpm-lock.yaml', 'node_modules\.pnpm\lock.yaml', 'node_modules\.modules.yaml') {
+        $text = [IO.File]::ReadAllText((Join-Path $fx.Profile $rel))
+        $text | Should Not Match 'file:'
+        $text.Contains("@werden-science/dsh-science@$url") | Should Be $true
+      }
+      $lock = [IO.File]::ReadAllText((Join-Path $fx.Profile 'pnpm-lock.yaml'))
+      $lock.Contains("specifier: $url") | Should Be $true
+      $lock.Contains("tarball: $url}") | Should Be $true
+      $bytes = [IO.File]::ReadAllBytes((Join-Path $fx.Profile 'package.json'))
+      $bytes[0] | Should Be 0x7B
+    } finally { Remove-Item -Recurse -Force $root }
+  }
+  It 'refuses to rewrite when the lockfile does not match the payload bundle' {
+    $root = New-TestRoot
+    try {
+      $fx = New-TestBundleProfile $root
+      $before = [IO.File]::ReadAllText((Join-Path $fx.Profile 'pnpm-lock.yaml'))
+      Write-Bytes $fx.Tarball ([Text.Encoding]::ASCII.GetBytes('other'))
+      Get-CodeName { Set-WerdenPluginArchiveSource -ProfileDir $fx.Profile -EntryTarball $fx.Tarball -Version '0.3.0' } | Should Be 'PluginVerifyFailed'
+      [IO.File]::ReadAllText((Join-Path $fx.Profile 'pnpm-lock.yaml')) | Should Be $before
+      Get-WerdenProfilePluginSource -ProfileJsonPath (Join-Path $fx.Profile 'package.json') | Should Be $fx.Spec
+      Remove-Item (Join-Path $fx.Profile 'pnpm-lock.yaml')
+      Get-CodeName { Set-WerdenPluginArchiveSource -ProfileDir $fx.Profile -EntryTarball $fx.Tarball -Version '0.3.0' } | Should Be 'PluginVerifyFailed'
+    } finally { Remove-Item -Recurse -Force $root }
+  }
+  It 'uses a legacy offline store only for profiles bound to it, then deletes it' {
+    $root = New-TestRoot
+    try {
+      $fx = New-TestBundleProfile $root
+      $offline = Get-WerdenOfflineStorePaths -LocalAppData $root
+      Write-Bytes (Join-Path $offline.StoreDir 'v11\index.txt') ([Text.Encoding]::ASCII.GetBytes('store'))
+      Write-Bytes (Join-Path $offline.CacheDir 'v12\metadata\pkg.jsonl') ([Text.Encoding]::ASCII.GetBytes('meta'))
+      Test-WerdenLegacyStoreProfile -ProfileDir $fx.Profile -Offline $offline | Should Be $false
+      $bound = (Join-Path $offline.StoreDir 'v11').Replace('\', '\\')
+      [IO.File]::WriteAllText((Join-Path $fx.Profile 'node_modules\.modules.yaml'), "{ `"storeDir`": `"$bound`" }")
+      Test-WerdenLegacyStoreProfile -ProfileDir $fx.Profile -Offline $offline | Should Be $true
       Remove-WerdenOfflineStore -LocalAppData $root
-      (Test-Path (Join-Path $root 'WerdenScience\Installer\offline')) | Should Be $false
+      (Test-Path $offline.Root) | Should Be $false
     } finally { Remove-Item -Recurse -Force $root }
   }
 }

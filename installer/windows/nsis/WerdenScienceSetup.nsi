@@ -15,9 +15,8 @@
 ;   PAYLOAD_DIR      Staged payload built by CI, default ..\build\payload
 ;                    (relative to this file). Expected layout:
 ;                      dsh\<official DeepSeek Harness installer>.exe
-;                      plugins\*.tgz, plugins\SHA256SUMS, plugins\release-manifest.json
-;                      pnpm-store\...            (offline pnpm store tree)
-;                      pnpm-cache\...            (offline pnpm registry metadata cache)
+;                      plugins\werden-science-bundle-<version>.tgz, plugins\SHA256SUMS,
+;                      plugins\release-manifest.json
 ;                      scripts\*.ps1, scripts\*.psm1
 ;                      licenses\*.txt            (must contain LICENSE-WerdenScience.txt)
 ;                      payload-manifest.json, pins.json
@@ -31,8 +30,8 @@
 ; payload and on the produced exe to keep a margin. The expected size is
 ; about 400 MB.
 ;
-; Compression (spec 1.2): the official installer, the plugin tgz files and the
-; pnpm store are stored uncompressed (SetCompress off). They are already
+; Compression (spec 1.2): the official installer and the plugin bundle tgz
+; are stored uncompressed (SetCompress off). They are already
 ; compressed, and a solid block would force sequential decompression of the
 ; whole 300 MB+ stream. Everything else uses non-solid LZMA.
 ;
@@ -389,10 +388,6 @@ Section "-Main" SecMain
   File "${PAYLOAD_DIR}\dsh\*.exe"
   SetOutPath "$PayloadDir\plugins"
   File "${PAYLOAD_DIR}\plugins\*.tgz"
-  SetOutPath "$PayloadDir\pnpm-store"
-  File /r "${PAYLOAD_DIR}\pnpm-store\*"
-  SetOutPath "$PayloadDir\pnpm-cache"
-  File /r "${PAYLOAD_DIR}\pnpm-cache\*"
   SetCompress auto
 
   ; Small text content: LZMA (non-solid).

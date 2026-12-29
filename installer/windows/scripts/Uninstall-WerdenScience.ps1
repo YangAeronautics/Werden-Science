@@ -37,7 +37,7 @@ try {
       }
       Invoke-WerdenStep -Log $log -Name 'plugin-remove' -Action {
         $offline = Get-WerdenOfflineStorePaths
-        $removeArgs = if ((Test-Path -LiteralPath $offline.StoreDir -PathType Container) -and (Test-Path -LiteralPath $offline.CacheDir -PathType Container)) {
+        $removeArgs = if (Test-WerdenLegacyStoreProfile -ProfileDir (Split-Path -Parent $profileJson) -Offline $offline) {
           Get-WerdenPluginRemoveArguments -StoreDir $offline.StoreDir -CacheDir $offline.CacheDir
         } else {
           Get-WerdenPluginRemoveArguments

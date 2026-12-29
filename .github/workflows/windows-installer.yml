@@ -1,8 +1,8 @@
 name: Windows Offline Installer
 
 # PR / push: Pester + NSIS compile smoke with a synthetic payload (no official installer download).
-# workflow_dispatch with full=true: download and verify the pinned official installer and the Release
-# plugin tarballs, build the offline pnpm store, stage the real payload and compile the full exe.
+# workflow_dispatch with full=true: download and verify the pinned official installer, the Release
+# plugin tarballs and the GitHub tag archive of the prebuilt bundle, stage the real payload and compile the full exe.
 # This workflow never runs the installer and never publishes anything.
 
 on:
@@ -10,11 +10,13 @@ on:
     paths:
       - .github/workflows/windows-installer.yml
       - installer/windows/**
+      - scripts/plugin-bundle-archive.mjs
   push:
     branches: [main]
     paths:
       - .github/workflows/windows-installer.yml
       - installer/windows/**
+      - scripts/plugin-bundle-archive.mjs
   workflow_dispatch:
     inputs:
       full:
@@ -130,59 +132,22 @@ jobs:
           curl.exe -q --location --fail --silent --show-error --proto '=https' --tlsv1.2 --max-filesize 400000000 --output "$in\dsh\$($pins.dsh.file)" $pins.dsh.url
           gh release download $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --dir "$in\rel" --pattern '*.tgz' --pattern 'SHA256SUMS' --pattern 'release-manifest.json'
           $ver = ((Get-Content "$in\rel\release-manifest.json" -Raw | ConvertFrom-Json).version)
+          if ($env:RELEASE_TAG -cne "v$ver") { throw "release tag $env:RELEASE_TAG does not match plugin version $ver" }
+          # The installed profile records this exact URL, so the embedded bytes must be what GitHub serves.
+          curl.exe -q --location --fail --silent --show-error --proto '=https' --proto-redir '=https' --retry 3 --output "$in\bundle.tgz" "https://github.com/YangAeronautics/Werden-Science/archive/refs/tags/v$ver.tar.gz"
+          if ($LASTEXITCODE -ne 0) { throw "plugin bundle download exit $LASTEXITCODE" }
           curl.exe -q --fail --silent --show-error --output "$in\dsh-npm.tgz" "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-$($pins.dsh.version).tgz"
           tar -xzf "$in\dsh-npm.tgz" -C $in package/LICENSE
           Copy-Item "$in\package\LICENSE" "$in\LICENSE-DeepSeekHarness.txt"
           "PLUGIN_VERSION=$ver" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-
-      - name: Build offline pnpm store (win32-x64, no scripts)
-        shell: pwsh
-        run: |
-          # Strip model/service credentials from this step (team rule; nothing here needs them).
-          Get-ChildItem env: | Where-Object { $_.Name -match '^(ANTHROPIC|OPENAI|DEEPSEEK|GEMINI|OPENROUTER|MINERU|VISION|WERDEN_LLM)' } | ForEach-Object { Remove-Item "env:$($_.Name)" }
-          # Desktop rc.5 ships pnpm 11.28.5. pnpm 10 writes a v10 store that pnpm 11 --offline cannot use.
-          npm install -g pnpm@11.28.5
-          $w = 'C:\wi'; New-Item -ItemType Directory -Force "$w\proj", "$w\store", "$w\cache" | Out-Null
-          $m = Get-Content "$w\rel\release-manifest.json" -Raw | ConvertFrom-Json
-          $deps = [ordered]@{}
-          foreach ($pk in $m.packages) { $deps[$pk.name] = [string]$pk.version }
-          [ordered]@{ name = 'werden-offline-store-builder'; private = $true; version = '0.0.0'; dependencies = $deps } |
-            ConvertTo-Json -Depth 6 | Set-Content "$w\proj\package.json" -Encoding ascii
-          '@werden-science:registry=http://127.0.0.1:4873/' | Set-Content "$w\proj\.npmrc" -Encoding ascii
-          $registry = Start-Process -FilePath 'node' -ArgumentList @('installer\windows\build\Start-WerdenOfflineRegistry.mjs', "$w\rel", '4873') -PassThru -WindowStyle Hidden
-          $ready = $false
-          for ($i = 0; $i -lt 40; $i++) {
-            try {
-              $ping = Invoke-WebRequest -Uri 'http://127.0.0.1:4873/-/ping' -UseBasicParsing -TimeoutSec 2
-              if ($ping.StatusCode -eq 200) { $ready = $true; break }
-            } catch { Start-Sleep -Milliseconds 250 }
-          }
-          if (-not $ready) { throw 'local offline registry did not start' }
-          Push-Location "$w\proj"
-          $env:CI = 'true'
-          try {
-            pnpm install --ignore-scripts --store-dir "$w\store" --cache-dir "$w\cache" --package-import-method copy
-            if ($LASTEXITCODE -ne 0) { throw "pnpm install exit $LASTEXITCODE" }
-          } finally {
-            Pop-Location
-            if ($registry -and -not $registry.HasExited) { Stop-Process -Id $registry.Id -Force }
-          }
-          if (-not (Test-Path "$w\store\v11")) { throw 'offline store is not pnpm 11 layout v11' }
-          node installer\windows\build\Seed-OfflinePnpmMetadata.mjs "$w\rel" "$w\cache"
-          if ($LASTEXITCODE -ne 0) { throw "offline metadata seed exit $LASTEXITCODE" }
-          # Third-party license list from the store closure plus the verified canvas supplement.
-          node installer\windows\build\gen-third-party.cjs "$w\proj\pnpm-lock.yaml" "$w\proj" "$w\THIRD-PARTY-LICENSES.txt"
-          if ($LASTEXITCODE -ne 0) { throw "third-party license generation exit $LASTEXITCODE" }
-          $sup = 'scripts\github-bundle-license-supplements\napi-rs-canvas-win32-x64-msvc-0.1.100-LICENSE.txt'
-          Add-Content "$w\THIRD-PARTY-LICENSES.txt" ("`n" + ('=' * 78) + "`n@napi-rs/canvas-win32-x64-msvc@0.1.100 license supplement (see scripts/github-bundle-license-supplements.json)`n`n" + (Get-Content $sup -Raw))
 
       - name: Stage payload and compile full exe
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
           $w = 'C:\wi'; $pins = Get-Content installer\windows\pins.json -Raw | ConvertFrom-Json
-          .\installer\windows\build\New-InstallerPayload.ps1 -DshInstaller "$w\dsh\$($pins.dsh.file)" -ReleaseDir "$w\rel" -PnpmStore "$w\store" -PnpmCache "$w\cache" `
-            -DshLicense "$w\LICENSE-DeepSeekHarness.txt" -ThirdPartyLicenses "$w\THIRD-PARTY-LICENSES.txt" -NsisLicense $env:NSIS_COPYING -OutDir "$w\payload"
+          .\installer\windows\build\New-InstallerPayload.ps1 -DshInstaller "$w\dsh\$($pins.dsh.file)" -ReleaseDir "$w\rel" -PluginBundle "$w\bundle.tgz" `
+            -DshLicense "$w\LICENSE-DeepSeekHarness.txt" -NsisLicense $env:NSIS_COPYING -OutDir "$w\payload"
           Push-Location installer\windows\nsis
           & $env:MAKENSIS /V3 "/DPRODUCT_VERSION=$env:PLUGIN_VERSION" "/DPAYLOAD_DIR=$w\payload" "/DOUTFILE=$w\WerdenScienceSetup-$env:PLUGIN_VERSION.exe" WerdenScienceSetup.nsi
           if ($LASTEXITCODE -ne 0) { throw "makensis exit $LASTEXITCODE" }

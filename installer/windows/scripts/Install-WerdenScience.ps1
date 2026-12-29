@@ -50,7 +50,7 @@ try {
   $manifest = Invoke-WerdenStep -Log $log -Name 'payload-integrity' -Action { Assert-WerdenPayloadManifest -PayloadRoot $PayloadRoot }
   $log.Record.payloadSha256 = Get-WerdenSha256Hex -Path (Join-Path $PayloadRoot 'payload-manifest.json')
 
-  $release = Invoke-WerdenStep -Log $log -Name 'plugin-sums' -Action { Assert-WerdenPluginSums -PluginDir (Join-Path $PayloadRoot 'plugins') }
+  $release = Invoke-WerdenStep -Log $log -Name 'plugin-sums' -Action { Assert-WerdenPluginBundle -PluginDir (Join-Path $PayloadRoot 'plugins') }
   $log.Record.pluginVersion = [string]$release.version
   $supportedRange = [string]$release.dsh
   if ([string]::IsNullOrWhiteSpace($supportedRange)) { throw (New-WerdenError -CodeName 'PayloadIntegrity' -Message 'release-manifest.json 缺少 dsh 支持区间') }
@@ -113,28 +113,32 @@ try {
   $profileDir = Split-Path -Parent $profileJson
   $current = Get-WerdenProfilePluginVersion -ProfileJsonPath $profileJson
   $pluginAction = Get-WerdenPluginAction -InstalledVersion $current -BundledVersion $release.version
+  $currentSource = Get-WerdenProfilePluginSource -ProfileJsonPath $profileJson
+  if ($pluginAction -eq 'Skip' -and (Test-WerdenInterruptedBundleSource -Source $currentSource -Version ([string]$release.version))) {
+    # An earlier run installed the bundle but stopped before recording its update source.
+    $pluginAction = 'Upgrade'
+  }
   Write-WerdenLog -Log $log -Message "plugin: installed=$current bundled=$($release.version) action=$pluginAction"
 
   if ($pluginAction -ne 'Skip') {
     $snapshotDir = Join-Path (Get-WerdenInstallerRoot) ("snapshots\" + $RunId)
     $saved = Save-WerdenProfileSnapshot -ProfileDir $profileDir -SnapshotDir $snapshotDir
+    $entry = Join-Path $PayloadRoot ('plugins\' + (Get-WerdenPluginBundleName -Version ([string]$release.version)))
     try {
       Invoke-WerdenStep -Log $log -Name 'plugin-add' -Action {
-        $offline = Publish-WerdenOfflineStore -PayloadRoot $PayloadRoot
-        if (-not (Test-Path -LiteralPath $offline.CacheDir -PathType Container)) {
-          throw (New-WerdenError -CodeName 'PluginInstallFailed' -Message "离线 pnpm 元数据缓存缺失：$($offline.CacheDir)")
-        }
-        $entry = Join-Path $offline.PluginDir ("werden-science-dsh-science-{0}.tgz" -f $release.version)
-        if (-not (Test-Path -LiteralPath $entry -PathType Leaf)) {
-          throw (New-WerdenError -CodeName 'PluginInstallFailed' -Message "离线插件包缺失：$entry")
-        }
-        Write-WerdenLog -Log $log -Message "offline: store=$($offline.StoreDir) cache=$($offline.CacheDir) plugin=$entry"
-        $r = Invoke-WerdenDesktopCli -CliPath $paths.Cli -Arguments (Get-WerdenPluginAddArguments -EntryTarball $entry -StoreDir $offline.StoreDir -CacheDir $offline.CacheDir) -DshHome $dshHomeResolved -Log $log
+        Write-WerdenLog -Log $log -Message "plugin: bundle=$entry"
+        $r = Invoke-WerdenDesktopCli -CliPath $paths.Cli -Arguments (Get-WerdenPluginAddArguments -EntryTarball $entry) -DshHome $dshHomeResolved -Log $log
         if ($r.ExitCode -ne 0) { throw (New-WerdenError -CodeName 'PluginInstallFailed' -Message "插件安装命令退出码 $($r.ExitCode)") }
       }
       Invoke-WerdenStep -Log $log -Name 'plugin-verify' -Action {
         $v = Get-WerdenProfilePluginVersion -ProfileJsonPath $profileJson
         if ($v -ne [string]$release.version) { throw (New-WerdenError -CodeName 'PluginVerifyFailed' -Message "插件版本校验失败：期望 $($release.version)，实际 $v") }
+      }
+      Invoke-WerdenStep -Log $log -Name 'plugin-source' -Action {
+        $url = Set-WerdenPluginArchiveSource -ProfileDir $profileDir -EntryTarball $entry -Version ([string]$release.version)
+        $source = Get-WerdenProfilePluginSource -ProfileJsonPath $profileJson
+        if ($source -cne $url) { throw (New-WerdenError -CodeName 'PluginVerifyFailed' -Message "插件更新来源校验失败：$source") }
+        Write-WerdenLog -Log $log -Message "plugin: source=$url"
       }
     } catch {
       if ($pluginAction -eq 'Upgrade') {

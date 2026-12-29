@@ -47,9 +47,10 @@
 - `%LOCALAPPDATA%\WerdenScience\Installer\payload\<run-id>\`，不使用 `%TEMP%`
 - `run-id` 格式是 `yyyyMMddHHmmss` 加 4 位十六进制随机数
 - 无论成功还是失败，结束时都删除该 run 的目录；`logs\` 保留
-- 删除前先解开 payload 内 pnpm store 的 `projects` 目录符号链接 / 交接点。若仍有残留重解析点，清理脚本失败，NSIS 不会执行 `RMDir /r`，否则会删掉已装好的 Desktop profile
-- 完整离线包用 Desktop 同款 pnpm 11.28.5 建 `v11` store，并通过本地 registry 写入 `@scope/name@version` 键；pnpm 10 的 `v10` store 或 `file:` 键都不能给 Desktop `--offline` 使用
-- 安装时把离线 store/cache 和插件 tgz 复制到 `%LOCALAPPDATA%\WerdenScience\Installer\offline\`，插件安装和卸载都使用该持久目录。payload 清理后 node_modules 仍指向这份 store，profile 里的 `file:` 规格也仍指向这份 tgz，否则卸载会报 `ERR_PNPM_UNEXPECTED_STORE`，或留下指向已删除 payload 的依赖路径
+- 删除前先解开 payload 内的目录符号链接 / 交接点。若仍有残留重解析点，清理脚本失败，NSIS 不会执行 `RMDir /r`，否则会删掉已装好的 Desktop profile
+- 插件以单个自包含预构建包 `plugins\werden-science-bundle-<version>.tgz` 随包携带，内容是 `https://github.com/YangAeronautics/Werden-Science/archive/refs/tags/v<version>.tar.gz` 的原始字节
+- 安装时用 Desktop CLI `plugin --profile desktop add <bundle>`，使用用户默认的 pnpm store。随后 `plugin-source` 步骤核对锁文件 integrity 与该包的 SHA-512 一致，并把 `package.json`、`pnpm-lock.yaml`、`node_modules\.pnpm\lock.yaml`、`node_modules\.modules.yaml` 中的临时 `file:` 来源改写为同一 GitHub 归档地址。这样 payload 删除后依赖仍可解析，应用内更新也能识别来源，且用户机器不需要 git
+- 早期安装包留下的 `%LOCALAPPDATA%\WerdenScience\Installer\offline\` 只在卸载时清理
 - 单实例锁：
   - 命名互斥体 `Local\WerdenScience.Installer`，安装与卸载共用
   - 兜底文件锁 `%LOCALAPPDATA%\WerdenScience\Installer\run.lock`，内容为 `{pid, runId, acquiredAt}`；若记录的 PID 已不存在，视为陈旧锁，可以接管
@@ -80,18 +81,18 @@
 - **只解压，不安装**：不提权、不写注册表、不改 PATH，按完整路径调用 `makensis.exe`。winget 上的 `NSIS.NSIS` 只提供机器级安装器（需要 UAC），不采用。
 - **CI（正式构建路径）**：`.github/workflows/windows-installer.yml` 在 `windows-latest` 上按同一 URL 下载，先核对 SHA-256，再用完整路径调用。
   - PR 和 push：跑 Pester，再用合成 payload 做一次编译冒烟。
-  - 手动触发且 `full=true`：下载并校验官方 installer 与 Release 附件，构建离线 pnpm store，编译完整 exe。产物是未签名的内部 artifact，**不是发布产物**。
+  - 手动触发且 `full=true`：下载并校验官方 installer、Release 附件与 GitHub tag 归档，编译完整 exe。产物是未签名的内部 artifact，**不是发布产物**。
 - 本机编译只算预检证据，不算发布产物。
 
 ## 构建
 
 ```powershell
-# 1) 准备输入（CI 负责下载）：官方 installer、Release 附件目录、离线 pnpm store、DSH LICENSE、第三方许可清单（build/gen-third-party.cjs 生成）、NSIS 许可
-./build/New-InstallerPayload.ps1 -DshInstaller <exe> -ReleaseDir <dir> -PnpmStore <dir> -PnpmCache <dir> `
-  -DshLicense <txt> -ThirdPartyLicenses <txt> -NsisLicense <txt> -OutDir build/payload
+# 1) 准备输入（CI 负责下载）：官方 installer、Release 附件目录、GitHub tag 归档、DSH LICENSE、NSIS 许可
+#    scripts/plugin-bundle-archive.mjs 校验归档与 release-manifest 一致，并从归档生成第三方许可清单（需要 Node 24）
+./build/New-InstallerPayload.ps1 -DshInstaller <exe> -ReleaseDir <dir> -PluginBundle <tgz> `
+  -DshLicense <txt> -NsisLicense <txt> -OutDir build/payload
 # 2) 编译
 <nsis-3.13>\makensis.exe /DPRODUCT_VERSION=<x.y.z> /DPAYLOAD_DIR=<payload> nsis/WerdenScienceSetup.nsi
-# 路径注意：pnpm store 的内容文件名很长，payload 放在短的 ASCII 路径下（例如 C:\wi\payload），否则 makensis 会超出 MAX_PATH 打不开文件。
 ```
 
 ## 测试

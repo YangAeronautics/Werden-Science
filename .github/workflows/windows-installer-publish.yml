@@ -6,6 +6,8 @@ name: Windows Installer Publish
 #   werden-science/installer/versions/<ver>/WerdenScience-Setup-<ver>.exe   immutable, never overwritten
 #   werden-science/installer/versions/<ver>/SHA256SUMS                       immutable
 #   werden-science/installer/versions/<ver>/installer-manifest.json          immutable
+#   werden-science/installer/plugins/<plugin>/werden-science-bundle-<plugin>.tgz  immutable in-app update mirror
+#   werden-science/installer/plugins/<plugin>/plugin-bundle.json             immutable, written after the bundle
 #   werden-science/installer/latest/WerdenScience-Setup.exe                  server-side copy, no-cache
 #   werden-science/installer/latest.json                                     pointer, written last, no-cache
 #
@@ -16,7 +18,8 @@ name: Windows Installer Publish
 #                 (scripts/obs-presign.mjs open ... && curl -K <cfg>). Large local builds never pass
 #                 through Actions artifacts and nobody holds cloud credentials.
 #   publish       Reads the versioned exe back anonymously and checks bytes/SHA-256 against the
-#                 inputs, then (dry_run=false) writes SHA256SUMS + manifest, copies to latest/,
+#                 inputs, downloads and verifies the GitHub tag archive of the plugin bundle, then
+#                 (dry_run=false) writes SHA256SUMS + manifest + plugin bundle mirror, copies to latest/,
 #                 reads latest/ back, writes latest.json and reads it back. dry_run=true (default)
 #                 only verifies and prints the planned manifest; it requests no cloud credentials.
 #
@@ -315,6 +318,27 @@ jobs:
           cat "$out/installer-manifest.json"
           cat "$out/latest.json"
 
+      - name: Download and verify the plugin bundle for the in-app update mirror
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$PLUGIN_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::warning::plugin_version $PLUGIN_VERSION is not a Stable version; no plugin bundle mirror is written"
+            exit 0
+          fi
+          dir="$RUNNER_TEMP/plugin"; mkdir -p "$dir"
+          file="werden-science-bundle-$PLUGIN_VERSION.tgz"
+          repo="https://github.com/YangAeronautics/Werden-Science"
+          curl -q --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 \
+            -o "$dir/release-manifest.json" "$repo/releases/download/v$PLUGIN_VERSION/release-manifest.json"
+          curl -q --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 \
+            -o "$dir/$file" "$repo/archive/refs/tags/v$PLUGIN_VERSION.tar.gz"
+          node scripts/plugin-bundle-archive.mjs inspect --archive "$dir/$file" \
+            --release-manifest "$dir/release-manifest.json" --metadata "$dir/plugin-bundle.json"
+          echo "PLUGIN_DIR=$INSTALLER_PREFIX/plugins/$PLUGIN_VERSION" >> "$GITHUB_ENV"
+          echo "PLUGIN_FILE=$file" >> "$GITHUB_ENV"
+          echo "[PASS] plugin bundle $file verified"
+
       - name: Fetch obsutil (hash-pinned)
         if: env.DRY_RUN != 'true'
         shell: bash
@@ -368,6 +392,41 @@ jobs:
               || { cat "$RUNNER_TEMP/cp-$f.log"; exit 1; }
             curl -q --fail --silent --show-error --proto '=https' -o "$RUNNER_TEMP/rb-$f" "$OBS_PUBLIC_BASE/$key"
             cmp "$RUNNER_TEMP/rb-$f" "$RUNNER_TEMP/meta/$f"
+            echo "[PASS] $key written and read back"
+          done
+
+      - name: Write the plugin bundle mirror before latest.json (never overwrite)
+        if: env.DRY_RUN != 'true' && env.PLUGIN_DIR != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/plugin"
+          meta_key="$PLUGIN_DIR/plugin-bundle.json"
+          code="$(curl -q --silent --proto '=https' -o /dev/null -w '%{http_code}' -I "$OBS_PUBLIC_BASE/$meta_key")"
+          case "$code" in
+            200)
+              curl -q --fail --silent --show-error --proto '=https' -o "$RUNNER_TEMP/rb-plugin.json" "$OBS_PUBLIC_BASE/$meta_key"
+              node -e "const fs=require('fs');const a=JSON.parse(fs.readFileSync(process.argv[1]));const b=JSON.parse(fs.readFileSync(process.argv[2]));if(a.version!==b.version||a.releaseManifestSha256!==b.releaseManifestSha256){console.error('existing plugin mirror differs');process.exit(1)}" \
+                "$RUNNER_TEMP/rb-plugin.json" "$dir/plugin-bundle.json"
+              echo "$meta_key already exists; keeping the plugin mirror"
+              exit 0 ;;
+            403|404) ;;
+            *) echo "::error::could not confirm $meta_key is absent (anonymous HEAD -> $code)"; exit 1 ;;
+          esac
+          for f in "$PLUGIN_FILE" plugin-bundle.json; do
+            key="$PLUGIN_DIR/$f"
+            case "$f" in *.json) ct=application/json;; *) ct=application/gzip;; esac
+            code="$(curl -q --silent --proto '=https' -o /dev/null -w '%{http_code}' -I "$OBS_PUBLIC_BASE/$key")"
+            case "$code" in
+              200) echo "$key already exists from an interrupted run; verifying it" ;;
+              403|404)
+                "$OBSUTIL" cp "$dir/$f" "obs://$HWC_BUCKET/$key" -config="$OBS_CFG" \
+                  -meta="Content-Type:$ct#Cache-Control:public, max-age=31536000, immutable" -f > "$RUNNER_TEMP/cp-plugin.log" 2>&1 \
+                  || { cat "$RUNNER_TEMP/cp-plugin.log"; exit 1; } ;;
+              *) echo "::error::could not confirm $key is absent (anonymous HEAD -> $code)"; exit 1 ;;
+            esac
+            curl -q --fail --silent --show-error --proto '=https' --retry 3 -o "$RUNNER_TEMP/rb-plugin" "$OBS_PUBLIC_BASE/$key"
+            cmp "$RUNNER_TEMP/rb-plugin" "$dir/$f"
             echo "[PASS] $key written and read back"
           done
 

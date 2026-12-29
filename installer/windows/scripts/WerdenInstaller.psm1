@@ -9,6 +9,8 @@
 # - Side effects (registry reads, launching the official Desktop, the Desktop CLI) are isolated behind small
 #   functions that take explicit paths and can be replaced in tests.
 # - Never kill the user's Desktop silently, never elevate, never touch $DSH_HOME beyond what the official CLI writes.
+#   The one exception is Set-WerdenPluginArchiveSource, which re-points the just-installed entry dependency from the
+#   temporary payload tarball to the identical official GitHub tag archive so later updates work.
 
 Set-StrictMode -Version 2.0
 
@@ -405,6 +407,48 @@ function Assert-WerdenPluginSums {
   return $release
 }
 
+function Get-WerdenPluginBundleName {
+  param([Parameter(Mandatory = $true)][string]$Version)
+  if ($Version -cnotmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-next\.\d{8}(\.\d+)?)?$') {
+    throw (New-WerdenError -CodeName 'PayloadIntegrity' -Message "插件版本不是合法的发布版本：$Version")
+  }
+  return "werden-science-bundle-$Version.tgz"
+}
+
+# Official GitHub tag archive. pnpm fetches it over HTTPS, so no git is needed on the user's machine.
+function Get-WerdenPluginArchiveUrl {
+  param([Parameter(Mandatory = $true)][string]$Version)
+  [void](Get-WerdenPluginBundleName -Version $Version)
+  return "https://github.com/YangAeronautics/Werden-Science/archive/refs/tags/v$Version.tar.gz"
+}
+
+# Staged plugins/: exactly one self-contained bundle, its SHA256SUMS line and the release manifest.
+function Assert-WerdenPluginBundle {
+  param([Parameter(Mandatory = $true)][string]$PluginDir)
+  $sumsPath = Join-Path $PluginDir 'SHA256SUMS'
+  $manifestPath = Join-Path $PluginDir 'release-manifest.json'
+  foreach ($p in $sumsPath, $manifestPath) {
+    if (-not (Test-Path -LiteralPath $p)) { throw (New-WerdenError -CodeName 'PayloadIntegrity' -Message "缺少 $(Split-Path -Leaf $p)") }
+  }
+  $release = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+  if (-not $release.PSObject.Properties['version']) { throw (New-WerdenError -CodeName 'PayloadIntegrity' -Message 'release-manifest.json 缺少 version') }
+  $name = Get-WerdenPluginBundleName -Version ([string]$release.version)
+  $lines = @(Get-Content -LiteralPath $sumsPath -Encoding UTF8 | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+  if ($lines.Count -ne 1) { throw (New-WerdenError -CodeName 'PayloadIntegrity' -Message "插件数量不符：SHA256SUMS $($lines.Count)，期望 1") }
+  $m = [regex]::Match($lines[0], '^(?<h>[0-9a-fA-F]{64})\s+\*?(?<f>[^\\/\s]+)$')
+  if (-not $m.Success) { throw (New-WerdenError -CodeName 'PayloadIntegrity' -Message "SHA256SUMS 行格式无效：$($lines[0])") }
+  if ($m.Groups['f'].Value -cne $name) { throw (New-WerdenError -CodeName 'PayloadIntegrity' -Message "插件包名称不符：$($m.Groups['f'].Value)") }
+  foreach ($actual in @(Get-ChildItem -LiteralPath $PluginDir -Filter '*.tgz' -File | ForEach-Object Name)) {
+    if ($actual -cne $name) { throw (New-WerdenError -CodeName 'PayloadIntegrity' -Message "未登记的插件包：$actual") }
+  }
+  $full = Join-Path $PluginDir $name
+  if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { throw (New-WerdenError -CodeName 'PayloadIntegrity' -Message "插件包缺失：$name") }
+  if ((Get-WerdenSha256Hex -Path $full) -ne $m.Groups['h'].Value.ToLowerInvariant()) {
+    throw (New-WerdenError -CodeName 'PayloadIntegrity' -Message "插件包已损坏：$name")
+  }
+  return $release
+}
+
 # ---------------------------------------------------------------------------------------------------------------
 # Version decisions (design v2 §2.2). DSH uses SemVer with prerelease tags such as 0.3.0-rc.5.
 # ---------------------------------------------------------------------------------------------------------------
@@ -614,12 +658,107 @@ function Close-WerdenDesktopGracefully {
 function Get-WerdenPluginAddArguments {
   param(
     [Parameter(Mandatory = $true)][string]$EntryTarball,
-    [Parameter(Mandatory = $true)][string]$StoreDir,
-    [Parameter(Mandatory = $true)][string]$CacheDir,
     [string]$Profile = 'desktop'
   )
-  # pnpm --offline resolves version ranges from the metadata cache, not from the content store.
-  return @('plugin', '--profile', $Profile, 'add', $EntryTarball, '--offline', '--store-dir', $StoreDir, '--cache-dir', $CacheDir)
+  # The bundle carries its whole dependency closure. The user's default pnpm store is used so that later
+  # plugin operations and in-app updates keep working (a private --store-dir causes ERR_PNPM_UNEXPECTED_STORE).
+  return @('plugin', '--profile', $Profile, 'add', $EntryTarball)
+}
+
+function ConvertFrom-WerdenYamlScalar {
+  param([Parameter(Mandatory = $true)][string]$Value)
+  $v = $Value.Trim()
+  if ($v.Length -ge 2 -and $v.StartsWith("'") -and $v.EndsWith("'")) { return $v.Substring(1, $v.Length - 2).Replace("''", "'") }
+  if ($v.Length -ge 2 -and $v.StartsWith('"') -and $v.EndsWith('"')) { return [string]($v | ConvertFrom-Json) }
+  return $v
+}
+
+function Get-WerdenProfilePluginSource {
+  param([Parameter(Mandatory = $true)][string]$ProfileJsonPath, [string]$PackageName = '@werden-science/dsh-science')
+  if (-not (Test-Path -LiteralPath $ProfileJsonPath)) { return $null }
+  $pkg = [IO.File]::ReadAllText($ProfileJsonPath) | ConvertFrom-Json
+  if (-not $pkg.PSObject.Properties['dependencies'] -or -not $pkg.dependencies) { return $null }
+  $spec = $pkg.dependencies.PSObject.Properties[$PackageName]
+  if ($null -eq $spec) { return $null }
+  return [string]$spec.Value
+}
+
+function Test-WerdenInterruptedBundleSource {
+  param([AllowNull()][string]$Source, [Parameter(Mandatory = $true)][string]$Version)
+  if ([string]::IsNullOrWhiteSpace($Source)) { return $false }
+  $name = Get-WerdenPluginBundleName -Version $Version
+  return ($Source.StartsWith('file:') -and $Source.Replace('\', '/').EndsWith("/plugins/$name"))
+}
+
+# Re-points the entry dependency that was just installed from the local payload tarball to the official GitHub
+# archive URL of the same bytes. The lockfile integrity must equal the payload tarball's SHA-512.
+function Set-WerdenPluginArchiveSource {
+  param(
+    [Parameter(Mandatory = $true)][string]$ProfileDir,
+    [Parameter(Mandatory = $true)][string]$EntryTarball,
+    [Parameter(Mandatory = $true)][string]$Version,
+    [string]$PackageName = '@werden-science/dsh-science'
+  )
+  $url = Get-WerdenPluginArchiveUrl -Version $Version
+  $pkgPath = Join-Path $ProfileDir 'package.json'
+  $lockPath = Join-Path $ProfileDir 'pnpm-lock.yaml'
+  $fail = { param($why) throw (New-WerdenError -CodeName 'PluginVerifyFailed' -Message "无法登记插件更新来源：$why") }
+  if (-not (Test-Path -LiteralPath $lockPath -PathType Leaf)) { & $fail '缺少 pnpm-lock.yaml' }
+
+  $spec = Get-WerdenProfilePluginSource -ProfileJsonPath $pkgPath -PackageName $PackageName
+  $leaf = Split-Path -Leaf $EntryTarball
+  if (-not $spec -or -not $spec.StartsWith('file:') -or -not $spec.Replace('\', '/').EndsWith('/' + $leaf)) { & $fail "安装来源不是本次插件包：$spec" }
+
+  $lock = [IO.File]::ReadAllText($lockPath)
+  $escaped = [regex]::Escape($PackageName)
+  $importer = [regex]::Match($lock, "(?m)^[ \t]+'?$escaped'?:\r?\n[ \t]+specifier: (?<s>[^\r\n]+)\r?\n[ \t]+version: (?<v>[^\r\n]+)")
+  if (-not $importer.Success) { & $fail 'pnpm-lock.yaml 中没有入口依赖' }
+  $rawSpec = $importer.Groups['s'].Value.Trim()
+  $rawVersion = $importer.Groups['v'].Value.Trim()
+  $lockSpec = ConvertFrom-WerdenYamlScalar $rawSpec
+  $lockVersion = ConvertFrom-WerdenYamlScalar $rawVersion
+  if ($lockSpec -cne $spec) { & $fail 'pnpm-lock.yaml 与 package.json 不一致' }
+  # A resolved peer appends "(peer@version)" to the lockfile version; keep that suffix.
+  $peerAt = $lockVersion.IndexOf("$leaf(")
+  if ($peerAt -ge 0) { $lockVersion = $lockVersion.Substring(0, $peerAt + $leaf.Length) }
+  if (-not $lockVersion.StartsWith('file:') -or -not $lockVersion.EndsWith('/' + $leaf)) { & $fail "锁文件来源不是本次插件包：$lockVersion" }
+
+  $key = "$PackageName@$lockVersion"
+  $entry = [regex]::Match($lock, "(?m)^  '?" + [regex]::Escape($key.Replace("'", "''")) + "'?:\r?\n[ \t]+resolution: \{integrity: (?<i>sha512-[A-Za-z0-9+/=]+), tarball: ")
+  if (-not $entry.Success) { & $fail 'pnpm-lock.yaml 中没有入口包解析记录' }
+  $integrity = 'sha512-' + (Get-WerdenSha512Base64 -Path $EntryTarball)
+  if ($entry.Groups['i'].Value -cne $integrity) { & $fail '锁文件完整性与插件包不一致' }
+
+  $utf8 = New-Object System.Text.UTF8Encoding $false
+  $updates = New-Object System.Collections.ArrayList
+  $pkgText = [IO.File]::ReadAllText($pkgPath)
+  $depPattern = '("' + $escaped + '"\s*:\s*)"' + [regex]::Escape($spec) + '"'
+  if (-not [regex]::IsMatch($pkgText, $depPattern)) { & $fail 'package.json 中无法定位入口依赖' }
+  [void]$updates.Add(@{ Path = $pkgPath; Old = $pkgText; New = [regex]::Replace($pkgText, $depPattern, ('${1}"' + $url + '"')) })
+
+  $quotedKey = $key.Replace("'", "''")
+  $forms = @($rawSpec, $lockSpec, $lockVersion, $lockVersion.Replace("'", "''")) | Select-Object -Unique | Sort-Object Length -Descending
+  foreach ($rel in 'pnpm-lock.yaml', 'node_modules\.pnpm\lock.yaml', 'node_modules\.modules.yaml') {
+    $path = Join-Path $ProfileDir $rel
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
+    $old = [IO.File]::ReadAllText($path)
+    $new = $old.Replace($quotedKey, "$PackageName@$url").Replace($key, "$PackageName@$url")
+    foreach ($form in $forms) { $new = $new.Replace($form, $url) }
+    if ($new.Contains($leaf)) { & $fail "$rel 仍引用临时插件包" }
+    [void]$updates.Add(@{ Path = $path; Old = $old; New = $new })
+  }
+
+  $written = New-Object System.Collections.ArrayList
+  try {
+    foreach ($u in $updates) {
+      [void]$written.Add($u)
+      [IO.File]::WriteAllText($u.Path, $u.New, $utf8)
+    }
+  } catch {
+    foreach ($u in $written) { [IO.File]::WriteAllText($u.Path, $u.Old, $utf8) }
+    throw
+  }
+  return $url
 }
 
 function Get-WerdenPluginRemoveArguments {
@@ -631,12 +770,13 @@ function Get-WerdenPluginRemoveArguments {
   )
   $removeArgs = @('plugin', '--profile', $Profile, 'remove', $PackageName)
   if (-not [string]::IsNullOrWhiteSpace($StoreDir) -and -not [string]::IsNullOrWhiteSpace($CacheDir)) {
-    # pnpm remove rejects --offline; store-dir/cache-dir keep the install linked to the persisted offline store.
+    # Only for profiles created by earlier installers that pinned a private offline store.
     $removeArgs += @('--store-dir', $StoreDir, '--cache-dir', $CacheDir)
   }
   return $removeArgs
 }
 
+# Legacy offline store left by earlier installers. Only read and removed during uninstall.
 function Get-WerdenOfflineStorePaths {
   param([string]$LocalAppData = $env:LOCALAPPDATA)
   $root = Join-Path (Get-WerdenInstallerRoot -LocalAppData $LocalAppData) 'offline'
@@ -648,38 +788,16 @@ function Get-WerdenOfflineStorePaths {
   }
 }
 
-function Copy-WerdenOfflineTree {
-  param(
-    [Parameter(Mandatory = $true)][string]$From,
-    [Parameter(Mandatory = $true)][string]$To
-  )
-  if (-not (Test-Path -LiteralPath $From -PathType Container)) {
-    throw (New-WerdenError -CodeName 'PluginInstallFailed' -Message "离线目录缺失：$From")
-  }
-  if (Test-Path -LiteralPath $To) {
-    [void](Remove-WerdenReparsePoints -Root $To)
-    Assert-WerdenNoReparsePoints -Root $To
-    Remove-Item -LiteralPath $To -Recurse -Force
-  }
-  [void](New-Item -ItemType Directory -Force -Path $To)
-  foreach ($child in Get-ChildItem -LiteralPath $From -Force) {
-    $isReparse = [bool]($child.Attributes -band [IO.FileAttributes]::ReparsePoint)
-    if ($isReparse) { continue }
-    Copy-Item -LiteralPath $child.FullName -Destination (Join-Path $To $child.Name) -Recurse -Force
-  }
-}
-
-function Publish-WerdenOfflineStore {
-  param(
-    [Parameter(Mandatory = $true)][string]$PayloadRoot,
-    [string]$LocalAppData = $env:LOCALAPPDATA
-  )
-  $paths = Get-WerdenOfflineStorePaths -LocalAppData $LocalAppData
-  Copy-WerdenOfflineTree -From (Join-Path $PayloadRoot 'pnpm-store') -To $paths.StoreDir
-  Copy-WerdenOfflineTree -From (Join-Path $PayloadRoot 'pnpm-cache') -To $paths.CacheDir
-  # Keep the entry tarball after NSIS deletes payload\<run-id>. The profile records a file: spec.
-  Copy-WerdenOfflineTree -From (Join-Path $PayloadRoot 'plugins') -To $paths.PluginDir
-  return $paths
+function Test-WerdenLegacyStoreProfile {
+  param([Parameter(Mandatory = $true)][string]$ProfileDir, [Parameter(Mandatory = $true)]$Offline)
+  if (-not (Test-Path -LiteralPath $Offline.StoreDir -PathType Container) -or -not (Test-Path -LiteralPath $Offline.CacheDir -PathType Container)) { return $false }
+  $modules = Join-Path $ProfileDir 'node_modules\.modules.yaml'
+  if (-not (Test-Path -LiteralPath $modules -PathType Leaf)) { return $false }
+  $m = [regex]::Match([IO.File]::ReadAllText($modules), '"?storeDir"?\s*:\s*(?<v>"[^"\r\n]+"|[^\r\n]+)')
+  if (-not $m.Success) { return $false }
+  $store = (ConvertFrom-WerdenYamlScalar $m.Groups['v'].Value).Replace('/', '\').TrimEnd('\')
+  $legacy = ([string]$Offline.StoreDir).Replace('/', '\').TrimEnd('\')
+  return ($store -ieq $legacy -or $store.StartsWith($legacy + '\', [StringComparison]::OrdinalIgnoreCase))
 }
 
 function Remove-WerdenOfflineStore {

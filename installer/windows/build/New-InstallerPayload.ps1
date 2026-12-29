@@ -3,9 +3,11 @@
   Stages and verifies the offline installer payload (design v2 §2.1, §3, §5).
 
 .DESCRIPTION
-  Copies the pinned official DeepSeek Harness installer, the Release plugin tarballs, the orchestration scripts,
-  the offline pnpm store and the licenses into -OutDir, verifies every input, enforces the license set and writes
-  payload-manifest.json. Downloads nothing: CI fetches inputs first and passes local paths. Fails on any mismatch.
+  Copies the pinned official DeepSeek Harness installer, the GitHub tag archive of the prebuilt plugin bundle,
+  the orchestration scripts and the licenses into -OutDir, verifies every input, enforces the license set and
+  writes payload-manifest.json. Downloads nothing: CI fetches inputs first and passes local paths. Fails on any
+  mismatch. -PluginBundle must be the exact bytes of
+  https://github.com/YangAeronautics/Werden-Science/archive/refs/tags/v<version>.tar.gz.
 
   -Tamper builds a deliberately broken payload for QA (W586). It runs only after every check passed, flips one
   byte in the chosen file AFTER payload-manifest.json is written, and marks the output directory with
@@ -13,17 +15,15 @@
 
 .EXAMPLE
   ./New-InstallerPayload.ps1 -DshInstaller C:\in\deepseek-harness-0.3.0-rc.5-win-x64.exe -ReleaseDir C:\in\release `
-    -PnpmStore C:\in\pnpm-store -DshLicense C:\in\LICENSE-DeepSeekHarness.txt -ThirdPartyLicenses C:\in\THIRD-PARTY-LICENSES.txt `
+    -PluginBundle C:\in\bundle.tgz -DshLicense C:\in\LICENSE-DeepSeekHarness.txt `
     -NsisLicense C:\in\LICENSE-NSIS.txt -OutDir C:\out\payload
 #>
 [CmdletBinding()]
 param(
   [Parameter(Mandatory = $true)][string]$DshInstaller,
   [Parameter(Mandatory = $true)][string]$ReleaseDir,
-  [Parameter(Mandatory = $true)][string]$PnpmStore,
-  [Parameter(Mandatory = $true)][string]$PnpmCache,
+  [Parameter(Mandatory = $true)][string]$PluginBundle,
   [Parameter(Mandatory = $true)][string]$DshLicense,
-  [Parameter(Mandatory = $true)][string]$ThirdPartyLicenses,
   [Parameter(Mandatory = $true)][string]$NsisLicense,
   [Parameter(Mandatory = $true)][string]$OutDir,
   # Defaults resolved below: Windows PowerShell 5.1 leaves $PSScriptRoot empty inside param() defaults.
@@ -58,33 +58,20 @@ if (-not (Test-WerdenVersionInRange -Version $pins.dsh.version -Range ([string]$
 }
 Write-Host "[PASS] $(@($release.packages).Count) plugin tarballs match SHA256SUMS; DSH $($pins.dsh.version) is in $($release.dsh)"
 
-# 3. Offline pnpm store and metadata cache must exist. --offline resolves ranges from the cache, not the store.
-if (-not (Test-Path -LiteralPath $PnpmStore -PathType Container) -or @(Get-ChildItem -LiteralPath $PnpmStore -Recurse -File).Count -eq 0) {
-  Fail "offline pnpm store is missing or empty: $PnpmStore"
-}
-if (-not (Test-Path -LiteralPath $PnpmCache -PathType Container) -or @(Get-ChildItem -LiteralPath $PnpmCache -Recurse -File).Count -eq 0) {
-  Fail "offline pnpm metadata cache is missing or empty: $PnpmCache"
-}
-$schemasteryMeta = Get-ChildItem -LiteralPath $PnpmCache -Recurse -File -ErrorAction SilentlyContinue |
-  Where-Object { $_.Name -like '*schemastery.jsonl' }
-if (-not $schemasteryMeta) {
-  Fail "offline pnpm metadata cache is missing @deepseek-ai/schemastery: $PnpmCache"
-}
-foreach ($pkg in @($release.packages)) {
-  $parts = ([string]$pkg.name).Split('/')
-  $metaName = $parts[-1] + '.jsonl'
-  $meta = Get-ChildItem -LiteralPath $PnpmCache -Recurse -File -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -eq $metaName -and $_.Directory.Name -eq $parts[0] }
-  if (-not $meta) {
-    Fail "offline pnpm metadata cache is missing $($pkg.name): $PnpmCache"
-  }
-}
+# 3. Prebuilt bundle: must be the self-contained distribution built from this release manifest.
+$bundleName = Get-WerdenPluginBundleName -Version ([string]$release.version)
+if (-not (Test-Path -LiteralPath $PluginBundle -PathType Leaf)) { Fail "plugin bundle is missing: $PluginBundle" }
+$thirdParty = Join-Path ([IO.Path]::GetTempPath()) ('werden-third-party-' + [guid]::NewGuid().ToString('N') + '.txt')
+$inspector = Join-Path $RepoRoot 'scripts\plugin-bundle-archive.mjs'
+& node $inspector inspect --archive $PluginBundle --release-manifest (Join-Path $ReleaseDir 'release-manifest.json') --licenses $thirdParty | Out-Host
+if ($LASTEXITCODE -ne 0) { Fail "plugin bundle verification failed (exit $LASTEXITCODE)" }
+Write-Host "[PASS] plugin bundle matches release $($release.version)"
 
 # 4. Licenses: every one present and non-empty, or the build fails (design v2 §5).
 $licenseSources = [ordered]@{
   'LICENSE-WerdenScience.txt'  = (Join-Path $RepoRoot 'LICENSE')
   'LICENSE-DeepSeekHarness.txt' = $DshLicense
-  'THIRD-PARTY-LICENSES.txt'   = $ThirdPartyLicenses
+  'THIRD-PARTY-LICENSES.txt'   = $thirdParty
   'LICENSE-NSIS.txt'           = $NsisLicense
 }
 $noticeParts = @(
@@ -98,35 +85,13 @@ $noticeParts = @(
 )
 
 # 5. Stage.
-$dirs = 'dsh', 'plugins', 'pnpm-store', 'pnpm-cache', 'scripts', 'licenses'
+$dirs = 'dsh', 'plugins', 'scripts', 'licenses'
 foreach ($d in $dirs) { [void](New-Item -ItemType Directory -Force -Path (Join-Path $OutDir $d)) }
 Copy-Item -LiteralPath $DshInstaller -Destination (Join-Path $OutDir 'dsh')
-foreach ($name in @($release.packages | ForEach-Object { $_.tarball }) + 'SHA256SUMS', 'release-manifest.json') {
-  Copy-Item -LiteralPath (Join-Path $ReleaseDir $name) -Destination (Join-Path $OutDir 'plugins')
-}
-# Copy the content-addressed store only. pnpm keeps junctions back to the builder project under
-# <store>/v*/projects; following them would embed that project's whole node_modules (seen: +1.39 GB).
-# Reparse points are rejected outright so nothing outside the store can be pulled in.
-$storeRoot = (Resolve-Path -LiteralPath $PnpmStore).Path.TrimEnd('\')
-foreach ($item in Get-ChildItem -LiteralPath $storeRoot -Recurse -Force -Attributes ReparsePoint -ErrorAction SilentlyContinue) {
-  $rel = $item.FullName.Substring($storeRoot.Length + 1)
-  if ($rel -notmatch '^v\d+\\projects(\\|$)') { Fail "offline pnpm store contains a reparse point outside projects\: $rel" }
-}
-$storeOut = Join-Path $OutDir 'pnpm-store'
-foreach ($top in Get-ChildItem -LiteralPath $storeRoot -Force) {
-  if ($top.PSIsContainer) {
-    $dst = Join-Path $storeOut $top.Name
-    [void](New-Item -ItemType Directory -Force -Path $dst)
-    foreach ($child in Get-ChildItem -LiteralPath $top.FullName -Force) {
-      if ($child.Name -eq 'projects') { continue }
-      Copy-Item -LiteralPath $child.FullName -Destination $dst -Recurse
-    }
-  } else { Copy-Item -LiteralPath $top.FullName -Destination $storeOut }
-}
-$cacheOut = Join-Path $OutDir 'pnpm-cache'
-foreach ($child in Get-ChildItem -LiteralPath $PnpmCache -Force) {
-  Copy-Item -LiteralPath $child.FullName -Destination $cacheOut -Recurse
-}
+$stagedBundle = Join-Path $OutDir "plugins\$bundleName"
+Copy-Item -LiteralPath $PluginBundle -Destination $stagedBundle
+Copy-Item -LiteralPath (Join-Path $ReleaseDir 'release-manifest.json') -Destination (Join-Path $OutDir 'plugins')
+[IO.File]::WriteAllText((Join-Path $OutDir 'plugins\SHA256SUMS'), ('{0}  {1}' -f (Get-WerdenSha256Hex -Path $stagedBundle), $bundleName) + "`n")
 foreach ($s in 'WerdenInstaller.psm1', 'Install-WerdenScience.ps1', 'Uninstall-WerdenScience.ps1', 'Clear-WerdenPayloadLinks.ps1') {
   Copy-Item -LiteralPath (Join-Path $PSScriptRoot "..\scripts\$s") -Destination (Join-Path $OutDir 'scripts')
 }
@@ -136,6 +101,7 @@ foreach ($name in $licenseSources.Keys) {
   if (-not (Test-Path -LiteralPath $src -PathType Leaf) -or (Get-Item -LiteralPath $src).Length -eq 0) { Fail "license file missing or empty: $name ($src)" }
   Copy-Item -LiteralPath $src -Destination (Join-Path $OutDir "licenses\$name")
 }
+Remove-Item -LiteralPath $thirdParty -Force
 $notice = New-Object System.Text.StringBuilder
 foreach ($rel in $noticeParts) {
   $p = Join-Path $RepoRoot $rel
@@ -165,7 +131,7 @@ if ($total -gt $cap) { Fail "staged payload $total bytes exceeds cap $cap" }
 
 # 8. Self-check: the staged payload must pass the exact install-time verification.
 [void](Assert-WerdenPayloadManifest -PayloadRoot $OutDir)
-[void](Assert-WerdenPluginSums -PluginDir (Join-Path $OutDir 'plugins'))
+[void](Assert-WerdenPluginBundle -PluginDir (Join-Path $OutDir 'plugins'))
 Assert-WerdenOfficialInstaller -Path (Join-Path $OutDir ("dsh\" + $pins.dsh.file)) -Pin $pins.dsh
 Write-Host ("[PASS] payload staged: {0:N0} bytes, {1} files in manifest" -f $total, $files.Count)
 
@@ -173,7 +139,7 @@ Write-Host ("[PASS] payload staged: {0:N0} bytes, {1} files in manifest" -f $tot
 if ($Tamper -ne 'none') {
   $target = switch ($Tamper) {
     'dsh-installer' { Join-Path $OutDir ("dsh\" + $pins.dsh.file) }
-    'plugin-tgz'    { Join-Path $OutDir ("plugins\" + @($release.packages)[0].tarball) }
+    'plugin-tgz'    { $stagedBundle }
     'payload-file'  { Join-Path $OutDir 'licenses\LICENSE-WerdenScience.txt' }
   }
   $stream = [IO.File]::Open($target, 'Open', 'ReadWrite')
