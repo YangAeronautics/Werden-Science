@@ -35,6 +35,17 @@ export interface ResearchAnnouncement {
   channel?: ResearchAnnouncementChannel
   /** 版本号（版本更新常用），例如 `"0.1.0-r5"`；缺省不展示。 */
   version?: string
+  /** 当前安装版本低于该 Stable 时为 true；点击后进入更新确认，而不是只展开说明。 */
+  updateAvailable?: boolean
+  /** false 表示版本已知但 GitHub Release 正文暂时无法获取。 */
+  notesAvailable?: boolean
+}
+
+/** 公告源附带的加载状态：降级 / 离线缓存必须显式标出，不能伪装成当前发布。 */
+export interface ResearchAnnouncementFeedStatus {
+  degraded: boolean
+  cached: boolean
+  reason: string | null
 }
 
 /**
@@ -42,8 +53,20 @@ export interface ResearchAnnouncement {
  * 面板会传入 `AbortSignal`：数据源应在卸载/切换/刷新时中止进行中的请求。
  */
 export type ResearchAnnouncementLoader = (
-  signal?: AbortSignal
-) => readonly ResearchAnnouncement[] | Promise<readonly ResearchAnnouncement[]>
+  signal?: AbortSignal,
+  options?: { refresh?: boolean }
+) =>
+  | readonly ResearchAnnouncement[]
+  | ResearchAnnouncementFeedResult
+  | Promise<readonly ResearchAnnouncement[] | ResearchAnnouncementFeedResult>
+
+/** 数据源既可以只返回条目，也可以同时返回降级/缓存状态。 */
+export interface ResearchAnnouncementFeedResult {
+  items: readonly ResearchAnnouncement[]
+  degraded?: boolean
+  cached?: boolean
+  reason?: string | null
+}
 
 /** 公告数据源：宿主可以替换为远端、版本更新或宿主桥数据源。 */
 export interface ResearchAnnouncementSource {
@@ -66,6 +89,8 @@ export interface ResearchAnnouncementFeedOptions {
   storageKey?: string | null
   /** 打开外链的回调；缺省 `window.open(url, "_blank", "noopener,noreferrer")`。宿主应在这里调用系统浏览器。 */
   onOpenLink?: (url: string) => void
+  /** 点击可更新的版本通知时进入既有「关于与更新」确认流；不会自动安装。 */
+  onStartUpdate?: (item: ResearchAnnouncement) => void
   /** 面板标题，默认「公告与版本更新」。 */
   title?: string
 }
@@ -207,6 +232,8 @@ export function normalizeResearchAnnouncements(input: unknown): ResearchAnnounce
       ...(record.pinned === true ? { pinned: true } : {}),
       ...(channel ? { channel } : {}),
       ...(version ? { version } : {}),
+      ...(record.updateAvailable === true ? { updateAvailable: true } : {}),
+      ...(record.notesAvailable === false ? { notesAvailable: false } : {}),
     })
   }
   return out.sort(compareAnnouncements)
@@ -223,10 +250,28 @@ export interface ResearchAnnouncementManifest {
  * 结构不合法的整份文稿会抛出错误，让面板进入失败态（并允许重试），而不是伪装成「暂无公告」。
  */
 export function parseResearchAnnouncementFeed(input: unknown): ResearchAnnouncement[] {
-  if (Array.isArray(input)) return normalizeResearchAnnouncements(input)
+  return parseResearchAnnouncementFeedResult(input).items
+}
+
+/** 解析条目，并读取 degraded / cached / reason；缺省视为在线且非缓存。 */
+export function parseResearchAnnouncementFeedResult(input: unknown): {
+  items: ResearchAnnouncement[]
+  status: ResearchAnnouncementFeedStatus
+} {
+  const status: ResearchAnnouncementFeedStatus = { degraded: false, cached: false, reason: null }
+  if (Array.isArray(input)) return { items: normalizeResearchAnnouncements(input), status }
   if (input !== null && typeof input === "object") {
-    const items = (input as { items?: unknown }).items
-    if (Array.isArray(items)) return normalizeResearchAnnouncements(items)
+    const record = input as { items?: unknown; degraded?: unknown; cached?: unknown; reason?: unknown }
+    if (Array.isArray(record.items)) {
+      return {
+        items: normalizeResearchAnnouncements(record.items),
+        status: {
+          degraded: record.degraded === true,
+          cached: record.cached === true,
+          reason: typeof record.reason === "string" && record.reason.trim() ? record.reason.trim() : null,
+        },
+      }
+    }
   }
   throw new Error("invalid announcement feed: expected an array or { items: [] }")
 }
@@ -347,7 +392,7 @@ export function createStaticResearchAnnouncementSource(
   const { url, fetchImpl, id = "static-json" } = options
   return {
     id,
-    load: async (signal) => {
+    load: async (signal, loadOptions) => {
       const fetcher: typeof fetch =
         fetchImpl ?? ((input, init) => globalThis.fetch(input, init))
       if (typeof globalThis.fetch !== "function" && fetchImpl === undefined) {
@@ -355,7 +400,10 @@ export function createStaticResearchAnnouncementSource(
       }
       const response = await fetcher(url, {
         credentials: "same-origin",
-        headers: { Accept: "application/json" },
+        headers: {
+          Accept: "application/json",
+          ...(loadOptions?.refresh ? { "X-Werden-Announcements-Refresh": "1" } : {}),
+        },
         cache: "no-store",
         ...(signal ? { signal } : {}),
       })
@@ -363,7 +411,13 @@ export function createStaticResearchAnnouncementSource(
         throw new Error(`announcement source request failed: ${response.status}`)
       }
       const payload: unknown = await response.json()
-      return parseResearchAnnouncementFeed(payload)
+      const parsed = parseResearchAnnouncementFeedResult(payload)
+      return {
+        items: parsed.items,
+        degraded: parsed.status.degraded,
+        cached: parsed.status.cached,
+        reason: parsed.status.reason,
+      }
     },
   }
 }

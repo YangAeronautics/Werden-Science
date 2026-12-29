@@ -27,8 +27,8 @@ import {
   isCandidateEligible,
   isSafeRecoverySpec,
   parseUpdaterSource,
-  probeNpmPackageVersion,
   repairInstallSpec,
+  resolveInstallArtifact,
 } from './updater-model.ts'
 import { isValidReleaseVersion, isPrereleaseVersion } from './updater-version.ts'
 import {
@@ -68,6 +68,7 @@ export interface UpdaterControllerOptions {
   readonly apiBaseUrl?: string | undefined
   readonly rawBaseUrl?: string | undefined
   readonly npmRegistryUrl?: string | undefined
+  readonly obsLatestUrl?: string | undefined
   readonly now?: (() => number) | undefined
 }
 
@@ -571,6 +572,8 @@ export class UpdaterController {
         fetchImpl: this.fetchImpl,
         apiBaseUrl: this.options.apiBaseUrl,
         rawBaseUrl: this.options.rawBaseUrl,
+        npmRegistryUrl: this.options.npmRegistryUrl,
+        obsLatestUrl: this.options.obsLatestUrl,
         timeoutMs: this.options.requestTimeoutMs ?? 8000,
         signal: abort.signal,
       })
@@ -749,23 +752,46 @@ export class UpdaterController {
     }
 
     let installSpec = installSpecForSource(metadata.sourceKind, candidate)
-    if (metadata.sourceKind === 'registry') {
-      const npmStatus = await probeNpmPackageVersion({
+    try {
+      const artifact = await resolveInstallArtifact({
+        channel: this.channel,
+        currentVersion: metadata.currentVersion!,
         version: candidate.version,
+        tag: candidate.tag,
+        sourceKind: metadata.sourceKind,
         fetchImpl: this.fetchImpl,
-        registryUrl: this.options.npmRegistryUrl,
+        apiBaseUrl: this.options.apiBaseUrl,
+        rawBaseUrl: this.options.rawBaseUrl,
+        npmRegistryUrl: this.options.npmRegistryUrl,
+        obsLatestUrl: this.options.obsLatestUrl,
         timeoutMs: this.options.requestTimeoutMs ?? 8000,
         signal: this.lifetimeAbort.signal,
       })
       if (this.disposed) throw new UpdaterRequestError(503, 'UPDATER_DISPOSED', '更新器已停止。')
-      if (npmStatus === 'missing') {
-        installSpec = candidate.spec
-        this.message = `npm 尚未发布 ${candidate.version}，将改用官方 GitHub 标签源安装。`
-      } else if (npmStatus === 'error') {
-        const message = `无法确认 npm 是否已发布 ${candidate.version}，已拒绝安装。请检查网络后重试。`
-        this.error = this.baseError('NPM_VERSION_UNAVAILABLE', message, metadata.currentVersion, candidate.version)
-        throw new UpdaterRequestError(409, 'NPM_VERSION_UNAVAILABLE', message)
+      if (artifact.version !== candidate.version) {
+        const message = `下载源版本 ${artifact.version} 与目标版本 ${candidate.version} 不一致，已拒绝安装。`
+        this.error = this.baseError('RELEASE_VERSION_MISMATCH', message, metadata.currentVersion, candidate.version)
+        throw new UpdaterRequestError(409, 'RELEASE_VERSION_MISMATCH', message)
       }
+      if (!artifact.spec) {
+        const where = artifact.installerUrl ? ` 可从 ${artifact.installerUrl} 获取 Windows 安装包。` : ''
+        const message = `GitHub 与 npm 都没有 ${candidate.version} 的插件安装包，已拒绝安装。${where}`.trim()
+        this.error = this.baseError('ALL_DOWNLOAD_SOURCES_FAILED', message, metadata.currentVersion, candidate.version)
+        throw new UpdaterRequestError(409, 'ALL_DOWNLOAD_SOURCES_FAILED', message)
+      }
+      installSpec = artifact.spec
+      if (artifact.source === 'github' && metadata.sourceKind === 'registry') {
+        this.message = `npm 尚未发布 ${candidate.version}，将改用官方 GitHub 标签源安装。`
+      } else if (artifact.source === 'npm' && metadata.sourceKind !== 'registry') {
+        this.message = `GitHub 安装产物不可用，将改用 npm 包 ${candidate.version} 安装。`
+      }
+    } catch (error) {
+      if (error instanceof UpdaterRequestError) throw error
+      if (this.disposed) throw new UpdaterRequestError(503, 'UPDATER_DISPOSED', '更新器已停止。')
+      const code = error instanceof UpdaterDiscoveryError ? error.code : 'ALL_DOWNLOAD_SOURCES_FAILED'
+      const message = error instanceof Error ? error.message : `无法下载 ${candidate.version} 的安装产物。`
+      this.error = this.baseError(code, message, metadata.currentVersion, candidate.version)
+      throw new UpdaterRequestError(409, code, message)
     }
 
     let operations: UpdaterOperations
@@ -791,9 +817,7 @@ export class UpdaterController {
     this.phase = 'installing'
     this.progress = {
       step: 'preparing',
-      message: installSpec === candidate.spec && metadata.sourceKind === 'registry'
-        ? `npm 尚未发布 ${candidate.version}，正在改用官方 GitHub 标签源安装…`
-        : '正在准备更新…',
+      message: this.message ?? '正在准备更新…',
     }
     this.error = null
     this.message = null

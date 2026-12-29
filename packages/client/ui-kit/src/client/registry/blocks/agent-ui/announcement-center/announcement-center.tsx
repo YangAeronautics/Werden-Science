@@ -41,7 +41,7 @@ import {
   formatAnnouncementDate,
   localResearchAnnouncementSource,
   normalizeResearchAnnouncements,
-  parseResearchAnnouncementFeed,
+  parseResearchAnnouncementFeedResult,
   readAnnouncementReadIds,
   safeAnnouncementUrl,
   writeAnnouncementReadIds,
@@ -49,6 +49,7 @@ import {
   type ResearchAnnouncement,
   type ResearchAnnouncementChannel,
   type ResearchAnnouncementFeedOptions,
+  type ResearchAnnouncementFeedStatus,
   type ResearchAnnouncementType,
 } from "../../../lib/research-announcement.ts"
 import { Button } from "../../../ui/button.tsx"
@@ -209,6 +210,7 @@ function ResearchAnnouncementCenter({
   onReadIdsChange,
   storageKey,
   onOpenLink,
+  onStartUpdate,
   title,
   open: openProp,
   onOpenChange,
@@ -226,12 +228,15 @@ function ResearchAnnouncementCenter({
   // ---- 展开 / 收起 ----
   const [internalOpen, setInternalOpen] = React.useState(false)
   const open = openProp ?? internalOpen
+  const [reloadTick, setReloadTick] = React.useState(0)
   const handleOpenChange = React.useCallback(
     (next: boolean) => {
       if (openProp === undefined) setInternalOpen(next)
       onOpenChange?.(next)
+      // 再次打开面板时强制刷新，这样稍后编辑的 GitHub Release 正文会出现在铃铛里。
+      if (next && !controlled) setReloadTick((tick) => tick + 1)
     },
-    [openProp, onOpenChange]
+    [openProp, onOpenChange, controlled]
   )
 
   // ---- 数据源（未传 items 时） ----
@@ -239,24 +244,29 @@ function ResearchAnnouncementCenter({
   const sourceLoad = activeSource.load
   const sourceId = activeSource.id
   const [loaded, setLoaded] = React.useState<readonly ResearchAnnouncement[] | null>(null)
+  const [feedStatus, setFeedStatus] = React.useState<ResearchAnnouncementFeedStatus>({
+    degraded: false,
+    cached: false,
+    reason: null,
+  })
   const [loading, setLoading] = React.useState(!controlled)
   const [loadError, setLoadError] = React.useState<string | null>(null)
-  const [reloadTick, setReloadTick] = React.useState(0)
+  const refreshOnLoad = reloadTick > 0
 
   React.useEffect(() => {
     if (controlled) return
     let active = true
     const controller = new AbortController()
     setLoading(true)
-    setLoadError(null)
-    // 切换数据源 / 重试时先丢掉旧列表：失败后不能继续用旧公告计算未读数。
-    setLoaded(null)
     Promise.resolve()
-      .then(() => sourceLoad(controller.signal))
+      .then(() => sourceLoad(controller.signal, refreshOnLoad ? { refresh: true } : undefined))
       .then((result) => {
         if (!active) return
-        // 数据源可返回裸数组或 `{ items }` 静态 JSON 文稿；结构不合法按加载失败处理。
-        setLoaded(parseResearchAnnouncementFeed(result))
+        // 数据源可返回裸数组、`{ items }` 文稿，或带 degraded/cached 的运行时 feed。
+        const parsed = parseResearchAnnouncementFeedResult(result)
+        setLoaded(parsed.items)
+        setFeedStatus(parsed.status)
+        setLoadError(null)
         setLoading(false)
       })
       .catch(() => {
@@ -269,7 +279,7 @@ function ResearchAnnouncementCenter({
       // 卸载 / 切换数据源 / 刷新时中止慢请求，避免旧结果覆盖新数据源。
       controller.abort()
     }
-  }, [controlled, sourceLoad, sourceId, reloadTick])
+  }, [controlled, sourceLoad, sourceId, reloadTick, refreshOnLoad])
 
   const all = React.useMemo(
     () => (controlled ? normalizeResearchAnnouncements(items) : (loaded ?? [])),
@@ -319,6 +329,11 @@ function ResearchAnnouncementCenter({
 
   const activateItem = (item: ResearchAnnouncement) => {
     markRead(item.id)
+    if (item.type === "release" && item.updateAvailable && onStartUpdate) {
+      onStartUpdate(item)
+      handleOpenChange(false)
+      return
+    }
     if (hasBody(item)) {
       setExpandedId((prev) => (prev === item.id ? null : item.id))
       return
@@ -458,6 +473,17 @@ function ResearchAnnouncementCenter({
           data-slot="announcement-body"
           className="max-h-[min(24rem,60vh)] overflow-y-auto overscroll-contain"
         >
+          {!controlled && (feedStatus.degraded || feedStatus.cached) && listState !== "loading" && listState !== "error" ? (
+            <div
+              data-slot="announcement-feed-status"
+              role="status"
+              className="border-b border-border/60 bg-warning/10 px-3 py-2 text-xs leading-5 text-foreground"
+            >
+              {feedStatus.cached ? "当前显示的是缓存内容，不是刚刚从网络读取的发布说明。" : null}
+              {feedStatus.cached && feedStatus.reason ? " " : null}
+              {feedStatus.reason ?? (feedStatus.degraded ? "更新源暂时不可用。" : null)}
+            </div>
+          ) : null}
           {listState === "loading" ? (
             <AnnouncementLoading />
           ) : listState === "error" ? (
@@ -568,7 +594,11 @@ function ResearchAnnouncementCenter({
                           {item.summary}
                         </span>
                       ) : null}
-                      {expandable || (linkUrl !== null && !expandable) ? (
+                      {item.type === "release" && item.updateAvailable && onStartUpdate ? (
+                        <span className="flex items-center gap-1 text-xs font-medium text-primary">
+                          更新到 {item.version ?? "新版本"}
+                        </span>
+                      ) : expandable || (linkUrl !== null && !expandable) ? (
                         <span className="flex items-center gap-1 text-xs font-medium text-primary">
                           {expandable ? (
                             <>

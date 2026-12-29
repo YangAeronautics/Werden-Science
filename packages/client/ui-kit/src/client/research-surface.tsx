@@ -377,17 +377,14 @@ export interface MountedResearchSurface {
 }
 
 /**
- * 顶栏「公告与版本更新」的数据源：宿主桥 `GET /werden/api/announcements` 读取随包静态 JSON
- * （`packages/core/bridge/assets/announcements.json`，当前为已核实的 stable 版本更新 + 公开链接，
- * 无已核实内容时 `items: []` → 面板空态；内容由内容与物料维护、事实由发布与运维确认）。
- * 模块级常量保证 source 引用稳定，不会每次渲染重新加载。
+ * 顶栏「公告与版本更新」的数据源：宿主桥 `GET /werden/api/announcements` 在运行时读取
+ * GitHub Releases（失败再试 npm / OBS）。更新说明只来自对应 GitHub Release 正文。
+ * 随包 `announcements.json` 只保留公开链接，不再充当最新版本通知。
  */
-const RESEARCH_ANNOUNCEMENTS: ResearchAnnouncementFeedOptions = {
-  source: createStaticResearchAnnouncementSource({
-    url: '/werden/api/announcements',
-    id: 'werden-static',
-  }),
-}
+const RESEARCH_ANNOUNCEMENT_SOURCE = createStaticResearchAnnouncementSource({
+  url: '/werden/api/announcements',
+  id: 'werden-live',
+})
 
 const DEFAULT_HOME_QUICK_ACTIONS: ResearchQuickAction[] = [
   {
@@ -1028,6 +1025,14 @@ function HostSurface({
   )
   const [pendingFile, setPendingFile] = useState<{ nonce: number; address: string; line?: number }>()
   const [settingsRequest, setSettingsRequest] = useState<{ nonce: number; tab: ResearchSettingsTab }>()
+  const [updateCheckNonce, setUpdateCheckNonce] = useState(0)
+  const researchAnnouncements = useMemo<ResearchAnnouncementFeedOptions>(() => ({
+    source: RESEARCH_ANNOUNCEMENT_SOURCE,
+    onStartUpdate: () => {
+      setSettingsRequest({ nonce: Date.now(), tab: 'contribution:about-update' as ResearchSettingsTab })
+      setUpdateCheckNonce(nonce => nonce + 1)
+    },
+  }), [])
   const resourceEpoch = useRef(0)
   useLayoutEffect(() => {
     // Session-less topic switches also invalidate open readers and pending navigation.
@@ -3122,7 +3127,7 @@ function HostSurface({
       {...(workbenchGraphNodes ? { graphNodes: workbenchGraphNodes } : {})}
       {...(data?.topics ? { topics: data.topics.map(item => item.id === topic ? item : { ...item, sessions: [] }) } : {})}
       onOpenTopics={() => navigateIntake('topics')}
-      announcements={RESEARCH_ANNOUNCEMENTS}
+      announcements={researchAnnouncements}
       {...(workspaceHint ? {workspaceHint} : {})}
       {...(topic && sessionLibrary ? { topicSessionLibrary: {
         active: intakeScreen === 'library', label: sessionLibrary.label,
@@ -3168,7 +3173,7 @@ function HostSurface({
         {
           id: 'about-update',
           label: '关于与更新',
-          content: <UpdaterSettingsSection real={real} />,
+          content: <UpdaterSettingsSection real={real} autoCheckNonce={updateCheckNonce} />,
         },
         ...point('settings.section'),
       ]}

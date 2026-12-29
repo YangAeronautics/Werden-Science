@@ -69,6 +69,10 @@ export interface UpdaterCandidate {
   readonly htmlUrl: string
   readonly requiredDshRange: string
   readonly prerelease: boolean
+  /** Where the version identity was discovered: github, npm or obs. */
+  readonly discoverySource?: 'github' | 'npm' | 'obs'
+  /** False when the version is known but GitHub Release notes could not be fetched. */
+  readonly notesAvailable?: boolean
 }
 
 export interface UpdaterLegacyInfo {

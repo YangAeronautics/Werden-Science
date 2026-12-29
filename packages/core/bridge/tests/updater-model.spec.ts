@@ -4,8 +4,11 @@ import {
   UPDATER_REPOSITORY_OWNER,
   UpdaterDiscoveryError,
   checkUpdaterCompatibility,
+  discoverLatestStableRelease,
   discoverUpdaterRelease,
   isCandidateEligible,
+  RELEASE_NOTES_UNAVAILABLE,
+  resolveInstallArtifact,
   parseUpdaterSource,
   isSafeRecoverySpec,
   registryInstallSpec,
@@ -16,6 +19,8 @@ import {
 
 const API = 'https://api.github.test'
 const RAW = 'https://raw.test'
+const NPM = 'https://registry.npm.test'
+const OBS = 'https://obs.test/latest.json'
 const RELEASE_HTML = 'https://github.com/YangAeronautics/Werden-Science/releases/tag/'
 
 function release(tag: string, extra: Record<string, unknown> = {}) {
@@ -62,9 +67,16 @@ function fakeFetch(handlers: {
       if (handlers.releases) return await handlers.releases(url)
       return json([])
     }
+    if (url.includes('/releases/tags/')) {
+      if (handlers.latest) return await handlers.latest()
+      return json({ message: 'Not Found' }, 404)
+    }
     if (url.includes('/raw.test/') || url.includes('packages/bundle/science/package.json')) {
       if (handlers.manifest) return await handlers.manifest(url)
       throw new Error('unexpected manifest fetch')
+    }
+    if (url.startsWith(`${NPM}/`) || url === OBS || url.includes('obs.test/')) {
+      return json({ message: 'Not Found' }, 404)
     }
     void init
     throw new Error(`unexpected fetch: ${url}`)
@@ -72,7 +84,7 @@ function fakeFetch(handlers: {
   return { fetchImpl, urls }
 }
 
-const base = { fetchImpl: fakeFetch({}).fetchImpl, apiBaseUrl: API, rawBaseUrl: RAW, timeoutMs: 500 }
+const base = { fetchImpl: fakeFetch({}).fetchImpl, apiBaseUrl: API, rawBaseUrl: RAW, npmRegistryUrl: NPM, obsLatestUrl: OBS, timeoutMs: 500 }
 
 describe('updater source parsing', () => {
   it('recognizes official version tags and builds the fixed spec locally', () => {
@@ -260,22 +272,21 @@ describe('updater release discovery', () => {
     const rate = fakeFetch({ latest: () => json({ message: 'rate' }, 403) })
     await expect(
       discoverUpdaterRelease({ ...base, fetchImpl: rate.fetchImpl, channel: 'stable', currentVersion: '0.1.0' }),
-    ).rejects.toMatchObject({ code: 'GITHUB_RATE_LIMITED' })
-    expect(rate.urls.some(url => url.includes('/releases?'))).toBe(false)
+    ).rejects.toMatchObject({ code: 'ALL_SOURCES_UNAVAILABLE' })
 
     const network = vi.fn(async () => {
       throw new TypeError('fetch failed')
     }) as unknown as typeof fetch
     await expect(
       discoverUpdaterRelease({ ...base, fetchImpl: network, channel: 'stable', currentVersion: '0.1.0' }),
-    ).rejects.toMatchObject({ code: 'UPDATE_CHECK_NETWORK' })
+    ).rejects.toMatchObject({ code: 'ALL_SOURCES_UNAVAILABLE' })
 
     const hang = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
       init?.signal?.addEventListener('abort', () => reject(new Error('aborted')))
     })) as unknown as typeof fetch
     await expect(
       discoverUpdaterRelease({ ...base, timeoutMs: 20, fetchImpl: hang, channel: 'stable', currentVersion: '0.1.0' }),
-    ).rejects.toMatchObject({ code: 'UPDATE_CHECK_TIMEOUT' })
+    ).rejects.toMatchObject({ code: 'ALL_SOURCES_UNAVAILABLE' })
 
     const invalidJson = vi.fn(async () => new Response('not-json', { status: 200 })) as unknown as typeof fetch
     await expect(
@@ -337,6 +348,9 @@ describe('updater target manifest: source tree and prebuilt distribution root', 
         if (root === 'missing') return json({ message: 'Not Found' }, 404)
         if (root === 'error') return json({ message: 'server error' }, 500)
         return json(root)
+      }
+      if (url.startsWith(`${NPM}/`) || url === OBS || url.includes('obs.test/')) {
+        return json({ message: 'Not Found' }, 404)
       }
       throw new Error(`unexpected fetch: ${url}`)
     }) as unknown as typeof fetch
@@ -493,6 +507,92 @@ describe('updater DSH compatibility preflight', () => {
     expect(checkUpdaterCompatibility('not-semver', { requiredDshRange: '>=0.3.0-rc.1 <0.4.0-0' }).status).toBe('unknown')
     expect(checkUpdaterCompatibility('0.3.0-rc.4', { requiredDshRange: 'not a range' }).status).toBe('invalid-target')
     expect(checkUpdaterCompatibility('0.3.0-rc.4', { requiredDshRange: '' }).status).toBe('invalid-target')
+  })
+})
+
+describe('multi-source stable discovery and download', () => {
+  it('falls back to npm when GitHub is unavailable and still uses GitHub notes when the tag body can be fetched', async () => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/releases/latest') || url.includes('/releases?')) return json({ message: 'rate' }, 403)
+      if (url === `${NPM}/@werden-science%2fdsh-science/latest`) {
+        return json({ version: '0.2.0', engines: { dsh: '>=0.3.0-rc.1 <0.4.0-0' } })
+      }
+      if (url.endsWith('/releases/tags/v0.2.0')) return json(release('v0.2.0', { body: 'GitHub notes for 0.2.0' }))
+      if (url.includes('/raw.test/')) return json(manifest('0.2.0'))
+      throw new Error(`unexpected fetch: ${url}`)
+    }) as unknown as typeof fetch
+    const latest = await discoverLatestStableRelease({ ...base, fetchImpl, channel: 'stable', currentVersion: '0.1.0' })
+    expect(latest).toMatchObject({
+      version: '0.2.0',
+      discoverySource: 'npm',
+      notes: 'GitHub notes for 0.2.0',
+      notesAvailable: true,
+    })
+  })
+
+  it('keeps the discovered version and marks notes unavailable when GitHub body cannot be fetched', async () => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('api.github.test')) return json({ message: 'rate' }, 403)
+      if (url === `${NPM}/@werden-science%2fdsh-science/latest`) {
+        return json({ version: '0.2.0', engines: { dsh: '>=0.3.0-rc.1 <0.4.0-0' } })
+      }
+      throw new Error(`unexpected fetch: ${url}`)
+    }) as unknown as typeof fetch
+    const latest = await discoverLatestStableRelease({ ...base, fetchImpl, channel: 'stable', currentVersion: '0.1.0' })
+    expect(latest).toMatchObject({
+      version: '0.2.0',
+      discoverySource: 'npm',
+      notes: RELEASE_NOTES_UNAVAILABLE,
+      notesAvailable: false,
+    })
+  })
+
+  it('prefers the install origin and refuses a mismatched download version', async () => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/releases/tags/v0.2.0')) return json(release('v0.2.0'))
+      if (url === `${NPM}/@werden-science%2fdsh-science/0.2.0`) return json({ name: '@werden-science/dsh-science', version: '0.2.0' })
+      if (url === OBS) return json({ pluginVersion: '0.2.0', latestUrl: 'https://obs.test/setup.exe' })
+      throw new Error(`unexpected fetch: ${url}`)
+    }) as unknown as typeof fetch
+    await expect(resolveInstallArtifact({
+      ...base,
+      fetchImpl,
+      channel: 'stable',
+      currentVersion: '0.1.0',
+      version: '0.2.0',
+      tag: 'v0.2.0',
+      sourceKind: 'registry',
+    })).resolves.toMatchObject({ source: 'npm', spec: '@werden-science/dsh-science@0.2.0' })
+    await expect(resolveInstallArtifact({
+      ...base,
+      fetchImpl,
+      channel: 'stable',
+      currentVersion: '0.1.0',
+      version: '0.2.0',
+      tag: 'v0.2.0',
+      sourceKind: 'tag',
+    })).resolves.toMatchObject({ source: 'github', spec: 'github:YangAeronautics/Werden-Science#v0.2.0' })
+
+    const mismatch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/releases/tags/v0.2.0')) return json(release('v0.3.0'))
+      if (url === `${NPM}/@werden-science%2fdsh-science/0.2.0`) return json({ version: '0.3.0' })
+      if (url === OBS) return json({ pluginVersion: '0.3.0' })
+      if (url.includes('installer-manifest.json')) return json({ pluginVersion: '0.3.0' })
+      throw new Error(`unexpected fetch: ${url}`)
+    }) as unknown as typeof fetch
+    await expect(resolveInstallArtifact({
+      ...base,
+      fetchImpl: mismatch,
+      channel: 'stable',
+      currentVersion: '0.1.0',
+      version: '0.2.0',
+      tag: 'v0.2.0',
+      sourceKind: 'tag',
+    })).rejects.toMatchObject({ code: 'RELEASE_VERSION_MISMATCH' })
   })
 })
 

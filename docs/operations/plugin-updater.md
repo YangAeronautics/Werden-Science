@@ -4,11 +4,11 @@
 
 ## 入口与操作路径
 
-科研工作台 → 设置 → **关于与更新**（`packages/client/ui-kit/src/client/updater-settings-section.tsx`，挂在 `research-surface.tsx` 的 `settingsSections` `id: 'about-update'`）。
+新版本通知只出现在科研工作台顶栏右侧铃铛。点击可更新条目会打开设置 → **关于与更新**（`packages/client/ui-kit/src/client/updater-settings-section.tsx`，挂在 `research-surface.tsx` 的 `settingsSections` `id: 'about-update'`），并触发检查；用户仍需点击「更新到 X」才会安装。
 
 1. 打开「关于与更新」可以看到当前版本、安装来源/实际 profile、更新通道（Stable / Next）、当前 DSH 版本与兼容范围。
-2. 点击「检查更新」检查官方 GitHub Releases；发现可用版本后显示可用版本、渠道、更新说明（纯文本清洗）和「在 GitHub 查看发布说明」链接。
-3. 点击「更新到 X」才会开始安装；**不自动安装、不静默更新**。安装前宿主会重新检查目标版本并做 DSH 兼容预检。
+2. Stable 发现顺序为 GitHub Releases → npm → OBS。更新说明只读取对应版本的 GitHub Release 正文；读不到时显示「更新说明暂时无法获取。」，不改用 npm/OBS 或随包静态文案。
+3. 点击「更新到 X」才会开始安装；**不自动安装、不静默更新**。安装前宿主会重新检查目标版本并做 DSH 兼容预检。下载优先匹配安装来源，失败再按 GitHub / npm / OBS 回退，且必须是同一 Stable 版本。
 4. 安装中显示进度，可点「取消更新」；失败/取消/超时会恢复旧版本，旧版本在重启前仍由宿主内存持有、可继续运行。
 5. 更新成功后显示「重启 DSH 后生效」；重启 DSH 后首次打开会显示一次性「已更新到 X」提示（点「知道了」关闭）。
 
@@ -53,7 +53,7 @@
 
 - 来源优先级：`pluginManager.listBundles({names:['@werden-science/dsh-science']}).source`，缺失时回退读取 profile `package.json` 的 `dependencies`。
 - 官方 GitHub tag 源（`github:YangAeronautics/Werden-Science#v...` 或等价 git URL）可检查更新；npm 注册表安装（`@werden-science/dsh-science`、`@werden-science/dsh-science@X.Y.Z`，以及 DSH 写入 profile 的裸版本如 `0.2.0`）同样可检查更新。点击更新时，GitHub 源继续安装官方 tag spec；npm 源优先安装 `@werden-science/dsh-science@目标版本`。若该版本尚未出现在 npm，则回退到同一版本的官方 GitHub tag，并在进度中写明。40 位 commit/非版本 ref 走 legacy 迁移提示；本地路径/`link:`/`file:`/tarball 不提供应用内更新；其他组织/仓库或无法识别来源不更新；对外显示的来源会去除 URL 用户信息。
-- 发现使用公共 GitHub REST API（无用户 token）：8 秒超时、10 分钟缓存/TTL；Stable 先 `/releases/latest`，若为非法稳定标签（如旧 `v0.1.0-r5`）回退分页 `/releases` 扫描；Next 分页扫描 `/releases`。跳过 draft/非法 tag，校验 `html_url` 必须属于 `https://github.com/YangAeronautics/Werden-Science/releases/`；发布说明只按纯文本清洗并限长，不作为指令执行。
+- 发现使用公共 GitHub REST API（无用户 token）：8 秒超时、10 分钟缓存/TTL；Stable 先 GitHub `/releases/latest`，若为非法稳定标签（如旧 `v0.1.0-r5`）回退分页 `/releases` 扫描；GitHub 不可用时再读 npm latest，然后 OBS `latest.json` 的 `pluginVersion`。Next 仍只分页扫描 GitHub `/releases`。跳过 draft/非法 tag，校验 `html_url` 必须属于 `https://github.com/YangAeronautics/Werden-Science/releases/`；发布说明只按纯文本清洗并限长，不作为指令执行。铃铛 feed 另有约 60 秒缓存；打开铃铛或点刷新会强制重新读取 GitHub 正文，因此事后编辑 Release body 不必发新插件版本。离线展示缓存时必须标明缓存。
 - 限流 403/429、网络错误、超时、非 JSON、目标 manifest 缺失/不一致都作为**检查失败**返回，绝不显示“已是最新版本”；自动检查失败只记录检查状态，手动检查失败清除旧候选并显示重试。
 - 自动检查在首次打开更新器后延迟 90 秒，此后约每 10 分钟按 TTL 检查；定时器 `unref()` 并由 `ctx.effect` 在卸载时清理。dispose 会中止网络检查、在有界时间内排空正在进行的更新/修复；更新器不阻塞宿主启动。
 

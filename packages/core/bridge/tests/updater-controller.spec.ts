@@ -121,6 +121,15 @@ async function makeFixture(options: {
       if (latest instanceof Response && latest.status === 403) return latest
       return json(releases)
     }
+    const tagMatch = /\/releases\/tags\/([^/?]+)$/.exec(url)
+    if (tagMatch) {
+      const tag = decodeURIComponent(tagMatch[1]!)
+      const pool = [latest, ...releases].filter((item): item is Record<string, unknown> => item !== null && typeof item === 'object' && !(item instanceof Response))
+      const found = pool.find(item => item.tag_name === tag)
+      if (found) return json(found)
+      if (latest instanceof Response) return latest
+      return json({ message: 'Not Found' }, 404)
+    }
     const manifestMatch = /\/raw\.test\/YangAeronautics\/Werden-Science\/([^/]+)\/packages\/bundle\/science\/package\.json$/.exec(url)
     if (manifestMatch) {
       const tag = decodeURIComponent(manifestMatch[1]!)
@@ -132,7 +141,17 @@ async function makeFixture(options: {
       if (options.holdNpmProbe) await options.holdNpmProbe
       if (_init?.signal?.aborted) throw new DOMException('Aborted', 'AbortError')
       if (options.npmAvailable === false) return json({ error: 'Not found' }, 404)
-      return json({ name: UPDATER_PACKAGE_NAME, version: url.split('/').at(-1) })
+      const tail = url.split('/').at(-1)
+      if (tail === 'latest') {
+        const latestVersion = latest !== null && typeof latest === 'object' && !Array.isArray(latest) && typeof (latest as { tag_name?: unknown }).tag_name === 'string'
+          ? String((latest as { tag_name: string }).tag_name).replace(/^v/, '')
+          : '0.2.0'
+        return json({ name: UPDATER_PACKAGE_NAME, version: latestVersion, engines: { dsh: '>=0.3.0-rc.1 <0.4.0-0' } })
+      }
+      return json({ name: UPDATER_PACKAGE_NAME, version: tail })
+    }
+    if (url === 'https://obs.test/latest.json' || url.includes('obs.test/')) {
+      return json({ message: 'Not Found' }, 404)
     }
     throw new Error(`unexpected fetch: ${url}`)
   }) as unknown as typeof fetch
@@ -189,6 +208,7 @@ async function makeFixture(options: {
     apiBaseUrl: API,
     rawBaseUrl: RAW,
     npmRegistryUrl: 'https://registry.npm.test',
+    obsLatestUrl: 'https://obs.test/latest.json',
     requestTimeoutMs: 500,
   }
   return {
@@ -314,7 +334,7 @@ describe('UpdaterController status, discovery and channels', () => {
   })
 
   it('manual check failures are reported as failures (never up-to-date); auto failures keep previous data but mark check failed', async () => {
-    const fx = await makeFixture({ latest: release('v0.2.0'), cacheTtlMs: 0 })
+    const fx = await makeFixture({ latest: release('v0.2.0'), cacheTtlMs: 0, npmAvailable: false })
     const controller = new UpdaterController(fx.controllerOptions)
     expect((await controller.check(true)).phase).toBe('available')
 
@@ -322,15 +342,24 @@ describe('UpdaterController status, discovery and channels', () => {
     const autoFailed = await controller.check(false)
     expect(autoFailed.phase).toBe('available')
     expect(autoFailed.candidate?.version).toBe('0.2.0')
-    expect(autoFailed.check).toMatchObject({ status: 'failed', errorCode: 'GITHUB_RATE_LIMITED' })
+    expect(autoFailed.check).toMatchObject({ status: 'failed', errorCode: 'ALL_SOURCES_UNAVAILABLE' })
 
     const manualFailed = await controller.check(true)
     expect(manualFailed.phase).toBe('idle')
     expect(manualFailed.candidate).toBeNull()
     expect(manualFailed.compatibility).toBeNull()
-    expect(manualFailed.check).toMatchObject({ status: 'failed', errorCode: 'GITHUB_RATE_LIMITED' })
-    await expectRequestError(controller.install({}), 409, 'GITHUB_RATE_LIMITED')
+    expect(manualFailed.check).toMatchObject({ status: 'failed', errorCode: 'ALL_SOURCES_UNAVAILABLE' })
+    await expectRequestError(controller.install({}), 409, 'ALL_SOURCES_UNAVAILABLE')
     expect(fx.runs).toHaveLength(0)
+    await controller.dispose()
+  })
+
+  it('falls back to npm discovery when GitHub is rate-limited, and still uses GitHub notes when the tag can be read', async () => {
+    const fx = await makeFixture({ latest: json({ message: 'limit' }, 403), releases: [release('v0.2.0')] })
+    const controller = new UpdaterController(fx.controllerOptions)
+    const checked = await controller.check(true)
+    expect(checked.phase).toBe('available')
+    expect(checked.candidate).toMatchObject({ version: '0.2.0', discoverySource: 'npm', notesAvailable: true })
     await controller.dispose()
   })
 

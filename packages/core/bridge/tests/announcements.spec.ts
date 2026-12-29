@@ -9,12 +9,24 @@ import type { AddressInfo } from 'node:net'
 import { Writable } from 'node:stream'
 import { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ANNOUNCEMENTS_ASSET_PATH, serveAnnouncements } from '../src/announcements.ts'
+import {
+  ANNOUNCEMENTS_ASSET_PATH,
+  resetAnnouncementFeedCache,
+  serveAnnouncements,
+  type AnnouncementFeedCache,
+} from '../src/announcements.ts'
+import { RELEASE_NOTES_UNAVAILABLE } from '../src/updater-model.ts'
 import * as bridgePlugin from '../src/index.ts'
+
+const API = 'https://api.github.test'
+const RAW = 'https://raw.test'
+const NPM = 'https://registry.npm.test'
+const OBS = 'https://obs.test/latest.json'
 
 const tempDirs: string[] = []
 afterEach(() => {
   while (tempDirs.length > 0) rmSync(tempDirs.pop()!, { recursive: true, force: true })
+  resetAnnouncementFeedCache()
 })
 
 function tempAsset(content: string): string {
@@ -50,180 +62,248 @@ function fakeResponse() {
   }
 }
 
-function fakeReq(method: 'GET' | 'HEAD' = 'GET'): IncomingMessage {
-  return Object.assign(new EventEmitter(), { method, headers: {} }) as unknown as IncomingMessage
+function fakeReq(method: 'GET' | 'HEAD' = 'GET', refresh = false): IncomingMessage {
+  return Object.assign(new EventEmitter(), {
+    method,
+    headers: refresh ? { 'x-werden-announcements-refresh': '1' } : {},
+  }) as unknown as IncomingMessage
 }
 
-describe('announcements static route', () => {
-  it('ships the verified v1 feed: three stable releases + three public links, no announcement or next entries', () => {
-    // Content source: 内容与物料 announcements.v1.json (2026-12-26); facts confirmed by 发布与运维.
-    // Only verified facts ship: v0.1.0-r5/r4/r3 stable releases and three public links.
+function json(value: unknown, status = 200): Response {
+  return new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } })
+}
+
+function githubRelease(body: string, tag = 'v0.3.0') {
+  return {
+    tag_name: tag,
+    name: `Werden Science ${tag}`,
+    body,
+    draft: false,
+    prerelease: false,
+    published_at: '2026-12-28T00:00:00Z',
+    html_url: `https://github.com/YangAeronautics/Werden-Science/releases/tag/${tag}`,
+  }
+}
+
+function liveOptions(fetchImpl: typeof fetch, cache: AnnouncementFeedCache, extra: Record<string, unknown> = {}) {
+  return {
+    fetchImpl,
+    apiBaseUrl: API,
+    rawBaseUrl: RAW,
+    npmRegistryUrl: NPM,
+    obsLatestUrl: OBS,
+    timeoutMs: 500,
+    cache,
+    cacheTtlMs: 60_000,
+    getCurrentVersion: () => '0.2.0',
+    ...extra,
+  }
+}
+
+async function serveLive(
+  fetchImpl: typeof fetch,
+  cache: AnnouncementFeedCache,
+  options: { refresh?: boolean; extra?: Record<string, unknown> } = {},
+) {
+  const out = fakeResponse()
+  const handled = await serveAnnouncements(
+    'announcements',
+    fakeReq('GET', options.refresh === true),
+    out.res,
+    new AbortController().signal,
+    liveOptions(fetchImpl, cache, options.extra),
+  )
+  expect(handled).toBe(true)
+  return { out, body: JSON.parse(out.body().toString('utf8')) as Record<string, unknown> }
+}
+
+describe('announcements packaged links', () => {
+  it('ships only verified public links and never bakes release notes into the package', () => {
     const parsed = JSON.parse(readFileSync(ANNOUNCEMENTS_ASSET_PATH, 'utf8')) as {
       schemaVersion?: unknown
       kind?: unknown
-      updatedAt?: unknown
-      channels?: { stable?: Record<string, unknown>; next?: unknown }
       items?: Array<Record<string, unknown>>
     }
     expect(parsed.schemaVersion).toBe(1)
     expect(parsed.kind).toBe('werden-research-announcements')
-    expect(parsed.updatedAt).toBe('2026-12-26')
-    expect(parsed.channels?.stable).toMatchObject({
-      label: 'Stable',
-      latestTag: 'v0.1.0-r5',
-      latestVersion: '0.1.0-r5',
-      url: 'https://github.com/YangAeronautics/Werden-Science/releases/tag/v0.1.0-r5',
-    })
-    expect(parsed.channels?.next).toBeNull()
-
     const items = parsed.items ?? []
-    expect(items).toHaveLength(6)
+    expect(items.every(item => item.type === 'link')).toBe(true)
+    expect(items.some(item => item.type === 'release')).toBe(false)
     expect(items.map(item => item.id)).toEqual([
-      'release-v0.1.0-r5',
-      'release-v0.1.0-r4',
-      'release-v0.1.0-r3',
       'link-download-install',
       'link-progress',
       'link-community-forum',
     ])
-    expect(new Set(items.map(item => item.id)).size).toBe(6)
-    expect(items.some(item => item.type === 'announcement')).toBe(false)
-    expect(items.some(item => item.channel === 'next')).toBe(false)
-
-    const releases = items.filter(item => item.type === 'release')
-    const links = items.filter(item => item.type === 'link')
-    expect(releases).toHaveLength(3)
-    expect(links).toHaveLength(3)
-    expect(releases.map(item => [item.id, item.channel, item.version, item.pinned])).toEqual([
-      ['release-v0.1.0-r5', 'stable', '0.1.0-r5', true],
-      ['release-v0.1.0-r4', 'stable', '0.1.0-r4', false],
-      ['release-v0.1.0-r3', 'stable', '0.1.0-r3', false],
-    ])
-    expect(releases.map(item => item.publishedAt)).toEqual([
-      '2026-12-24T09:35:58Z',
-      '2026-12-23T04:12:28Z',
-      '2026-12-22T02:29:24Z',
-    ])
-    for (const release of releases) {
-      expect(release.url).toBe(`https://github.com/YangAeronautics/Werden-Science/releases/tag/v${String(release.version)}`)
-      expect(typeof release.title).toBe('string')
-      expect(String(release.title).length).toBeGreaterThan(0)
-      expect(typeof release.body).toBe('string')
-      expect(String(release.body).length).toBeGreaterThan(0)
-    }
-    expect(links.map(item => [item.id, item.publishedAt, item.url])).toEqual([
-      ['link-download-install', '2026-12-24', 'https://research.werdenai.com/download/'],
-      ['link-progress', '2026-12-24', 'https://research.werdenai.com/progress/'],
-      ['link-community-forum', '2026-12-25', 'https://community.werdenai.com/'],
-    ])
-    // W316: the forum has seven public study discussions; the summary only claims no official announcements.
-    expect(links.find(item => item.id === 'link-community-forum')?.summary).toBe(
-      '官方公告、使用经验、问题求助、产品建议与成果展示；当前暂无官方公告。',
-    )
-    for (const item of items) {
-      expect(typeof item.id).toBe('string')
-      expect(typeof item.title).toBe('string')
-      expect(Number.isFinite(Date.parse(String(item.publishedAt)))).toBe(true)
-      expect(String(item.url)).toMatch(/^https:\/\//)
-      if (item.type === 'link') {
-        expect(item.channel).toBeUndefined()
-        expect(item.version).toBeUndefined()
-      }
-    }
+    expect(JSON.stringify(parsed)).not.toContain('v0.1.0-r5 已发布')
   })
+})
 
-  it('serves the feed as same-origin JSON with no-store framing headers', async () => {
-    const controller = new AbortController()
-    const out = fakeResponse()
-    const handled = await serveAnnouncements('announcements', fakeReq('GET'), out.res, controller.signal)
-    expect(handled).toBe(true)
+describe('announcements live route', () => {
+  it('serves the current GitHub Release body and public links, not packaged v0.1.0 notes', async () => {
+    const cache: AnnouncementFeedCache = { payload: null, cachedAt: null }
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/releases/latest')) return json(githubRelease('First published notes'))
+      if (url.includes('/packages/bundle/science/package.json') || url.includes('/raw.test/')) {
+        return json({ message: 'Not Found' }, 404)
+      }
+      throw new Error(`unexpected fetch: ${url}`)
+    }) as unknown as typeof fetch
+
+    const { out, body } = await serveLive(fetchImpl, cache)
     expect(out.statusCode).toBe(200)
-    expect(out.headers['Content-Type']).toBe('application/json; charset=utf-8')
     expect(out.headers['Cache-Control']).toBe('no-store')
-    expect(out.headers['X-Content-Type-Options']).toBe('nosniff')
-    expect(Number(out.headers['Content-Length'])).toBe(out.body().byteLength)
-    const parsed = JSON.parse(out.body().toString('utf8')) as { schemaVersion?: unknown; items?: unknown }
-    expect(parsed.schemaVersion).toBe(1)
-    expect(Array.isArray(parsed.items)).toBe(true)
-    expect(parsed.items).toHaveLength(6)
+    expect(body.source).toBe('live-network')
+    expect(body.notesSource).toBe('github-release-body')
+    expect(body.discoverySource).toBe('github')
+    expect(body.degraded).toBe(false)
+    const items = body.items as Array<Record<string, unknown>>
+    expect(items[0]).toMatchObject({
+      id: 'release-v0.3.0',
+      type: 'release',
+      version: '0.3.0',
+      body: 'First published notes',
+      updateAvailable: true,
+      notesAvailable: true,
+    })
+    expect(items.some(item => item.id === 'release-v0.1.0-r5')).toBe(false)
+    expect(items.filter(item => item.type === 'link')).toHaveLength(3)
 
     const head = fakeResponse()
-    const handledHead = await serveAnnouncements('announcements', fakeReq('HEAD'), head.res, controller.signal)
-    expect(handledHead).toBe(true)
+    await serveAnnouncements('announcements', fakeReq('HEAD'), head.res, new AbortController().signal, liveOptions(fetchImpl, cache))
     expect(head.statusCode).toBe(200)
-    expect(Number(head.headers['Content-Length'])).toBeGreaterThan(0)
     expect(head.body().byteLength).toBe(0)
 
     const other = fakeResponse()
-    expect(await serveAnnouncements('snapshot', fakeReq('GET'), other.res, controller.signal)).toBe(false)
+    expect(await serveAnnouncements('snapshot', fakeReq('GET'), other.res, new AbortController().signal)).toBe(false)
   })
 
-  it('keeps the empty-state contract: an empty verified feed still serves 200 with items: []', async () => {
-    const body = JSON.stringify({
-      schemaVersion: 1,
-      kind: 'werden-research-announcements',
-      updatedAt: '2026-12-26',
-      channels: { stable: null, next: null },
-      items: [],
+  it('shows edited GitHub notes on a later forced fetch without changing version identity', async () => {
+    const cache: AnnouncementFeedCache = { payload: null, cachedAt: null }
+    let notes = 'Original notes'
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/releases/latest')) return json(githubRelease(notes))
+      if (url.includes('/raw.test/')) return json({ message: 'Not Found' }, 404)
+      throw new Error(`unexpected fetch: ${url}`)
+    }) as unknown as typeof fetch
+
+    const first = await serveLive(fetchImpl, cache)
+    expect((first.body.items as Array<Record<string, unknown>>)[0]).toMatchObject({
+      id: 'release-v0.3.0',
+      version: '0.3.0',
+      body: 'Original notes',
     })
-    const out = fakeResponse()
-    const handled = await serveAnnouncements(
-      'announcements',
-      fakeReq('GET'),
-      out.res,
-      new AbortController().signal,
-      tempAsset(body),
-    )
-    expect(handled).toBe(true)
+
+    notes = 'Edited later on GitHub'
+    const cached = await serveLive(fetchImpl, cache)
+    expect((cached.body.items as Array<Record<string, unknown>>)[0]?.body).toBe('Original notes')
+
+    const refreshed = await serveLive(fetchImpl, cache, { refresh: true })
+    expect((refreshed.body.items as Array<Record<string, unknown>>)[0]).toMatchObject({
+      id: 'release-v0.3.0',
+      version: '0.3.0',
+      body: 'Edited later on GitHub',
+    })
+  })
+
+  it('refreshes cached notes after the TTL so a later GitHub edit is not stuck forever', async () => {
+    const cache: AnnouncementFeedCache = { payload: null, cachedAt: null }
+    let now = 1_000
+    let notes = 'TTL original'
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/releases/latest')) return json(githubRelease(notes))
+      if (url.includes('/raw.test/')) return json({ message: 'Not Found' }, 404)
+      throw new Error(`unexpected fetch: ${url}`)
+    }) as unknown as typeof fetch
+
+    await serveLive(fetchImpl, cache, { extra: { now: () => now, cacheTtlMs: 50 } })
+    notes = 'TTL edited'
+    now = 1_020
+    const withinTtl = await serveLive(fetchImpl, cache, { extra: { now: () => now, cacheTtlMs: 50 } })
+    expect((withinTtl.body.items as Array<Record<string, unknown>>)[0]?.body).toBe('TTL original')
+    now = 1_080
+    const afterTtl = await serveLive(fetchImpl, cache, { extra: { now: () => now, cacheTtlMs: 50 } })
+    expect((afterTtl.body.items as Array<Record<string, unknown>>)[0]?.body).toBe('TTL edited')
+  })
+
+  it('falls back to npm for version identity and still reads GitHub notes when available', async () => {
+    const cache: AnnouncementFeedCache = { payload: null, cachedAt: null }
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/releases/latest')) return json({ message: 'rate' }, 403)
+      if (url.includes('/releases?')) return json({ message: 'rate' }, 403)
+      if (url === `${NPM}/@werden-science%2fdsh-science/latest`) {
+        return json({ version: '0.3.0', engines: { dsh: '>=0.3.0-rc.1 <0.4.0-0' } })
+      }
+      if (url.endsWith('/releases/tags/v0.3.0')) return json(githubRelease('Notes from GitHub after npm discovery'))
+      if (url.includes('/raw.test/')) return json({ message: 'Not Found' }, 404)
+      throw new Error(`unexpected fetch: ${url}`)
+    }) as unknown as typeof fetch
+
+    const { body } = await serveLive(fetchImpl, cache)
+    expect(body.discoverySource).toBe('npm')
+    expect((body.items as Array<Record<string, unknown>>)[0]).toMatchObject({
+      version: '0.3.0',
+      body: 'Notes from GitHub after npm discovery',
+      notesAvailable: true,
+    })
+  })
+
+  it('says notes are temporarily unavailable when the version is known but GitHub notes cannot be fetched', async () => {
+    const cache: AnnouncementFeedCache = { payload: null, cachedAt: null }
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('api.github.test')) return json({ message: 'rate' }, 403)
+      if (url === `${NPM}/@werden-science%2fdsh-science/latest`) {
+        return json({ version: '0.3.0', engines: { dsh: '>=0.3.0-rc.1 <0.4.0-0' } })
+      }
+      throw new Error(`unexpected fetch: ${url}`)
+    }) as unknown as typeof fetch
+
+    const { body } = await serveLive(fetchImpl, cache)
+    expect(body.degraded).toBe(true)
+    expect(body.reason).toBe(RELEASE_NOTES_UNAVAILABLE)
+    expect((body.items as Array<Record<string, unknown>>)[0]).toMatchObject({
+      version: '0.3.0',
+      body: RELEASE_NOTES_UNAVAILABLE,
+      notesAvailable: false,
+    })
+    expect(JSON.stringify(body)).not.toContain('v0.1.0-r5 已发布')
+  })
+
+  it('labels cached text when the network fails after a successful fetch', async () => {
+    const cache: AnnouncementFeedCache = { payload: null, cachedAt: null }
+    let online = true
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      if (!online) throw new TypeError('fetch failed')
+      const url = String(input)
+      if (url.endsWith('/releases/latest')) return json(githubRelease('Cached notes'))
+      if (url.includes('/raw.test/')) return json({ message: 'Not Found' }, 404)
+      throw new Error(`unexpected fetch: ${url}`)
+    }) as unknown as typeof fetch
+
+    await serveLive(fetchImpl, cache)
+    online = false
+    const offline = await serveLive(fetchImpl, cache, { refresh: true })
+    expect(offline.body.cached).toBe(true)
+    expect(offline.body.degraded).toBe(true)
+    expect(String(offline.body.reason)).toContain('缓存')
+    expect((offline.body.items as Array<Record<string, unknown>>)[0]?.body).toBe('Cached notes')
+  })
+
+  it('returns an explicit degraded feed when every source fails and there is no cache', async () => {
+    const cache: AnnouncementFeedCache = { payload: null, cachedAt: null }
+    const fetchImpl = vi.fn(async () => {
+      throw new TypeError('fetch failed')
+    }) as unknown as typeof fetch
+    const { out, body } = await serveLive(fetchImpl, cache)
     expect(out.statusCode).toBe(200)
-    expect(JSON.parse(out.body().toString('utf8')).items).toEqual([])
-  })
-
-  it('accepts a bare array manifest and preserves the authored bytes', async () => {
-    const body = JSON.stringify([
-      { id: 'r1', type: 'release', channel: 'next', title: '预览通道', publishedAt: '2026-12-24' },
-    ])
-    const out = fakeResponse()
-    const handled = await serveAnnouncements(
-      'announcements',
-      fakeReq('GET'),
-      out.res,
-      new AbortController().signal,
-      tempAsset(body),
-    )
-    expect(handled).toBe(true)
-    expect(out.statusCode).toBe(200)
-    expect(out.body().toString('utf8')).toBe(body)
-  })
-
-  it('reports missing or unreadable assets as 503 ANNOUNCEMENTS_UNAVAILABLE', async () => {
-    const out = fakeResponse()
-    const handled = await serveAnnouncements(
-      'announcements',
-      fakeReq('GET'),
-      out.res,
-      new AbortController().signal,
-      join(tmpdir(), 'werden-announcements-missing', 'nope.json'),
-    )
-    expect(handled).toBe(true)
-    expect(out.statusCode).toBe(503)
-    expect(JSON.parse(out.body().toString('utf8')).code).toBe('ANNOUNCEMENTS_UNAVAILABLE')
-  })
-
-  it('reports malformed JSON or a wrong top-level shape as 503 ANNOUNCEMENTS_INVALID (never a fake empty feed)', async () => {
-    for (const bad of ['{not json', '42', '"items"', '{"items":"nope"}', '{"version":1}', 'null']) {
-      const out = fakeResponse()
-      const handled = await serveAnnouncements(
-        'announcements',
-        fakeReq('GET'),
-        out.res,
-        new AbortController().signal,
-        tempAsset(bad),
-      )
-      expect(handled).toBe(true)
-      expect(out.statusCode, bad).toBe(503)
-      expect(JSON.parse(out.body().toString('utf8')).code, bad).toBe('ANNOUNCEMENTS_INVALID')
-    }
+    expect(body.degraded).toBe(true)
+    expect(body.cached).toBe(false)
+    expect((body.items as Array<Record<string, unknown>>).every(item => item.type === 'link')).toBe(true)
+    expect(JSON.stringify(body)).not.toContain('release-v0.1.0-r5')
   })
 
   it('does not write a body when the request is already aborted', async () => {
@@ -235,16 +315,23 @@ describe('announcements static route', () => {
     expect(out.statusCode).toBe(0)
     expect(out.body().byteLength).toBe(0)
   })
+
+  it('still accepts a custom asset path for public links', async () => {
+    const cache: AnnouncementFeedCache = { payload: null, cachedAt: null }
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/releases/latest')) return json(githubRelease('Notes'))
+      if (url.includes('/raw.test/')) return json({ message: 'Not Found' }, 404)
+      throw new Error(`unexpected fetch: ${url}`)
+    }) as unknown as typeof fetch
+    const assetPath = tempAsset(JSON.stringify({
+      items: [{ id: 'link-only', type: 'link', title: 'Only link', publishedAt: '2026-12-24', url: 'https://research.werdenai.com/' }],
+    }))
+    const { body } = await serveLive(fetchImpl, cache, { extra: { assetPath } })
+    expect((body.items as Array<Record<string, unknown>>).map(item => item.id)).toEqual(['release-v0.3.0', 'link-only'])
+  })
 })
 
-// ------------------------------------------------ mounted bridge HTTP handler
-
-/**
- * Boot the real `werden-bridge` plugin behind a temporary HTTP server, the same way
- * `bridge.spec.ts` does: the plugin registers `/werden/api` and the test sends real requests
- * through the mounted handler. Direct calls to `serveAnnouncements` cannot catch a missing
- * route wiring in `src/index.ts`; this fixture can.
- */
 async function withMountedBridge<T>(
   run: (api: {
     owner: (path: string, init?: RequestInit) => Promise<Response>
@@ -296,7 +383,16 @@ async function withMountedBridge<T>(
     werdenAgents: { listDomains: () => [], sendToSession: send },
     sessionController: { state, prompt: send, events: async () => ({ records: [], hasMore: false }) },
   })) ctx.provide(key as never, value as never)
-  const fiber = ctx.plugin(bridgePlugin)
+  const fiber = ctx.plugin(bridgePlugin, {
+    fetchImpl: (async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/releases/latest')) return json(githubRelease('Mounted GitHub notes'))
+      if (url.includes('package.json')) return json({ message: 'Not Found' }, 404)
+      if (url.includes('registry.npmjs.org') || url.includes('myhuaweicloud.com')) return json({ message: 'Not Found' }, 404)
+      throw new Error(`unexpected fetch: ${url}`)
+    }) as typeof fetch,
+    updater: { autoCheck: false },
+  })
   await fiber.await()
   try {
     const request = (cookie?: string) => (path: string, init: RequestInit = {}) =>
@@ -327,34 +423,21 @@ describe('announcements through the mounted bridge HTTP handler', () => {
       expect(Number(get.headers.get('content-length'))).toBe(Buffer.byteLength(text))
       const body = JSON.parse(text) as {
         schemaVersion?: unknown
-        channels?: { next?: unknown }
+        notesSource?: unknown
         items?: Array<Record<string, unknown>>
       }
       expect(body.schemaVersion).toBe(1)
-      expect(body.items).toHaveLength(6)
-      expect(body.items?.map(item => item.id)).toEqual([
-        'release-v0.1.0-r5',
-        'release-v0.1.0-r4',
-        'release-v0.1.0-r3',
-        'link-download-install',
-        'link-progress',
-        'link-community-forum',
-      ])
-      expect(body.channels?.next).toBeNull()
-      expect(body.items?.some(item => item.type === 'announcement' || item.channel === 'next')).toBe(false)
+      expect(body.notesSource).toBe('github-release-body')
+      expect(body.items?.[0]).toMatchObject({ id: 'release-v0.3.0', body: 'Mounted GitHub notes' })
+      expect(body.items?.some(item => item.id === 'release-v0.1.0-r5')).toBe(false)
 
       const head = await owner('announcements', { method: 'HEAD' })
       expect(head.status).toBe(200)
-      expect(head.headers.get('content-type')).toBe('application/json; charset=utf-8')
-      expect(head.headers.get('cache-control')).toBe('no-store')
-      expect(head.headers.get('x-content-type-options')).toBe('nosniff')
       expect(head.headers.get('content-length')).toBe(String(Buffer.byteLength(text)))
       expect((await head.arrayBuffer()).byteLength).toBe(0)
 
-      // The owner boundary is enforced before the announcements route is reached.
       expect((await anonymous('announcements')).status).toBe(401)
 
-      // POST must not be answered 200 by the static feed route.
       const post = await owner('announcements', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -363,13 +446,11 @@ describe('announcements through the mounted bridge HTTP handler', () => {
       expect([404, 405]).toContain(post.status)
       expect(post.status).not.toBe(200)
 
-      // Paths that only share the prefix are unknown routes, never the feed.
       const nested = await owner('announcements/not-a-route')
       expect(nested.status).toBe(404)
       const padded = await owner('announcements/')
       expect(padded.status).toBe(404)
 
-      // Existing routes keep working through the same mounted handler.
       const snapshot = await owner('snapshot')
       expect(snapshot.status).toBe(200)
       expect(await snapshot.json()).toMatchObject({ bindings: expect.any(Array) })

@@ -333,13 +333,13 @@ describe('ResearchAnnouncementCenter behaviour', () => {
     expect(document.querySelectorAll('[data-slot="announcement-item"]')).toHaveLength(3)
     expect(trigger.getAttribute('aria-label')).toBe('公告与版本更新，3 条未读')
 
-    // New source: first load fails, manual retry succeeds.
+    // New source: first two loads fail, manual retry succeeds. Opening the panel refreshes once.
     let calls = 0
     const flakySource = {
       id: 'flaky-test',
       load: () => {
         calls += 1
-        return calls === 1
+        return calls <= 2
           ? Promise.reject(new Error('network down'))
           : Promise.resolve(sampleResearchAnnouncements)
       },
@@ -354,6 +354,7 @@ describe('ResearchAnnouncementCenter behaviour', () => {
     const errorTrigger = query(errorHost, 'announcement-trigger')
     await flushUi()
     await openBell(errorTrigger)
+    await flushUi()
     const alert = query(document, 'announcement-error')
     expect(alert.getAttribute('role')).toBe('alert')
     expect(alert.textContent).toContain('公告加载失败')
@@ -361,7 +362,7 @@ describe('ResearchAnnouncementCenter behaviour', () => {
 
     await act(async () => query<HTMLButtonElement>(document, 'announcement-retry').click())
     await flushUi()
-    expect(calls).toBe(2)
+    expect(calls).toBe(3)
     expect(document.querySelector('[data-slot="announcement-error"]')).toBeNull()
     expect(document.querySelectorAll('[data-slot="announcement-item"]')).toHaveLength(3)
   })
@@ -497,10 +498,10 @@ describe('announcement sources and sync invariants', () => {
     expect(calls[0]!.init?.credentials).toBe('same-origin')
     expect(calls[0]!.init?.cache).toBe('no-store')
     expect(calls[0]!.init?.signal).toBe(controller.signal)
-    expect(loaded).toHaveLength(2)
-    expect(loaded[0]!.channel).toBe('stable')
-    expect(loaded[0]!.version).toBe('0.1.0-r5')
-    expect(loaded[0]!.pinned).toBe(true)
+    expect(loaded.items).toHaveLength(2)
+    expect(loaded.items[0]!.channel).toBe('stable')
+    expect(loaded.items[0]!.version).toBe('0.1.0-r5')
+    expect(loaded.items[0]!.pinned).toBe(true)
     expect(sampleResearchAnnouncements[0]!.channel).toBe('stable')
 
     // Mounting the component with the static source loads the feed and renders channel chips.
@@ -590,6 +591,43 @@ describe('announcement sources and sync invariants', () => {
     expect(new Set(sampleResearchAnnouncements.map(item => item.type))).toEqual(
       new Set(['announcement', 'release', 'link']),
     )
+  })
+
+  it('labels cached or degraded feeds and starts the update flow when a newer release is clicked', async () => {
+    const onStartUpdate = vi.fn()
+    const source = createStaticResearchAnnouncementSource({
+      url: '/werden/api/announcements',
+      fetchImpl: (async () =>
+        Response.json({
+          items: [
+            {
+              id: 'release-v0.3.0',
+              type: 'release',
+              channel: 'stable',
+              version: '0.3.0',
+              title: 'Werden Science v0.3.0（可更新）',
+              body: 'Edited GitHub notes',
+              publishedAt: '2026-12-28T00:00:00Z',
+              updateAvailable: true,
+              notesAvailable: true,
+            },
+          ],
+          degraded: true,
+          cached: true,
+          reason: '当前离线或更新源不可用，以下为缓存内容。',
+        })) as typeof fetch,
+    })
+    const host = await mount(createElement(ResearchAnnouncementCenter, { source, storageKey: null, onStartUpdate }))
+    await flushUi()
+    await openBell(query(host, 'announcement-trigger'))
+    await flushUi()
+    const status = query(document, 'announcement-feed-status')
+    expect(status.textContent).toContain('缓存内容')
+    const row = query(document, 'announcement-item')
+    expect(row.getAttribute('data-version')).toBe('0.3.0')
+    await act(async () => query(row, 'announcement-item-trigger').click())
+    expect(onStartUpdate).toHaveBeenCalledTimes(1)
+    expect(onStartUpdate.mock.calls[0]![0]).toMatchObject({ version: '0.3.0', updateAvailable: true })
   })
 
   it('wires the bell into the topbar and forwards announcements through the workbench', () => {

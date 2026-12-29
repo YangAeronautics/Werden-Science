@@ -16,7 +16,13 @@ export const UPDATER_SPEC_PREFIX = `github:${UPDATER_REPOSITORY_OWNER}/${UPDATER
 export const UPDATER_API_BASE = 'https://api.github.com'
 export const UPDATER_RAW_BASE = 'https://raw.githubusercontent.com'
 export const UPDATER_NPM_REGISTRY = 'https://registry.npmjs.org'
+export const UPDATER_OBS_LATEST_URL =
+  'https://werden-download.obs.cn-east-3.myhuaweicloud.com/werden-science/installer/latest.json'
+export const UPDATER_OBS_PUBLIC_BASE = 'https://werden-download.obs.cn-east-3.myhuaweicloud.com'
 export const UPDATER_RELEASE_HTML_PREFIX = `https://github.com/${UPDATER_REPOSITORY_OWNER}/${UPDATER_REPOSITORY_NAME}/releases/`
+export const RELEASE_NOTES_UNAVAILABLE = '更新说明暂时无法获取。'
+export type ReleaseDiscoverySource = 'github' | 'npm' | 'obs'
+export type ReleaseDownloadSource = 'github' | 'npm' | 'obs'
 
 export interface ParsedUpdaterSource {
   readonly kind: UpdaterSourceKind
@@ -329,10 +335,31 @@ export interface DiscoveryOptions {
   readonly fetchImpl: typeof fetch
   readonly apiBaseUrl?: string | undefined
   readonly rawBaseUrl?: string | undefined
+  readonly npmRegistryUrl?: string | undefined
+  readonly obsLatestUrl?: string | undefined
   readonly timeoutMs?: number | undefined
   readonly signal?: AbortSignal | undefined
   readonly maxPages?: number | undefined
   readonly now?: (() => number) | undefined
+}
+
+export interface LatestStableRelease {
+  readonly version: string
+  readonly tag: string
+  readonly title: string
+  readonly notes: string
+  readonly notesAvailable: boolean
+  readonly publishedAt: string | null
+  readonly htmlUrl: string
+  readonly discoverySource: ReleaseDiscoverySource
+  readonly requiredDshRange: string | null
+}
+
+export interface ResolvedInstallArtifact {
+  readonly source: ReleaseDownloadSource
+  readonly version: string
+  readonly spec: string | null
+  readonly installerUrl: string | null
 }
 
 interface GitHubRelease {
@@ -553,9 +580,447 @@ async function fetchTargetManifest(
   return validateTargetManifest(raw, expectedVersion)
 }
 
+async function requestHttpsJson(
+  url: string,
+  fetchImpl: typeof fetch,
+  timeoutMs: number,
+  outerSignal: AbortSignal | undefined,
+  accept: string,
+): Promise<unknown> {
+  assertHttpsUrl(url)
+  const controller = new AbortController()
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, timeoutMs)
+  timer.unref?.()
+  const onAbort = () => controller.abort()
+  outerSignal?.addEventListener('abort', onAbort, { once: true })
+  try {
+    let response: Response
+    try {
+      response = await fetchImpl(url, {
+        method: 'GET',
+        headers: { Accept: accept, 'User-Agent': 'Werden-Science-Updater' },
+        signal: controller.signal,
+      })
+    } catch (error) {
+      void error
+      if (outerSignal?.aborted) throw new UpdaterDiscoveryError('UPDATE_CHECK_CANCELLED', '更新检查已取消。')
+      if (timedOut) throw new UpdaterDiscoveryError('UPDATE_CHECK_TIMEOUT', '检查更新超时，请稍后重试。')
+      throw new UpdaterDiscoveryError('UPDATE_CHECK_NETWORK', '无法连接更新服务，请检查网络后重试。')
+    }
+    if (response.status === 404) throw new UpdaterDiscoveryError('UPDATE_SOURCE_MISSING', '更新源没有该版本。')
+    if (response.status === 403 || response.status === 429) {
+      throw new UpdaterDiscoveryError('UPDATE_SOURCE_RATE_LIMITED', '更新源请求受限，请稍后重试。')
+    }
+    if (!response.ok) {
+      throw new UpdaterDiscoveryError('UPDATE_SOURCE_HTTP_ERROR', `更新源返回异常状态（HTTP ${response.status}）。`)
+    }
+    try {
+      return (await response.json()) as unknown
+    } catch (error) {
+      void error
+      throw new UpdaterDiscoveryError('INVALID_RELEASE_DATA', '更新源返回的数据无法解析。')
+    }
+  } finally {
+    clearTimeout(timer)
+    outerSignal?.removeEventListener('abort', onAbort)
+  }
+}
+
+function githubReleaseHtmlUrl(tag: string): string {
+  return `${UPDATER_RELEASE_HTML_PREFIX}tag/${tag}`
+}
+
+async function fetchGitHubReleaseByTag(
+  tag: string,
+  apiBase: string,
+  fetchImpl: typeof fetch,
+  timeoutMs: number,
+  signal: AbortSignal | undefined,
+): Promise<ParsedRelease | null> {
+  const url = `${apiBase}/repos/${UPDATER_REPOSITORY_OWNER}/${UPDATER_REPOSITORY_NAME}/releases/tags/${encodeURIComponent(tag)}`
+  try {
+    const raw = await requestGitHubJson(url, fetchImpl, timeoutMs, signal, true)
+    if (raw === null) return null
+    const parsed = parseRelease(raw)
+    if (!parsed || parsed.prerelease || latestRawIsPrerelease(raw)) return null
+    return parsed
+  } catch (error) {
+    if (error instanceof UpdaterDiscoveryError && error.code === 'UPDATE_CHECK_CANCELLED') throw error
+    return null
+  }
+}
+
+async function discoverGitHubStableRelease(
+  options: DiscoveryOptions,
+  apiBase: string,
+  timeoutMs: number,
+  maxPages: number,
+): Promise<ParsedRelease | 'unusable' | null> {
+  const latestUrl = `${apiBase}/repos/${UPDATER_REPOSITORY_OWNER}/${UPDATER_REPOSITORY_NAME}/releases/latest`
+  const latestRaw = await requestGitHubJson(latestUrl, options.fetchImpl, timeoutMs, options.signal, true)
+  const latest = latestRaw === null ? null : parseRelease(latestRaw)
+  if (latest !== null && !latest.prerelease && !latestRawIsPrerelease(latestRaw)) return latest
+  const releases = await listReleases(apiBase, options.fetchImpl, timeoutMs, options.signal, maxPages)
+  let best: ParsedRelease | null = null
+  for (const raw of releases) {
+    const parsed = parseRelease(raw)
+    if (!parsed || parsed.prerelease || latestRawIsPrerelease(raw)) continue
+    if (!best || compareReleaseVersions(parsed.version, best.version) > 0) best = parsed
+  }
+  return best ?? 'unusable'
+}
+
+async function discoverNpmStableVersion(
+  options: DiscoveryOptions,
+  timeoutMs: number,
+): Promise<{ version: string; requiredDshRange: string | null; publishedAt: string | null }> {
+  const registry = (options.npmRegistryUrl ?? UPDATER_NPM_REGISTRY).replace(/\/$/, '')
+  const encoded = UPDATER_PACKAGE_NAME.replace('/', '%2f')
+  const raw = await requestHttpsJson(
+    `${registry}/${encoded}/latest`,
+    options.fetchImpl,
+    timeoutMs,
+    options.signal,
+    'application/json',
+  )
+  if (!isPlainRecord(raw)) throw new UpdaterDiscoveryError('INVALID_RELEASE_DATA', 'npm 返回的版本数据无法解析。')
+  const version = typeof raw.version === 'string' ? raw.version.trim() : ''
+  if (!isValidReleaseVersion(version) || isPrereleaseVersion(version)) {
+    throw new UpdaterDiscoveryError('INVALID_RELEASE_DATA', 'npm latest 不是合法的 Stable 版本。')
+  }
+  const engines = isPlainRecord(raw.engines) && typeof raw.engines.dsh === 'string' ? raw.engines.dsh.trim() : ''
+  return {
+    version,
+    requiredDshRange: engines && semver.validRange(engines, { includePrerelease: true }) !== null ? engines : null,
+    publishedAt: parsePublishedAt(raw.date) ?? null,
+  }
+}
+
+async function discoverObsStableVersion(
+  options: DiscoveryOptions,
+  timeoutMs: number,
+): Promise<{ version: string; publishedAt: string | null; installerUrl: string | null }> {
+  const latestUrl = options.obsLatestUrl ?? UPDATER_OBS_LATEST_URL
+  const raw = await requestHttpsJson(latestUrl, options.fetchImpl, timeoutMs, options.signal, 'application/json')
+  if (!isPlainRecord(raw)) throw new UpdaterDiscoveryError('INVALID_RELEASE_DATA', 'OBS 返回的版本数据无法解析。')
+  const pluginVersion = typeof raw.pluginVersion === 'string' ? raw.pluginVersion.trim() : ''
+  if (!isValidReleaseVersion(pluginVersion) || isPrereleaseVersion(pluginVersion)) {
+    throw new UpdaterDiscoveryError('INVALID_RELEASE_DATA', 'OBS latest 没有合法的 Stable 插件版本。')
+  }
+  const installerUrl = typeof raw.latestUrl === 'string' && raw.latestUrl.startsWith('https://') ? raw.latestUrl : null
+  return { version: pluginVersion, publishedAt: parsePublishedAt(raw.publishedAt), installerUrl }
+}
+
+async function resolveRequiredDshRange(
+  version: string,
+  tag: string,
+  options: DiscoveryOptions,
+  rawBase: string,
+  timeoutMs: number,
+): Promise<string> {
+  try {
+    const manifest = await fetchTargetManifest(tag, version, rawBase, options.fetchImpl, timeoutMs, options.signal)
+    return manifest.requiredDshRange
+  } catch (error) {
+    if (
+      error instanceof UpdaterDiscoveryError &&
+      (error.code === 'UPDATE_CHECK_CANCELLED' ||
+        error.code === 'TARGET_MANIFEST_INVALID' ||
+        error.code === 'GITHUB_HTTP_ERROR' ||
+        error.code === 'GITHUB_RATE_LIMITED')
+    ) {
+      throw error
+    }
+  }
+  try {
+    const npm = await discoverNpmStableVersion(options, timeoutMs)
+    if (npm.version === version && npm.requiredDshRange) return npm.requiredDshRange
+    if (npm.version !== version) {
+      throw new UpdaterDiscoveryError('RELEASE_VERSION_MISMATCH', `npm 版本 ${npm.version} 与目标版本 ${version} 不一致，已拒绝更新。`)
+    }
+  } catch (error) {
+    if (error instanceof UpdaterDiscoveryError && (error.code === 'UPDATE_CHECK_CANCELLED' || error.code === 'RELEASE_VERSION_MISMATCH')) {
+      throw error
+    }
+  }
+  throw new UpdaterDiscoveryError('TARGET_MANIFEST_UNAVAILABLE', '无法读取目标版本的兼容信息，请稍后重试。')
+}
+
+function withGitHubNotes(
+  version: string,
+  fallbackTitle: string,
+  github: ParsedRelease | null,
+  publishedAt: string | null,
+): Pick<LatestStableRelease, 'title' | 'notes' | 'notesAvailable' | 'publishedAt' | 'htmlUrl' | 'tag'> {
+  const tag = `v${version}`
+  if (github && github.version === version) {
+    return {
+      tag: github.tag,
+      title: github.title,
+      notes: github.notes,
+      notesAvailable: true,
+      publishedAt: github.publishedAt ?? publishedAt,
+      htmlUrl: github.htmlUrl,
+    }
+  }
+  return {
+    tag,
+    title: fallbackTitle,
+    notes: RELEASE_NOTES_UNAVAILABLE,
+    notesAvailable: false,
+    publishedAt,
+    htmlUrl: githubReleaseHtmlUrl(tag),
+  }
+}
+
 /**
- * Discover the single best eligible release for the selected channel from the public GitHub Releases API.
- * Throws UpdaterDiscoveryError on network/rate-limit/manifest failures — never returns null for a failed check.
+ * Discover the latest Stable plugin version. Order: GitHub Releases, then npm, then OBS.
+ * Update copy always comes from the GitHub Release body when that body can be fetched.
+ */
+export async function discoverLatestStableRelease(options: DiscoveryOptions): Promise<LatestStableRelease | null> {
+  const apiBase = (options.apiBaseUrl ?? UPDATER_API_BASE).replace(/\/$/, '')
+  const rawBase = (options.rawBaseUrl ?? UPDATER_RAW_BASE).replace(/\/$/, '')
+  const timeoutMs = options.timeoutMs ?? 8000
+  const maxPages = options.maxPages ?? 5
+  const failures: string[] = []
+  let contacted = false
+
+  try {
+    const github = await discoverGitHubStableRelease(options, apiBase, timeoutMs, maxPages)
+    contacted = true
+    if (github !== 'unusable' && github !== null) {
+      let requiredDshRange: string | null = null
+      try {
+        requiredDshRange = (await fetchTargetManifest(github.tag, github.version, rawBase, options.fetchImpl, timeoutMs, options.signal)).requiredDshRange
+      } catch (error) {
+        if (error instanceof UpdaterDiscoveryError && error.code === 'UPDATE_CHECK_CANCELLED') throw error
+      }
+      return {
+        version: github.version,
+        tag: github.tag,
+        title: github.title,
+        notes: github.notes,
+        notesAvailable: true,
+        publishedAt: github.publishedAt,
+        htmlUrl: github.htmlUrl,
+        discoverySource: 'github',
+        requiredDshRange,
+      }
+    }
+    failures.push('GitHub 没有可用的 Stable 版本')
+  } catch (error) {
+    if (error instanceof UpdaterDiscoveryError && error.code === 'UPDATE_CHECK_CANCELLED') throw error
+    failures.push(error instanceof Error ? error.message : 'GitHub 不可用')
+  }
+
+  try {
+    const npm = await discoverNpmStableVersion(options, timeoutMs)
+    contacted = true
+    const github = await fetchGitHubReleaseByTag(`v${npm.version}`, apiBase, options.fetchImpl, timeoutMs, options.signal)
+    const copy = withGitHubNotes(npm.version, `Werden Science v${npm.version}`, github, npm.publishedAt)
+    return {
+      version: npm.version,
+      ...copy,
+      discoverySource: 'npm',
+      requiredDshRange: npm.requiredDshRange,
+    }
+  } catch (error) {
+    if (error instanceof UpdaterDiscoveryError && error.code === 'UPDATE_CHECK_CANCELLED') throw error
+    failures.push(error instanceof Error ? error.message : 'npm 不可用')
+  }
+
+  try {
+    const obs = await discoverObsStableVersion(options, timeoutMs)
+    contacted = true
+    const github = await fetchGitHubReleaseByTag(`v${obs.version}`, apiBase, options.fetchImpl, timeoutMs, options.signal)
+    const copy = withGitHubNotes(obs.version, `Werden Science v${obs.version}`, github, obs.publishedAt)
+    let requiredDshRange: string | null = null
+    try {
+      requiredDshRange = await resolveRequiredDshRange(obs.version, copy.tag, options, rawBase, timeoutMs)
+    } catch (error) {
+      if (error instanceof UpdaterDiscoveryError && error.code === 'UPDATE_CHECK_CANCELLED') throw error
+    }
+    return {
+      version: obs.version,
+      ...copy,
+      discoverySource: 'obs',
+      requiredDshRange,
+    }
+  } catch (error) {
+    if (error instanceof UpdaterDiscoveryError && error.code === 'UPDATE_CHECK_CANCELLED') throw error
+    failures.push(error instanceof Error ? error.message : 'OBS 不可用')
+  }
+
+  if (contacted) return null
+  throw new UpdaterDiscoveryError('ALL_SOURCES_UNAVAILABLE', `无法获取最新 Stable 版本：${failures.join('；')}`)
+}
+
+function downloadOrder(sourceKind: UpdaterSourceKind): ReleaseDownloadSource[] {
+  if (sourceKind === 'registry') return ['npm', 'github', 'obs']
+  return ['github', 'npm', 'obs']
+}
+
+async function probeGitHubArtifact(
+  version: string,
+  tag: string,
+  options: DiscoveryOptions,
+  timeoutMs: number,
+): Promise<'available' | 'missing' | 'mismatch'> {
+  const apiBase = (options.apiBaseUrl ?? UPDATER_API_BASE).replace(/\/$/, '')
+  try {
+    const url = `${apiBase}/repos/${UPDATER_REPOSITORY_OWNER}/${UPDATER_REPOSITORY_NAME}/releases/tags/${encodeURIComponent(tag)}`
+    const raw = await requestGitHubJson(url, options.fetchImpl, timeoutMs, options.signal, true)
+    if (raw === null) return 'missing'
+    const parsed = parseRelease(raw)
+    if (!parsed) return 'missing'
+    return parsed.version === version ? 'available' : 'mismatch'
+  } catch (error) {
+    if (error instanceof UpdaterDiscoveryError && error.code === 'UPDATE_CHECK_CANCELLED') throw error
+    return 'missing'
+  }
+}
+
+async function probeNpmArtifact(
+  version: string,
+  options: DiscoveryOptions,
+  timeoutMs: number,
+): Promise<'available' | 'missing' | 'mismatch'> {
+  const registry = (options.npmRegistryUrl ?? UPDATER_NPM_REGISTRY).replace(/\/$/, '')
+  const encoded = UPDATER_PACKAGE_NAME.replace('/', '%2f')
+  try {
+    const raw = await requestHttpsJson(
+      `${registry}/${encoded}/${encodeURIComponent(version)}`,
+      options.fetchImpl,
+      timeoutMs,
+      options.signal,
+      'application/json',
+    )
+    if (!isPlainRecord(raw) || typeof raw.version !== 'string') return 'missing'
+    return raw.version === version ? 'available' : 'mismatch'
+  } catch (error) {
+    if (error instanceof UpdaterDiscoveryError && error.code === 'UPDATE_CHECK_CANCELLED') throw error
+    if (error instanceof UpdaterDiscoveryError && error.code === 'UPDATE_SOURCE_MISSING') return 'missing'
+    return 'missing'
+  }
+}
+
+async function probeObsArtifact(
+  version: string,
+  options: DiscoveryOptions,
+  timeoutMs: number,
+): Promise<{ status: 'available' | 'missing' | 'mismatch'; installerUrl: string | null }> {
+  const latestUrl = options.obsLatestUrl ?? UPDATER_OBS_LATEST_URL
+  try {
+    const raw = await requestHttpsJson(latestUrl, options.fetchImpl, timeoutMs, options.signal, 'application/json')
+    if (!isPlainRecord(raw)) return { status: 'missing', installerUrl: null }
+    const pluginVersion = typeof raw.pluginVersion === 'string' ? raw.pluginVersion.trim() : ''
+    const installerUrl = typeof raw.latestUrl === 'string' && raw.latestUrl.startsWith('https://') ? raw.latestUrl : null
+    if (pluginVersion === version) return { status: 'available', installerUrl }
+    const manifestUrl = `${UPDATER_OBS_PUBLIC_BASE}/werden-science/installer/versions/${encodeURIComponent(version)}/installer-manifest.json`
+    try {
+      const manifest = await requestHttpsJson(manifestUrl, options.fetchImpl, timeoutMs, options.signal, 'application/json')
+      if (isPlainRecord(manifest)) {
+        const nested = isPlainRecord(manifest.plugins) ? manifest.plugins[UPDATER_PACKAGE_NAME] : manifest.pluginVersion
+        if (nested === version) {
+          const url = typeof manifest.url === 'string' && manifest.url.startsWith('https://') ? manifest.url : installerUrl
+          return { status: 'available', installerUrl: url }
+        }
+      }
+    } catch (error) {
+      if (error instanceof UpdaterDiscoveryError && error.code === 'UPDATE_CHECK_CANCELLED') throw error
+    }
+    return { status: pluginVersion ? 'mismatch' : 'missing', installerUrl }
+  } catch (error) {
+    if (error instanceof UpdaterDiscoveryError && error.code === 'UPDATE_CHECK_CANCELLED') throw error
+    return { status: 'missing', installerUrl: null }
+  }
+}
+
+/**
+ * Resolve the install artifact for a discovered Stable version.
+ * Prefers the artifact matching the install origin, then falls back across GitHub, npm and OBS.
+ * Never returns an artifact whose version differs from `version`.
+ */
+export async function resolveInstallArtifact(options: DiscoveryOptions & {
+  readonly version: string
+  readonly tag: string
+  readonly sourceKind: UpdaterSourceKind
+}): Promise<ResolvedInstallArtifact> {
+  const timeoutMs = options.timeoutMs ?? 8000
+  const mismatches: string[] = []
+  let obsInstallerUrl: string | null = null
+  for (const source of downloadOrder(options.sourceKind)) {
+    switch (source) {
+      case 'github': {
+        const status = await probeGitHubArtifact(options.version, options.tag, options, timeoutMs)
+        if (status === 'available') {
+          return { source, version: options.version, spec: `${UPDATER_SPEC_PREFIX}${options.tag}`, installerUrl: null }
+        }
+        if (status === 'mismatch') mismatches.push('GitHub')
+        break
+      }
+      case 'npm': {
+        const status = await probeNpmArtifact(options.version, options, timeoutMs)
+        if (status === 'available') {
+          return { source, version: options.version, spec: registryInstallSpec(options.version), installerUrl: null }
+        }
+        if (status === 'mismatch') mismatches.push('npm')
+        break
+      }
+      case 'obs': {
+        const probed = await probeObsArtifact(options.version, options, timeoutMs)
+        obsInstallerUrl = probed.installerUrl
+        if (probed.status === 'available') {
+          return { source, version: options.version, spec: null, installerUrl: probed.installerUrl }
+        }
+        if (probed.status === 'mismatch') mismatches.push('OBS')
+        break
+      }
+      default: {
+        const exhaustive: never = source
+        throw new Error(`Unhandled download source: ${String(exhaustive)}`)
+      }
+    }
+  }
+  if (mismatches.length > 0) {
+    throw new UpdaterDiscoveryError(
+      'RELEASE_VERSION_MISMATCH',
+      `下载源版本与目标版本 ${options.version} 不一致（${mismatches.join('、')}），已拒绝安装。`,
+    )
+  }
+  throw new UpdaterDiscoveryError(
+    'ALL_DOWNLOAD_SOURCES_FAILED',
+    obsInstallerUrl
+      ? `无法下载 ${options.version} 的安装产物。`
+      : `无法从 GitHub、npm 或 OBS 下载 ${options.version} 的安装产物。`,
+  )
+}
+
+function candidateFromStable(release: LatestStableRelease, channel: UpdaterChannel, requiredDshRange: string): UpdaterCandidate {
+  return {
+    version: release.version,
+    tag: release.tag,
+    spec: `${UPDATER_SPEC_PREFIX}${release.tag}`,
+    channel,
+    title: release.title,
+    notes: release.notesAvailable ? release.notes : RELEASE_NOTES_UNAVAILABLE,
+    publishedAt: release.publishedAt,
+    htmlUrl: release.htmlUrl,
+    requiredDshRange,
+    prerelease: false,
+    discoverySource: release.discoverySource,
+    notesAvailable: release.notesAvailable,
+  }
+}
+
+/**
+ * Discover the single best eligible release for the selected channel.
+ * Stable uses GitHub → npm → OBS. Next stays on GitHub Releases.
+ * Throws UpdaterDiscoveryError on total discovery failure — never returns null for a failed check.
  */
 export async function discoverUpdaterRelease(options: DiscoveryOptions): Promise<UpdaterCandidate | null> {
   if (!isValidReleaseVersion(options.currentVersion)) {
@@ -565,41 +1030,21 @@ export async function discoverUpdaterRelease(options: DiscoveryOptions): Promise
   const rawBase = (options.rawBaseUrl ?? UPDATER_RAW_BASE).replace(/\/$/, '')
   const timeoutMs = options.timeoutMs ?? 8000
   const maxPages = options.maxPages ?? 5
-  const releases: GitHubRelease[] = []
 
   if (options.channel === 'stable') {
-    const latestUrl = `${apiBase}/repos/${UPDATER_REPOSITORY_OWNER}/${UPDATER_REPOSITORY_NAME}/releases/latest`
-    const latestRaw = await requestGitHubJson(latestUrl, options.fetchImpl, timeoutMs, options.signal, true)
-    const latest = latestRaw === null ? null : parseRelease(latestRaw)
-    if (latest !== null && !latest.prerelease && !latestRawIsPrerelease(latestRaw)) {
-      if (!isCandidateEligible(options.currentVersion, latest.version, 'stable')) return null
-      const manifest = await fetchTargetManifest(latest.tag, latest.version, rawBase, options.fetchImpl, timeoutMs, options.signal)
-      return {
-        version: latest.version,
-        tag: latest.tag,
-        spec: `${UPDATER_SPEC_PREFIX}${latest.tag}`,
-        channel: 'stable',
-        title: latest.title,
-        notes: latest.notes,
-        publishedAt: latest.publishedAt,
-        htmlUrl: latest.htmlUrl,
-        requiredDshRange: manifest.requiredDshRange,
-        prerelease: false,
-      }
-    }
-    // Historical latest releases use the retired v0.1.0-rN tag scheme; fall back to scanning all releases.
-    releases.push(...(await listReleases(apiBase, options.fetchImpl, timeoutMs, options.signal, maxPages)))
-  } else {
-    releases.push(...(await listReleases(apiBase, options.fetchImpl, timeoutMs, options.signal, maxPages)))
+    const latest = await discoverLatestStableRelease(options)
+    if (!latest) return null
+    if (!isCandidateEligible(options.currentVersion, latest.version, 'stable')) return null
+    const requiredDshRange =
+      latest.requiredDshRange ?? (await resolveRequiredDshRange(latest.version, latest.tag, options, rawBase, timeoutMs))
+    return candidateFromStable(latest, 'stable', requiredDshRange)
   }
 
+  const releases = await listReleases(apiBase, options.fetchImpl, timeoutMs, options.signal, maxPages)
   let best: ParsedRelease | null = null
   for (const raw of releases) {
     const parsed = parseRelease(raw)
     if (!parsed) continue
-    // Stable rejects any prerelease; Next accepts Next prereleases and stable promotions. A stable tag flagged as a
-    // prerelease is inconsistent and is not treated as a stable promotion.
-    if (options.channel === 'stable' && parsed.prerelease) continue
     if (!parsed.prerelease && latestRawIsPrerelease(raw)) continue
     if (!isCandidateEligible(options.currentVersion, parsed.version, options.channel)) continue
     if (!best || compareReleaseVersions(parsed.version, best.version) > 0) best = parsed
@@ -617,6 +1062,8 @@ export async function discoverUpdaterRelease(options: DiscoveryOptions): Promise
     htmlUrl: best.htmlUrl,
     requiredDshRange: manifest.requiredDshRange,
     prerelease: best.prerelease,
+    discoverySource: 'github',
+    notesAvailable: true,
   }
 }
 

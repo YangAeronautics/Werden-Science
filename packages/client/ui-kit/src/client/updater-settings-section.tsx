@@ -17,6 +17,8 @@ export interface UpdaterSettingsSectionProps {
   /** False in demo-only mode where no authenticated bridge is connected. */
   real?: boolean
   onChanged?: (() => void) | undefined
+  /** Incremented when the bell asks this section to check for updates. Does not install. */
+  autoCheckNonce?: number
 }
 
 function channelLabel(channel: UpdaterChannel): string {
@@ -105,7 +107,7 @@ function ProgressBlock({ progress, targetVersion }: { progress: UpdaterProgress 
   )
 }
 
-export function UpdaterSettingsSection({ real = true, onChanged }: UpdaterSettingsSectionProps) {
+export function UpdaterSettingsSection({ real = true, onChanged, autoCheckNonce = 0 }: UpdaterSettingsSectionProps) {
   const [status, setStatus] = React.useState<UpdaterStatus | null>(null)
   const [loading, setLoading] = React.useState(real)
   const [busy, setBusy] = React.useState<UpdaterAction | null>(null)
@@ -216,6 +218,13 @@ export function UpdaterSettingsSection({ real = true, onChanged }: UpdaterSettin
     await runAction('check', {}, 'updater/check', 'POST', { errorMessage: '检查更新失败，请稍后重试。' })
   }, [runAction])
 
+  const seenAutoCheck = React.useRef(0)
+  React.useEffect(() => {
+    if (!real || autoCheckNonce <= 0 || seenAutoCheck.current === autoCheckNonce) return
+    seenAutoCheck.current = autoCheckNonce
+    void checkForUpdate()
+  }, [autoCheckNonce, checkForUpdate, real])
+
   const changeChannel = React.useCallback(
     async (channel: UpdaterChannel) => {
       if (busy || loading) return
@@ -292,7 +301,7 @@ export function UpdaterSettingsSection({ real = true, onChanged }: UpdaterSettin
         <div className="min-w-0">
           <SectionLabel>版本与更新通道</SectionLabel>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            从官方 GitHub Releases 检查 Stable 与 Next 通道。只有你点击更新后才会安装，不会自动安装或静默更新；更新完成后需要重启 DSH 生效。
+            新版本通知只出现在顶栏铃铛。此处用于确认并执行更新：Stable 依次从 GitHub、npm、OBS 发现版本，更新说明只读取对应 GitHub Release 正文。只有你点击更新后才会安装，不会自动安装或静默更新；更新完成后需要重启 DSH 生效。
           </p>
         </div>
         <Button
@@ -546,13 +555,13 @@ export function UpdaterSettingsSection({ real = true, onChanged }: UpdaterSettin
               <Badge variant="secondary">{candidate.version}</Badge>
             </span>
           </SettingsRow>
-          <SettingsRow stacked label={candidate.title || candidate.tag} description="更新说明来自 GitHub Release，已按纯文本清洗；不会作为指令执行。">
+          <SettingsRow stacked label={candidate.title || candidate.tag} description={candidate.notesAvailable === false ? '版本已确认，但 GitHub Release 更新说明暂时无法获取。' : '更新说明来自 GitHub Release，已按纯文本清洗；不会作为指令执行。'}>
             <div className="flex flex-col gap-2">
               <p
                 data-slot="updater-notes"
                 className="max-h-48 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-background/60 px-3 py-2 text-xs leading-relaxed text-muted-foreground"
               >
-                {candidate.notes || '该版本没有填写更新说明。'}
+                {candidate.notesAvailable === false ? '更新说明暂时无法获取。' : (candidate.notes || '该版本没有填写更新说明。')}
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 <a

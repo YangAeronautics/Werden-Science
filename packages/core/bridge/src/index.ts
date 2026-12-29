@@ -48,7 +48,7 @@ import {
 import { cancelActiveInstitutionLogin, handleInstitutionRoute, isInstitutionRoute } from './institutions.ts'
 import { serveOnboardingMedia } from './onboarding-media.ts'
 import { serveResearchAgentAvatar } from './research-agent-avatars.ts'
-import { serveAnnouncements } from './announcements.ts'
+import { resetAnnouncementFeedCache, serveAnnouncements, type AnnouncementFeedCache } from './announcements.ts'
 import { handleToolProbeRoute, isToolProbeRoute } from './tool-probes.ts'
 import { handleRuntimeBootstrapRoute, RuntimeBootstrapController, type RuntimeBootstrapRunners } from './runtime-bootstrap.ts'
 import { handleInsights, insightsService, InsightsRouteError, isInsightsRoute, noteInsightInteraction } from './insights.ts'
@@ -364,9 +364,12 @@ export function apply(ctx: Context, options: BridgeOptions = {}) {
   const runtimeBootstrap = new RuntimeBootstrapController(ctx, ws, options.runtimeBootstrapRunners)
   const updater = createContextUpdaterController(ctx, {
     ...(options.updater ?? {}),
+    fetchImpl: options.updater?.fetchImpl ?? options.fetchImpl,
     autoCheck: options.updater?.autoCheck ?? true,
   })
   ctx.effect(() => () => updater.dispose())
+  const announcementCache: AnnouncementFeedCache = { payload: null, cachedAt: null }
+  ctx.effect(() => () => resetAnnouncementFeedCache(announcementCache))
   const decisions = agents.objectDecisions
   if (decisions?.attachAuthority) {
     ctx.effect(() => decisions.attachAuthority(decisionAuthority(host as unknown as StreamHost)))
@@ -484,7 +487,23 @@ export function apply(ctx: Context, options: BridgeOptions = {}) {
       if ((get || req.method === 'HEAD') && await serveSkillEffect(route, req, res, signal)) return
       if ((get || req.method === 'HEAD') && await serveOnboardingMedia(route, req, res, signal)) return
       if ((get || req.method === 'HEAD') && await serveResearchAgentAvatar(route, req, res, signal)) return
-      if ((get || req.method === 'HEAD') && await serveAnnouncements(route, req, res, signal)) return
+      if ((get || req.method === 'HEAD') && await serveAnnouncements(route, req, res, signal, {
+        fetchImpl: options.fetchImpl ?? options.updater?.fetchImpl ?? fetch,
+        cache: announcementCache,
+        getCurrentVersion: async () => {
+          try {
+            return (await updater.getStatus()).currentVersion
+          } catch (error) {
+            void error
+            return null
+          }
+        },
+        ...(options.updater?.apiBaseUrl ? { apiBaseUrl: options.updater.apiBaseUrl } : {}),
+        ...(options.updater?.rawBaseUrl ? { rawBaseUrl: options.updater.rawBaseUrl } : {}),
+        ...(options.updater?.npmRegistryUrl ? { npmRegistryUrl: options.updater.npmRegistryUrl } : {}),
+        ...(options.updater?.obsLatestUrl ? { obsLatestUrl: options.updater.obsLatestUrl } : {}),
+        ...(options.updater?.requestTimeoutMs ? { timeoutMs: options.updater.requestTimeoutMs } : {}),
+      })) return
       if (get && await serveWorkspaceFiles(ws, route, q, res, signal)) return
 
       const imgMatch = get ? /^materials\/([^/]+)\/image$/.exec(route) : null
