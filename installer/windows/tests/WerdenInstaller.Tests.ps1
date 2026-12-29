@@ -354,6 +354,20 @@ Describe 'desktop profile detection and first-launch wait (exit 50)' {
       Get-CodeName { Wait-WerdenDesktopProfile -ProfileJsonPath $p -IsAlive { $true } -TimeoutSeconds 0 -PollMilliseconds 10 } | Should Be 'ProfileInitFailed'
     } finally { Remove-Item -Recurse -Force $root }
   }
+  It 'keeps requesting a graceful close until the Desktop window appears and exits' {
+    $state = @{ Requests = 0 }
+    $closed = Close-WerdenDesktopGracefully -RequestClose { $state.Requests++; $state.Requests -ge 3 } `
+      -WaitForExit { param($ms) $state.Requests -ge 3 } -TimeoutSeconds 5 -PollMilliseconds 10
+    $closed | Should Be $true
+    $state.Requests | Should Be 3
+  }
+  It 'reports a Desktop that stays open after the close deadline' {
+    $state = @{ Requests = 0 }
+    $closed = Close-WerdenDesktopGracefully -RequestClose { $state.Requests++; $false } `
+      -WaitForExit { param($ms) Start-Sleep -Milliseconds $ms; $false } -TimeoutSeconds 0 -PollMilliseconds 10
+    $closed | Should Be $false
+    $state.Requests | Should Be 1
+  }
   It 'reads the installed plugin version from the profile' {
     $root = New-TestRoot
     try {

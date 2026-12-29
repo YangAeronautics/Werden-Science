@@ -97,8 +97,10 @@ try {
         throw (New-WerdenError -CodeName 'ProfileInitFailed' -Message 'DeepSeek Harness 初始化后的配置无效')
       }
       # Graceful close only. A Desktop that stays (for example in the tray) is the user's to quit; we do not kill it.
-      [void]$desktopProc.CloseMainWindow()
-      if (-not $desktopProc.WaitForExit(20000)) {
+      $closed = Close-WerdenDesktopGracefully `
+        -RequestClose ({ $desktopProc.Refresh(); $desktopProc.CloseMainWindow() }.GetNewClosure()) `
+        -WaitForExit ({ param($ms) $desktopProc.WaitForExit($ms) }.GetNewClosure())
+      if (-not $closed) {
         throw (New-WerdenError -CodeName 'DesktopNotExited' -Message 'DeepSeek Harness 未退出：请从系统托盘选择「退出」后点击重试')
       }
     }

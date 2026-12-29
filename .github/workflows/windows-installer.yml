@@ -171,7 +171,8 @@ jobs:
           node installer\windows\build\Seed-OfflinePnpmMetadata.mjs "$w\rel" "$w\cache"
           if ($LASTEXITCODE -ne 0) { throw "offline metadata seed exit $LASTEXITCODE" }
           # Third-party license list from the store closure plus the verified canvas supplement.
-          node installer\windows\build\gen-third-party.cjs "$w\proj\pnpm-lock.yaml" "$w\store" "$w\THIRD-PARTY-LICENSES.txt"
+          node installer\windows\build\gen-third-party.cjs "$w\proj\pnpm-lock.yaml" "$w\proj" "$w\THIRD-PARTY-LICENSES.txt"
+          if ($LASTEXITCODE -ne 0) { throw "third-party license generation exit $LASTEXITCODE" }
           $sup = 'scripts\github-bundle-license-supplements\napi-rs-canvas-win32-x64-msvc-0.1.100-LICENSE.txt'
           Add-Content "$w\THIRD-PARTY-LICENSES.txt" ("`n" + ('=' * 78) + "`n@napi-rs/canvas-win32-x64-msvc@0.1.100 license supplement (see scripts/github-bundle-license-supplements.json)`n`n" + (Get-Content $sup -Raw))
 

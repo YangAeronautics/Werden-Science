@@ -589,6 +589,25 @@ function Wait-WerdenDesktopProfile {
   throw (New-WerdenError -CodeName 'ProfileInitFailed' -Message "等待 DeepSeek Harness 初始化超过 $TimeoutSeconds 秒")
 }
 
+# Gracefully closes the Desktop the installer itself launched. Desktop writes its profile before it shows a
+# window, so a single CloseMainWindow right after profile init is a no-op. Keep asking until it exits.
+# Never kills the process: a Desktop that stays open is the user's to quit.
+function Close-WerdenDesktopGracefully {
+  param(
+    [Parameter(Mandatory = $true)][scriptblock]$RequestClose,
+    [Parameter(Mandatory = $true)][scriptblock]$WaitForExit,
+    [int]$TimeoutSeconds = 60,
+    [int]$PollMilliseconds = 2000,
+    [scriptblock]$Clock = { Get-Date }
+  )
+  $deadline = (& $Clock).AddSeconds($TimeoutSeconds)
+  do {
+    [void](& $RequestClose)
+    if (& $WaitForExit $PollMilliseconds) { return $true }
+  } while ((& $Clock) -lt $deadline)
+  return $false
+}
+
 # ---------------------------------------------------------------------------------------------------------------
 # Desktop CLI (design v2 §3.3). Arguments are passed as an array; nothing is concatenated into a command string.
 # ---------------------------------------------------------------------------------------------------------------
