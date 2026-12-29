@@ -11,7 +11,7 @@ description: Run a Werden-Science Stable release in two parts. Part 1 is the for
 
 ## 何时使用
 
-- 用户要求准备或执行 Stable（`X.Y.Z`），或定时任务要求跑 Stable 发版。
+- 用户要求准备或执行 Stable（`X.Y.Z`），或定时任务要求跑 Stable 发版。每周日 18:00 Asia/Shanghai 的代码定义在 `.cursor/automations/terraform/main.tf`。
 - 正式发版已完成，需要写交给下一个智能体的提示词。
 - 不要用于 Next。Next 只测右上角更新提示。
 

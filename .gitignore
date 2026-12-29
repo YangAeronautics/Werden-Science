@@ -44,3 +44,10 @@ Thumbs.db
 
 # Local scratch output
 deliverables/
+
+# Terraform state for the weekly Stable automation. The config stays in git.
+.cursor/automations/terraform/.terraform/
+.cursor/automations/terraform/*.tfstate
+.cursor/automations/terraform/*.tfstate.*
+.cursor/automations/terraform/crash.log
+.cursor/automations/terraform/crash.*.log

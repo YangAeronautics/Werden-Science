@@ -76,6 +76,21 @@ describe('werden-stable-release skill package', () => {
     expect(checked.stdout).toContain('[PASS] catalog')
   })
 
+  it('keeps the weekly Stable automation code aligned with the prompt and Sunday schedule', () => {
+    const terraform = readFileSync(join(repoRoot, '.cursor/automations/terraform/main.tf'), 'utf8')
+    const versions = readFileSync(join(repoRoot, '.cursor/automations/terraform/versions.tf'), 'utf8')
+    const prompt = readFileSync(join(repoRoot, '.cursor/automations/werden-stable-release.prompt.md'), 'utf8')
+    expect(versions).toContain('version = "0.8.0"')
+    expect(terraform).toContain('enabled     = true')
+    expect(terraform).toContain('git_branch            = "main"')
+    expect(terraform).toContain('git_repo              = "github.com/YangAeronautics/Werden-Science"')
+    expect(terraform).toContain('schedule = "0 10 * * 0"')
+    expect(terraform).toContain('file("${path.module}/../werden-stable-release.prompt.md")')
+    expect(terraform).toContain('environment_public_id = "45120cbb-ff55-11f1-88af-d6c969ff3bb3"')
+    expect(prompt).toContain('.agents/skills/werden-stable-release/SKILL.md')
+    expect(prompt).toContain('定时启动本身不是授权')
+  })
+
   it('keeps the docs skill copy aligned with the repo skill entry files', () => {
     const docsRoot = join(repoRoot, 'docs/agents/skills/werden-stable-release')
     for (const rel of [
