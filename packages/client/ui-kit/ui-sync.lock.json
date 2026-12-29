@@ -119,7 +119,7 @@
       "files": {
         "registry/blocks/agent-ui/announcement-center/announcement-center.tsx": {
           "sha256": "217e0b58d824b769320f257a57bb0d5a9acf4c3047d675e88e4ea3302df072a0",
-          "synced": "b4babedf64d00dfd902c7559e8acaecd161520a10f389791e9cb35fa5972d205",
+          "synced": "4a82be5005cd8a99fc1f6ee1db7e53404ecdff241c3f76e3b8cfef071f014dd6",
           "upstreamBase": "0638eec59e9929fe5d42546d7595e965396b5182",
           "upstreamCommit": "6c3b51ccdf461c727fa6921376376bbea6ec1436"
         }
@@ -1177,7 +1177,7 @@
       "files": {
         "registry/lib/research-announcement.ts": {
           "sha256": "fd298ecfa7757c17d7d04b57174f425a9743e6eeffacf8c8e3b2fc059e3c8760",
-          "synced": "fd298ecfa7757c17d7d04b57174f425a9743e6eeffacf8c8e3b2fc059e3c8760",
+          "synced": "0b1de71a3f319d5b3b84b8ecf9c3299b05d56a8e9b855d98a7a0fd7d81a5c2bd",
           "upstreamBase": "0638eec59e9929fe5d42546d7595e965396b5182",
           "upstreamCommit": "6c3b51ccdf461c727fa6921376376bbea6ec1436"
         }
