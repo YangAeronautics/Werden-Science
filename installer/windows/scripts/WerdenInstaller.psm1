@@ -658,11 +658,14 @@ function Close-WerdenDesktopGracefully {
 function Get-WerdenPluginAddArguments {
   param(
     [Parameter(Mandatory = $true)][string]$EntryTarball,
-    [string]$Profile = 'desktop'
+    [string]$Profile = 'desktop',
+    [switch]$Replace
   )
   # The bundle carries its whole dependency closure. The user's default pnpm store is used so that later
   # plugin operations and in-app updates keep working (a private --store-dir causes ERR_PNPM_UNEXPECTED_STORE).
-  return @('plugin', '--profile', $Profile, 'add', $EntryTarball)
+  # Naming the package lets pnpm replace an existing dependency without re-reading its old source.
+  $spec = if ($Replace) { "@werden-science/dsh-science@$EntryTarball" } else { $EntryTarball }
+  return @('plugin', '--profile', $Profile, 'add', $spec)
 }
 
 function ConvertFrom-WerdenYamlScalar {
@@ -776,7 +779,7 @@ function Get-WerdenPluginRemoveArguments {
   return $removeArgs
 }
 
-# Legacy offline store left by earlier installers. Only read and removed during uninstall.
+# Legacy offline store left by earlier installers. Removed after migration or uninstall.
 function Get-WerdenOfflineStorePaths {
   param([string]$LocalAppData = $env:LOCALAPPDATA)
   $root = Join-Path (Get-WerdenInstallerRoot -LocalAppData $LocalAppData) 'offline'
@@ -798,6 +801,81 @@ function Test-WerdenLegacyStoreProfile {
   $store = (ConvertFrom-WerdenYamlScalar $m.Groups['v'].Value).Replace('/', '\').TrimEnd('\')
   $legacy = ([string]$Offline.StoreDir).Replace('/', '\').TrimEnd('\')
   return ($store -ieq $legacy -or $store.StartsWith($legacy + '\', [StringComparison]::OrdinalIgnoreCase))
+}
+
+function Test-WerdenPathUnder {
+  param([AllowNull()][string]$Path, [Parameter(Mandatory = $true)][string]$Root)
+  if ([string]::IsNullOrWhiteSpace($Path)) { return $false }
+  $p = $Path.Replace('/', '\').TrimEnd('\')
+  $r = $Root.Replace('/', '\').TrimEnd('\')
+  return $p.StartsWith($r + '\', [StringComparison]::OrdinalIgnoreCase)
+}
+
+# True when an earlier installer bound this profile to a private pnpm store under the installer root
+# (offline\pnpm-store, or the since-deleted payload\<run>\pnpm-store of the preflight build).
+function Test-WerdenLegacyInstallerProfile {
+  param([Parameter(Mandatory = $true)][string]$ProfileDir, [string]$InstallerRoot = (Get-WerdenInstallerRoot))
+  $modules = Join-Path $ProfileDir 'node_modules\.modules.yaml'
+  if (Test-Path -LiteralPath $modules -PathType Leaf) {
+    $m = [regex]::Match([IO.File]::ReadAllText($modules), '"?storeDir"?\s*:\s*(?<v>"[^"\r\n]+"|[^\r\n]+)')
+    if ($m.Success -and (Test-WerdenPathUnder -Path (ConvertFrom-WerdenYamlScalar $m.Groups['v'].Value) -Root $InstallerRoot)) { return $true }
+  }
+  $source = Get-WerdenProfilePluginSource -ProfileJsonPath (Join-Path $ProfileDir 'package.json')
+  if ($source -and $source.StartsWith('file:')) {
+    $file = $source.Substring(5)
+    if ((Test-WerdenPathUnder -Path $file -Root $InstallerRoot) -and ($file.Replace('\', '/') -match '/plugins/werden-science-dsh-science-[^/]+\.tgz$')) { return $true }
+  }
+  return $false
+}
+
+function Remove-WerdenTree {
+  param([Parameter(Mandatory = $true)][string]$Path)
+  if (-not (Test-Path -LiteralPath $Path)) { return }
+  [void](Remove-WerdenReparsePoints -Root $Path)
+  Assert-WerdenNoReparsePoints -Root $Path
+  Remove-Item -LiteralPath $Path -Recurse -Force
+}
+
+# Sets aside the node_modules and lockfile of a legacy installer profile so pnpm can rebuild them in the
+# default store. package.json keeps every dependency. Undo with Undo-WerdenLegacyDetach.
+function Start-WerdenLegacyDetach {
+  param([Parameter(Mandatory = $true)][string]$ProfileDir, [Parameter(Mandatory = $true)][string]$RunId)
+  $modules = Join-Path $ProfileDir 'node_modules'
+  $lock = Join-Path $ProfileDir 'pnpm-lock.yaml'
+  $backup = Join-Path $ProfileDir ".werden-legacy-$RunId"
+  [void](New-Item -ItemType Directory -Path $backup)
+  $state = [pscustomobject]@{ ProfileDir = $ProfileDir; Backup = $backup; HadModules = $false; HadLock = $false }
+  if (Test-Path -LiteralPath $lock -PathType Leaf) {
+    Move-Item -LiteralPath $lock -Destination (Join-Path $backup 'pnpm-lock.yaml')
+    $state.HadLock = $true
+  }
+  if (Test-Path -LiteralPath $modules -PathType Container) {
+    try {
+      [IO.Directory]::Move($modules, (Join-Path $backup 'node_modules'))
+      $state.HadModules = $true
+    } catch {
+      if ($state.HadLock) { Move-Item -LiteralPath (Join-Path $backup 'pnpm-lock.yaml') -Destination $lock }
+      Remove-Item -LiteralPath $backup -Force
+      throw (New-WerdenError -CodeName 'PluginInstallFailed' -Message "无法迁移旧版安装包的插件目录：$($_.Exception.Message)")
+    }
+  }
+  return $state
+}
+
+function Undo-WerdenLegacyDetach {
+  param([Parameter(Mandatory = $true)]$State)
+  $modules = Join-Path $State.ProfileDir 'node_modules'
+  $lock = Join-Path $State.ProfileDir 'pnpm-lock.yaml'
+  Remove-WerdenTree -Path $modules
+  if (Test-Path -LiteralPath $lock) { Remove-Item -LiteralPath $lock -Force }
+  if ($State.HadModules) { [IO.Directory]::Move((Join-Path $State.Backup 'node_modules'), $modules) }
+  if ($State.HadLock) { Move-Item -LiteralPath (Join-Path $State.Backup 'pnpm-lock.yaml') -Destination $lock }
+  Remove-WerdenTree -Path $State.Backup
+}
+
+function Complete-WerdenLegacyDetach {
+  param([Parameter(Mandatory = $true)]$State)
+  Remove-WerdenTree -Path $State.Backup
 }
 
 function Remove-WerdenOfflineStore {

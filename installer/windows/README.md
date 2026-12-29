@@ -50,7 +50,7 @@
 - 删除前先解开 payload 内的目录符号链接 / 交接点。若仍有残留重解析点，清理脚本失败，NSIS 不会执行 `RMDir /r`，否则会删掉已装好的 Desktop profile
 - 插件以单个自包含预构建包 `plugins\werden-science-bundle-<version>.tgz` 随包携带，内容是 `https://github.com/YangAeronautics/Werden-Science/archive/refs/tags/v<version>.tar.gz` 的原始字节
 - 安装时用 Desktop CLI `plugin --profile desktop add <bundle>`，使用用户默认的 pnpm store。随后 `plugin-source` 步骤核对锁文件 integrity 与该包的 SHA-512 一致，并把 `package.json`、`pnpm-lock.yaml`、`node_modules\.pnpm\lock.yaml`、`node_modules\.modules.yaml` 中的临时 `file:` 来源改写为同一 GitHub 归档地址。这样 payload 删除后依赖仍可解析，应用内更新也能识别来源，且用户机器不需要 git
-- 早期安装包留下的 `%LOCALAPPDATA%\WerdenScience\Installer\offline\` 只在卸载时清理
+- 早期安装包（含 `0.2.0-preflight`）把 profile 绑定在 `%LOCALAPPDATA%\WerdenScience\Installer\` 下的私有 pnpm store。识别到这类 profile 时，`plugin-migrate` 步骤先把旧 `node_modules` 与锁文件移到 profile 内的备份目录，再用 `@werden-science/dsh-science@<bundle>` 在默认 store 中重建；失败时恢复备份，成功后删除备份和 `offline\`。profile 中的其他插件会按 `package.json` 重新解析安装
 - 单实例锁：
   - 命名互斥体 `Local\WerdenScience.Installer`，安装与卸载共用
   - 兜底文件锁 `%LOCALAPPDATA%\WerdenScience\Installer\run.lock`，内容为 `{pid, runId, acquiredAt}`；若记录的 PID 已不存在，视为陈旧锁，可以接管

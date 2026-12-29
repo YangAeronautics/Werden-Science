@@ -536,6 +536,51 @@ Describe 'updatable plugin bundle source' {
       (Test-Path $offline.Root) | Should Be $false
     } finally { Remove-Item -Recurse -Force $root }
   }
+  It 'recognizes profiles left by earlier installers' {
+    $root = New-TestRoot
+    try {
+      $fx = New-TestBundleProfile $root
+      $installerRoot = Get-WerdenInstallerRoot -LocalAppData $root
+      Test-WerdenLegacyInstallerProfile -ProfileDir $fx.Profile -InstallerRoot $installerRoot | Should Be $false
+      $modules = Join-Path $fx.Profile 'node_modules\.modules.yaml'
+      $original = [IO.File]::ReadAllText($modules)
+      $store = (Join-Path $installerRoot 'payload\run1\pnpm-store\v11').Replace('\', '\\')
+      [IO.File]::WriteAllText($modules, "{ `"storeDir`": `"$store`" }")
+      Test-WerdenLegacyInstallerProfile -ProfileDir $fx.Profile -InstallerRoot $installerRoot | Should Be $true
+      [IO.File]::WriteAllText($modules, $original)
+      $old = 'file:' + (Join-Path $installerRoot 'offline\plugins\werden-science-dsh-science-0.2.0.tgz').Replace('\', '/')
+      [IO.File]::WriteAllText((Join-Path $fx.Profile 'package.json'), "{`"dependencies`":{`"@werden-science/dsh-science`":`"$old`"}}")
+      Test-WerdenLegacyInstallerProfile -ProfileDir $fx.Profile -InstallerRoot $installerRoot | Should Be $true
+      $user = 'file:C:/dev/plugins/werden-science-dsh-science-0.2.0.tgz'
+      [IO.File]::WriteAllText((Join-Path $fx.Profile 'package.json'), "{`"dependencies`":{`"@werden-science/dsh-science`":`"$user`"}}")
+      Test-WerdenLegacyInstallerProfile -ProfileDir $fx.Profile -InstallerRoot $installerRoot | Should Be $false
+    } finally { Remove-Item -Recurse -Force $root }
+  }
+  It 'names the package when replacing a legacy dependency' {
+    $a = Get-WerdenPluginAddArguments -EntryTarball 'C:\p\a.tgz' -Replace
+    $a[4] | Should Be '@werden-science/dsh-science@C:\p\a.tgz'
+  }
+  It 'sets aside legacy modules and restores or discards them' {
+    $root = New-TestRoot
+    try {
+      $fx = New-TestBundleProfile $root
+      $lock = [IO.File]::ReadAllText((Join-Path $fx.Profile 'pnpm-lock.yaml'))
+      $state = Start-WerdenLegacyDetach -ProfileDir $fx.Profile -RunId 'r1'
+      (Test-Path (Join-Path $fx.Profile 'node_modules')) | Should Be $false
+      (Test-Path (Join-Path $fx.Profile 'pnpm-lock.yaml')) | Should Be $false
+      Write-Bytes (Join-Path $fx.Profile 'node_modules\partial.txt') ([byte[]](1))
+      Undo-WerdenLegacyDetach -State $state
+      (Test-Path (Join-Path $fx.Profile 'node_modules\.modules.yaml')) | Should Be $true
+      (Test-Path (Join-Path $fx.Profile 'node_modules\partial.txt')) | Should Be $false
+      [IO.File]::ReadAllText((Join-Path $fx.Profile 'pnpm-lock.yaml')) | Should Be $lock
+      (Test-Path $state.Backup) | Should Be $false
+
+      $state = Start-WerdenLegacyDetach -ProfileDir $fx.Profile -RunId 'r2'
+      Complete-WerdenLegacyDetach -State $state
+      (Test-Path $state.Backup) | Should Be $false
+      (Test-Path (Join-Path $fx.Profile 'package.json')) | Should Be $true
+    } finally { Remove-Item -Recurse -Force $root }
+  }
 }
 
 Describe 'payload reparse points (NSIS RMDir /r follows directory symlinks)' {

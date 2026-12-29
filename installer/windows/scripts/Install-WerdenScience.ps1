@@ -118,16 +118,22 @@ try {
     # An earlier run installed the bundle but stopped before recording its update source.
     $pluginAction = 'Upgrade'
   }
-  Write-WerdenLog -Log $log -Message "plugin: installed=$current bundled=$($release.version) action=$pluginAction"
+  $legacy = Test-WerdenLegacyInstallerProfile -ProfileDir $profileDir
+  if ($legacy) { $pluginAction = 'Upgrade' }
+  Write-WerdenLog -Log $log -Message "plugin: installed=$current bundled=$($release.version) action=$pluginAction legacy=$legacy"
 
   if ($pluginAction -ne 'Skip') {
     $snapshotDir = Join-Path (Get-WerdenInstallerRoot) ("snapshots\" + $RunId)
     $saved = Save-WerdenProfileSnapshot -ProfileDir $profileDir -SnapshotDir $snapshotDir
     $entry = Join-Path $PayloadRoot ('plugins\' + (Get-WerdenPluginBundleName -Version ([string]$release.version)))
+    $detached = $null
     try {
+      if ($legacy) {
+        $detached = Invoke-WerdenStep -Log $log -Name 'plugin-migrate' -Action { Start-WerdenLegacyDetach -ProfileDir $profileDir -RunId $RunId }
+      }
       Invoke-WerdenStep -Log $log -Name 'plugin-add' -Action {
         Write-WerdenLog -Log $log -Message "plugin: bundle=$entry"
-        $r = Invoke-WerdenDesktopCli -CliPath $paths.Cli -Arguments (Get-WerdenPluginAddArguments -EntryTarball $entry) -DshHome $dshHomeResolved -Log $log
+        $r = Invoke-WerdenDesktopCli -CliPath $paths.Cli -Arguments (Get-WerdenPluginAddArguments -EntryTarball $entry -Replace:$legacy) -DshHome $dshHomeResolved -Log $log
         if ($r.ExitCode -ne 0) { throw (New-WerdenError -CodeName 'PluginInstallFailed' -Message "插件安装命令退出码 $($r.ExitCode)") }
       }
       Invoke-WerdenStep -Log $log -Name 'plugin-verify' -Action {
@@ -143,6 +149,7 @@ try {
     } catch {
       if ($pluginAction -eq 'Upgrade') {
         try {
+          if ($detached) { Undo-WerdenLegacyDetach -State $detached }
           Restore-WerdenProfileSnapshot -ProfileDir $profileDir -SnapshotDir $snapshotDir -Saved $saved
           Write-WerdenLog -Log $log -Message 'plugin: upgrade failed, profile package.json and lock restored from snapshot; Desktop will reinstall them on next start'
         } catch {
@@ -150,6 +157,14 @@ try {
         }
       }
       throw
+    }
+    if ($detached) {
+      try {
+        Complete-WerdenLegacyDetach -State $detached
+        Remove-WerdenOfflineStore
+      } catch {
+        Write-WerdenLog -Log $log -Message ("plugin: legacy cleanup incomplete: {0}" -f $_.Exception.Message)
+      }
     }
   }
 

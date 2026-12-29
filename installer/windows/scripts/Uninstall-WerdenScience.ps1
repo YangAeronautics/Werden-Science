@@ -37,13 +37,25 @@ try {
       }
       Invoke-WerdenStep -Log $log -Name 'plugin-remove' -Action {
         $offline = Get-WerdenOfflineStorePaths
-        $removeArgs = if (Test-WerdenLegacyStoreProfile -ProfileDir (Split-Path -Parent $profileJson) -Offline $offline) {
+        $profileDir = Split-Path -Parent $profileJson
+        $detached = $null
+        $removeArgs = if (Test-WerdenLegacyStoreProfile -ProfileDir $profileDir -Offline $offline) {
           Get-WerdenPluginRemoveArguments -StoreDir $offline.StoreDir -CacheDir $offline.CacheDir
         } else {
+          if (Test-WerdenLegacyInstallerProfile -ProfileDir $profileDir) {
+            # The private store of this earlier install is gone; rebuild the remaining plugins in the default store.
+            $detached = Start-WerdenLegacyDetach -ProfileDir $profileDir -RunId $RunId
+          }
           Get-WerdenPluginRemoveArguments
         }
-        $r = Invoke-WerdenDesktopCli -CliPath $paths.Cli -Arguments $removeArgs -DshHome $dshHomeResolved -Log $log
-        if ($r.ExitCode -ne 0) { throw (New-WerdenError -CodeName 'PluginInstallFailed' -Message "插件移除命令退出码 $($r.ExitCode)") }
+        try {
+          $r = Invoke-WerdenDesktopCli -CliPath $paths.Cli -Arguments $removeArgs -DshHome $dshHomeResolved -Log $log
+          if ($r.ExitCode -ne 0) { throw (New-WerdenError -CodeName 'PluginInstallFailed' -Message "插件移除命令退出码 $($r.ExitCode)") }
+        } catch {
+          if ($detached) { Undo-WerdenLegacyDetach -State $detached }
+          throw
+        }
+        if ($detached) { Complete-WerdenLegacyDetach -State $detached }
       }
     } else {
       Write-WerdenLog -Log $log -Message 'plugin: not present in desktop profile; nothing to remove'
