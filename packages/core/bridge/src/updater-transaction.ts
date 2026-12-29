@@ -5,7 +5,7 @@ import { createRequire } from 'node:module'
 import { dirname, join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { UpdaterChannel, UpdaterProgress } from '@werden-science/dsh-contracts'
-import { UPDATER_PACKAGE_NAME, isSafeRecoverySpec, repairInstallSpec, updaterAddSpec, updaterSpecsMatch } from './updater-model.ts'
+import { UPDATER_PACKAGE_NAME, isSafeRecoverySpec, repairInstallSpec, updaterAddSpec, updaterCliCommand, updaterSpecsMatch } from './updater-model.ts'
 
 export interface UpdaterProfileInfo {
   readonly name: string
@@ -548,11 +548,11 @@ function pnpmBaseOptions(profile: UpdaterProfileInfo, managerPnpm: string | unde
   }
 }
 
-function safeRecoveryCommand(profile: UpdaterProfileInfo, oldSpec: string | null, fromVersion: string, gitAvailable: boolean | undefined): string | null {
+function safeRecoveryCommand(profile: UpdaterProfileInfo, packageName: string, oldSpec: string | null, fromVersion: string, gitAvailable: boolean | undefined): string | null {
   if (!oldSpec) return null
   const recoverySpec = repairInstallSpec(oldSpec, fromVersion, { gitAvailable })
   if (!recoverySpec || !isSafeRecoverySpec(recoverySpec)) return null
-  return `dsh plugin --profile ${profile.name} add ${recoverySpec}`
+  return updaterCliCommand(profile.name, recoverySpec, packageName)
 }
 
 async function removeDirectoryWithRetry(target: string, attempts = 5, delayMs = 150): Promise<boolean> {
@@ -829,7 +829,7 @@ export async function runUpdaterTransaction(
           void error
         })
         finalJournal = failedJournal
-        const recoveryCommand = safeRecoveryCommand(options.profile, snapshot.oldSpec, snapshot.fromVersion, options.gitAvailable)
+        const recoveryCommand = safeRecoveryCommand(options.profile, snapshot.packageName, snapshot.oldSpec, snapshot.fromVersion, options.gitAvailable)
         progress('failed', failedJournal.error?.message ?? '更新失败。')
         result = {
           ...base,

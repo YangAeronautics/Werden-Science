@@ -31,6 +31,7 @@ import {
   parseUpdaterSource,
   repairInstallSpec,
   resolveInstallArtifact,
+  updaterCliCommand,
   type ReleaseDownloadSource,
   type ResolvedInstallArtifact,
 } from './updater-model.ts'
@@ -371,7 +372,7 @@ export class UpdaterController {
       const recoverySpec = repairInstallSpec(currentSource, journal.fromVersion, { gitAvailable: this.gitAvailable() })
       const recoveryCommand =
         recoverySpec && isSafeRecoverySpec(recoverySpec) && profile.name
-          ? `dsh plugin --profile ${profile.name} add ${recoverySpec}`
+          ? updaterCliCommand(profile.name, recoverySpec)
           : null
       this.phase = 'failed'
       this.error = {
@@ -471,7 +472,7 @@ export class UpdaterController {
     const profileName = this.metadata.profileName ?? '<profile>'
     const tag = candidate?.tag ?? 'vX.Y.Z'
     const spec = this.gitAvailable() ? `${UPDATER_SPEC_PREFIX}${tag}` : githubArchiveSpec(tag)
-    const command = `dsh plugin --profile ${profileName} add ${spec}`
+    const command = updaterCliCommand(profileName, spec)
     const message = candidate
       ? `当前为固定提交安装，无法自动发现后续版本。可将插件迁移到版本标签源 ${candidate.tag}（一次性重装，保留科研数据），之后即可使用界面更新。`
       : `当前为固定提交安装，无法自动发现后续版本。当前通道暂无可用版本化标签；待有合法发布标签后，可在 DSH Plugins 页面或使用 DSH CLI 重装一次以进入更新轨道。`
@@ -841,7 +842,7 @@ export class UpdaterController {
       if (error instanceof UpdaterRequestError) throw error
       void error
       const message = '当前 DSH 宿主未提供原地更新所需的包管理能力；请在 DSH Plugins 页面或使用 DSH CLI 手动更新。'
-      const recoveryCommand = candidate ? `dsh plugin --profile ${profile.name} add ${installSpec}` : null
+      const recoveryCommand = candidate ? updaterCliCommand(profile.name, installSpec) : null
       this.error = this.baseError('UPDATE_HOST_API_UNAVAILABLE', message, metadata.currentVersion, candidate.version, recoveryCommand)
       this.phase = 'failed'
       this.message = message

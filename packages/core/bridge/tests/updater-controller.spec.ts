@@ -858,6 +858,29 @@ describe('UpdaterController source/profile edge cases', () => {
     await controller.dispose()
   })
 
+  it('names the package in manual archive commands', async () => {
+    const legacyFx = await makeFixture({ source: LEGACY_SPEC, latest: release('v0.2.0'), gitAvailable: false })
+    const legacy = new UpdaterController(legacyFx.controllerOptions)
+    expect((await legacy.check(true)).legacy?.command).toBe(`dsh plugin --profile web add ${named(githubArchiveSpec('v0.2.0'))}`)
+    await legacy.dispose()
+
+    const fx = await makeFixture({
+      version: '0.2.0',
+      source: githubArchiveSpec('v0.2.0'),
+      latest: release('v0.3.0'),
+      manifests: { 'v0.3.0': manifestFor('0.3.0') },
+      gitAvailable: false,
+      loadOperations: async () => {
+        throw new Error('missing host APIs')
+      },
+    })
+    const controller = new UpdaterController({ ...fx.controllerOptions, operations: undefined })
+    await controller.check(true)
+    await expectRequestError(controller.install({ expectedVersion: '0.3.0' }), 409, 'UPDATE_HOST_API_UNAVAILABLE')
+    expect((await controller.getStatus()).error?.recoveryCommand).toBe(`dsh plugin --profile web add ${named(githubArchiveSpec('v0.3.0'))}`)
+    await controller.dispose()
+  })
+
   it('detects git on the inherited PATH', async () => {
     const fx = await makeFixture()
     const bin = join(fx.root, 'bin')

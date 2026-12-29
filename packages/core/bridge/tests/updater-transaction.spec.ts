@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { UPDATER_PACKAGE_NAME, UPDATER_SPEC_PREFIX } from '../src/updater-model.ts'
+import { UPDATER_PACKAGE_NAME, UPDATER_SPEC_PREFIX, githubArchiveSpec } from '../src/updater-model.ts'
 import {
   clearUpdaterJournal,
   readUpdaterJournal,
@@ -328,6 +328,23 @@ describe('updater locked in-place transaction', () => {
     expect(runs).toHaveLength(2)
     expect(await readUpdaterJournal(fx.stateDir)).toMatchObject({ phase: 'repair-failed', repairFailed: true })
     expect(existsSync(join(result.snapshotPath!, 'snapshot.json'))).toBe(true)
+  })
+
+  it('names the package in the CLI recovery command for an archive source', async () => {
+    const fx = await makeFixture()
+    const archive = githubArchiveSpec('v0.1.0')
+    await fx.setInstalled('0.1.0', 'export const version = "0.1.0"\n', archive, archive)
+    const { operations } = makeOperations(async (_record, index) => {
+      if (index === 1) await fx.setInstalled('0.2.0', 'broken-new\n', NEW_SPEC, NEW_SPEC)
+      else await fx.write(`${PKG_DIR}/lib/index.js`, 'still broken\n')
+      return { exitCode: 1 }
+    })
+    const result = await runUpdaterTransaction(
+      { profile: fx.profile, stateDir: fx.stateDir, operations, pluginManager: fx.pluginManager },
+      { ...requestBase, oldSource: archive },
+    )
+    expect(result.failureCode).toBe('UPDATE_REPAIR_FAILED')
+    expect(result.recoveryCommand).toBe(`dsh plugin --profile web add ${UPDATER_PACKAGE_NAME}@${archive}`)
   })
 
   it('does not call pnpm when the profile lock times out', async () => {

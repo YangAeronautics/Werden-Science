@@ -167,6 +167,11 @@ export function updaterAddSpec(packageName: string, spec: string): string {
   return /^https?:\/\//i.test(spec) ? `${packageName}@${spec}` : spec
 }
 
+/** Manual `dsh plugin add` command shown to the user; uses the same spec form as the automatic install. */
+export function updaterCliCommand(profileName: string, spec: string, packageName: string = UPDATER_PACKAGE_NAME): string {
+  return `dsh plugin --profile ${profileName} add ${updaterAddSpec(packageName, spec)}`
+}
+
 /** Spec passed to `dsh plugin add` for the current install source. */
 export function installSpecForSource(sourceKind: UpdaterSourceKind, candidate: { readonly version: string; readonly tag: string; readonly spec: string }): string {
   if (sourceKind === 'registry') return registryInstallSpec(candidate.version)
