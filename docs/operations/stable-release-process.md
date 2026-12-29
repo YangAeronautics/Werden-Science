@@ -23,7 +23,7 @@ Stable 以后按两段跑。
 
 OBS、官网、论坛、公告默认交给第二智能体。第一智能体只有在用户明确授权、安装包就在上传机器上、并且 DNS 能解析到真实 OBS 地址时，才自己上传。
 
-交接提示词的设计规则在技能正文。填写用 [handoff-prompt.template.md](../agents/skills/werden-stable-release/handoff-prompt.template.md)。提示词必须自洽，第二智能体看不到上一轮对话。
+交接提示词的设计规则见技能 [references/handoff.md](../agents/skills/werden-stable-release/references/handoff.md)。填写用 [assets/handoff-prompt.template.md](../agents/skills/werden-stable-release/assets/handoff-prompt.template.md)。提示词必须自洽，第二智能体看不到上一轮对话。门禁、CLI、检查和测试目录见 [references/scripts.md](../agents/skills/werden-stable-release/references/scripts.md)。
 
 ## 3. 不能削弱的验收
 
@@ -48,6 +48,8 @@ OBS、官网、论坛、公告默认交给第二智能体。第一智能体只�
 - 已发布包里的 `announcements.json` 不回写。静态下载链接和论坛链接随下一版更新。
 
 ## 5. 工具
+
+完整目录在技能 [references/scripts.md](../agents/skills/werden-stable-release/references/scripts.md)，源数据是 [scripts/catalog.mjs](../agents/skills/werden-stable-release/scripts/catalog.mjs)。开工用 `node .agents/skills/werden-stable-release/scripts/run-stable-release.mjs list` 列出，用 `run <id>` 调用仓库里的真实脚本。下面是正式发版最常用的入口。
 
 | 工具 | 作用 |
 | --- | --- |
@@ -121,8 +123,8 @@ OBS 上传由 `windows-installer-publish.yml` 完成，环境 `windows-installer
 每步结束立刻写：
 
 ```powershell
-node scripts/stable-release-receipt.mjs write --dir <receipts> --step gate --status PASS --commit <sha> --evidence <path>
-node scripts/stable-release-receipt.mjs resume --dir <receipts>
+node .agents/skills/werden-stable-release/scripts/run-stable-release.mjs run receipt -- write --dir <receipts> --step gate --status PASS --commit <sha> --evidence <path>
+node .agents/skills/werden-stable-release/scripts/run-stable-release.mjs run receipt -- resume --dir <receipts>
 ```
 
 回执不得含口令、token 或带 launch token 的登录 URL。正式发版结束时写 `handoff-prompt`。OBS、官网、论坛、公告未完成时，这些步骤保持 `NOT_RUN` 或 `EXTERNAL_REQUIRED`。

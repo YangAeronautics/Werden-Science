@@ -51,7 +51,7 @@
 
 ## 必须遵守
 
-- 开工先读 AGENTS.md、docs/operations/publishing.md、docs/operations/stable-release-process.md，以及 .agents/skills/werden-stable-release/SKILL.md。
+- 开工先读 AGENTS.md、docs/operations/publishing.md、docs/operations/stable-release-process.md，以及 .agents/skills/werden-stable-release/SKILL.md。需要门禁、CLI、检查或测试时，打开该技能的 references/scripts.md，并用 scripts/run-stable-release.mjs 运行。
 - 构建脚本所在分支：<installer-script-branch>。若 scripts/installer-build.mjs 还不在 main，检出该分支取脚本。OBS workflow 仍从 main 触发。
 - 不要用与本版 payload 不符的旧构建流程。本轮特别禁止：<forbidden-build-paths>
 - 开发账户禁止运行安装包。QA 只在干净标准账户 <qa-account> 上进行。不要打印、保存或提交 QA 口令。
