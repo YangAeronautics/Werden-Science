@@ -33,12 +33,27 @@ export interface IntakeFragment {
 }
 export type IntakeCitation = Omit<IntakeFragment, 'text'>
 export type IntakeReferences = Partial<Record<IntakeField, IntakeCitation[]>>
+/** Per-source accounting from `collect`; labels are text-free and never sent to a model. */
+export interface IntakeSourceCoverage {
+  sourceId: string
+  /** Fragments produced for this source after per-source safety caps. */
+  total: number
+  /** Fragments already read by an earlier run of the same draft. */
+  covered: number
+  /** Still-uncovered fragments selected into this run before the agent read cap. */
+  selected: number
+  reason: string | null
+  /** A few labels of uncovered fragments (no text). */
+  samples: string[]
+}
 export interface IntakePreview {
   fragments: IntakeFragment[]
   files?: IntakeFile[]
   next?: string
   /** Present when the caller asked for a turn window; `partial` means the head was not read. */
   window?: IntakeWindow
+  /** Present on `collect`; lets the run disclose exactly what remained uncovered. */
+  coverage?: IntakeSourceCoverage[]
   degraded: boolean
   reason: string | null
 }
@@ -83,13 +98,24 @@ export interface TopicSources {
     fileId?: string; cursor?: string; fragmentId?: string
     mode?: 'all' | 'head' | 'tail' | 'range'; turns?: number; fromTurn?: number; toTurn?: number
   }, signal: AbortSignal): Promise<IntakePreview>
-  collect(records: readonly SourceRecord[], excluded: readonly string[], signal: AbortSignal): Promise<IntakePreview>
+  collect(records: readonly SourceRecord[], excluded: readonly string[], signal: AbortSignal,
+    options?: { covered?: readonly string[] }): Promise<IntakePreview>
 }
 export type IntakeStage = 'editing' | 'queued' | 'reading' | 'organizing' | 'review' | 'blocked' | 'failed' | 'cancelled' | 'stale' | 'committed' | 'discarded'
+/** Per-source coverage after the model finished reading: counts only plus text-free labels. */
+export interface IntakeRunCoverageSource {
+  sourceId: string; total: number; covered: number; selected: number; uncovered: number; reason: string | null
+}
+export interface IntakeRunCoverage {
+  total: number; covered: number; uncovered: number; complete: boolean
+  sources: IntakeRunCoverageSource[]
+  samples: { sourceId: string; label: string }[]
+}
 export interface IntakeRun {
   id: string; intakeId: string; topicId: string; sessionId: string; model: IntakeModel
   stage: IntakeStage; reason: string | null; revision: number; createdAt: number
   count: number; skipped: number; degraded: boolean
+  coverage?: IntakeRunCoverage
 }
 export interface IntakeDraft {
   id: string; topicId: string | null; isNew: boolean; revision: number; stage: IntakeStage
@@ -100,10 +126,16 @@ export interface IntakeDraft {
 export interface IntakeResult { topicId: string; rootId: string | null; sessionId: string | null; sessionReady: boolean; reason: string | null }
 export interface IntakeRoot {
   id: string; topicId: string; revision: number; version: number; values: IntakeValues; refs: IntakeReferences
-  history: { revision: number; version: number; values: IntakeValues; refs: IntakeReferences; at: number }[]
+  history: { revision: number; version: number; values: IntakeValues; refs: IntakeReferences; at: number; coverage?: IntakeRunCoverage }[]
 }
 export interface IntakeSubmission { values: IntakeValues; refs: Partial<Record<IntakeField, string[]>> }
-export interface IntakeRunInput { run: IntakeRun; sources: SourceRecord[]; excluded: string[]; title: string }
+export interface IntakeRunInput {
+  run: IntakeRun; sources: SourceRecord[]; excluded: string[]; title: string
+  /** Fragment ids already read by earlier runs of this draft (continuation only). */
+  covered?: string[]
+  /** Prior card values when this run continues an incomplete digest. */
+  previous?: IntakeValues
+}
 export interface IntakeWorker {
   start(runId: string): void
   cancel(runId: string): void

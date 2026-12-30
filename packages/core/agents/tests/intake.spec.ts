@@ -8,7 +8,7 @@ import * as workspace from '@werden-science/dsh-workspace'
 import { afterEach, expect, it, vi } from 'vitest'
 import * as agents from '../src/index.ts'
 import { rolePermitsTool } from '../src/role-tools.ts'
-import { prepareFragments } from '../src/intake-tools.ts'
+import { finalizeCoverage, intakeTools, prepareFragments } from '../src/intake-tools.ts'
 
 const model = { provider: 'fixture', model: 'model-a' }
 const source: SourceRecord = { ref: { id: 'session', source: 'test', kind: 'session', title: '讨论', revision: '1', readable: true }, locator: 'private-location' }
@@ -119,7 +119,7 @@ it('uses a single authorized native session, no ordinary registration, identifie
   expect(agent.model.select).toHaveBeenCalledExactlyOnceWith(model)
   expect(h.deliver.mock.calls[0]![0]).toMatchObject({ id: `werden:${run.id}`, source: { kind: 'werden', form: 'task' } })
   expect(JSON.stringify(h.deliver.mock.calls)).not.toMatch(/private|night running|夜跑|runners/)
-  expect(h.collect).toHaveBeenCalledExactlyOnceWith([source, folder], ['omitted'], expect.any(AbortSignal))
+  expect(h.collect).toHaveBeenCalledExactlyOnceWith([source, folder], ['omitted'], expect.any(AbortSignal), { covered: [] })
   expect(h.restrict).toHaveBeenCalledWith({ allow: [] })
   expect([...h.tools.keys()]).toEqual(['werden_intake_search', 'werden_intake_read', 'werden_intake_submit_draft'])
   expect(h.guard('werden_intake_search')).toContain('INTAKE_SCOPE')
@@ -312,4 +312,50 @@ it('enforces source ownership, excludes credentials and caps both per-fragment a
   expect(result.fragments.get('0')!.text.length).toBe(2400)
   expect([...result.fragments.values()].reduce((count, fragment) => count + fragment.text.length, 0)).toBe(32_000)
   expect(result.reason).toBe('SOURCE_TRUNCATED')
+  expect(result.coverage).toMatchObject({ total: 30, covered: 0, uncovered: 16, complete: false })
+})
+
+it('tracks per-source coverage and lets a continuation keep an unchanged field without re-citing it', async () => {
+  const h = await fixture()
+  const input = h.store.input(h.run.id)!
+  const previous = { title: '夜跑', coreQuestion: 'night running?', goal: '', subject: '' }
+  const page = {
+    fragments: samples,
+    coverage: [
+      { sourceId: 'session', total: 40, covered: 30, selected: 1, reason: 'SOURCE_TRUNCATED', samples: ['第 8 回合'] },
+      { sourceId: 'folder', total: 4, covered: 0, selected: 1, reason: null, samples: [] },
+    ],
+    degraded: true, reason: 'SOURCE_TRUNCATED',
+  }
+  const prepared = prepareFragments({ ...input, previous, covered: [] }, page)
+  expect(prepared.coverage).toMatchObject({
+    total: 44, covered: 30, uncovered: 12, complete: false,
+    sources: [
+      { sourceId: 'session', total: 40, covered: 30, selected: 1, uncovered: 9, reason: 'SOURCE_TRUNCATED' },
+      { sourceId: 'folder', total: 4, covered: 0, selected: 1, uncovered: 3, reason: null },
+    ],
+  })
+  expect(prepared.coverage.samples).toContainEqual({ sourceId: 'session', label: '第 8 回合' })
+  const submitted: unknown[] = []
+  const exec = { agent: {}, signal, concludeTurn: () => {} } as unknown as ToolRunContext
+  const tools = intakeTools(prepared, {
+    authorize: () => ({ input, service: { preview: async () => page } as never, signal }),
+    submit: submission => { submitted.push(submission) },
+    fail: () => {},
+  })
+  const tool = (name: string) => tools.find(row => row.name === `werden_intake_${name}`)!
+  await tool('search').execute({}, exec)
+  await tool('read').execute({ ids: ['a', 'b'] }, exec)
+  await expect(tool('submit_draft').execute({
+    values: { title: '', coreQuestion: previous.coreQuestion, goal: '', subject: 'runners' },
+    refs: { subject: ['b'] },
+  }, exec)).resolves.toEqual({ accepted: true })
+  expect(submitted).toHaveLength(1)
+  expect(finalizeCoverage(prepared, [samples[0]!, samples[1]!])).toMatchObject({
+    total: 44, covered: 32, uncovered: 12, complete: false,
+    sources: [
+      { sourceId: 'session', total: 40, covered: 31, selected: 1, uncovered: 9, reason: 'SOURCE_TRUNCATED' },
+      { sourceId: 'folder', total: 4, covered: 1, selected: 1, uncovered: 3, reason: null },
+    ],
+  })
 })

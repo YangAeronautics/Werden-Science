@@ -11,8 +11,8 @@ import { archiveRow, CatalogPicker } from './library.tsx'
 import { Preview, type PreviewProps } from './preview.tsx'
 import { QuestionFields } from './question.tsx'
 import {
-  draftPath, explanation, isRunning, message, Notice, Panel, selectionTickets, stageText, topicPath, useAction, useRead,
-  type Editor, type RootInfo, type Sources, type TopicIntakeProps,
+  CoverageNotice, draftPath, explanation, isRunning, message, Notice, Panel, selectionTickets, stageText, topicPath,
+  useAction, useRead, type Editor, type RootInfo, type Sources, type TopicIntakeProps,
 } from './shared.tsx'
 
 interface DialogProps {
@@ -231,13 +231,16 @@ function DraftForm({ editor, props, close, initial, listing, info }: DialogProps
       else back()
     })
   }
-  function organize() {
+  function organize(continuation = false) {
     if (!canOrganize || !caps?.model || !ready) return
+    if (continuation && (draft?.stage !== 'review' || !run?.coverage || run.coverage.uncovered <= 0)) return
     const model = caps.model
     void action.run(async signal => {
-      const current = await patch(signal, 'rerun')
-      const requestId = keyFor('organize', { model, revision: current.revision })
-      const start = request<IntakeDraft>(`${draftPath(current.id)}/organize`, { requestId, expectedRevision: current.revision, model }, signal)
+      // Continuation reuses the reviewed draft as-is; a fresh run re-saves the current scope.
+      const current = continuation ? await ensure(signal) : await patch(signal, 'rerun')
+      const requestId = keyFor('organize', { model, revision: current.revision, continuation })
+      const payload = { requestId, expectedRevision: current.revision, model, ...(continuation ? { continuation: true } : {}) }
+      const start = request<IntakeDraft>(`${draftPath(current.id)}/organize`, payload, signal)
       // A dropped reply can follow a durable start. Re-read the owner-scoped record;
       // never re-submit a model operation implicitly.
       const result = await start.catch(async error => {
@@ -334,12 +337,17 @@ function DraftForm({ editor, props, close, initial, listing, info }: DialogProps
     <span className="wi-grow">放弃本次选材、建议和引用，保留手填内容。已关联的原件不变。</span>
     <Button variant="outline" size="sm" disabled={busy} onClick={() => action.run(async signal => { await patch(signal, 'manual') })}>改为手填</Button>
   </div>
-  const truncatedRun = !!run && (run.reason === 'SOURCE_TRUNCATED' || run.count >= 96)
+  const coverage = run?.coverage
+  const truncatedRun = !!run && (run.reason === 'SOURCE_TRUNCATED' || run.count >= 96
+    || (!!coverage && (!coverage.complete || coverage.uncovered > 0)))
   const runInfo = !manual && run && <div className={`wi-stack wi-box wi-run-info${draft.stage === 'review' && truncatedRun ? ' wi-coverage-warn' : ''}`} role="status" data-slot="intake-run-info">
     <strong>{stageText[draft.stage]} · {run.model.provider} / {run.model.model}</strong>
     <p>已读 {run.count} 个片段 · 跳过 {run.skipped} 项</p>
     {run.reason && <p>{explanation(run.reason, '请核对来源和模型后重试。')}</p>}
-    {draft.stage === 'review' && truncatedRun && <p className="wi-coverage-note" data-slot="intake-coverage-note">
+    {draft.stage === 'review' && coverage && <CoverageNotice coverage={coverage} sources={draft.sources} detail />}
+    {draft.stage === 'review' && coverage && coverage.uncovered > 0 &&
+      <small className="wi-coverage-hint" data-slot="intake-continue-hint">继续整理会再次调用模型，仅处理尚未覆盖的片段。</small>}
+    {draft.stage === 'review' && !coverage && truncatedRun && <p className="wi-coverage-note" data-slot="intake-coverage-note">
       <strong>覆盖提示：</strong>问题卡仅基于已覆盖的 {run.count} 个片段生成{run.skipped > 0 ? `（跳过 ${run.skipped} 项）` : ''}，仍有内容未覆盖；建议点「返回选材」减少来源或分批整理后再核对。
     </p>}
   </div>
@@ -426,6 +434,10 @@ function DraftForm({ editor, props, close, initial, listing, info }: DialogProps
     </>
     footer = <><Button size="sm" variant="ghost" disabled={busy} onClick={() => setCard(false)}>返回选材</Button>
       <Button size="sm" variant="outline" disabled={busy} onClick={keep}>保留草稿</Button>
+      {draft.stage === 'review' && coverage && coverage.uncovered > 0 && !stale && !revoked && canOrganize && caps?.model &&
+        <Button size="sm" variant="outline" disabled={busy || !ready} onClick={() => organize(true)}>
+          继续整理剩余部分（{coverage.uncovered} 个片段）
+        </Button>}
       <Button disabled={!ready || needsRoot || stale || revoked} onClick={() => commit(true)}>{isNew ? '确认并开始' : '确认更新'}</Button></>
   } else {
     if (foldersOnly) description = `管理「${values.title}」的只读目录。移除关联不会删除文件。`
@@ -483,7 +495,7 @@ function DraftForm({ editor, props, close, initial, listing, info }: DialogProps
         <Button variant={hasSources && canOrganize ? 'outline' : 'default'} disabled={!ready} onClick={() => commit(false)}>
           {isNew ? hasSources ? '仅创建并关联' : '创建课题' : '仅保存关联'}
         </Button>
-        {hasSources && canOrganize && <Button disabled={!ready} onClick={organize}>{run ? '重新整理' : '整理'}</Button>}
+        {hasSources && canOrganize && <Button disabled={!ready} onClick={() => organize()}>{run ? '重新整理' : '整理'}</Button>}
       </>}
     </>
   }

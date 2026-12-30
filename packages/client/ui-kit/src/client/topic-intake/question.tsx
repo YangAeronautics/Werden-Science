@@ -2,7 +2,7 @@ import type { IntakeCitation, IntakeDraft, IntakeField, IntakeValues, SourceRef 
 import { Button } from '../registry/ui/button.tsx'
 import { Input } from '../registry/ui/input.tsx'
 import { Textarea } from '../registry/ui/textarea.tsx'
-import type { RootInfo } from './shared.tsx'
+import { CoverageNotice, type RootInfo } from './shared.tsx'
 
 const labels: Record<IntakeField, string> = { title: '课题名称', coreQuestion: '核心问题', goal: '研究目标', subject: '研究对象' }
 const fields = Object.keys(labels) as IntakeField[]
@@ -38,6 +38,7 @@ export function QuestionFields({ draft, values, change, info, sources, stale, ma
     </details>}
     {root && <details><summary>已确认 · 科学版本 {root.version} · 卡片修订 {root.revision}</summary>
       {root.history.map(entry => <section key={entry.revision} className="wi-box"><strong>修订 {entry.revision} · {new Date(entry.at).toLocaleString('zh-CN')}</strong>
+        {entry.coverage && <CoverageNotice coverage={entry.coverage} sources={sources} detail />}
         {fields.map(key => <div key={key}><p>{labels[key]}：{entry.values[key] || '未填写'}</p>{!manual && !stale && entry.refs[key]?.map(sourceLabel)}</div>)}
       </section>)}
     </details>}
@@ -56,6 +57,7 @@ export function QuestionFields({ draft, values, change, info, sources, stale, ma
           <Button size="xs" variant="ghost" onClick={() => change({ ...values, [key]: original[key] })}>恢复原值</Button></div>}
         {suggestion && suggestion !== values[key] && <div className="wi-line wi-box"><span className="wi-grow">建议：{suggestion}</span>
           <Button size="sm" variant="outline" aria-label={`采纳${labels[key]}建议`} onClick={() => change({ ...values, [key]: suggestion })}>采纳</Button></div>}
+        {refs.length > 0 && <small className="wi-field-citations" data-slot="intake-field-citations">依据 {refs.length} 个已读片段</small>}
         {refs.map(sourceLabel)}
       </section>
     })}
