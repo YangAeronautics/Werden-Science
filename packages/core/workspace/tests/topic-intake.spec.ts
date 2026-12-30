@@ -295,3 +295,25 @@ it('continues an incomplete digest with accumulated coverage and preserved citat
   expect(store.input(restarted.id)?.previous).toBeUndefined()
   expect(store.draft(initial.id).suggestions).toBeUndefined()
 })
+
+it('keeps the reviewed coverage when a continuation fails before submitting',async()=>{
+  const {store}=await setup()
+  store.setConsent(true)
+  const initial=store.create({title:values.title})
+  const chosen=store.patch(initial.id,{expectedRevision:initial.revision,values:initial.values,records:[history],excluded:[]})
+  const first=store.organize(initial.id,{expectedRevision:chosen.revision,requestId:'review-base',model}).run!
+  store.activate(first.sessionId)
+  const reviewed={total:2,covered:1,uncovered:1,complete:false,
+    sources:[{sourceId:'s',total:2,covered:1,selected:1,uncovered:1,reason:'SOURCE_TRUNCATED'}],
+    samples:[{sourceId:'s',label:'第 4 回合'}]}
+  store.progress(first.id,'organizing',1,0,'SOURCE_TRUNCATED',reviewed)
+  store.submit(first.id,{values,refs:{coreQuestion:['fragment'],goal:['fragment']}},[fragment],reviewed)
+  const review=store.draft(initial.id)
+  const next=store.organize(initial.id,{expectedRevision:review.revision,requestId:'review-fail',model,continuation:true}).run!
+  store.fail(next.id,'MODEL_UNAVAILABLE')
+  const failed=store.draft(initial.id)
+  expect(failed.stage).toBe('blocked')
+  expect(failed.suggestions).toEqual(values)
+  const saved=store.commit(initial.id,{expectedRevision:failed.revision,requestId:'review-commit',values,confirmQuestion:true,startChat:false})
+  expect(store.root(saved.topicId)?.history[0]?.coverage).toEqual(reviewed)
+})

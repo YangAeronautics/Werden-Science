@@ -43,6 +43,9 @@ function sourceRows(sources: readonly PreparedSource[], uncovered: (source: Prep
     selected: source.selected, uncovered: Math.max(0, uncovered(source)), reason: source.reason,
   }))
 }
+function incomplete(row: IntakeRunCoverage['sources'][number]) {
+  return row.uncovered > 0 || (row.reason !== null && row.reason !== 'NO_TEXT')
+}
 const str = { type: 'string' } as const
 const req = { ...str, required: true } as const
 const ids = { type: 'array', items: str } as const
@@ -110,7 +113,7 @@ export function prepareFragments(input: IntakeRunInput, result: IntakePreview): 
   const uncovered = rows.reduce((sum, row) => sum + row.uncovered, 0)
   const coverage: IntakeRunCoverage = {
     total, covered: alreadyCovered, uncovered,
-    complete: uncovered === 0 && rows.every(row => row.reason !== 'SOURCE_TRUNCATED'),
+    complete: rows.every(row => !incomplete(row)),
     sources: rows, samples: samplesOf(stats),
   }
   return { fragments, skipped, reason, previous: input.previous, coverage, stats }
@@ -140,7 +143,7 @@ export function finalizeCoverage(prepared: PreparedIntake, read: readonly Intake
   const uncovered = rows.reduce((sum, row) => sum + row.uncovered, 0)
   return {
     total, covered, uncovered,
-    complete: uncovered === 0 && rows.every(row => row.reason !== 'SOURCE_TRUNCATED'),
+    complete: rows.every(row => !incomplete(row)),
     sources: rows, samples: samplesOf(sources, unread),
   }
 }

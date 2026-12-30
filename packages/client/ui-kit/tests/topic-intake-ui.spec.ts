@@ -612,12 +612,36 @@ describe('课题整理', () => {
     expect(list).toContain('未覆盖 24 / 120 个片段')
     expect(list).toContain('第 13 回合')
     expect(host.textContent).toContain('继续整理会再次调用模型')
+    await type('核心问题', '人工修订的核心问题')
     const button = [...host.querySelectorAll('button')].find(node => node.textContent?.includes('继续整理剩余部分'))!
     expect(button, host.textContent ?? '').toBeDefined()
     expect(button.textContent).toContain('24 个片段')
     await act(async () => button.click())
+    expect(calls.find(entry => entry.method === 'PATCH')?.body).toMatchObject({
+      values: { coreQuestion: '人工修订的核心问题' },
+    })
     const call = calls.find(entry => entry.route.endsWith('/organize'))
     expect(call?.body).toMatchObject({ continuation: true, expectedRevision: partial.revision })
+  })
+  it('shows a source read failure as incomplete even when it produced no fragments', async () => {
+    const coverage = {
+      total: 1, covered: 1, uncovered: 0, complete: false,
+      sources: [{ sourceId: source.id, total: 1, covered: 1, selected: 1, uncovered: 0, reason: 'SOURCE_UNREADABLE' }],
+      samples: [],
+    }
+    const failed = { ...review, run: { ...review.run, stage: 'review', reason: 'SOURCE_UNREADABLE', coverage } }
+    bridge(route => {
+      if (route === 'intake/overview') return { topics: [], drafts: [failed] }
+      if (route === 'intake/drafts/d1') return failed
+    })
+    await render('topics'); await click('继续整理')
+    const note = host.querySelector('[data-slot="intake-coverage-note"]')?.textContent ?? ''
+    expect(note).toContain('部分来源未能完整读取')
+    expect(note).not.toContain('已覆盖本次全部')
+    const list = host.querySelector('[data-slot="intake-uncovered-list"]')?.textContent ?? ''
+    expect(list).toContain(source.title)
+    expect(list).toContain('来源不可读')
+    expect(host.textContent).not.toContain('继续整理剩余部分')
   })
   it('shows complete coverage without offering another model run', async () => {
     const coverage = {

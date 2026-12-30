@@ -158,7 +158,7 @@ function create(ctx: Context, ws: WerdenWorkspaceService) {
       for (const row of unique.values()) {
         if (++attempted > 32) {
           issue ||= 'SOURCE_TRUNCATED'
-          groups.push({ sourceId: row.ref.id, total: 0, covered: 0, available: 0, reason: 'SOURCE_TRUNCATED', window: [], tailSamples: [] })
+          groups.push({ sourceId: row.ref.id, total: 0, covered: 0, available: 0, reason: 'SOURCE_LIMIT_REACHED', window: [], tailSamples: [] })
           continue
         }
         allow(row, active)

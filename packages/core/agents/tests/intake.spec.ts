@@ -359,3 +359,19 @@ it('tracks per-source coverage and lets a continuation keep an unchanged field w
     ],
   })
 })
+
+it('keeps coverage incomplete when a source could not be read', async () => {
+  const h = await fixture()
+  const input = h.store.input(h.run.id)!
+  const page = {
+    fragments: [samples[1]!],
+    coverage: [
+      { sourceId: 'session', total: 0, covered: 0, selected: 0, reason: 'SOURCE_UNREADABLE', samples: [] },
+      { sourceId: 'folder', total: 1, covered: 0, selected: 1, reason: null, samples: [] },
+    ],
+    degraded: true, reason: 'SOURCE_UNREADABLE',
+  }
+  const prepared = prepareFragments(input, page)
+  expect(prepared.coverage).toMatchObject({ total: 1, covered: 0, uncovered: 0, complete: false })
+  expect(finalizeCoverage(prepared, [samples[1]!])).toMatchObject({ total: 1, covered: 1, uncovered: 0, complete: false })
+})

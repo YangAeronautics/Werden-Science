@@ -21,6 +21,8 @@ interface DraftState {
   covered?: string[]
   /** Prior card values used as the baseline while a continuation run is active. */
   continuation?: IntakeValues
+  /** Coverage of the reviewed suggestions while a continuation run is attempted. */
+  reviewCoverage?: IntakeRunCoverage
 }
 export interface IntakePatch {
   expectedRevision: number
@@ -284,12 +286,14 @@ export class TopicIntakeStore {
         d.refs={}
         state.covered=[]
         delete state.continuation
+        delete state.reviewCoverage
       } else if (scopeChanged) {
         if (d.suggestions) d.stage='stale'
         delete d.suggestions
         d.refs = {}
         state.covered=[]
         delete state.continuation
+        delete state.reviewCoverage
       }
       state.records=records
       d.sources=records.map(row=>row.ref)
@@ -346,9 +350,11 @@ export class TopicIntakeStore {
           fail('INTAKE_STALE','没有可继续整理的剩余内容')
         }
         state.continuation = { ...d.suggestions }
+        state.reviewCoverage = coverage
       } else {
         state.covered = []
         delete state.continuation
+        delete state.reviewCoverage
       }
       if (!model.provider || !model.model) fail('MODEL_UNAVAILABLE','未选择模型')
       if (!d.values.title || !d.sources.some(s=>s.readable)) fail('DRAFT_INVALID','请填写课题名并选择可读来源')
@@ -509,6 +515,7 @@ export class TopicIntakeStore {
       }
       state.covered = [...new Set([...(state.covered ?? []), ...fragments.map(fragment => fragment.id)])]
       delete state.continuation
+      delete state.reviewCoverage
       if (coverage) input.run.coverage = coverage
       state.draft.refs=refs
       state.draft.suggestions=suggestions
@@ -607,7 +614,8 @@ export class TopicIntakeStore {
       if (d.suggestions?.[key]===values[key] && d.refs[key]) refs[key]=d.refs[key]
       else if (previous?.values[key]===values[key] && previous.refs[key]) refs[key]=previous.refs[key]
     }
-    const coverage = d.suggestions && d.run?.coverage ? d.run.coverage : undefined
+    const coverage = d.suggestions
+      ? (d.run?.stage === 'review' ? d.run.coverage : state.reviewCoverage) : undefined
     const entry = {revision:question.revision ?? 1,version:question.currentVersion,values,refs,at:Date.now(),
       ...(coverage ? {coverage} : {})}
     this.db.prepare('INSERT INTO root_card_revisions VALUES(?,?,?)').run(topic.id,entry.revision,JSON.stringify(entry))

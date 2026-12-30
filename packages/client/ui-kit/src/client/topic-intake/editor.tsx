@@ -236,8 +236,9 @@ function DraftForm({ editor, props, close, initial, listing, info }: DialogProps
     if (continuation && (draft?.stage !== 'review' || !run?.coverage || run.coverage.uncovered <= 0)) return
     const model = caps.model
     void action.run(async signal => {
-      // Continuation reuses the reviewed draft as-is; a fresh run re-saves the current scope.
-      const current = continuation ? await ensure(signal) : await patch(signal, 'rerun')
+      // Persist current review edits before continuing so a finished run's prefill keeps them;
+      // a fresh run re-saves the current scope as before.
+      const current = continuation ? await patch(signal, 'keep') : await patch(signal, 'rerun')
       const requestId = keyFor('organize', { model, revision: current.revision, continuation })
       const payload = { requestId, expectedRevision: current.revision, model, ...(continuation ? { continuation: true } : {}) }
       const start = request<IntakeDraft>(`${draftPath(current.id)}/organize`, payload, signal)

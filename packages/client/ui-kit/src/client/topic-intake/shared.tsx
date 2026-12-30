@@ -93,6 +93,7 @@ const reasons: Record<string, string> = {
   EXPERIMENTAL_FORMAT: '提示：该客户端会话采用实验性格式解析，个别排版可能不完整（仅供只读查看）。',
   SESSION_OPEN_FAILED: '无法打开小准会话，请检查宿主状态后重试。', MIGRATION_REQUIRED: '此会话需要先由宿主迁移。',
   SOURCE_TRUNCATED: '已达到读取上限，部分内容未覆盖。', SOURCE_OFFLINE: '来源离线，请重新连接。',
+  SOURCE_LIMIT_REACHED: '本次最多处理前 32 个来源，该来源未被读取。',
   SOURCE_UNAVAILABLE: '来源暂不可用。', SOURCE_UNREADABLE: '来源不可读。', SOURCE_TIMEOUT: '读取超时，请缩小范围。',
   NO_TEXT: '没有可读取的文本。', PLUGIN_ABSENT: '来源插件未启用。', MODEL_UNAVAILABLE: '模型不可用，请检查默认模型。',
   AGENT_UNAVAILABLE: '整理智能体未就绪。', PICKER_UNAVAILABLE: '宿主不支持选择目录。',
@@ -182,12 +183,14 @@ export function CoverageNotice({ coverage, sources, detail = false }: {
 }) {
   const byId = new Map(sources.map(source => [source.id, source]))
   const incomplete = !coverage.complete || coverage.uncovered > 0
-  const listed = coverage.sources.filter(source => source.uncovered > 0 || source.reason === 'SOURCE_TRUNCATED')
+  const listed = coverage.sources.filter(source => source.uncovered > 0 || (source.reason !== null && source.reason !== 'NO_TEXT'))
   return <div className="wi-coverage" data-slot="intake-coverage-detail">
     <p className="wi-coverage-note" data-slot="intake-coverage-note">
       <strong>{incomplete ? '覆盖提示：' : '覆盖情况：'}</strong>
       {incomplete
-        ? <>本次基于已覆盖的 {coverage.covered} / {coverage.total} 个片段生成，仍有 {coverage.uncovered} 个片段未覆盖。</>
+        ? (coverage.uncovered > 0
+          ? <>本次基于已覆盖的 {coverage.covered} / {coverage.total} 个片段生成，仍有 {coverage.uncovered} 个片段未覆盖。</>
+          : <>已覆盖本次列出的 {coverage.covered} / {coverage.total} 个片段，但部分来源未能完整读取。</>)
         : <>已覆盖本次全部 {coverage.total} 个片段。</>}
     </p>
     {detail && listed.length > 0 && <ul className="wi-uncovered-list" data-slot="intake-uncovered-list">
@@ -195,11 +198,15 @@ export function CoverageNotice({ coverage, sources, detail = false }: {
         const ref = byId.get(source.sourceId)
         const name = ref ? `${ref.kind === 'folder' ? '目录' : '会话'}「${ref.title}」` : '已移除的来源'
         const samples = coverage.samples.filter(sample => sample.sourceId === source.sourceId).map(sample => sample.label)
+        const reason = source.reason && source.reason !== 'NO_TEXT' ? source.reason : null
+        const why = reason && reason !== 'SOURCE_TRUNCATED'
+          ? explanation(reason, '该来源未能完整读取，可能有内容未覆盖。') : null
         return <li key={source.sourceId}>
           {source.uncovered > 0
             ? <><span>{name}：未覆盖 {source.uncovered} / {source.total} 个片段</span>
+                {why && <small>{why}</small>}
                 {samples.length > 0 && <small>例如：{samples.join('、')}</small>}</>
-            : <span>{name}：超出单源读取上限，仍可能有内容未覆盖</span>}
+            : <span>{name}：{why ?? (reason === 'SOURCE_TRUNCATED' ? '超出单源读取上限，仍可能有内容未覆盖' : '仍有内容未覆盖')}</span>}
         </li>
       })}
     </ul>}
