@@ -158,8 +158,9 @@ function routeObjectRelationEdges(
     let d: string
     let labelX: number
     let labelY: number
-    if (a.questionId === b.questionId && Math.abs(ay - by) < 8) {
-      // Same horizontal chain: arch gently below both nodes so it never collides with the chain stem.
+    if (Math.abs(ay - by) < 8) {
+      // Same horizontal row (even across questions in graph mode): arch gently below both nodes
+      // so the relation never collapses into a straight line through the icons.
       const ax = a.x + a.w / 2
       const bx = b.x + b.w / 2
       const dip = Math.max(a.y + a.h, b.y + b.h) + 16 + lane * 10

@@ -114,6 +114,26 @@ describe('QuestionEvolutionCanvas layout & OKLCH purity', () => {
     expect(byRelation.map(o => o.object.id)).toEqual(['obj-patent', 'obj-fig-pareto'])
   })
 
+  it('arches same-row cross-question object relations below the tiles in graph mode', () => {
+    const snap = buildDemoQuestionCanvasSnapshot()
+    // Q_pre and Q1 sit at the same graph level; their mounted objects share the same row Y.
+    const layout = computeQuestionCanvasLayout(snap, 'graph', [
+      { fromObjectId: 'obj-data-mesh', toObjectId: 'obj-exp-v1', relation: 'derives' },
+    ])
+    const from = layout.objects.find(o => o.questionId === 'q-pre-mesh' && o.object.id === 'obj-data-mesh')
+    const to = layout.objects.find(o => o.questionId === 'q1-main' && o.object.id === 'obj-exp-v1')
+    expect(from).toBeDefined()
+    expect(to).toBeDefined()
+    expect(from!.questionId).not.toBe(to!.questionId)
+    expect(from!.y).toBe(to!.y)
+    const edge = layout.objectRelationEdges.find(e => e.fromObjectId === 'obj-data-mesh' && e.toObjectId === 'obj-exp-v1')
+    expect(edge).toBeDefined()
+    // Arc, not an elbow that collapses to a horizontal line when ay === by.
+    expect(edge!.d).toMatch(/^M[\d.-]+ [\d.-]+ Q[\d.-]+ [\d.-]+ [\d.-]+ [\d.-]+$/)
+    expect(edge!.d).not.toMatch(/L/)
+    expect(edge!.labelY).toBeGreaterThan(from!.y + from!.h)
+  })
+
   it('keeps zero raw #hex or rgb()/rgba() values across all new Question Canvas UI sources', () => {
     const clientDir = join(import.meta.dirname, '..', 'src', 'client')
     const files = [
