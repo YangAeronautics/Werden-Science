@@ -2,7 +2,7 @@ import { createRequire } from 'node:module'
 import { dirname, extname, join } from 'node:path'
 import type { IntakeFragment, IntakePreview } from '@werden-science/dsh-contracts'
 import { check, hash, fault, sanitize } from './common.ts'
-import { appendParts, interleave, page, previewParts, type FragmentSet, type Selection } from './fragments.ts'
+import { appendParts, interleaveOrder, page, previewParts, type FragmentSet, type Selection } from './fragments.ts'
 import { readBytes, type Inventory } from './inventory.ts'
 
 type Entry = Inventory['files'][number]
@@ -111,7 +111,9 @@ export async function collectFolder(inventory: Inventory, excluded: Set<string>,
     if (result.fragments.length) groups.push(result.fragments.slice(0, 64))
     issue ||= result.reason ?? (result.fragments.length > 64 ? 'SOURCE_TRUNCATED' : undefined)
   }
-  const out = interleave(groups, 96, 32_000)
-  issue ||= out.reason ?? (!out.fragments.length ? 'NO_TEXT' : undefined)
-  return { fragments: out.fragments, ...(issue ? { reason: issue } : {}) }
+  // Keep the folder's whole capped universe in a fair file order; the run applies its own
+  // 96-fragment / 32,000-character window so continuation can cover the rest later.
+  const fragments = interleaveOrder(groups)
+  issue ||= !fragments.length ? 'NO_TEXT' : undefined
+  return { fragments, ...(issue ? { reason: issue } : {}) }
 }

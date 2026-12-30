@@ -256,3 +256,42 @@ it('does not relabel a later attempt as an earlier request, and withdraws the ex
   expect(store.contains(folder)).toBe(false)
   expect(store.pending()).toEqual([])
 })
+
+it('continues an incomplete digest with accumulated coverage and preserved citations',async()=>{
+  const {store}=await setup()
+  store.setConsent(true)
+  const initial=store.create({title:values.title})
+  const chosen=store.patch(initial.id,{expectedRevision:initial.revision,values:initial.values,records:[history],excluded:[]})
+  const first=store.organize(initial.id,{expectedRevision:chosen.revision,requestId:'digest-one',model}).run!
+  store.activate(first.sessionId)
+  const preliminary={total:2,covered:0,uncovered:1,complete:false,
+    sources:[{sourceId:'s',total:2,covered:0,selected:1,uncovered:1,reason:'SOURCE_TRUNCATED'}],
+    samples:[{sourceId:'s',label:'第 4 回合'}]}
+  store.progress(first.id,'organizing',1,0,'SOURCE_TRUNCATED',preliminary)
+  const reviewed={total:2,covered:1,uncovered:1,complete:false,
+    sources:[{sourceId:'s',total:2,covered:1,selected:1,uncovered:1,reason:'SOURCE_TRUNCATED'}],
+    samples:[{sourceId:'s',label:'第 4 回合'}]}
+  store.submit(first.id,{values,refs:{coreQuestion:['fragment'],goal:['fragment']}},[fragment],reviewed)
+  const review=store.draft(initial.id)
+  expect(review.run).toMatchObject({stage:'review',coverage:reviewed})
+  const next=store.organize(initial.id,{expectedRevision:review.revision,requestId:'digest-two',model,continuation:true}).run!
+  expect(store.input(next.id)).toMatchObject({covered:['fragment'],previous:{...values,title:values.title}})
+  expect(store.draft(initial.id).suggestions).toEqual(values)
+  store.activate(next.sessionId)
+  const more={...fragment,id:'fragment-2',label:'第 5 回合',text:'SECOND'}
+  store.progress(next.id,'organizing',1,0,undefined,{...reviewed,covered:1,uncovered:1,complete:false})
+  const completed={total:2,covered:2,uncovered:0,complete:true,
+    sources:[{sourceId:'s',total:2,covered:2,selected:1,uncovered:0,reason:null}],samples:[]}
+  store.submit(next.id,{values:{...values,subject:'新增对象'},refs:{subject:['fragment-2']}},[more],completed)
+  const final=store.draft(initial.id)
+  expect(final.run).toMatchObject({stage:'review',coverage:completed})
+  expect(final.refs.coreQuestion?.[0]).toMatchObject({id:'fragment'})
+  expect(final.refs.goal?.[0]).toMatchObject({id:'fragment'})
+  expect(final.refs.subject).toMatchObject([{id:'fragment-2'}])
+  expect(()=>store.organize(initial.id,{expectedRevision:final.revision,requestId:'digest-three',model,continuation:true}))
+    .toThrowError(expect.objectContaining({code:'INTAKE_STALE'}))
+  const restarted=store.organize(initial.id,{expectedRevision:final.revision,requestId:'digest-three',model}).run!
+  expect(store.input(restarted.id)?.covered).toEqual([])
+  expect(store.input(restarted.id)?.previous).toBeUndefined()
+  expect(store.draft(initial.id).suggestions).toBeUndefined()
+})

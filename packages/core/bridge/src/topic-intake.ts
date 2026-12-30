@@ -149,8 +149,9 @@ export function intakeRoutes(ctx: Context, ws: WerdenWorkspaceService, agents: O
       case 'intake/drafts/:id/folders/pick': return sources.pick(id, await read(['token', 'confirm']), signal)
       case 'intake/drafts/:id/preview': return sources.preview({ kind: 'draft', id }, await preview(), signal)
       case 'intake/drafts/:id/organize': {
-        const data = await read(['expectedRevision', 'requestId', 'model'])
-        const input = { requestId: key(data.requestId), expectedRevision: revision(data.expectedRevision), model: model(data.model) }
+        const data = await read(['expectedRevision', 'requestId', 'model', 'continuation'])
+        const input = { requestId: key(data.requestId), expectedRevision: revision(data.expectedRevision), model: model(data.model),
+          ...(data.continuation !== undefined ? { continuation: flag(data.continuation) } : {}) }
         if (!sources.current) fail('PLUGIN_ABSENT')
         if (!agents.intake) fail('AGENT_UNAVAILABLE')
         const selected = await defaultModel(ctx, host, signal)

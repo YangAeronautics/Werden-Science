@@ -483,6 +483,30 @@ describe('host-selected folders', () => {
     expect(result.fragments.map(f => f.text).join('').length).toBeLessThanOrEqual(32_000)
   })
 
+  it('discloses uncovered source counts and resumes after already-covered fragments', async () => {
+    const { service } = await setup({ picker: { kind: 'native', pick: async () => folder } })
+    for (let index = 0; index < 3; index++) {
+      await writeFile(join(folder, `notes-${index}.md`), Array.from({ length: 50 }, (_, line) =>
+        `file ${index} line ${line} ${'x'.repeat(40)}`).join('\n'))
+    }
+    const record = await select(service)
+    const first = await service.collect([record], [], signal)
+    expect(first.reason).toBe('SOURCE_TRUNCATED')
+    expect(first.coverage).toHaveLength(1)
+    const coverage = first.coverage![0]!
+    expect(coverage).toMatchObject({ sourceId: record.ref.id, total: 150, covered: 0, selected: 96 })
+    expect(coverage.reason).toBeNull()
+    expect(coverage.samples.length).toBeGreaterThan(0)
+    expect(coverage.samples.every(label => typeof label === 'string' && label.length < 200)).toBe(true)
+    expect(first.fragments).toHaveLength(96)
+    const firstIds = [...new Set(first.fragments.map(fragment => fragment.id))]
+    const second = await service.collect([record], [], signal, { covered: firstIds })
+    expect(second.reason).toBeNull()
+    expect(second.fragments).toHaveLength(54)
+    expect(second.fragments.every(fragment => !firstIds.includes(fragment.id))).toBe(true)
+    expect(second.coverage![0]).toMatchObject({ sourceId: record.ref.id, total: 150, covered: 96, selected: 54 })
+  })
+
   it('does not guess protected directory boundaries when the host home capability is absent', async () => {
     const { service } = await setup({ noHome: true, picker: native(folder) })
     expect(service.picker()).toBeNull()

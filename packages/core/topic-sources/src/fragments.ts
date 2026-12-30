@@ -88,6 +88,18 @@ export function previewParts(record: SourceRecord, input: Selection, set: Fragme
   return { fragments: items, ...(window ? { window } : {}), ...rest, degraded: !!reason, reason }
 }
 
+/** Round-robin order across sources/files, without applying a run cap. */
+export function interleaveOrder(groups: IntakeFragment[][]): IntakeFragment[] {
+  const fragments: IntakeFragment[] = []
+  for (let i = 0; groups.some(g => g.length > i); i++) {
+    for (const group of groups) {
+      const part = group[i]
+      if (part) fragments.push(part)
+    }
+  }
+  return fragments
+}
+
 /** A large file must not starve every other selected file (or a large source the other sources). */
 export function interleave(groups: IntakeFragment[][], maxParts: number, maxChars: number): FragmentSet {
   const fragments: IntakeFragment[] = []

@@ -1,13 +1,13 @@
 import { randomBytes } from 'node:crypto'
 import { homedir } from 'node:os'
 import type { Context } from '@deepseek-ai/cordis'
-import type { SourceRecord, TopicSources } from '@werden-science/dsh-contracts'
+import type { IntakeFragment, IntakeSourceCoverage, SourceRecord, TopicSources } from '@werden-science/dsh-contracts'
 import type { WerdenWorkspaceService } from '@werden-science/dsh-workspace'
 import { Catalog } from './catalog.ts'
 import { bounded, check, fault, Handles, reason } from './common.ts'
 import { DshHistory } from './dsh.ts'
 import { collectFolder, previewFolder } from './files.ts'
-import { interleave, previewParts, sessionParts, type FragmentSet } from './fragments.ts'
+import { interleave, previewParts, sessionParts } from './fragments.ts'
 import { Boundary } from './inventory.ts'
 import { DirectoryPicker, type Picker } from './picker.ts'
 
@@ -144,33 +144,75 @@ function create(ctx: Context, ws: WerdenWorkspaceService) {
       allow(record, inner)
       return result
     })),
-    collect: (records, excluded, signal) => run(signal, async active => {
+    collect: (records, excluded, signal, options) => run(signal, async active => {
       for (const record of records) allow(record, active)
       const omitted = new Set(excluded)
       const unique = new Map(records.map(r => [r.ref.id, r]))
-      const groups: FragmentSet[] = []
+      const covered = new Set(options?.covered ?? [])
+      type Collected = {
+        sourceId: string; total: number; covered: number; available: number; reason?: string
+        window: IntakeFragment[]; tailSamples: string[]
+      }
+      const groups: Collected[] = []
       let issue: string | undefined, attempted = 0
       for (const row of unique.values()) {
-        if (++attempted > 32) { issue = 'SOURCE_TRUNCATED'; break }
+        if (++attempted > 32) {
+          issue ||= 'SOURCE_TRUNCATED'
+          groups.push({ sourceId: row.ref.id, total: 0, covered: 0, available: 0, reason: 'SOURCE_TRUNCATED', window: [], tailSamples: [] })
+          continue
+        }
         allow(row, active)
         try {
           const set = await bounded(active, 20_000, async inner => row.ref.kind === 'folder'
             ? collectFolder(await inventory(row, inner), omitted, inner)
             : sessionParts(row, await catalog.read(row, inner)))
-          groups.push({ fragments: set.fragments.slice(0, 96) })
-          issue ||= set.reason ?? (set.fragments.length > 96 ? 'SOURCE_TRUNCATED' : !set.fragments.length ? 'NO_TEXT' : undefined)
+          const all = set.fragments
+          const uncovered = all.filter(fragment => !covered.has(fragment.id))
+          // At most 96 fragments can enter the run from any source; retain only that window
+          // plus a few text-free labels of the remainder for disclosure.
+          const window = uncovered.slice(0, 96)
+          const tailSamples: string[] = []
+          for (const fragment of uncovered.slice(96)) {
+            if (!tailSamples.includes(fragment.label) && tailSamples.length < 4) tailSamples.push(fragment.label)
+          }
+          groups.push({
+            sourceId: row.ref.id, total: all.length, covered: all.length - uncovered.length, available: uncovered.length,
+            ...(set.reason ? { reason: set.reason } : {}), window, tailSamples,
+          })
+          issue ||= set.reason ?? (!all.length ? 'NO_TEXT' : undefined)
         } catch (error) {
           check(error, active)
           const code = reason(error)
           // A changed snapshot or revoked permission invalidates this whole model run, not just one file.
           if (['SOURCE_PERMISSION_REQUIRED', 'SOURCE_FORBIDDEN', 'SOURCE_CHANGED'].includes(code)) throw error
           issue ||= code
+          groups.push({ sourceId: row.ref.id, total: 0, covered: 0, available: 0, reason: code, window: [], tailSamples: [] })
         }
       }
       for (const record of records) allow(record, active)
-      const result = interleave(groups.map(g => g.fragments), 96, 32_000)
-      const failure = result.reason ?? issue ?? (result.fragments.length ? null : 'NO_TEXT')
-      return { fragments: result.fragments, degraded: !!failure, reason: failure }
+      const result = interleave(groups.map(group => group.window), 96, 32_000)
+      const selectedIds = new Set(result.fragments.map(fragment => fragment.id))
+      const selectedBySource = new Map<string, number>()
+      for (const fragment of result.fragments) selectedBySource.set(fragment.sourceId, (selectedBySource.get(fragment.sourceId) ?? 0) + 1)
+      const coverage: IntakeSourceCoverage[] = groups.map(group => {
+        const samples: string[] = []
+        for (const fragment of group.window) {
+          if (selectedIds.has(fragment.id)) continue
+          if (!samples.includes(fragment.label)) samples.push(fragment.label)
+          if (samples.length >= 4) break
+        }
+        for (const label of group.tailSamples) {
+          if (!samples.includes(label)) samples.push(label)
+          if (samples.length >= 4) break
+        }
+        return {
+          sourceId: group.sourceId, total: group.total, covered: group.covered,
+          selected: selectedBySource.get(group.sourceId) ?? 0, reason: group.reason ?? null, samples,
+        }
+      })
+      const clipped = groups.some(group => group.available > group.window.length)
+      const failure = result.reason ?? (clipped ? 'SOURCE_TRUNCATED' : undefined) ?? issue ?? (result.fragments.length ? null : 'NO_TEXT')
+      return { fragments: result.fragments, coverage, degraded: !!failure, reason: failure }
     }),
   }
   return { service, dispose() { disposed = true; service.clear() } }

@@ -591,4 +591,48 @@ describe('课题整理', () => {
     expect(note).toContain('未覆盖')
     expect(note).toContain('返回选材')
   })
+  it('lists the uncovered sessions and samples, then continues the remaining digest', async () => {
+    const coverage = {
+      total: 120, covered: 96, uncovered: 24, complete: false,
+      sources: [{ sourceId: source.id, total: 120, covered: 96, selected: 96, uncovered: 24, reason: 'SOURCE_TRUNCATED' }],
+      samples: [{ sourceId: source.id, label: '第 13 回合' }],
+    }
+    const partial = { ...review, run: { ...review.run, stage: 'review', count: 96, skipped: 0, reason: 'SOURCE_TRUNCATED', coverage } }
+    bridge(route => {
+      if (route === 'intake/overview') return { topics: [], drafts: [partial] }
+      if (route === 'intake/drafts/d1') return partial
+      if (route.endsWith('/organize')) return partial
+    })
+    await render('topics'); await click('继续整理')
+    const note = host.querySelector('[data-slot="intake-coverage-note"]')?.textContent ?? ''
+    expect(note).toContain('96 / 120')
+    expect(note).toContain('24 个片段未覆盖')
+    const list = host.querySelector('[data-slot="intake-uncovered-list"]')?.textContent ?? ''
+    expect(list).toContain(source.title)
+    expect(list).toContain('未覆盖 24 / 120 个片段')
+    expect(list).toContain('第 13 回合')
+    expect(host.textContent).toContain('继续整理会再次调用模型')
+    const button = [...host.querySelectorAll('button')].find(node => node.textContent?.includes('继续整理剩余部分'))!
+    expect(button, host.textContent ?? '').toBeDefined()
+    expect(button.textContent).toContain('24 个片段')
+    await act(async () => button.click())
+    const call = calls.find(entry => entry.route.endsWith('/organize'))
+    expect(call?.body).toMatchObject({ continuation: true, expectedRevision: partial.revision })
+  })
+  it('shows complete coverage without offering another model run', async () => {
+    const coverage = {
+      total: 4, covered: 4, uncovered: 0, complete: true,
+      sources: [{ sourceId: source.id, total: 4, covered: 4, selected: 4, uncovered: 0, reason: null }],
+      samples: [],
+    }
+    const complete = { ...review, run: { ...review.run, stage: 'review', reason: null, coverage } }
+    bridge(route => {
+      if (route === 'intake/overview') return { topics: [], drafts: [complete] }
+      if (route === 'intake/drafts/d1') return complete
+    })
+    await render('topics'); await click('继续整理')
+    expect(host.querySelector('[data-slot="intake-coverage-note"]')?.textContent).toContain('已覆盖本次全部 4 个片段')
+    expect(host.textContent).not.toContain('继续整理剩余部分')
+    expect(host.querySelector('[data-slot="intake-uncovered-list"]')).toBeNull()
+  })
 })

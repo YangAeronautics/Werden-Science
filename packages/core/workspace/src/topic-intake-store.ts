@@ -2,9 +2,9 @@ import { createHash, randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import {
   INTAKE_FIELDS, INTAKE_PRESET, type IntakeDraft, type IntakeFragment, type IntakeModel,
-  type IntakeReferences, type IntakeResult, type IntakeRoot, type IntakeRun, type IntakeRunInput,
-  type IntakeSubmission, type IntakeValues, type ScientificQuestionNode, type SessionBinding,
-  type SourceRecord, type SourceRef,
+  type IntakeReferences, type IntakeResult, type IntakeRoot, type IntakeRun, type IntakeRunCoverage,
+  type IntakeRunInput, type IntakeSubmission, type IntakeValues, type ScientificQuestionNode,
+  type SessionBinding, type SourceRecord, type SourceRef,
 } from '@werden-science/dsh-contracts'
 import { WorkspaceError, type Facts } from './facts.ts'
 import type { TopicRecord } from './index.ts'
@@ -17,6 +17,10 @@ interface DraftState {
   incompleteRevision: number
   rootChoice: boolean
   records: SourceRecord[]
+  /** Fragment ids read across the current digest chain (never exposed on the draft). */
+  covered?: string[]
+  /** Prior card values used as the baseline while a continuation run is active. */
+  continuation?: IntakeValues
 }
 export interface IntakePatch {
   expectedRevision: number
@@ -35,7 +39,7 @@ export interface IntakeCommit {
   startChat: boolean
   triggerObjectId?: string
 }
-interface Organize { requestId: string; expectedRevision: number; model: IntakeModel }
+interface Organize { requestId: string; expectedRevision: number; model: IntakeModel; continuation?: boolean }
 interface InternalBinding extends SessionBinding { intakeRunId: string }
 const active = (stage: string) => ['queued','reading','organizing'].includes(stage)
 const stable = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
@@ -245,7 +249,7 @@ export class TopicIntakeStore {
         sources:records.map(row=>row.ref), excluded:[], refs:root?.refs ?? incomplete?.refs ?? {}, run:null, rootId:root?.id ?? null,
       }
       return this.put({draft,records,topicRevision:topic?.revision ?? 0, linkRevision:topic ? this.linkRevision(topic.id) : 0,
-        questionRevision:root?.revision ?? 0,incompleteRevision:incomplete?.revision ?? 0,rootChoice:!!root})
+        questionRevision:root?.revision ?? 0,incompleteRevision:incomplete?.revision ?? 0,rootChoice:!!root,covered:[]})
     })
   }
   patch(id:string,input:IntakePatch): IntakeDraft {
@@ -254,6 +258,7 @@ export class TopicIntakeStore {
       const d = state.draft
       const records = mergeRecords(input.records)
       const excluded = [...new Set(input.excluded.map(key => text(key,256)))]
+      const scopeChanged = stable(records) !== stable(state.records) || stable(excluded) !== stable(d.excluded)
       if (excluded.length > 2000) fail('SOURCE_LIMIT','排除项过多')
       if (!this.consent() && records.some(item => item.ref.kind === 'session' && !state.records.some(old=>stable(old)===stable(item)))) {
         fail('SOURCE_PERMISSION_REQUIRED','未允许读取本机历史')
@@ -277,10 +282,14 @@ export class TopicIntakeStore {
         d.run=null
         delete d.suggestions
         d.refs={}
-      } else if (stable(records) !== stable(state.records) || stable(excluded) !== stable(d.excluded)) {
+        state.covered=[]
+        delete state.continuation
+      } else if (scopeChanged) {
         if (d.suggestions) d.stage='stale'
         delete d.suggestions
         d.refs = {}
+        state.covered=[]
+        delete state.continuation
       }
       state.records=records
       d.sources=records.map(row=>row.ref)
@@ -321,7 +330,8 @@ export class TopicIntakeStore {
   organize(id:string, input:Organize): IntakeDraft {
     return this.facts.transaction(() => {
       const model = {provider:text(input.model.provider,256), model:text(input.model.model,256)}
-      const digest = stable(['organize',id,input.expectedRevision,model])
+      const continuation = input.continuation === true
+      const digest = stable(['organize',id,input.expectedRevision,model,continuation])
       const old = this.receipt<{runId:string}>(input.requestId,digest)
       if (old) {
         const saved = this.draft(id)
@@ -330,6 +340,16 @@ export class TopicIntakeStore {
       }
       const state = this.edit(id,input.expectedRevision)
       const d = state.draft
+      if (continuation) {
+        const coverage = d.run?.coverage
+        if (d.stage !== 'review' || !d.suggestions || !coverage || coverage.complete || coverage.uncovered <= 0 || !(state.covered?.length)) {
+          fail('INTAKE_STALE','没有可继续整理的剩余内容')
+        }
+        state.continuation = { ...d.suggestions }
+      } else {
+        state.covered = []
+        delete state.continuation
+      }
       if (!model.provider || !model.model) fail('MODEL_UNAVAILABLE','未选择模型')
       if (!d.values.title || !d.sources.some(s=>s.readable)) fail('DRAFT_INVALID','请填写课题名并选择可读来源')
       if (!this.consent() && d.sources.some(s=>s.kind==='session')) fail('SOURCE_PERMISSION_REQUIRED','本机历史读取许可已撤销')
@@ -353,8 +373,10 @@ export class TopicIntakeStore {
       this.db.prepare('INSERT INTO session_bindings VALUES(?,?,?,NULL,?)').run(run.sessionId,run.topicId,INTAKE_PRESET,JSON.stringify(binding))
       this.db.prepare('INSERT INTO intake_runs VALUES(?,?,?,?,?)').run(run.id,id,run.sessionId,run.stage,JSON.stringify(run))
       this.saveReceipt(input.requestId,digest,{runId:run.id})
-      delete d.suggestions
-      d.refs={}
+      if (!continuation) {
+        delete d.suggestions
+        d.refs={}
+      }
       d.run=run
       d.stage='queued'
       return this.put(state)
@@ -395,7 +417,11 @@ export class TopicIntakeStore {
       if (error instanceof WorkspaceError) return
       throw error
     }
-    return {run, sources:state.records, excluded:state.draft.excluded, title:state.draft.values.title}
+    return {
+      run, sources:state.records, excluded:state.draft.excluded, title:state.draft.values.title,
+      covered:[...(state.covered ?? [])],
+      ...(state.continuation ? { previous: { ...state.continuation } } : {}),
+    }
   }
   private updateRun(run:IntakeRun, state:DraftState): IntakeDraft {
     if (state.draft.run?.id !== run.id) fail('INTAKE_STALE','已启动新一轮整理')
@@ -408,13 +434,14 @@ export class TopicIntakeStore {
     state.draft.run=run
     return this.put(state)
   }
-  progress(id:string,stage:'reading'|'organizing',count=0,skipped=0,reason?:string) {
+  progress(id:string,stage:'reading'|'organizing',count=0,skipped=0,reason?:string,coverage?:IntakeRunCoverage) {
     this.facts.transaction(() => {
       const current = this.input(id)
       if (!current || (current.run.stage==='organizing' && stage==='reading')) fail('INTAKE_STALE','请求已停止或过期')
       const run = current.run
       const code = reason && /^[A-Z][A-Z0-9_]{0,79}$/.test(reason) ? reason : null
       Object.assign(run,{stage,count,skipped,reason:code,degraded:skipped>0 || !!code})
+      if (coverage) run.coverage = coverage
       this.updateRun(run,this.state(run.intakeId))
     })
   }
@@ -433,7 +460,7 @@ export class TopicIntakeStore {
     })
   }
   cancel(id:string): IntakeDraft { return this.facts.transaction(() => this.stop(id,'cancelled','CANCELLED')) }
-  submit(id:string, submission:IntakeSubmission, fragments:readonly IntakeFragment[]) {
+  submit(id:string, submission:IntakeSubmission, fragments:readonly IntakeFragment[], coverage?:IntakeRunCoverage) {
     this.facts.transaction(() => {
       const input = this.input(id)
       if (!input || input.run.stage !== 'organizing' || this.binding(input.run.sessionId)?.state !== 'active') {
@@ -443,10 +470,23 @@ export class TopicIntakeStore {
       const suggestions = valuesOf({...submission.values,title:state.draft.values.title})
       const available = new Map(fragments.map(fragment=>[fragment.id,fragment]))
       if (!fragments.length || available.size!==fragments.length) fail('SOURCE_INVALID','没有可核验的来源片段')
+      const previous = state.draft.suggestions, previousRefs = state.draft.refs
+      const continuation = !!state.continuation
       const refs: IntakeReferences = {}
       for (const key of INTAKE_FIELDS) {
         if (key==='title' || !suggestions[key]) continue
         const ids = submission.refs[key]
+        if (continuation && (!Array.isArray(ids) || ids.length===0) && previous?.[key]===suggestions[key] && previousRefs[key]?.length) {
+          // Keep the earlier field verbatim with its original citations while continuing a digest.
+          refs[key] = previousRefs[key]!.map(cite => {
+            const record = input.sources.find(entry=>entry.ref.id===cite.sourceId)
+            if (!record?.ref.readable || (cite.fileId && input.excluded.includes(cite.fileId))) {
+              fail('SOURCE_INVALID','引用不在本次范围内')
+            }
+            return cite
+          })
+          continue
+        }
         if (!Array.isArray(ids) || ids.length===0 || ids.length>8) fail('SOURCE_INVALID','自动填写的字段需要指向已读原文')
         refs[key]=[...new Set(ids)].map(fragmentId => {
           const f = available.get(fragmentId)
@@ -467,6 +507,9 @@ export class TopicIntakeStore {
         input.run.degraded = true
         input.run.reason ??= 'INTAKE_PARTIAL'
       }
+      state.covered = [...new Set([...(state.covered ?? []), ...fragments.map(fragment => fragment.id)])]
+      delete state.continuation
+      if (coverage) input.run.coverage = coverage
       state.draft.refs=refs
       state.draft.suggestions=suggestions
       input.run.stage='review'
@@ -564,7 +607,9 @@ export class TopicIntakeStore {
       if (d.suggestions?.[key]===values[key] && d.refs[key]) refs[key]=d.refs[key]
       else if (previous?.values[key]===values[key] && previous.refs[key]) refs[key]=previous.refs[key]
     }
-    const entry = {revision:question.revision ?? 1,version:question.currentVersion,values,refs,at:Date.now()}
+    const coverage = d.suggestions && d.run?.coverage ? d.run.coverage : undefined
+    const entry = {revision:question.revision ?? 1,version:question.currentVersion,values,refs,at:Date.now(),
+      ...(coverage ? {coverage} : {})}
     this.db.prepare('INSERT INTO root_card_revisions VALUES(?,?,?)').run(topic.id,entry.revision,JSON.stringify(entry))
     this.db.prepare('DELETE FROM topic_incomplete_cards WHERE topic_id=?').run(topic.id)
     return question.id

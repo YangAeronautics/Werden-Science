@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import type { IntakeDraft, IntakeRoot, IntakeStage, IntakeValues, SourceRef } from '@werden-science/dsh-contracts'
+import type { IntakeDraft, IntakeRoot, IntakeRunCoverage, IntakeStage, IntakeValues, SourceRef } from '@werden-science/dsh-contracts'
 import { request } from '../hub-http.ts'
 import { getAgentBrand } from '../registry/lib/agent-brands.ts'
 import { Button } from '../registry/ui/button.tsx'
@@ -174,6 +174,36 @@ export function useAction() {
     }
   }, [])
   return { busy, error, setError, run, cancel }
+}
+
+/** Shows how much of the selected material actually reached the model. */
+export function CoverageNotice({ coverage, sources, detail = false }: {
+  coverage: IntakeRunCoverage; sources: SourceRef[]; detail?: boolean
+}) {
+  const byId = new Map(sources.map(source => [source.id, source]))
+  const incomplete = !coverage.complete || coverage.uncovered > 0
+  const listed = coverage.sources.filter(source => source.uncovered > 0 || source.reason === 'SOURCE_TRUNCATED')
+  return <div className="wi-coverage" data-slot="intake-coverage-detail">
+    <p className="wi-coverage-note" data-slot="intake-coverage-note">
+      <strong>{incomplete ? '覆盖提示：' : '覆盖情况：'}</strong>
+      {incomplete
+        ? <>本次基于已覆盖的 {coverage.covered} / {coverage.total} 个片段生成，仍有 {coverage.uncovered} 个片段未覆盖。</>
+        : <>已覆盖本次全部 {coverage.total} 个片段。</>}
+    </p>
+    {detail && listed.length > 0 && <ul className="wi-uncovered-list" data-slot="intake-uncovered-list">
+      {listed.map(source => {
+        const ref = byId.get(source.sourceId)
+        const name = ref ? `${ref.kind === 'folder' ? '目录' : '会话'}「${ref.title}」` : '已移除的来源'
+        const samples = coverage.samples.filter(sample => sample.sourceId === source.sourceId).map(sample => sample.label)
+        return <li key={source.sourceId}>
+          {source.uncovered > 0
+            ? <><span>{name}：未覆盖 {source.uncovered} / {source.total} 个片段</span>
+                {samples.length > 0 && <small>例如：{samples.join('、')}</small>}</>
+            : <span>{name}：超出单源读取上限，仍可能有内容未覆盖</span>}
+        </li>
+      })}
+    </ul>}
+  </div>
 }
 
 export function Notice({ error, retry }: { error?: string | undefined; retry?: () => void }) {

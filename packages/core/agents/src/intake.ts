@@ -8,7 +8,7 @@ import {
 } from '@werden-science/dsh-contracts'
 import type { WerdenWorkspaceService } from '@werden-science/dsh-workspace'
 import { messageIdFor } from './delivery.ts'
-import { intakeTools, prepareFragments } from './intake-tools.ts'
+import { finalizeCoverage, intakeTools, prepareFragments } from './intake-tools.ts'
 import type { ContextContributor, SessionHost } from './orchestrator.ts'
 
 /** Only public Session/Agent capabilities (H28, H33, H71, H72). */
@@ -164,7 +164,7 @@ export class IntakeCoordinator implements IntakeWorker {
     if (!this.current(task) || !this.sources()) denied('INTAKE_STALE')
     store.progress(id, 'reading')
     signal.throwIfAborted()
-    const page = await service.collect(input.sources, input.excluded, signal)
+    const page = await service.collect(input.sources, input.excluded, signal, { covered: input.covered ?? [] })
     signal.throwIfAborted()
     if (!this.current(task) || !this.sources()) denied('INTAKE_STALE')
     const prepared = prepareFragments(input, page)
@@ -186,7 +186,7 @@ export class IntakeCoordinator implements IntakeWorker {
     if (!agent.model) denied('MODEL_UNAVAILABLE')
     agent.model.select({ provider: model.provider, model: model.model })
     if (!sameModel(agent.model.current(), model)) denied('MODEL_UNAVAILABLE')
-    store.progress(id, 'organizing', prepared.fragments.size, prepared.skipped, prepared.reason ?? undefined)
+    store.progress(id, 'organizing', prepared.fragments.size, prepared.skipped, prepared.reason ?? undefined, prepared.coverage)
     task.run = this.current(task)?.input.run ?? denied('INTAKE_STALE')
     const tools = intakeTools(prepared, {
       authorize: (exec: ToolRunContext) => {
@@ -196,16 +196,25 @@ export class IntakeCoordinator implements IntakeWorker {
         return { ...access, signal: AbortSignal.any([exec.signal, signal]) }
       },
       submit: (submission, fragments) => {
-        store.submit(id, submission, fragments)
+        store.submit(id, submission, fragments, finalizeCoverage(prepared, fragments))
         this.finish(task)
       },
       fail: code => this.stop(task, code),
     })
     for (const tool of tools) task.off.push(agent.ctx.tools.register(tool))
     task.sent = true
+    const previous = input.previous
+      ? { coreQuestion: input.previous.coreQuestion, goal: input.previous.goal, subject: input.previous.subject }
+      : undefined
     try {
       await this.host.prompt({ sessionId, requestId: id, mode: 'queue', form: 'task', content: [{ type: 'text',
-        text: JSON.stringify({ runId: id, task: '仅整理本次已授权片段，按字段引用并提交问题草稿。' }),
+        text: JSON.stringify({
+          runId: id,
+          task: previous
+            ? '仅整理本次已授权片段（继续处理上次未覆盖的部分）。可保留、更新上一轮问题卡的字段：沿用字段请原样提交并可省略 refs，改动或新增字段须引用本次已读片段并给出 refs。'
+            : '仅整理本次已授权片段，按字段引用并提交问题草稿。',
+          ...(previous ? { previous } : {}),
+        }),
       }] }, signal)
     } catch (error) {
       signal.throwIfAborted()

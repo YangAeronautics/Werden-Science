@@ -141,6 +141,7 @@ it('admits only same-authority owners and rejects malformed, oversized, extra or
       ['source-catalog/search', { cursor: '../elsewhere' }], ['source-catalog/search', { refresh: 1 }],
       ['source-catalog/preview', { sourceId: folderId, fileId: privatePath }], ['intake/drafts/x/folders/pick', { path: privatePath }],
       ['intake/drafts/x/organize', { expectedRevision: 0, requestId: 'r', model: { ...model, credentials: 'hidden' } }],
+      ['intake/drafts/x/organize', { expectedRevision: 0, requestId: 'r', model, continuation: 'yes' }],
       ['intake/drafts/x/commit', { expectedRevision: 0, requestId: 'r', values: { ...card, refs: [] }, confirmQuestion: true, startChat: false }],
       ['intake/runs/run/cancel', { runId: 'other' }], ['source-catalog/clear', { path: privatePath }],
     ] as const) {
