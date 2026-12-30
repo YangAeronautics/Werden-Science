@@ -1075,11 +1075,11 @@ describe('research surface mount', () => {
             nodes: [],
             sessions: [
               { id: 's-idle', title: '昨天的对照', updatedLabel: '昨天', agentId: 'werden-literature' },
-              { id: 's-run', title: '正在算单摆', updatedLabel: '今天 09:40', agentId: 'werden-supervisor', running: true },
+              { id: 's-run', title: '正在算单摆', updatedLabel: '今天 09:40', agentId: 'werden-literature', running: true },
             ],
           }, {
             id: 'topic-2', title: '其他课题', summary:'', nodes:[],
-            sessions: [{ id: 's-other', title: '其他课题不应显示', updatedLabel: '今天', agentId: 'werden-supervisor' }],
+            sessions: [{ id: 's-other', title: '其他课题不应显示', updatedLabel: '今天', agentId: 'werden-literature' }],
           }],
           graphNodes: [],
           edges: [],
@@ -3091,4 +3091,190 @@ it('encodes relative workspace image paths as valid werden:file addresses for in
   const split = splitFileLocation(address)
   expect(split?.address).toBe(address)
   expect(filePath(split!.address)).toBe(rel)
+})
+
+describe('first entry supervisor landing', () => {
+  async function settle(check: () => boolean, attempts = 60): Promise<boolean> {
+    for (let index = 0; index < attempts; index += 1) {
+      if (check()) return true
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 15)) })
+    }
+    return check()
+  }
+
+  function mountWithSupervisor(sessionId: string, title: string) {
+    const binding = { sessionId, topicId: 'lab', presetId: 'werden-supervisor', title: '小准 · 课题总控' }
+    const opens: Array<Record<string, unknown>> = []
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      const route = String(url).replace('/werden/api/', '')
+      if (route === 'models') return Response.json({ groups: [], routableProviders: [], default: null })
+      if (route === 'runs/list' || route === 'agents/list' || route === 'runtimes/probe') return Response.json([])
+      if (route === 'catalog/plugins-and-mcps') return Response.json({ items: [] })
+      if (route === 'sessions' && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as Record<string, unknown>
+        opens.push(body)
+        return Response.json({ ...binding, sessionId: String(body.sessionId ?? sessionId) })
+      }
+      if (route === `sessions/${sessionId}`) {
+        return Response.json({
+          binding,
+          running: false,
+          messages: [{ id: 'u1', role: 'user', parts: [{ type: 'text', text: title }] }],
+        })
+      }
+      if (route.startsWith('sessions?')) return Response.json([binding])
+      return Response.json({})
+    })
+    const data: ResearchSurfaceData = {
+      userName: '陈予安',
+      topics: [{
+        id: 'lab', title: '单摆', summary: '', nodes: [],
+        sessions: [
+          { id: 'sup-old', title: '小准 · 课题总控', updatedLabel: '昨天', agentId: 'werden-supervisor', updatedAt: 1_000 },
+          { id: sessionId, title: '小准 · 课题总控', updatedLabel: '今天', agentId: 'werden-supervisor', running: true, updatedAt: 2_000 },
+          { id: 'writer-run', title: '写作中', updatedLabel: '今天', agentId: 'werden-writer', running: true, updatedAt: 3_000 },
+        ],
+      }],
+      agents: [
+        { id: 'werden-supervisor', name: '小准 · 课题总控', role: 'Auto', kind: 'auto', description: '' },
+        { id: 'werden-writer', name: '论文写作', role: '写作', kind: 'specialist', description: '' },
+      ],
+    }
+    return { opens, fetcher, data }
+  }
+
+  it('opens the running supervisor conversation on first entry, then leaves manual 对话 visits on home', async () => {
+    const { opens, fetcher, data } = mountWithSupervisor('sup-run', '请继续推进单摆实验')
+    try {
+      const { stage, sidebar } = await mount({ colorMode: 'light', data })
+      expect(await settle(() => stage.querySelector('[data-slot="block-agent-chat-thread"]') !== null)).toBe(true)
+      expect(opens).toEqual([{ sessionId: 'sup-run', topicId: 'lab' }])
+      expect(stage.querySelector('[data-slot="research-home"]')).toBeNull()
+      expect(stage.textContent).toContain('请继续推进单摆实验')
+
+      const dialogue = [...sidebar.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.trim() === '对话')
+      expect(dialogue).toBeDefined()
+      await act(async () => dialogue!.click())
+      expect(stage.querySelector('[data-slot="research-home"]')).not.toBeNull()
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 60)) })
+      expect(opens).toHaveLength(1)
+      expect(stage.querySelector('[data-slot="research-home"]')).not.toBeNull()
+    } finally {
+      fetcher.mockRestore()
+    }
+  })
+
+  it('lands on the most recently active supervisor history when none is running', async () => {
+    const binding = { sessionId: 'sup-latest', topicId: 'lab', presetId: 'werden-supervisor', title: '小准 · 课题总控' }
+    const opens: Array<Record<string, unknown>> = []
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      const route = String(url).replace('/werden/api/', '')
+      if (route === 'models') return Response.json({ groups: [], routableProviders: [], default: null })
+      if (route === 'sessions' && init?.method === 'POST') {
+        opens.push(JSON.parse(String(init.body)) as Record<string, unknown>)
+        return Response.json(binding)
+      }
+      if (route === 'sessions/sup-latest') {
+        return Response.json({
+          binding,
+          running: false,
+          messages: [{ id: 'u1', role: 'user', parts: [{ type: 'text', text: '继续文献综述' }] }],
+        })
+      }
+      if (route.startsWith('sessions?')) return Response.json([binding])
+      return Response.json({})
+    })
+    try {
+      const { stage } = await mount({
+        colorMode: 'light',
+        data: {
+          topics: [{
+            id: 'lab', title: '单摆', summary: '', nodes: [],
+            sessions: [
+              { id: 'sup-old', title: '小准 · 课题总控', updatedLabel: '昨天', agentId: 'werden-supervisor', updatedAt: 1_000 },
+              { id: 'sup-latest', title: '小准 · 课题总控', updatedLabel: '今天', agentId: 'werden-supervisor', updatedAt: 5_000 },
+              { id: 'writer-run', title: '写作中', updatedLabel: '今天', agentId: 'werden-writer', running: true, updatedAt: 9_000 },
+            ],
+          }],
+          agents: [
+            { id: 'werden-supervisor', name: '小准 · 课题总控', role: 'Auto', kind: 'auto', description: '' },
+            { id: 'werden-writer', name: '论文写作', role: '写作', kind: 'specialist', description: '' },
+          ],
+        },
+      })
+      expect(await settle(() => stage.querySelector('[data-slot="block-agent-chat-thread"]') !== null)).toBe(true)
+      expect(opens).toEqual([{ sessionId: 'sup-latest', topicId: 'lab' }])
+      expect(stage.textContent).toContain('继续文献综述')
+    } finally {
+      fetcher.mockRestore()
+    }
+  })
+
+  it('keeps the home page when the active topic has no supervisor session', async () => {
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(async url => {
+      const route = String(url).replace('/werden/api/', '')
+      if (route === 'models') return Response.json({ groups: [], routableProviders: [], default: null })
+      return Response.json(route.startsWith('sessions?') ? [] : {})
+    })
+    try {
+      const { stage } = await mount({
+        colorMode: 'light',
+        data: {
+          topics: [
+            { id: 'lab', title: '单摆', summary: '', nodes: [], sessions: [
+              { id: 'writer', title: '写作中', updatedLabel: '今天', agentId: 'werden-writer', running: true, updatedAt: 2_000 },
+            ] },
+            { id: 'other', title: '其他课题', summary: '', nodes: [], sessions: [
+              { id: 'other-sup', title: '小准 · 课题总控', updatedLabel: '今天', agentId: 'werden-supervisor', running: true, updatedAt: 9_000 },
+            ] },
+          ],
+          agents: [
+            { id: 'werden-supervisor', name: '小准 · 课题总控', role: 'Auto', kind: 'auto', description: '' },
+            { id: 'werden-writer', name: '论文写作', role: '写作', kind: 'specialist', description: '' },
+          ],
+        },
+      })
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 80)) })
+      expect(stage.querySelector('[data-slot="research-home"]')).not.toBeNull()
+      expect(stage.querySelector('[data-slot="block-agent-chat-thread"]')).toBeNull()
+      expect(fetcher.mock.calls.some(([url, init]) => String(url).endsWith('/werden/api/sessions') && init?.method === 'POST')).toBe(false)
+      const cards = [...stage.querySelectorAll('[data-slot="block-session-list-row"]')]
+      expect(cards).toHaveLength(1)
+      expect(cards[0]?.textContent).toContain('写作中')
+    } finally {
+      fetcher.mockRestore()
+    }
+  })
+
+  it('waits for the real snapshot instead of treating missing data as no history', async () => {
+    const { opens, fetcher, data } = mountWithSupervisor('sup-run', '请继续推进单摆实验')
+    try {
+      const { stage, surface } = await mount({ colorMode: 'light' })
+      expect(stage.querySelector('[data-slot="research-home"]')).not.toBeNull()
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 40)) })
+      expect(opens).toHaveLength(0)
+      await act(async () => surface.setData?.(data))
+      expect(await settle(() => stage.querySelector('[data-slot="block-agent-chat-thread"]') !== null)).toBe(true)
+      expect(opens).toEqual([{ sessionId: 'sup-run', topicId: 'lab' }])
+    } finally {
+      fetcher.mockRestore()
+    }
+  })
+
+  it('treats the first 对话 visit from another menu as first entry', async () => {
+    const { opens, fetcher, data } = mountWithSupervisor('sup-run', '请继续推进单摆实验')
+    try {
+      const { stage, sidebar, surface } = await mount({ colorMode: 'light' })
+      const nav = (label: string) => [...sidebar.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.trim() === label)
+      await act(async () => nav('智能体')!.click())
+      await act(async () => surface.setData?.(data))
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)) })
+      expect(opens).toHaveLength(0)
+      await act(async () => nav('对话')!.click())
+      expect(await settle(() => stage.querySelector('[data-slot="block-agent-chat-thread"]') !== null)).toBe(true)
+      expect(opens).toEqual([{ sessionId: 'sup-run', topicId: 'lab' }])
+    } finally {
+      fetcher.mockRestore()
+    }
+  })
 })

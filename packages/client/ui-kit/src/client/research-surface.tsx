@@ -652,6 +652,41 @@ export function resolveEffectiveExperimentV2Compare(
   return v2Compare
 }
 
+/** Preset id of the 小准 · 课题总控 (supervisor) conversation. */
+export const SUPERVISOR_PRESET_ID = 'werden-supervisor'
+
+export interface SupervisorLandingSession {
+  readonly sessionId: string
+  readonly topicId: string
+  readonly running: boolean
+}
+
+/**
+ * Conversation the workbench lands on when the 「对话」 home is first opened: the current
+ * topic's 小准 (supervisor) session. A running supervisor wins (the most recently active one),
+ * otherwise the most recently active history session is used. The home session history shows
+ * exactly the active topic's sessions, so other topics are intentionally not consulted.
+ */
+export function pickSupervisorLandingSession(
+  topics: readonly ResearchTopic[] | undefined,
+  topicId: string | undefined,
+): SupervisorLandingSession | undefined {
+  const topic = topics?.find((candidate) => candidate.id === topicId)
+  const candidates = (topic?.sessions ?? []).filter((session) => session.agentId === SUPERVISOR_PRESET_ID)
+  if (topic === undefined || candidates.length === 0) return undefined
+  let chosen = candidates[0]!
+  for (const candidate of candidates.slice(1)) {
+    const candidateRunning = candidate.running === true
+    const chosenRunning = chosen.running === true
+    if (candidateRunning !== chosenRunning) {
+      if (candidateRunning) chosen = candidate
+      continue
+    }
+    if ((candidate.updatedAt ?? 0) > (chosen.updatedAt ?? 0)) chosen = candidate
+  }
+  return { sessionId: chosen.id, topicId: topic.id, running: chosen.running === true }
+}
+
 interface HostSurfaceProps extends MountResearchSurfaceOptions {
   clientTakeovers: readonly ComposerTakeover[]
   collapsed: boolean
@@ -1350,6 +1385,24 @@ function HostSurface({
       if (epoch === selectionEpoch.current && (e as Error)?.name !== 'AbortError') setError(String(e))
     })
   }, [])
+
+  // First entry to the 「对话」 home: if 小准 (supervisor) is running or has a history session in
+  // the active topic, land on that conversation instead of the welcome + session history page.
+  // `data` is the complete owner snapshot (bindings + runningSessionIds travel with it), so the
+  // decision waits for it rather than misreading "not loaded yet" as "no history". The in-memory
+  // ref makes the landing happen once per workbench mount: a refresh or reopening the workbench
+  // counts as first entry again, while clicking 对话 or returning from the stream later stays on
+  // the home page. Nothing is persisted, and a failed open keeps the flag set to avoid a retry loop.
+  const supervisorLandingDecided = useRef(false)
+  useEffect(() => {
+    if (supervisorLandingDecided.current) return
+    if (!real || data === undefined || screen !== 'home' || intakeScreen !== null || firstRunFlow.open) return
+    if (!topic || opening.current || busy.current) return
+    supervisorLandingDecided.current = true
+    const target = pickSupervisorLandingSession(data.topics, topic)
+    if (target === undefined) return
+    attempt(openChat(undefined, target.sessionId, false, undefined, target.topicId))
+  }, [real, data, screen, intakeScreen, topic, firstRunFlow.open, attempt, openChat])
 
   const dossierMetrics = useResearchDossier(
     sessionId => attempt(openChat(undefined, sessionId)),
