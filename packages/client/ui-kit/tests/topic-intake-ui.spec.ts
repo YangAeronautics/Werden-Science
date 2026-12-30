@@ -561,4 +561,34 @@ describe('课题整理', () => {
     expect(calls).toHaveLength(count)
     expect(calls.filter(call => call.method === 'POST').map(call => call.route)).toEqual(['intake/runs/r1/cancel'])
   })
+  it('warns upfront when the selected scope is likely to hit read limits', async () => {
+    const many = Array.from({ length: 7 }, (_, i) => ({
+      ...source,
+      id: `session-source-${String(i + 1).padStart(6, '0')}`,
+      title: `批量会话 ${i + 1}`,
+    }))
+    bridge(route => {
+      if (route === 'source-catalog/search') return { items: many, sources: [], next: undefined, degraded: false, reason: null }
+      if (route === 'intake/drafts/d1') return { ...draft, sources: many, revision: 2 }
+    })
+    await render('create'); await type('课题名称', topic.title); await click('关联已有会话')
+    for (const item of many) await click(`选择 ${item.title}`)
+    await click('加入选择')
+    expect(host.querySelector('[data-slot="intake-selection-summary"]')?.textContent).toContain('已选 7 项')
+    expect(host.querySelector('[data-slot="intake-limit-hint"]')?.textContent).toContain('96 个片段')
+    expect(host.textContent).toContain('超出上限的内容不会发送给模型')
+  })
+  it('annotates truncated coverage on the review card', async () => {
+    const truncatedReview = { ...review, run: { ...review.run, stage: 'review', count: 96, skipped: 0, reason: 'SOURCE_TRUNCATED' } }
+    bridge(route => {
+      if (route === 'intake/overview') return { topics: [], drafts: [truncatedReview] }
+      if (route === 'intake/drafts/d1') return truncatedReview
+    })
+    await render('topics'); await click('继续整理')
+    const note = host.querySelector('[data-slot="intake-coverage-note"]')?.textContent ?? ''
+    expect(note).toContain('覆盖提示')
+    expect(note).toContain('96 个片段')
+    expect(note).toContain('未覆盖')
+    expect(note).toContain('返回选材')
+  })
 })

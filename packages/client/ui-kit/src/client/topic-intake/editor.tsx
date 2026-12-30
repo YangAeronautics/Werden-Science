@@ -334,10 +334,14 @@ function DraftForm({ editor, props, close, initial, listing, info }: DialogProps
     <span className="wi-grow">放弃本次选材、建议和引用，保留手填内容。已关联的原件不变。</span>
     <Button variant="outline" size="sm" disabled={busy} onClick={() => action.run(async signal => { await patch(signal, 'manual') })}>改为手填</Button>
   </div>
-  const runInfo = !manual && run && <div className="wi-stack wi-box" role="status">
+  const truncatedRun = !!run && (run.reason === 'SOURCE_TRUNCATED' || run.count >= 96)
+  const runInfo = !manual && run && <div className={`wi-stack wi-box wi-run-info${draft.stage === 'review' && truncatedRun ? ' wi-coverage-warn' : ''}`} role="status" data-slot="intake-run-info">
     <strong>{stageText[draft.stage]} · {run.model.provider} / {run.model.model}</strong>
     <p>已读 {run.count} 个片段 · 跳过 {run.skipped} 项</p>
     {run.reason && <p>{explanation(run.reason, '请核对来源和模型后重试。')}</p>}
+    {draft.stage === 'review' && truncatedRun && <p className="wi-coverage-note" data-slot="intake-coverage-note">
+      <strong>覆盖提示：</strong>问题卡仅基于已覆盖的 {run.count} 个片段生成{run.skipped > 0 ? `（跳过 ${run.skipped} 项）` : ''}，仍有内容未覆盖；建议点「返回选材」减少来源或分批整理后再核对。
+    </p>}
   </div>
   let title = draftTitle(editor)
   let description = isNew ? '填写课题名称，可选只读来源。不会复制原对话或移动文件。' : '仅处理本次所选资料，不会自动修改已确认的问题。'
@@ -461,8 +465,9 @@ function DraftForm({ editor, props, close, initial, listing, info }: DialogProps
           <strong data-slot="intake-selection-summary">本次范围：已选 {selection.length} 项（{sessions.length} 个会话、{folders.length} 个目录）</strong>
           <p>可读 {selection.filter(item => item.readable).length} 项 · 已排除 {excluded.length} 个文件。目录仅处理可读文件的有限片段。</p>
           {selection.length > 32 && <p role="status">本次最多处理前 32 个来源。请移除部分来源，或分批整理。</p>}
+          {(sessions.length > 6 || folders.length > 0) && <p role="status" className="wi-limit-hint" data-slot="intake-limit-hint">来源较多，单次整理可能达到读取上限（96 个片段 / 32,000 字符）；若发现未覆盖，可返回选材减少来源后分批整理。</p>}
           {scopeChanged && <small>新选择临时有效，超过 15 分钟请重新选择。</small>}
-          {canOrganize && caps?.model ? <p>点击整理即同意将所选片段交给 {caps.model.provider} / {caps.model.model}，最多 96 个片段、32,000 字符。可能发送至远端，宿主可能保留上下文。停止无法撤回已发送内容。</p> :
+          {canOrganize && caps?.model ? <p>点击整理即同意将所选片段交给 {caps.model.provider} / {caps.model.model}，单次最多读取 96 个片段、32,000 字符；超出上限的内容不会发送给模型，并会在结果中标注「部分内容未覆盖」。来源较多或会话较长时建议分批整理。可能发送至远端，宿主可能保留上下文。停止无法撤回已发送内容。</p> :
             <p>{!caps?.model ? '整理模型未就绪。' : caps.reason === 'AGENT_UNAVAILABLE' ? '整理智能体未就绪。' : sessions.length && !caps.consent ? '请先授权读取会话。' : '没有可整理的来源。'}可手填问题卡或仅保存关联。</p>}
         </section>}
         {stale && <p role="alert">选材已变更，旧建议已过期。可重新整理或改为手填。</p>}

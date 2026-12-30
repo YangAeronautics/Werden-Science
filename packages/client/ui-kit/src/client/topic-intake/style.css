@@ -412,6 +412,17 @@
 [data-werden-ui] .wi-pager-left { display: inline-flex; align-items: center; gap: 12px; }
 [data-werden-ui] .wi-range { font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
 [data-werden-ui] .wi-pager-nav { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; color: var(--foreground); }
+[data-werden-ui] .wi-limit-hint {
+  padding: 7px 10px; border-radius: 8px; font-size: 12.5px;
+  border: 1px solid color-mix(in oklch, var(--chart-4) 45%, var(--border));
+  background: color-mix(in oklch, var(--chart-4) 12%, var(--card)); color: var(--foreground);
+}
+[data-werden-ui] .wi-run-info.wi-coverage-warn {
+  border-color: color-mix(in oklch, var(--chart-4) 50%, var(--border));
+  background: color-mix(in oklch, var(--chart-4) 10%, var(--card));
+}
+[data-werden-ui] .wi-coverage-note { color: var(--foreground); }
+[data-werden-ui] .wi-coverage-note strong { color: var(--chart-4); }
 [data-werden-ui] .wi-selected-count {
   display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
   background: color-mix(in oklch, var(--primary) 12%, var(--card)); color: var(--primary); font-size: 12px; font-weight: 600;
