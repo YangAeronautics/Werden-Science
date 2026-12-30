@@ -378,6 +378,10 @@ describe('ForumEntry — workbench forumView adapter', () => {
     expect(q('[data-slot="forum-shell"]')?.getAttribute('data-forum-state')).toBe('empty')
     // Embedded inside workbench root: inherit workbench [data-werden-ui] tokens instead of nesting a duplicate root.
     expect(q('[data-slot="forum-shell"]')?.hasAttribute('data-werden-ui')).toBe(false)
+    // The host sidebar already shows the Werden Science brand; the embedded forum header must not duplicate it.
+    expect(q('[data-slot="forum-header-brand"]')).toBeNull()
+    expect(q('[data-slot="forum-header-search"]')).not.toBeNull()
+    expect(q('[data-slot="forum-header-actions"]')).not.toBeNull()
     expect(q('[data-slot="forum-header-login"]')).not.toBeNull()
     expect(fetchStub.mock.calls.filter(call => String(call[0]).endsWith('/forum/bootstrap'))).toHaveLength(2)
   })

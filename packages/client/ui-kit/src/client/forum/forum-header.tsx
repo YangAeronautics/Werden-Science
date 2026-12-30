@@ -12,9 +12,11 @@ export interface ForumHeaderProps {
   readonly onLogout: () => void
   readonly notifications?: ReactNode
   readonly fixture: boolean
+  /** Embedded in the workbench: the host sidebar already carries the brand lockup, so skip the header brand. */
+  readonly embedded?: boolean
 }
 
-export function ForumHeader({ bootstrap, query, onSearch, onHome, onLogin, onLogout, notifications, fixture }: ForumHeaderProps) {
+export function ForumHeader({ bootstrap, query, onSearch, onHome, onLogin, onLogout, notifications, fixture, embedded = false }: ForumHeaderProps) {
   const [value, setValue] = useState(query)
   const [searchOpen, setSearchOpen] = useState(false)
   useEffect(() => {
@@ -30,16 +32,18 @@ export function ForumHeader({ bootstrap, query, onSearch, onHome, onLogin, onLog
     <>
       <header className="forum-header" data-slot="forum-header">
         <div className="forum-header-inner">
-          <button type="button" className="forum-brand" data-slot="forum-header-brand" onClick={onHome} aria-label="Werden Science 社区 首页">
-            {logoUrl !== null
-              ? (
-                  <>
-                    <img className="forum-brand-logo forum-logo-light" src={logoUrl} alt="Werden Science 社区" decoding="async" referrerPolicy="no-referrer" />
-                    <img className="forum-brand-logo forum-logo-dark" src={logoDark ?? logoUrl} alt="Werden Science 社区" decoding="async" referrerPolicy="no-referrer" />
-                  </>
-                )
-              : <span className="forum-brand-text">Werden Science 社区</span>}
-          </button>
+          {!embedded && (
+            <button type="button" className="forum-brand" data-slot="forum-header-brand" onClick={onHome} aria-label="Werden Science 社区 首页">
+              {logoUrl !== null
+                ? (
+                    <>
+                      <img className="forum-brand-logo forum-logo-light" src={logoUrl} alt="Werden Science 社区" decoding="async" referrerPolicy="no-referrer" />
+                      <img className="forum-brand-logo forum-logo-dark" src={logoDark ?? logoUrl} alt="Werden Science 社区" decoding="async" referrerPolicy="no-referrer" />
+                    </>
+                  )
+                : <span className="forum-brand-text">Werden Science 社区</span>}
+            </button>
+          )}
 
           <div className="forum-header-search" data-slot="forum-header-search">
             <form

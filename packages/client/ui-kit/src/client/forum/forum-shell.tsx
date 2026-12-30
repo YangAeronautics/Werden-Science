@@ -711,6 +711,7 @@ export function ForumShell({ now, fixture, onLogin, onLogout, registrationEnable
           ? <NotificationsSlot authenticated={authenticated} onRequireLogin={requireLogin} onOpenDiscussion={openDiscussion} />
           : undefined}
         fixture={!live}
+        embedded={embedded}
       />
 
       <main className="forum-page" data-slot="forum-screen" data-screen={activeScreenName}>
