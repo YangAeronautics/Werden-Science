@@ -916,6 +916,7 @@ function liveLabel(part: AgentMessagePart): string {
 
 function ProcessGroup({
   parts,
+  indexOfPart,
   flat,
   streaming,
   autoCollapse,
@@ -923,6 +924,8 @@ function ProcessGroup({
   renderPart,
 }: {
   parts: readonly AgentMessagePart[]
+  /** Message-level index for `partKey`; step ids stay unique across groups. */
+  indexOfPart: (part: AgentMessagePart) => number
   flat: boolean
   streaming: boolean
   autoCollapse: boolean
@@ -956,7 +959,7 @@ function ProcessGroup({
       tasks={[
         {
           title,
-          id: partKey(parts[0]!, 0),
+          id: partKey(parts[0]!, indexOfPart(parts[0]!)),
           active: running,
           icon: StatusIcon,
           processStatus,
@@ -980,7 +983,7 @@ function ProcessGroup({
               }
             : {}),
           steps: rows.map((part) => ({
-            id: partKey(part, parts.indexOf(part)),
+            id: partKey(part, indexOfPart(part)),
             label: liveLabel(part),
             running: partIsLive(part),
             content: renderPart(part),
@@ -1046,15 +1049,27 @@ function AssistantTurn({
     foldedReplies === "final" && !isLatest
       ? parts.filter((part) => part.type !== "text" || part === lastText)
       : parts
-  const indexed = (part: AgentMessagePart) => renderPart(part, parts.indexOf(part))
+  const indexOfPart = (part: AgentMessagePart) => parts.indexOf(part)
+  const indexed = (part: AgentMessagePart) => renderPart(part, indexOfPart(part))
   const choosesAutoCollapse = detail === "standard" || detail === "compact"
   const flatProcess = !choosesAutoCollapse || streaming || locked || !autoCollapse
-  const groups: Array<{ kind: "process" | "part"; parts: AgentMessagePart[] }> = []
+  // Context injections ride inside adjacent process parts (reasoning / task-list /
+  // tool-call); only real answer parts (text / artifact / deliverables / ...) cut a run.
+  const runs: Array<{ kind: "process" | "part"; parts: AgentMessagePart[] }> = []
   for (const part of visibleParts) {
-    const kind = isProcessPart(part) ? "process" : "part"
-    const last = groups[groups.length - 1]
+    const kind = isProcessPart(part) || part.type === "context-injection" ? "process" : "part"
+    const last = runs[runs.length - 1]
     if (last?.kind === kind) last.parts.push(part)
-    else groups.push({ kind, parts: [part] })
+    else runs.push({ kind, parts: [part] })
+  }
+  // A run holding only context injections has no process part to join: fold it back
+  // into the neighbouring plain parts so it keeps rendering as a standalone row.
+  const groups: typeof runs = []
+  for (const run of runs) {
+    const kind = run.kind === "process" && run.parts.some(isProcessPart) ? "process" : "part"
+    const last = groups[groups.length - 1]
+    if (last?.kind === "part" && kind === "part") last.parts.push(...run.parts)
+    else groups.push({ kind, parts: run.parts })
   }
 
   const body = (
@@ -1062,8 +1077,9 @@ function AssistantTurn({
       {groups.map((group, groupIndex) =>
         group.kind === "process" ? (
           <ProcessGroup
-            key={`process-${partKey(group.parts[0]!, parts.indexOf(group.parts[0]!))}`}
+            key={`process-${partKey(group.parts[0]!, indexOfPart(group.parts[0]!))}`}
             parts={group.parts}
+            indexOfPart={indexOfPart}
             streaming={streaming}
             flat={flatProcess}
             autoCollapse={autoCollapse}
@@ -1073,7 +1089,7 @@ function AssistantTurn({
         ) : (
           group.parts.map((part, partIndex) => (
             <div
-              key={partKey(part, parts.indexOf(part))}
+              key={partKey(part, indexOfPart(part))}
               className={cn("flex flex-col gap-1", answerPart(part) && "text-sm leading-6", groupIndex > 0 && partIndex === 0 && "mt-3")}
             >
               {indexed(part)}

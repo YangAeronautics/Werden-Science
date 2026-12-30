@@ -108,10 +108,10 @@
     "block-agent-chat-thread": {
       "files": {
         "registry/blocks/agent-ui/agent-chat-thread.tsx": {
-          "sha256": "fa537b24eafc4f5f67e0611a31c66dde2fec34b7738fccadc85a19c879ee5f11",
-          "synced": "b987bdb88bb49caa76f60a1a48dfffb19e2086621ca8c94aac47efb86c3cba77",
-          "upstreamBase": "b1db4cca7f1a2b6bc10cd24919ca2cb6980415a0",
-          "upstreamCommit": "15a3f67cf428d1fc2915e36d38fc8154329f0dfd"
+          "sha256": "a9303e5588bea6b2c5d7b4e6c5dde1457972b93e0a21525e7964787b286f386e",
+          "synced": "d3235ef809d3f9053128137ee7b307d6c2b76c575843003c323c00e6656b177a",
+          "upstreamBase": "15a3f67cf428d1fc2915e36d38fc8154329f0dfd",
+          "upstreamCommit": "517ca726aa8fbbd1748e3b7695355788425085cf"
         }
       }
     },

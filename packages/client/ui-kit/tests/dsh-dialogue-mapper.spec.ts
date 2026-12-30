@@ -443,3 +443,39 @@ it('keeps quiet snapshots compact and reports actual literature outcomes without
     {literatureNote:expect.stringMatching(/实际获取 23 篇.*已截断.*入库 18 篇.*入库失败 2 项/)}, {waking:true,summary:'会话被唤醒'},
   ])
 })
+
+it('folds three quiet context syncs into one counted row inside the adjacent tool group', () => {
+  const quiet = { kind: 'runtime-context' as const, form: 'snapshot', details: [] as string[] }
+  const synced = mapSessionToThreadProps(makeSession({ messages: [{
+    id: 'a-sync', role: 'assistant', outcome: 'worked', parts: [
+      { type: 'text', text: '先同步上下文，再检索。' },
+      { type: 'context-injection', ...quiet, source: 'runtime-context', summary: '快照（章节：1）' },
+      { type: 'tool', callId: 'c-1', name: 'grep_search', status: 'completed', searchQuery: 'pendulum' },
+      { type: 'context-injection', ...quiet, source: 'runtime-context', summary: '快照（章节：2）' },
+      { type: 'tool', callId: 'c-2', name: 'web_search', status: 'completed', webQuery: 'pendulum period' },
+      { type: 'context-injection', kind: 'skill-catalog', source: 'skill-catalog', form: 'catalog', summary: '目录（条目：21）', details: [] },
+      { type: 'text', text: '检索完成。' },
+    ],
+  }] }))
+  const message = synced.messages[0]!
+  expect(message.parts.map(part => part.type)).toEqual(['text', 'context-injection', 'tool-call', 'tool-call', 'text'])
+  expect(message.parts[1]).toMatchObject({
+    type: 'context-injection',
+    source: '会话上下文',
+    form: 'snapshot',
+    summary: '已同步上下文 3 次',
+    details: ['快照（章节：1）', '快照（章节：2）', '目录（条目：21）'],
+  })
+  const html = renderToStaticMarkup(createElement(AgentChatThread, { messages: synced.messages }))
+  const groupAt = html.indexOf('data-slot="fx-agent-task-list"')
+  const ctxAt = html.indexOf('data-slot="context-injection"')
+  const answerAt = html.indexOf('检索完成。')
+  expect(groupAt).toBeGreaterThan(-1)
+  expect(ctxAt).toBeGreaterThan(groupAt)
+  expect(answerAt).toBeGreaterThan(ctxAt)
+  const group = html.slice(groupAt, answerAt)
+  expect(group).toContain('已同步上下文 3 次')
+  expect(group.match(/data-slot="context-injection"/g)).toHaveLength(1)
+  expect(group.indexOf('已同步上下文 3 次')).toBeLessThan(group.indexOf('data-tool="grep_search"'))
+  expect(group.indexOf('data-tool="grep_search"')).toBeLessThan(group.indexOf('data-tool="web_search"'))
+})
