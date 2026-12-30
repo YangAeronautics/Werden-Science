@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeft, ChevronRight, Folder, FolderPlus, MessageSquare, X } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Folder, FolderPlus, LoaderCircle, MessageSquare, X } from 'lucide-react'
 import type {
   FolderPick, IntakeCapabilities, IntakeDraft, IntakeField, IntakeResult, IntakeValues, SourceRef,
 } from '@werden-science/dsh-contracts'
@@ -391,10 +391,23 @@ function DraftForm({ editor, props, close, initial, listing, info }: DialogProps
     title = '整理中'
     description = '稍后可从全部课题继续查看。停止不能撤回已发送给模型的片段。'
     content = <>
+      <div className="wi-run-banner" role="status" data-slot="intake-running-banner">
+        <LoaderCircle aria-hidden="true" className="wi-spin" />
+        <div>
+          <strong>正在整理 {selection.length} 个来源…</strong>
+          <span>已读 {run?.count ?? 0} 个片段 · 跳过 {run?.skipped ?? 0} 项</span>
+        </div>
+      </div>
       <ol className="wi-line">{(['queued', 'reading', 'organizing'] as const).map(stage => <li key={stage} aria-current={draft?.stage === stage ? 'step' : undefined}>{stageText[stage]}</li>)}</ol>
       {runInfo}<Notice error={pollError} retry={() => setPoll(n => n + 1)} />
     </>
-    footer = <><Button variant="ghost" disabled={busy} onClick={stop}>停止整理</Button><Button disabled={busy} onClick={exit}>稍后回来</Button></>
+    footer = <>
+      <Button variant="ghost" disabled={busy} onClick={stop}>停止整理</Button>
+      <Button variant="ghost" disabled={busy} onClick={exit}>稍后回来</Button>
+      <Button disabled aria-busy="true" data-slot="intake-organizing-button">
+        <LoaderCircle aria-hidden="true" className="wi-spin" /><span>正在整理…</span>
+      </Button>
+    </>
   } else if (card && draft) {
     title = '核对问题卡'
     description = '确认后才写入课题。未核实的字段可以留空。'
@@ -445,7 +458,7 @@ function DraftForm({ editor, props, close, initial, listing, info }: DialogProps
           </Button>}
         </section>
         {hasSources && <section className="wi-stack wi-box">
-          <strong>本次范围：{sessions.length} 个会话、{folders.length} 个目录</strong>
+          <strong data-slot="intake-selection-summary">本次范围：已选 {selection.length} 项（{sessions.length} 个会话、{folders.length} 个目录）</strong>
           <p>可读 {selection.filter(item => item.readable).length} 项 · 已排除 {excluded.length} 个文件。目录仅处理可读文件的有限片段。</p>
           {selection.length > 32 && <p role="status">本次最多处理前 32 个来源。请移除部分来源，或分批整理。</p>}
           {scopeChanged && <small>新选择临时有效，超过 15 分钟请重新选择。</small>}
@@ -471,7 +484,9 @@ function DraftForm({ editor, props, close, initial, listing, info }: DialogProps
   }
   return <Panel title={title} description={description} wide={step === 'catalog' || step === 'preview'} close={exit} busy={busy} footer={footer}>
     <div className="wi-stack" inert={busy} aria-busy={busy}>{content}</div>
-    {busy && <p role="status">正在处理…</p>}
+    {busy && <p role="status" className="wi-busy-status" data-slot="intake-busy-status">
+      <LoaderCircle aria-hidden="true" className="wi-spin" /><span>正在处理…</span>
+    </p>}
     <Notice error={action.error} />
   </Panel>
 }

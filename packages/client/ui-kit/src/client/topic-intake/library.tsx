@@ -257,6 +257,7 @@ export function CatalogPicker({ title, linked, cancel, confirm, label, disabled,
       tail={<div className="wi-pagerbar">
         <div className="wi-pager-left">
           <span className="wi-range">{rows.length ? `${start}–${end}` : '0'} / {Math.max(total, rows.length)}</span>
+          <span className="wi-selected-count" data-slot="intake-catalog-selected" aria-live="polite">已选 {selection.length} 项</span>
           <span className="wi-pager-nav">
             <Button variant="ghost" size="icon-xs" aria-label="上一页" disabled={!pages.length || catalog.loading}
               onClick={() => page(pages.slice(0, -1))}><ChevronLeft /></Button>
