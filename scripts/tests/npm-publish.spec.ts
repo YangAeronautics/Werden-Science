@@ -174,6 +174,11 @@ describe('stable-release.yml npm-publish job contract', () => {
   const source = readFileSync(workflowPath, 'utf8')
   const wf = loadYaml(source) as {
     permissions: Record<string, string>
+    on: {
+      workflow_dispatch?: {
+        inputs?: Record<string, { type?: string; default?: unknown; required?: boolean }>
+      }
+    }
     jobs: Record<string, {
       needs?: string | string[]; if?: string; environment?: string; permissions: Record<string, string>
       steps: Array<{ name: string; if?: string; run?: string; uses?: string; with?: Record<string, unknown> }>
@@ -193,6 +198,21 @@ describe('stable-release.yml npm-publish job contract', () => {
     expect(job.permissions).toEqual({ contents: 'read', 'id-token': 'write' })
     expect(wf.permissions).toEqual({ contents: 'read' })
     expect(wf.jobs['stable-release'].permissions['id-token']).toBeUndefined()
+  })
+
+  it('supports a guarded backfill of an already-published immutable Release without rerunning release jobs', () => {
+    const inputs = wf.on.workflow_dispatch?.inputs ?? {}
+    expect(inputs.backfill_release?.type).toBe('boolean')
+    expect(inputs.backfill_release?.default).toBe(false)
+    for (const name of ['stable-release', 'prebuilt-distribution', 'stable-publish']) {
+      expect(wf.jobs[name]?.if).toContain('inputs.backfill_release != true')
+    }
+    expect(job.if).toContain('inputs.backfill_release == true')
+    expect(job.if).toContain('!cancelled()')
+    const guard = job.steps.find(step => step.name === 'Validate existing-Release backfill request')
+    expect(guard?.if).toBe('inputs.backfill_release == true')
+    expect(guard?.run).toContain('backfill_release=true requires dry_run=false')
+    expect(guard?.run).toContain('isValidStableVersion')
   })
 
   it('uses OIDC only: no NPM_TOKEN secret, refuses one if present, requires npm >= 11.5.1', () => {

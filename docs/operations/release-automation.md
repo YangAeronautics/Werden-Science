@@ -132,6 +132,7 @@ CHANGELOG 处理细节：
 - **为什么不用 pnpm**：仓库 workflow 固定 pnpm 10.28.2；发布的是现成 tgz，直接用 npm CLI 即可。
 - **Next 渠道**：暂不发 npm（评估待 Chief 决定）。
 - **npmjs.com 配置**：24 个包逐个添加 Trusted Publisher：`YangAeronautics` / `Werden-Science` / `stable-release.yml` / environment `npm-publish` / 允许操作勾选 `npm publish`（2026-09-03 后新建的配置默认只允许 `npm stage publish`，必须手动勾选）。首次 OIDC 发布成功后，把各包 Publishing access 改为 “Require two-factor authentication and disallow tokens”。
+- **补发既有不可变 Release**：对已经发布且不可变的 `vX.Y.Z`（例如 v0.3.1，发布时跳过了 npm），用同一个 `stable-release.yml` dispatch：`version=X.Y.Z`、`dsh_version=<已验证版本>`、`backfill_release=true`、`dry_run=false`。三个构建/发布 job 会跳过，只有 `npm-publish` 用同一个 OIDC environment 和同一批 Release 附件补发；仍需 `dry_run=false`，否则 backfill guard 会失败。这是补发入口，不是复用/改写 tag；已在 npm 上的同版本包会跳过并在回读时校验字节与 provenance。
 
 ### 3.3 预构建分发工具持久化（2026-12-25）
 

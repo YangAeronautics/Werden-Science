@@ -25,6 +25,10 @@ name: Stable Release
 # requires secrets.RELEASE_BOT_TOKEN so the release PR can trigger checks and be
 # merged in the same run; it never uses a token in logs.
 #
+# Backfill: pass backfill_release=true with dry_run=false to publish the 26
+# tarballs of an already-published immutable Release (e.g. v0.3.1) to npm. The
+# build/release jobs are skipped; the same npm-publish job and OIDC trust apply.
+#
 # npm (job `npm-publish`, environment `npm-publish`, OIDC trusted publishing):
 #   dry_run=true                      -> `npm publish --dry-run` on the 26 packed tgz
 #   dry_run=false, auto_publish=true  -> download the published Release assets,
@@ -62,6 +66,10 @@ on:
         description: Merge the release PR, tag, publish Release, set Latest, then publish the same tarballs to npm
         type: boolean
         default: false
+      backfill_release:
+        description: Publish an already-published immutable Release to npm only (requires dry_run=false; skips build/release jobs)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -73,6 +81,7 @@ concurrency:
 jobs:
   stable-release:
     name: Cut, validate and publish stable release
+    if: inputs.backfill_release != true
     runs-on: ubuntu-latest
     timeout-minutes: 75
     # Read-only: this job validates and packs; nothing is pushed from here.
@@ -274,6 +283,7 @@ jobs:
   prebuilt-distribution:
     name: Build audited prebuilt distribution (win32/x64)
     needs: stable-release
+    if: inputs.backfill_release != true
     runs-on: windows-latest
     timeout-minutes: 60
     permissions:
@@ -486,7 +496,7 @@ jobs:
   stable-publish:
     name: Open release PR, merge, tag and publish the GitHub Release
     needs: [stable-release, prebuilt-distribution]
-    if: inputs.dry_run != true
+    if: inputs.backfill_release != true && inputs.dry_run != true
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -728,8 +738,10 @@ jobs:
     # stable-publish is skipped in dry-run; !cancelled() lets this job still
     # evaluate, and every upstream result is checked explicitly.
     if: >-
-      !cancelled() && needs.stable-release.result == 'success' && needs.prebuilt-distribution.result == 'success' &&
-      (inputs.dry_run == true || (inputs.auto_publish == true && needs.stable-publish.result == 'success'))
+      !cancelled() &&
+      (inputs.backfill_release == true ||
+        (needs.stable-release.result == 'success' && needs.prebuilt-distribution.result == 'success' &&
+          (inputs.dry_run == true || (inputs.auto_publish == true && needs.stable-publish.result == 'success'))))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: npm-publish
@@ -766,6 +778,18 @@ jobs:
           npm_version="$(npm --version)"
           node -e "const [a,b,c]=process.argv[1].split('.').map(Number); if (a<11||(a===11&&(b<5||(b===5&&c<1)))) { console.error('npm '+process.argv[1]+' < 11.5.1'); process.exit(1) }" "$npm_version"
           echo "npm $npm_version"
+
+      - name: Validate existing-Release backfill request
+        if: inputs.backfill_release == true
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${DRY_RUN}" = "true" ]; then
+            echo "::error::backfill_release=true requires dry_run=false; this path publishes real npm versions"
+            exit 1
+          fi
+          node -e "import('./scripts/release-version.mjs').then(m=>{if(!m.isValidStableVersion(process.argv[1])) throw new Error('backfill requires a stable X.Y.Z version')})" "$VERSION"
+          echo "[PASS] existing-Release npm backfill requested for v$VERSION"
 
       - name: Fetch packed tarballs (dry-run)
         if: inputs.dry_run == true
