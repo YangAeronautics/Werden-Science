@@ -29,9 +29,17 @@
       "id": "link-community-forum",
       "type": "link",
       "title": "Werden Science 社区论坛",
-      "summary": "官方公告、使用经验、问题求助、产品建议与成果展示；已有官方公告，最新公告见论坛公告版块。",
+      "summary": "官方公告、使用经验、问题求助、产品建议与成果展示；最新 0.3.1 官方公告已发布：https://community.werdenai.com/d/27",
       "publishedAt": "2026-12-25",
       "url": "https://community.werdenai.com/"
+    },
+    {
+      "id": "announcement-27",
+      "type": "link",
+      "title": "Werden Science v0.3.1 已发布：全渠道一键更新，安装改为 GitHub 版本归档",
+      "summary": "Stable 修复版：26 个 @werden-science/* 包升级至 0.3.1，支持全渠道应用内更新，安装改为 GitHub 版本归档；0.3.0 更新到 0.3.1 仍需本机有 git，0.3.1 新安装无需 git。",
+      "publishedAt": "2026-12-30",
+      "url": "https://community.werdenai.com/d/27"
     }
   ]
 }

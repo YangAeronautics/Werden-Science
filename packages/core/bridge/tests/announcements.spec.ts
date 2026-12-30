@@ -133,7 +133,15 @@ describe('announcements packaged links', () => {
       'link-download-install',
       'link-progress',
       'link-community-forum',
+      'announcement-27',
     ])
+    expect(items.find(item => item.id === 'announcement-27')).toMatchObject({
+      type: 'link',
+      title: 'Werden Science v0.3.1 已发布：全渠道一键更新，安装改为 GitHub 版本归档',
+      summary: expect.stringContaining('26 个 @werden-science/* 包升级至 0.3.1'),
+      publishedAt: '2026-12-30',
+      url: 'https://community.werdenai.com/d/27',
+    })
     expect(JSON.stringify(parsed)).not.toContain('v0.1.0-r5 已发布')
   })
 })
@@ -167,7 +175,7 @@ describe('announcements live route', () => {
       notesAvailable: true,
     })
     expect(items.some(item => item.id === 'release-v0.1.0-r5')).toBe(false)
-    expect(items.filter(item => item.type === 'link')).toHaveLength(3)
+    expect(items.filter(item => item.type === 'link')).toHaveLength(4)
 
     const head = fakeResponse()
     await serveAnnouncements('announcements', fakeReq('HEAD'), head.res, new AbortController().signal, liveOptions(fetchImpl, cache))
